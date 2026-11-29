@@ -103,6 +103,7 @@ Game.coachSkip394=function(){
 Game.coachStart394=function(){coachData394=E.d;var s=coachState394();s.step=0;s.done=false;s.replay=true;coach394={};coachFlags394={ids:coachIds394()};coachKey394='';E.save();close();coachTick394();};
 var coachData394=null;
 function coachShouldRun394(){
+ if(root.DuckHost)return false;
  // A different save (guest/account switch, cloud restore) restarts the decision.
  if(coachData394!==E.d){coachData394=E.d;coach394=null;coachFlags394={};coachKey394='';}
  var s=coachState394();if(s.done)return false;
@@ -181,7 +182,7 @@ Game.help=function(){Game.coachStart394();};
 var coachTips394=tipTick390;tipTick390=function(){if(coach394||!coachState394().done){var d=$('tipDock390');if(d)d.hidden=true;return;}coachTips394();};
 var coachTrain394=E.train278;E.train278=function(i){var error=coachTrain394.apply(this,arguments);if(!error&&coach394&&i===0)coachFlags394.trained=true;return error;};
 var coachHud394=hud;hud=function(){coachHud394();coachTick394();};
-setInterval(function(){if(coach394||!coachState394().done)coachTick394();},250);
+if(!root.DuckHost)setInterval(function(){if(coach394||!coachState394().done)coachTick394();},250);
 addEventListener('resize',function(){coachKey394='';coachTick394();});
 // Settings: one "replay tutorial" entry instead of four overlapping ones.
 var coachSettings394=Game.settings;
@@ -212,6 +213,7 @@ setTimeout(coachTick394,1800);
 
 // Short, optional guidance inside the menu on its first visit.
 (function(){
+ if(root.DuckHost)return;
  var lessons=[
   {key:'training',section:'#armyHub278',target:'.novaTrain360:not(:disabled), .novaFilter360',
    th:'แตะ + เพื่อผลิตทหาร ทหารที่ผลิตเสร็จจะออกรบทั้งหมดในการบุกครั้งถัดไป',

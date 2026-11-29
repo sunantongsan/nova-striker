@@ -920,7 +920,11 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)pause
 // 420: battles run at 60 fps when the phone keeps up (frame work under ~9 ms), else 30 fps.
 var frameGap420=32,frameAvg420=12;function frameCost420(ms){frameAvg420=frameAvg420*.92+ms*.08;if(screen==='home')return;frameGap420=frameAvg420<9?15:frameAvg420>13?32:frameGap420;}
 function loop(n){requestAnimationFrame(loop);if(document.hidden){last=n;return;}if(n-last<(screen==='home'&&modal.style.display!=='flex'?Math.max(15,frameGap420):frameGap420))return;var dt=Math.min(.08,(n-last)/1000);last=n;var work420=performance.now();try{musicTick218();if(screen==='defense'&&!paused&&!E.defense.result){E.tickDefense(dt);drawNeeded=true;if(E.defense.result)defenseResult();}if(screen==='raid'&&!paused&&E.raid.phase==='battle'){E.tick(dt);drawNeeded=true;if(E.raid.result)result();}if(++frame%30===0){var jobs=E.d.buildings.filter(function(b){return b.until;}).length;E.sync();hud();updateTraining();}if(screen==='raid'&&E.raid&&E.raid.phase==='spectator'&&E.raid.liveMode!=='preview')drawNeeded=true;if(screen==='home'&&((guardLoaded340&&robots251.length)||E.builderBusy()>0||mineActive251()))drawNeeded=true;monitorBuild249();if(bursts249.length)drawNeeded=true;if(drawNeeded&&modal.style.display!=='flex'){draw();drawNeeded=false;}frameCost420(performance.now()-work420);}catch(e){console.error('Nova frame error',e);paused=true;$('boot').style.display='block';$('bootmessage').textContent=tr('โหลดสนามไม่สำเร็จ กดลองเปิดใหม่ ข้อมูลฐานที่บันทึกไว้ยังอยู่');}}
-home();$('boot').style.display='none';if(!localStorage.getItem('novaRTSIntro')){root.Game.help();try{localStorage.setItem('novaRTSIntro','1');}catch(e){}}requestAnimationFrame(loop);
+home();$('boot').style.display='none';
+if(!root.DuckHost){
+ if(!localStorage.getItem('novaRTSIntro')){root.Game.help();try{localStorage.setItem('novaRTSIntro','1');}catch(e){}}
+ requestAnimationFrame(loop);
+}
 
 var resumeCrystal=false,crystalRecoveryTimer=null;
 function recoverCrystal(){
