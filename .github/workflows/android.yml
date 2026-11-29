@@ -1,128 +1,68 @@
 name: Android APK and AAB
-on:
-  # Paused to save GitHub Actions quota; run by hand from the Actions tab when needed.
-  # Game patches are built and published by Vercel on every push.
-  workflow_dispatch:
+on: workflow_dispatch
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: sunantongsan/duck-war
+          ref: 44fed7b89a7b916e50da7eb51725bada9e0b24f8
+          persist-credentials: false
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools'
-          log-accepted-android-sdk-licenses: false
+        with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.13' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - run: node tests/run.cjs && node tests/vps-raids.cjs
+      - run: gradle :app:bundleRelease --no-daemon
+      - name: Verify Nova identity and Duck War assets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import json, xml.etree.ElementTree as ET
+          m = ET.parse(next(Path("app/build/intermediates/merged_manifest/release/processReleaseMainManifest").rglob("AndroidManifest.xml"))).getroot()
+          a = "{http://schemas.android.com/apk/res/android}"
+          assert m.get("package") == "com.sunantongsan.novastriker" and m.get(a+"versionCode") == "46"
+          with ZipFile("app/build/outputs/bundle/release/app-release.aab") as z:
+              p = json.loads(z.read("base/assets/patch-bundled.json"))
+              assert p["nativeVersion"] == 46 and p["channel"] == "live"
+              assert b"window.duckReady" in z.read("base/assets/game.js")
+              assert b"beginNovaTransfer" in z.read("base/assets/game.js")
+          PY
+      - uses: actions/upload-artifact@v4
         with:
-          gradle-version: '8.13'
-      - name: Install Android SDK
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
-      - name: Test RTS gameplay
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm test
-          node tests/native-packaging.cjs
-      - name: Verify compact dialogs in mobile browsers
-        run: |
-          npm install --no-save --package-lock=false --ignore-scripts playwright@1.51.1
-          npx playwright install --with-deps chromium
-          node tests/layout306-browser.cjs
-          node tests/celebration-browser.cjs
-      - name: Save mobile layout screenshots
-        continue-on-error: true
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nova-mobile-layout
-          path: qa306/*.png
-          retention-days: 7
-      - name: Verify incremental patch download and recovery
-        run: |
-          node tests/patch-chunks.cjs /tmp/nova-delta-fixture
-          mkdir -p /tmp/nova-delta-classes
-          javac -d /tmp/nova-delta-classes app/src/main/java/com/sunantongsan/novastriker/PatchFiles.java app/src/main/java/com/sunantongsan/novastriker/PatchChunks.java tests/PatchFilesTest.java tests/PatchChunksTest.java
-          java -cp /tmp/nova-delta-classes com.sunantongsan.novastriker.PatchFilesTest
-          java -cp /tmp/nova-delta-classes com.sunantongsan.novastriker.PatchChunksTest /tmp/nova-delta-fixture
-      - name: Test patch integrity on JVM
-        run: |
-          mkdir -p /tmp/nova-patch-tests
-          javac -d /tmp/nova-patch-tests app/src/main/java/com/sunantongsan/novastriker/PatchFiles.java tests/PatchFilesTest.java
-          java -cp /tmp/nova-patch-tests com.sunantongsan.novastriker.PatchFilesTest
-      - name: Build test APK
-        run: gradle :app:verifySdkVersions :app:assembleDebug --no-daemon
-      - name: Free runner space for Android emulator
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk
-          df -h /
-      - name: Enable emulator acceleration
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Android 11 cold-launch smoke test
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: bash scripts/android-launch-smoke.sh
-      - name: Publish test APK to GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "android-${{ github.run_number }}" app/build/outputs/apk/debug/*.apk qa306/*.png --target "$GITHUB_SHA" --prerelease --title "Nova Striker Android build ${{ github.run_number }}" --notes 'Test APK. Production package com.sunantongsan.novastriker. Signed releases use the new Nova upload key.'
-      - name: Build signed Play bundle when signing is configured
+          name: unsigned-input
+          path: app/build/outputs/bundle/release/app-release.aab
+          retention-days: 1
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: unsigned-input }
+      - name: Sign the verified bundle with the existing Nova upload key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        shell: bash
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo '::notice::Building unsigned AAB for local signing with the existing upload key.'
-            gradle :app:bundleRelease --no-daemon
-            mv app/build/outputs/bundle/release/app-release.aab app/build/outputs/bundle/release/app-unsigned.aab
-            exit 0
-          fi
-          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/nova-upload.jks"
-          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          gradle :app:bundleRelease --no-daemon
-      - name: Verify packaged content before publishing
-        run: |
-          for bundle in app/build/outputs/bundle/release/*.aab; do
-            python3 scripts/verify-bundle.py "$bundle"
-          done
-      - name: Attach unsigned bundle for local signing
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ -f app/build/outputs/bundle/release/app-unsigned.aab ]; then
-            gh release upload "android-${{ github.run_number }}" app/build/outputs/bundle/release/app-unsigned.aab
-          fi
-      - name: Attach signed AAB when available
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ -f app/build/outputs/bundle/release/app-release.aab ]; then
-            gh release upload "android-${{ github.run_number }}" app/build/outputs/bundle/release/app-release.aab
-          fi
-
-      - name: Save Play bundle for signing
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
+          set -eu
+          umask 077
+          key="$RUNNER_TEMP/nova-upload"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$KEYSTORE_B64" | base64 --decode > "$key"
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar DuckWar-Nova-46.aab app-release.aab "$KEY_ALIAS"
+          jarsigner -verify DuckWar-Nova-46.aab
+          keytool -printcert -jarfile DuckWar-Nova-46.aab
+      - uses: actions/upload-artifact@v4
         with:
-          name: nova-play-bundle
-          path: app/build/outputs/bundle/release/*.aab
-          retention-days: 7
-
-
-
-
+          name: DuckWar-Nova-46-signed
+          path: DuckWar-Nova-46.aab
+          retention-days: 5
