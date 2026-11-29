@@ -13,19 +13,11 @@
   }
   document.getElementById('duck-note-ok').onclick = () => note.close();
   note.addEventListener('close', () => localStorage.setItem(key, '1'));
-  window.DuckHaptics = window.NovaHaptics;
-  let lastAllowed;
-  function banner() {
-    const allowed = !document.hidden && !home.hidden && !note.open && !sheet.classList.contains('open') &&
-      innerWidth >= 800 && innerHeight >= 300 && !document.getElementById('panel').classList.contains('open') &&
-      document.getElementById('confirm').hidden;
-    if (allowed !== lastAllowed) window.NovaAds?.bannerLayoutAllowed(allowed);
-    lastAllowed = allowed;
-  }
-  window.novaBannerLayout39 = active => document.documentElement.toggleAttribute('data-duck-banner', active);
-  const observer = new MutationObserver(banner);
-  [home, note, sheet, document.getElementById('panel'), document.getElementById('confirm')].forEach(el => observer.observe(el, {attributes:true}));
-  window.addEventListener('resize', banner);
-  document.addEventListener('visibilitychange', banner);
-  banner();
+  note.addEventListener('close', syncHomeBanner);
+  document.addEventListener('visibilitychange', function () {
+    bannerVisible = null;
+    syncHomeBanner();
+  });
+  bannerVisible = null;
+  syncHomeBanner();
 })();

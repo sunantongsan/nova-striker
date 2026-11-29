@@ -130,6 +130,9 @@ public class MainActivity extends Activity {
         TextView hint=new TextView(this);hint.setText("เตรียมพร้อมเข้าสู่เกม");hint.setTextColor(0xffd0efff);hint.setTextSize(10);hint.setGravity(Gravity.CENTER);hint.setPadding(0,gap/2,0,0);panel.addView(hint);
         scene.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));return scene;
     }
+    void duckRewardResult(String status) {
+        if (!destroyed && !inServices) game.evaluateJavascript("window.duckAdResult && window.duckAdResult("+org.json.JSONObject.quote(status)+")",null);
+    }
     void rewardStatus(String status) { game.evaluateJavascript("window.novaRewardStatus && window.novaRewardStatus("+org.json.JSONObject.quote(status)+")",null); }
     void rewardEarned(String id) { game.evaluateJavascript("window.novaRewardEarned && window.novaRewardEarned("+org.json.JSONObject.quote(id)+")",null); }
     void testRewardEarned248(String owner,String intent) { game.evaluateJavascript("window.novaTestRewardEarned248 && window.novaTestRewardEarned248("+org.json.JSONObject.quote(owner)+","+org.json.JSONObject.quote(intent)+")",null); }
@@ -174,6 +177,10 @@ public class MainActivity extends Activity {
                     String path=request.getUrl().getPath();
                     if(path!=null && path.startsWith("/assets/"))response=patcher.resource(path.substring(8));
                 }
+                android.net.Uri uri = request.getUrl();
+                if (!request.isForMainFrame() && "https".equals(uri.getScheme())
+                        && "game.guardscan.xyz".equals(uri.getAuthority()) && uri.getPath() != null
+                        && uri.getPath().startsWith("/duck-war/v1/")) return null;
                 if(response==null)response = assets.shouldInterceptRequest(request.getUrl());
                 return response != null ? response : new WebResourceResponse("text/plain", "UTF-8", new java.io.ByteArrayInputStream(new byte[0]));
             }

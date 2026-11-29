@@ -1,0 +1,54 @@
+<script>
+if (window.DuckHost) {
+  document.documentElement.classList.add('duck-services');
+  document.addEventListener('DOMContentLoaded', function () {
+    document.title = 'Duck War';
+    document.getElementById('welcome').setAttribute('aria-label', 'Duck War');
+    // Guests can manage their account as soon as the native services menu appears.
+    const navigation = new MutationObserver(function () {
+      if (!document.getElementById('duck-account-nav')) return;
+      navigation.disconnect();
+      if (!window.NovaCloud.hasAccount() && document.getElementById('welcome').hidden &&
+          document.getElementById('baseNameGate').hidden &&
+          getComputedStyle(document.getElementById('modal')).display === 'none') {
+        window.Game.cloud();
+      }
+    });
+    navigation.observe(document.body, {childList: true});
+    // The native host installs the navigation after checking the page is ready.
+    // Close the current panel normally first so pending callbacks get cleaned up.
+    document.addEventListener('click', function (event) {
+      if (!event.target.closest('#modal .window-close243')) return;
+      const modal = document.getElementById('modal');
+      setTimeout(function () {
+        if (getComputedStyle(modal).display === 'none') window.DuckHost.backToDucks();
+      }, 0);
+    }, true);
+  });
+}
+</script>
+<style>
+html.duck-services #app {
+  background: #e5f4db url('duck/assets/welcome.webp') center/cover no-repeat !important;
+}
+html.duck-services #app > :not(#welcome):not(#baseNameGate):not(#modal):not(#toast),
+html.duck-services #welcome .nova-logo,
+html.duck-services #baseNameGate .name-card > img {
+  display: none !important;
+}
+html.duck-services #welcome {
+  background-image: url('duck/assets/welcome.webp') !important;
+}
+html.duck-services #modal#modal .packArt348,
+html.duck-services #modal#modal .nova412 {
+  background: transparent url('duck/assets/ic_coin.webp') center/contain no-repeat !important;
+}
+html.duck-services #modal img[src$="/nova-core.webp"] {
+  content: url('duck/assets/ic_coin.webp');
+}
+html.duck-services #modal#modal .storeTabs348,
+html.duck-services #modal#modal .chip412 .art345,
+html.duck-services #modal#modal .foot412 button[onclick*="shieldShop"] {
+  display: none !important;
+}
+</style>

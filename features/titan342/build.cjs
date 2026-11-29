@@ -48,13 +48,15 @@ function integrate(source){
  source=source.replace('t.hp>0&&!t.alien&&!U[t.kind].air','t.hp>0&&!t.alien&&!t.titan342&&!U[t.kind].air');
  source=source.replace('try{musicTick218();if(screen', 'try{tickUI342(dt);musicTick218();if(screen');
  // Insert immediately before the outer IIFE closes, after all existing wrappers.
- const end=source.lastIndexOf("})(typeof globalThis");if(end<0)throw Error('Game closure not found');source=source.slice(0,end)+ui+'\n'+source.slice(end);
+ const end=source.lastIndexOf("})(typeof globalThis");if(end<0)throw Error('Game closure not found');source=source.slice(0,end)+ui+'\n'+fs.readFileSync(path.join(root,'features/rewardVideo/ready.js'),'utf8')+'\n'+source.slice(end);
  return source;
 }
 // Keep large, stable renderer/model data in the stable HTML shell. Small code-only
 // patches then replace game.js without downloading the model bundle again.
 function payload(source){const out=integrate(source);if(Buffer.byteLength(out)>16*1024*1024)throw Error('Native per-file limit exceeded');return out;}
 function documentPayload(html){
+ const servicesShell=fs.readFileSync(path.join(root,'features/duck-services/shell.html'),'utf8');
+ html=html.replace('</title>',()=>'</title>'+servicesShell);
  const packed=JSON.parse(fs.readFileSync(path.join(dir,'hq-payload.generated.json'),'utf8'));
  const vendor=fs.readFileSync(path.join(dir,'renderer.generated.js'),'utf8');
  const bundle='window.NovaHQModel352='+JSON.stringify(packed)+';\n'+vendor;

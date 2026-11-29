@@ -1,0 +1,46 @@
+name: Duck War 0.4.10 Play update
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/duck410-nova47]
+permissions: {contents: write}
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: true, persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.13'}
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - working-directory: vendor/duck-war
+        run: node tests/run.cjs && node tests/vps-raids.cjs
+      - run: gradle --no-daemon :app:bundleRelease
+      - name: Verify release payload
+        run: |
+          python3 scripts/verify-bundle.py app/build/outputs/bundle/release/app-release.aab
+          python3 scripts/verify-duck410.py app/build/outputs/bundle/release/app-release.aab
+      - name: Sign verified AAB
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -eu
+          umask 077
+          key="$RUNNER_TEMP/nova-upload"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$KEYSTORE_B64" | base64 --decode > "$key"
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar DuckWar-0.4.10-47.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify DuckWar-0.4.10-47.aab
+      - name: Publish signed build for Play Console
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create duck410-play-47 DuckWar-0.4.10-47.aab --target "$GITHUB_SHA" --prerelease --title 'Duck War 0.4.10 (47)' --notes 'Verified update for com.sunantongsan.novastriker.'
