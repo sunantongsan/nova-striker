@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "channel": "test",
-  "nativeVersion": 50,
+  "nativeVersion": 51,
   "compatibleNativeVersions": [
     19,
     20,

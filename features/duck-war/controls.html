@@ -1,4 +1,12 @@
 <style>
+/* Corner HUD flush to the screen edges: one even gap, and per-corner cutout insets from the app */
+:root{--safe-lt:var(--safe-l);--safe-lb:var(--safe-l);--safe-rt:var(--safe-r);--safe-rb:var(--safe-r);--edge:6px}
+#status-cluster{top:calc(var(--edge) + var(--safe-t));left:calc(var(--edge) + var(--safe-lt))}
+#corner-space{right:var(--safe-rt)}
+#home-ui .dock{bottom:calc(var(--edge) + var(--safe-b));left:calc(var(--edge) + var(--safe-lb));gap:8px}
+#btn-attack{right:calc(var(--edge) + var(--safe-rb));bottom:calc(var(--edge) + var(--safe-b))}
+#troops{bottom:calc(var(--edge) + var(--safe-b));left:calc(var(--edge) + var(--safe-lb));right:calc(124px + var(--safe-rb))}
+#btn-end{right:calc(var(--edge) + var(--safe-rb));bottom:calc(var(--edge) + var(--safe-b))}
 #sheet:has(.duck-player-actions) {inset:0;margin:auto;height:fit-content;width:min(590px,94vw);max-height:calc(100dvh - 22px);border-radius:20px;border:2px solid #e2c794;background:#fff9eb;box-shadow:0 4px #ad8b57,0 12px 32px #32442944}
 #sheet:has(.duck-player-actions) .sheet-head {background:linear-gradient(110deg,#bfe5c9,#86cdb6);color:#234f42;text-shadow:none;min-height:38px}
 #sheet:has(.duck-player-actions) .sheet-body {padding:10px 12px}

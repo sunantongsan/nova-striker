@@ -19,6 +19,7 @@ import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends Activity {
     private WebView game;
+    private FrameLayout root;
     private FrameLayout bannerHost;
     private int bannerSafeTop, bannerSafeRight;
     private boolean bannerLayoutAllowed;
@@ -172,6 +173,7 @@ public class MainActivity extends Activity {
         game.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 if (url.equals(DUCK_URL) && !inServices) {
+                    root.requestApplyInsets(); // the freshly loaded page needs the edge insets again
                     game.evaluateJavascript("!!window.duckReady && !window.duckError", value -> {
                         if (destroyed || inServices) return;
                         if ("true".equals(value)) {
@@ -208,7 +210,7 @@ public class MainActivity extends Activity {
             }
         });
         // Render the world to every edge; reserve cutout space for HUD controls only.
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(0xff07021a);
         root.addView(game, new FrameLayout.LayoutParams(-1, -1));
         bannerHost=new FrameLayout(this);
@@ -218,18 +220,29 @@ public class MainActivity extends Activity {
         welcome=createWelcome();root.addView(welcome,new FrameLayout.LayoutParams(-1,-1));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int left=0,top=0,right=0,bottom=0;
+            float density=getResources().getDisplayMetrics().density;
+            int lt=0,lb=0,rt=0,rb=0,w=v.getWidth(),h=v.getHeight();
             if(android.os.Build.VERSION.SDK_INT>=28 && insets.getDisplayCutout()!=null){
                 android.view.DisplayCutout c=insets.getDisplayCutout();
                 left=c.getSafeInsetLeft();top=c.getSafeInsetTop();right=c.getSafeInsetRight();bottom=c.getSafeInsetBottom();
+                lt=lb=left;rt=rb=right;
+                // Corner HUD moves in only for a cutout that reaches that corner; a camera hole mid-edge leaves the corners free.
+                if(w>0&&h>0){
+                    lt=lb=rt=rb=0;int zone=Math.round(140*density);
+                    for(android.graphics.Rect r:c.getBoundingRects()){
+                        boolean nearTop=r.top<zone,nearBottom=r.bottom>h-zone;
+                        if(left>0&&r.left<left){if(nearTop)lt=Math.max(lt,r.right);if(nearBottom)lb=Math.max(lb,r.right);}
+                        if(right>0&&r.right>w-right){if(nearTop)rt=Math.max(rt,w-r.left);if(nearBottom)rb=Math.max(rb,w-r.left);}
+                    }
+                }
             }
-            bannerSafeTop=top;bannerSafeRight=right;
+            bannerSafeTop=top;bannerSafeRight=rt;
             updateBanner();
-            float density=getResources().getDisplayMetrics().density;
-            String js="document.documentElement.style.setProperty('--safe-left303','"+(left/density)+"px');"
-                +"document.documentElement.style.setProperty('--safe-right303','"+(right/density)+"px');"
-                +"document.documentElement.style.setProperty('--safe-top303','"+(top/density)+"px');"
-                +"document.documentElement.style.setProperty('--safe-bottom303','"+(bottom/density)+"px');";
-            game.evaluateJavascript(js,null);
+            String[] names={"--safe-left303","--safe-right303","--safe-top303","--safe-bottom303","--safe-l","--safe-r","--safe-t","--safe-b","--safe-lt","--safe-lb","--safe-rt","--safe-rb"};
+            int[] px={left,right,top,bottom,left,right,top,bottom,lt,lb,rt,rb};
+            StringBuilder js=new StringBuilder();
+            for(int i=0;i<names.length;i++)js.append("document.documentElement.style.setProperty('").append(names[i]).append("','").append(px[i]/density).append("px');");
+            game.evaluateJavascript(js.toString(),null);
             return insets;
         });
         setContentView(root);

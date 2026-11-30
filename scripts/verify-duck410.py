@@ -24,7 +24,7 @@ with ZipFile(sys.argv[1]) as archive:
     assert b'bridge.js' in archive.read(prefix + 'index.html')
     assert b'duck-services' in archive.read('base/assets/index.html')
     meta = json.loads(archive.read('base/assets/patch-bundled.json'))
-    assert meta['nativeVersion'] == 50 and meta['contentVersion'] >= 268
+    assert meta['nativeVersion'] == 51 and meta['contentVersion'] >= 268
     assert b'duck-player-actions' in archive.read(prefix + 'index.html')
     assert b'window.duckPlayerSettings(body)' in archive.read(prefix + 'game.js')
     assert b'Game.openDaily340()' in archive.read(prefix + 'services.js')
