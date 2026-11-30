@@ -32,10 +32,12 @@
     47,
     48,
     49,
-    50
+    50,
+    51,
+    52
   ],
-  "contentVersion": 268,
-  "label": "0.4.12-base-panels",
+  "contentVersion": 269,
+  "label": "0.4.14-wallet-menus",
   "maxBytes": 67108864,
   "titan342": true
 }
