@@ -82,7 +82,8 @@
       if (Number.isSafeInteger(total)) confirmed = total.toLocaleString('en-US');
     }
     actions[entry]();
-    if (window.NovaCloud && NovaCloud.hasAccount() && NovaCloud.warAvailable() && NovaCloud.warRequest)
+    // Pack prices and purchases share the native cloud worker. Leave it free for billing.
+    if (entry !== 'shop' && window.NovaCloud && NovaCloud.hasAccount() && NovaCloud.warAvailable() && NovaCloud.warRequest)
       NovaCloud.warRequest('test_status', '{}', balanceRequest);
     const rootPanel = {
       account: 'button[onclick="Game.cloudLogin()"],button[onclick="Game.accountLogout282()"]',

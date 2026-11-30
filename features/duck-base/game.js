@@ -18,7 +18,7 @@ var canvas = $('world'), ctx = canvas.getContext('2d');
 var cam = { x: 0, y: 0, s: 40 };                         // s = screen px per world unit (one tile edge)
 var view = { w: 800, h: 400, dpr: 1 };
 function fit() {
-  var r = canvas.getBoundingClientRect(); view.dpr = Math.min(2, window.devicePixelRatio || 1);
+  var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(2, window.devicePixelRatio || 1);
   view.w = r.width; view.h = r.height;
   canvas.width = Math.round(r.width * view.dpr); canvas.height = Math.round(r.height * view.dpr);
   dirty = true;
@@ -107,7 +107,7 @@ canvas.addEventListener('wheel', function (e) {
   cam.s = clamp(cam.s * (e.deltaY < 0 ? 1.1 : 0.9), 11, 140); var a = toScreen(w.x, w.y);
   cam.x += e.clientX - r.left - a.x; cam.y += e.clientY - r.top - a.y; dirty = true;
 }, { passive: false });
-function rect() { return canvas.getBoundingClientRect(); }
+function rect() { return pinchFrame ? {left:0,top:0} : canvas.getBoundingClientRect(); }
 
 // ---------- haptics, toast ----------
 function buzz(kind) { try { if (window.DuckHaptics) window.DuckHaptics.tap(kind || 'light'); } catch (e) {} }
@@ -559,7 +559,7 @@ function upgradeBuilding(b) {
 function finishNow(b) {
   if (!b.up) return; var c = coinsFor(b.up.until - now());
   if (window.duckFundAction && !window.duckFundAction('building', c, {id:b.id,until:b.up.until})) return;
-  if (!pay('coin', c)) return; b.up.until = now(); homeTick(); writeSave();
+  if (!pay('coin', c)) return; b.up.until = now(); homeTick(); writeSave(); return true;
 }
 function train(k) {
   var u = U[k]; if ((u.unlock || 1) > barracksLv()) { toast('อัปเกรดลานฝึกเป็ดก่อน'); return; }
@@ -571,7 +571,7 @@ function train(k) {
 function finishTraining() {
   if (!D.queue.length) return; var c = coinsFor(D.queue[D.queue.length - 1].until - now());
   if (window.duckFundAction && !window.duckFundAction('training', c, {until:D.queue[D.queue.length-1].until})) return;
-  if (!pay('coin', c)) return; D.queue.forEach(function (q) { q.until = now(); }); homeTick(); writeSave();
+  if (!pay('coin', c)) return; D.queue.forEach(function (q) { q.until = now(); }); homeTick(); writeSave(); return true;
 }
 function moveBuilding(b, x, y) { if (!footprintFree(b.k, x, y, b.id)) return false; b.x = x; b.y = y; baseChanged(); writeSave(); return true; }
 
@@ -1405,7 +1405,7 @@ function tileDiamond(x, y, s, fill, stroke, c) {
 function sprite(a, wx, wy, opt) {
   var im = img(a.file); if (!ready(im)) return; var p = toScreen(wx, wy), k = cam.s / a.ppu * ((opt && opt.fit) || 1);
   var sx = 1, sy = 1; if (opt && opt.squash) { sx = opt.squash[0]; sy = opt.squash[1]; }
-  if (sx === 1 && sy === 1 && (!opt || opt.alpha === undefined)) {
+  if (sx === 1 && sy === 1 && (!opt || opt.alpha === undefined || opt.alpha === 1)) {
     ctx.drawImage(im, p.x - a.ax*k, p.y - a.ay*k, im.width*k, im.height*k); return;
   }
   ctx.save(); ctx.translate(p.x, p.y); ctx.scale(sx, sy); if (opt && opt.alpha !== undefined) ctx.globalAlpha = opt.alpha;
@@ -2220,6 +2220,13 @@ function hud() {
 }
 
 // ---------- building panel ----------
+// Keep the pressed button in the DOM until Android delivers its click.
+var panelTouches = new Set();
+$('panel').addEventListener('pointerdown', function (event) { panelTouches.add(event.pointerId); });
+function releasePanelTouch(event) { panelTouches.delete(event.pointerId); }
+window.addEventListener('pointerup', releasePanelTouch, true);
+window.addEventListener('pointercancel', releasePanelTouch, true);
+window.addEventListener('blur', function () { panelTouches.clear(); });
 function selectBuilding(b, keepGroup) {
   if (!keepGroup || b !== selected) group = null; if (moving && b !== selected) moving = null;
   var fresh = b !== selected; selected = b; var p = $('panel'); p.innerHTML = ''; if (!b) { p.classList.remove('open'); return; } var d = B[b.k];
@@ -2234,7 +2241,7 @@ function selectBuilding(b, keepGroup) {
   p.appendChild(h('div', 'p-info', info.join(' · ')));
   var row = h('div', 'p-row');
   if (b.up) {
-    var f = h('button', 'btn gold', 'เสร็จทันที ' + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { finishNow(b); selectBuilding(b); hud(); }; row.appendChild(f);
+    var f = h('button', 'btn gold', 'เสร็จทันที ' + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { if (finishNow(b)) { selectBuilding(b); hud(); } }; row.appendChild(f);
   } else if (b.lv < bMaxLv(b.k, hqLv())) {
     var c = bCost(b.k, b.lv + 1), u = h('button', 'btn green', 'อัปเกรด ' + costTag(d.res, c) + (d.time ? '<small>⏱ ' + clock(bTime(b.k, b.lv + 1) * 1000) + '</small>' : ''));
     u.onclick = function () { if (upgradeBuilding(b)) { selectBuilding(b); hud(); } }; row.appendChild(u);
@@ -2309,21 +2316,44 @@ function confirmPlace() {
 function cancelPlace() { placing = null; moving = null; setMode(null); }
 
 // ---------- army ----------
+function refreshArmyMenu(body) {
+  var queue = D.queue, last = queue.length && queue[queue.length - 1];
+  hudText(body.querySelector('.army-head b'), 'ค่ายพัก ' + armyUsed() + '/' + armySpace());
+  hudText(body.querySelector('.army-head small'), last ? ' · กำลังฝึก ' + queue.length + ' ตัว (เสร็จใน ' + clock(last.until-now()) + ')' : '');
+  var finish = body.querySelector('.army-finish');
+  finish.hidden = !last;
+  if (last) {
+    var price = coinsFor(last.until-now());
+    hudText(finish.querySelector('b'), fmt(price) + ' DUCK');
+    var funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
+    finish.querySelector('.cost').classList.toggle('short', funds !== null && funds < price);
+  }
+  body.querySelectorAll('.troop').forEach(function (card) {
+    var k = card.dataset.k, cost = card.querySelector('.cost');
+    hudText(card.querySelector('.n'), String(D.army[k] || 0));
+    if (cost) cost.classList.toggle('short', D.res[U[k].res] < U[k].cost);
+  });
+}
 function armyMenu() {
+  var existing = $('sheet').querySelector('.army-head'), level = barracksLv();
+  if (existing && existing.dataset.level === String(level)) { refreshArmyMenu(existing.parentNode); return; }
   openSheet('กองทัพเป็ด', function (body) {
-    body.appendChild(h('div', 'army-head', '<b>ค่ายพัก ' + armyUsed() + '/' + armySpace() + '</b>' + (D.queue.length ? ' · กำลังฝึก ' + D.queue.length + ' ตัว (เสร็จใน ' + clock(D.queue[D.queue.length - 1].until - now()) + ')' : '')));
-    if (D.queue.length) { var f = h('button', 'btn gold', 'ฝึกเสร็จทันที ' + costTag('coin', coinsFor(D.queue[D.queue.length - 1].until - now()))); f.onclick = function () { finishTraining(); armyMenu(); hud(); }; body.appendChild(f); }
+    var heading = h('div','army-head','<b></b><small></small>');
+    heading.dataset.level = level; body.appendChild(heading);
+    var finish = h('button','btn gold army-finish','ฝึกเสร็จทันที <span class="cost">' + icon('coin') + '<b></b></span>');
+    finish.onclick = function () { if (finishTraining()) { refreshArmyMenu(body); hud(); } };
+    body.appendChild(finish);
     var grid = h('div', 'cards');
     Object.keys(U).forEach(function (k) {
       if (U[k].hidden) return;
-      var u = U[k], locked = (u.unlock || 1) > barracksLv(), card = h('button', 'card troop' + (locked ? ' off' : ''));
+      var u = U[k], locked = (u.unlock || 1) > level, card = h('button', 'card troop' + (locked ? ' off' : ''));
       card.dataset.k = k;
       card.innerHTML = '<span class="n">' + (D.army[k] || 0) + '</span><span class="portrait" style="background-image:url(assets/p_' + u.art + '.webp)"></span><b>' + u.name + '</b>' +
         (locked ? '<small>ลานฝึกเลเวล ' + u.unlock + '</small>' : costTag(u.res, u.cost) + '<small>🏠' + u.space + ' · ⏱' + u.time + 'ว.</small>');
-      card.onclick = function () { if (locked) { toast('อัปเกรดลานฝึกเป็ดเป็นเลเวล ' + u.unlock); return; } train(k); armyMenu(); hud(); };
+      card.onclick = function () { if (locked) { toast('อัปเกรดลานฝึกเป็ดเป็นเลเวล ' + u.unlock); return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
       grid.appendChild(card);
     });
-    body.appendChild(grid);
+    body.appendChild(grid); refreshArmyMenu(body);
   });
 }
 
@@ -2966,6 +2996,25 @@ input.drag = function (w) {
 };
 input.release = function () { stream = null; if (screen === 'home' && moving && moving.from) dropDrag(); };
 
+// During home pinches the compositor moves the whole painted scene, including
+// buildings. Render a slightly wider view so dragging the midpoint has room.
+var pinchFrame = null;
+function drawHomePinch(t, dt) {
+  var image = pinchFrame, ratio = image && cam.s / image.scale;
+  var dx = image && cam.x - ratio * image.x, dy = image && cam.y - ratio * image.y;
+  if (!image || image.w !== view.w || image.h !== view.h || t - image.time >= 300 ||
+      ratio > 1.85 || Math.abs(dx) > (ratio - 1) * view.w / 2 ||
+      Math.abs(dy) > (ratio - 1) * view.h / 2) {
+    ratio = 1.25; dx = dy = 0;
+    var x = cam.x, y = cam.y, scale = cam.s;
+    image = pinchFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, time:t, w:view.w, h:view.h};
+    try {
+      cam.x = image.x; cam.y = image.y; cam.s = image.scale;
+      draw(dt);
+    } finally { cam.x = x; cam.y = y; cam.s = scale; }
+  }
+  canvas.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + ratio + ')';
+}
 function frame(t) {
   if (window.duckViewingPanel) { last=t; requestAnimationFrame(frame); return; }
   updatePinch();
@@ -2975,6 +3024,8 @@ function frame(t) {
     if (t >= nextHudTick) {
       nextHudTick = t + 1000;
       hud();
+      var armyHeading = $('sheet').querySelector('.army-head');
+      if (armyHeading) armyMenu();
       if (selected && !moving) {
         var b = selected, def = B[b.k], funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
         // Refresh a selected panel only when its price, timer, level or availability changes.
@@ -2982,7 +3033,7 @@ function frame(t) {
           def.make && fillCoins(def.make),def.make && videosLeft(),D.res[def.res] >= bCost(b.k,b.lv+1),funds,
           def.kind==='hero' && HERO_KEYS.map(function(k){return Math.ceil(heroRest(k)/1000);}).join(','),
           group && group.length, b.k==='wall' && Math.floor(D.res[def.res])].join('|');
-        if (key !== lastPanelKey) { lastPanelKey=key; selectBuilding(b,true); }
+        if (!panelTouches.size && key !== lastPanelKey) { lastPanelKey=key; selectBuilding(b,true); }
       } else lastPanelKey=null;
     }
     if (t >= nextBaseSave) { nextBaseSave=t+15000; writeSave(); }
@@ -2991,7 +3042,12 @@ function frame(t) {
     advanceRaid(dt); raidHud();
     if (stream && now() > stream.next && R.army[R.pick] > 0) { stream.next = now() + 110; dropTroop(stream.x + (Math.random() - .5) * .4, stream.y + (Math.random() - .5) * .4); }
   }
-  draw(dt); tutTick();
+  if (screen === 'home' && gesture && gesture.pinch && !SHAKE.on) drawHomePinch(t, dt);
+  else {
+    if (pinchFrame) { pinchFrame = null; canvas.style.transform = ''; }
+    draw(dt);
+  }
+  tutTick();
   if (!(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
   requestAnimationFrame(frame);
 }
