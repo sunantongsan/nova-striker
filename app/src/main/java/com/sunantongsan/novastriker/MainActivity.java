@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     }
     private void updateBanner() {
         if(bannerHost==null)return;
-        boolean visible=requestedBanner!=null && bannerLayoutAllowed && !destroyed && gameReady;
+        boolean visible=requestedBanner!=null && bannerLayoutAllowed && !destroyed && gameReady && !inServices;
         if(bannerHost.getChildCount()>0 && (!visible || bannerHost.getChildAt(0)!=requestedBanner))bannerHost.removeAllViews();
         if(visible && bannerHost.getChildCount()==0)bannerHost.addView(requestedBanner,new FrameLayout.LayoutParams(-2,-2));
         FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)bannerHost.getLayoutParams();
@@ -44,16 +44,16 @@ public class MainActivity extends Activity {
         // Let the page reserve its corner before exposing a native clickable creative.
         bannerHost.setVisibility(View.GONE);
         if(!destroyed && gameReady)game.evaluateJavascript("window.novaBannerLayout39 && window.novaBannerLayout39("+visible+")",result->{
-            if(!destroyed && requestedBanner!=null && bannerLayoutAllowed && visible)bannerHost.setVisibility(View.VISIBLE);
+            if(!destroyed && requestedBanner!=null && bannerLayoutAllowed && !inServices && visible)bannerHost.setVisibility(View.VISIBLE);
         });
     }
     private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
     private GameAds ads;
     private NovaCloud cloud;
     private NovaBilling billing;
-    void billingEvent348(String event, org.json.JSONObject data){if(!destroyed&&game!=null)game.evaluateJavascript("window.novaBilling348 && window.novaBilling348("+org.json.JSONObject.quote(event)+","+data.toString()+")",null);}
-    void cloudEvent(String event, org.json.JSONObject data) { game.evaluateJavascript("window.novaCloudEvent && window.novaCloudEvent("+org.json.JSONObject.quote(event)+","+data.toString()+")",null); }
-    private boolean gameCallbacksStarted, gameReady, destroyed, rolledBack;
+    void billingEvent348(String event, org.json.JSONObject data){if(!destroyed&&game!=null)serviceEvent("window.novaBilling348 && window.novaBilling348("+org.json.JSONObject.quote(event)+","+data.toString()+")");}
+    void cloudEvent(String event, org.json.JSONObject data) { serviceEvent("window.novaCloudEvent && window.novaCloudEvent("+org.json.JSONObject.quote(event)+","+data.toString()+")"); }
+    private boolean gameReady, destroyed, rolledBack;
     private GamePatcher patcher;
     private FrameLayout welcome;
     private TextView updateStatus;
@@ -62,60 +62,73 @@ public class MainActivity extends Activity {
     private static final String DUCK_URL="https://appassets.androidplatform.net/assets/duck/index.html";
     private boolean inServices, servicesPrepared, servicesPreparing;
     private PlayUpdates playUpdates;
-    private void goDuck() {
-        inServices=false;
-        gameReady=false;
+    private String serviceEntry;
+    private int panelGeneration;
+    private boolean panelReady;
+    private android.net.Uri pendingAuth;
+    private void openPanel(String entry) {
+        if (destroyed || inServices || !gameReady) return;
+        inServices=true;
+        serviceEntry=entry;
+        panelReady=false;
+        panelGeneration++;
         setBannerLayoutAllowed(false);
-        game.loadUrl(DUCK_URL);
+        updateBanner();
+        game.evaluateJavascript("window.duckBeginPanel("+org.json.JSONObject.quote(entry)+")",null);
+        if (servicesPrepared) loadPreparedGame();
+        else if (!servicesPreparing) { servicesPreparing=true; patcher.start(); }
+    }
+    private void closePanel() {
+        if (!inServices) return;
+        inServices=false;
+        panelReady=false;
+        panelGeneration++;
+        game.evaluateJavascript("window.duckClosePanel()",changed->{
+            if ("true".equals(changed) && !destroyed && !inServices) {
+                gameReady=false;
+                game.loadUrl(DUCK_URL);
+            }
+        });
+    }
+    private void serviceEvent(String script) {
+        if (!destroyed && inServices)
+            game.evaluateJavascript("(function(window){if(window){"+script+"}})(window.duckPanelWindow())",null);
     }
     private final class DuckHost {
-        @JavascriptInterface public boolean upgraded() {
-            try {
-                android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0);
-                return info.lastUpdateTime>info.firstInstallTime;
-            } catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; }
+        @JavascriptInterface public void openPlayerPanel(String entry) {
+            if (!("account".equals(entry)||"wallet".equals(entry)||"shop".equals(entry)||"checkin".equals(entry))) return;
+            runOnUiThread(()->openPanel(entry));
         }
-        @JavascriptInterface public void openServices() { runOnUiThread(()->{
-            if(destroyed || inServices)return;
-            inServices=true;
-            gameReady=false;
-            setBannerLayoutAllowed(false);
-            welcome.setVisibility(View.VISIBLE);
-            if(servicesPrepared) loadPreparedGame();
-            else if(!servicesPreparing) { servicesPreparing=true; patcher.start(); }
+        @JavascriptInterface public void backToDucks() { runOnUiThread(()->closePanel()); }
+        @JavascriptInterface public void panelLoaded(int generation, boolean success) { runOnUiThread(()->{
+            if (destroyed || !inServices || generation!=panelGeneration) return;
+            if (!success) {
+                if (!rolledBack && patcher.rollback()) { rolledBack=true; loadPreparedGame(); }
+                else game.evaluateJavascript("window.duckPanelError()",null);
+                return;
+            }
+            panelReady=true;
+            patcher.bootSucceeded();
+            ads.deliverGameEvents();
+            if (pendingAuth!=null) { cloud.callback(pendingAuth); pendingAuth=null; }
         }); }
-        @JavascriptInterface public void backToDucks() { runOnUiThread(()->{if(inServices)goDuck();}); }
     }
     private void back() {
-        if(inServices) goDuck();
+        if(inServices) closePanel();
         else game.evaluateJavascript("window.duckBack && window.duckBack()",null);
     }
     private void showProgress(String message,int percent) {
         if(destroyed)return;
+        if(inServices) {
+            game.evaluateJavascript("window.duckPanelProgress("+org.json.JSONObject.quote(message)+")",null);
+            return;
+        }
         updateStatus.setText(message);updateProgress.setIndeterminate(percent<0);
         if(percent>=0)updateProgress.setProgress(percent);
     }
     private void loadPreparedGame() {
-        if(destroyed)return;
-        game.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
-        game.loadUrl(GAME_URL);
-    }
-    private void finishBoot() {
-        game.evaluateJavascript("!!window.novaPatchReady && !window.novaPatchError", value->{
-            if(destroyed || !inServices)return;
-            if("true".equals(value)) {
-                gameReady=true;welcome.setVisibility(View.GONE);patcher.bootSucceeded();
-                game.evaluateJavascript(BannerLayout.SCRIPT,null);
-                game.evaluateJavascript("var services=document.createElement('script');services.src='duck/services.js';document.body.appendChild(services);",null);
-                if (!gameCallbacksStarted) {
-                    gameCallbacksStarted = true;
-                    ads.deliverGameEvents();
-                    cloud.callback(getIntent().getData());
-                }
-            } else if(!rolledBack&&patcher.rollback()) {
-                rolledBack=true;showProgress("กำลังกู้คืนข้อมูลเกมชุดก่อนหน้า…",-1);loadPreparedGame();
-            } else showProgress("เปิดเกมไม่สำเร็จ กรุณาปิดแล้วเปิดเกมอีกครั้ง",0);
-        });
+        if (destroyed || !inServices) return;
+        game.evaluateJavascript("window.duckLoadPanel("+org.json.JSONObject.quote(serviceEntry)+","+panelGeneration+")",null);
     }
     private FrameLayout createWelcome() {
         FrameLayout scene=new FrameLayout(this);scene.setBackgroundColor(0xff83c7e9);
@@ -133,10 +146,10 @@ public class MainActivity extends Activity {
     void duckRewardResult(String status) {
         if (!destroyed && !inServices) game.evaluateJavascript("window.duckAdResult && window.duckAdResult("+org.json.JSONObject.quote(status)+")",null);
     }
-    void rewardStatus(String status) { game.evaluateJavascript("window.novaRewardStatus && window.novaRewardStatus("+org.json.JSONObject.quote(status)+")",null); }
-    void rewardEarned(String id) { game.evaluateJavascript("window.novaRewardEarned && window.novaRewardEarned("+org.json.JSONObject.quote(id)+")",null); }
-    void testRewardEarned248(String owner,String intent) { game.evaluateJavascript("window.novaTestRewardEarned248 && window.novaTestRewardEarned248("+org.json.JSONObject.quote(owner)+","+org.json.JSONObject.quote(intent)+")",null); }
-    void adFinished() { game.evaluateJavascript("window.novaAdDone && window.novaAdDone()", null); }
+    void rewardStatus(String status) { serviceEvent("window.novaRewardStatus && window.novaRewardStatus("+org.json.JSONObject.quote(status)+")"); }
+    void rewardEarned(String id) { serviceEvent("window.novaRewardEarned && window.novaRewardEarned("+org.json.JSONObject.quote(id)+")"); }
+    void testRewardEarned248(String owner,String intent) { serviceEvent("window.novaTestRewardEarned248 && window.novaTestRewardEarned248("+org.json.JSONObject.quote(owner)+","+org.json.JSONObject.quote(intent)+")"); }
+    void adFinished() { serviceEvent("window.novaAdDone && window.novaAdDone()"); }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         game = new WebView(this);
@@ -165,11 +178,12 @@ public class MainActivity extends Activity {
                             gameReady=true;
                             welcome.setVisibility(View.GONE);
                             updateBanner();
-                            playUpdates.check();
+                            if (pendingAuth!=null) openPanel("account");
+                            else playUpdates.check();
                         } else showProgress("เปิด Duck War ไม่สำเร็จ กรุณาเปิดเกมอีกครั้ง",0);
                     });
                 }
-                if (url.equals(GAME_URL) && inServices) { finishBoot(); game.getRootView().requestApplyInsets(); immersive303(); }
+
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 WebResourceResponse response=null;
@@ -185,7 +199,8 @@ public class MainActivity extends Activity {
                 return response != null ? response : new WebResourceResponse("text/plain", "UTF-8", new java.io.ByteArrayInputStream(new byte[0]));
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (request.isForMainFrame() && request.getUrl().toString().equals("https://nova-striker-privacy.fit-rain-4305.chatgpt.site")) {
+                if (!request.isForMainFrame() && GAME_URL.equals(request.getUrl().toString())) return false;
+                if (request.getUrl().toString().equals("https://nova-striker-privacy.fit-rain-4305.chatgpt.site")) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl())); }
                     catch (ActivityNotFoundException ignored) { /* Offline policy remains available in the game. */ }
                 }
@@ -225,15 +240,15 @@ public class MainActivity extends Activity {
             public void ready(){runOnUiThread(()->{servicesPrepared=true;servicesPreparing=false;if(inServices)loadPreparedGame();});}
         });
         ads.begin();
-        if(getIntent().getData()!=null && "novastriker".equals(getIntent().getData().getScheme()))new DuckHost().openServices();
-        else goDuck();
+        pendingAuth=getIntent().getData();
+        game.loadUrl(DUCK_URL);
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
         }
     }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); if(cloud!=null && intent.getData()!=null) {
-        if(inServices && gameReady) cloud.callback(intent.getData());
-        else { gameCallbacksStarted=false; new DuckHost().openServices(); }
+        if(inServices && panelReady) cloud.callback(intent.getData());
+        else { pendingAuth=intent.getData(); openPanel("account"); }
     } }
     @Override public void onBackPressed() { back(); }
     @Override protected void onPause() {

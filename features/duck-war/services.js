@@ -28,15 +28,25 @@
     updateLabel(panel);
     labels.observe(panel, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:attributes});
   }
-  const entry = sessionStorage.getItem('duckwar.services.entry');
-  sessionStorage.removeItem('duckwar.services.entry');
   const actions = {
     account: () => Game.cloud(),
     wallet: () => Game.treasury(),
     shop: () => Game.shop348('nova'),
     checkin: () => Game.openDaily340()
   };
-  if (Object.prototype.hasOwnProperty.call(actions, entry)) actions[entry]();
-  else if (window.NovaCloud.hasAccount()) Game.treasury();
-  else Game.cloud();
+  window.duckOpenService = function (entry) {
+    if (!Object.prototype.hasOwnProperty.call(actions, entry)) entry = 'account';
+    actions[entry]();
+    const rootPanel = {
+      account: 'button[onclick="Game.cloudLogin()"],button[onclick="Game.accountLogout282()"]',
+      wallet: '.wallet412', shop: '.store348', checkin: '.daily-card340'
+    }[entry];
+    document.addEventListener('click', event => {
+      const back = event.target.closest('.novaHead360 button:not(.window-close243)');
+      if (!back || !document.querySelector('#modal').querySelector(rootPanel)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      DuckHost.backToDucks();
+    }, true);
+  };
 })();

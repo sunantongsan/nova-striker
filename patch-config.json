@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "channel": "test",
-  "nativeVersion": 49,
+  "nativeVersion": 50,
   "compatibleNativeVersions": [
     19,
     20,
@@ -30,8 +30,8 @@
     43,
     44
   ],
-  "contentVersion": 267,
-  "label": "0.4.11-duck-settings",
+  "contentVersion": 268,
+  "label": "0.4.12-base-panels",
   "maxBytes": 67108864,
   "titan342": true
 }

@@ -106,9 +106,7 @@ var novaPacks348=[{"id":"nova_1000","nova":1000,"thb":30,"usd":"0.89"},{"id":"no
 function shopEscape348(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function packArt348(i){
  if(root.DuckHost){
-  var coins='';
-  for(var n=0;n<=i;n++)coins+='<i></i>';
-  return '<span class="duck-pack-coins" aria-hidden="true">'+coins+'</span>';
+  return '<span class="duck-pack-art" aria-hidden="true" style="background-position:'+(i%3*50)+'% '+(Math.floor(i/3)*100)+'%"></span>';
  }
  return '<span class="packArt348" aria-hidden="true" style="background-position:'+(i%2*100)+'% '+(Math.floor(i/2)*50)+'%"></span>';}
 function renderShop348(s){var lv=s.level||0,html='<section class="store348"><h2>'+mt251('ร้านค้า','Store')+'</h2><div class="storeTabs348">';

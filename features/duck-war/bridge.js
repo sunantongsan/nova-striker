@@ -3,8 +3,7 @@ window.DuckHaptics = window.NovaHaptics;
 window.DuckAds = {
   vpsRaids: () => true,
   cornerBanner(allowed) {
-    const note = document.getElementById('duck-note');
-    window.NovaAds.bannerLayoutAllowed(allowed && !document.hidden && !note.open);
+    window.NovaAds.bannerLayoutAllowed(allowed && !window.duckViewingPanel && !document.hidden);
   },
   battle: active => window.NovaAds.duckBattle(active),
   showRewarded: () => window.NovaAds.showDuckRewarded(),

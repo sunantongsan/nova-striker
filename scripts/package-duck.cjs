@@ -23,7 +23,12 @@ if (!testFlag.test(game) || !game.includes("'duckwar.raid.device.v1'")) throw Er
 const settingsRow = "var row = h('div', 'p-row sound-row');";
 const settingsStart = "function soundMenu() {\n  openSheet('เมนู', function (body) {\n    ";
 if (!game.includes(settingsStart + settingsRow)) throw Error('Review the Duck War settings menu');
-const release = game.replace(settingsStart + settingsRow, settingsStart + 'window.duckPlayerSettings(body);\n    ' + settingsRow).replace(testFlag,'var TEST = false;')
+const frameStart = 'function frame(t) {';
+if (!game.includes(frameStart)) throw Error('Review the Duck War frame loop');
+const release = game
+  .replace(frameStart, frameStart + '\n  if (window.duckViewingPanel) { last=t; requestAnimationFrame(frame); return; }')
+  .replace(settingsStart + settingsRow, settingsStart.replace("'เมนู'", "'ตั้งค่า'") + 'window.duckPlayerSettings(body);\n    ' + settingsRow)
+  .replace(testFlag, 'var TEST = false;')
   .replace(key, "var SAVE_KEY = 'duckwar.save.v1.' + (window.NovaCloud ? JSON.parse(NovaCloud.accountInfo()).id || 'guest' : 'guest');")
   .replace("'duckwar.raid.device.v1'", "SAVE_KEY + '.raid-device'");
 const content = {label:info.label, contentVersion:info.contentVersion, channel:'live'};

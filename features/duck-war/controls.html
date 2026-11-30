@@ -1,21 +1,27 @@
 <style>
-.duck-player-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
-.duck-player-actions .btn {display:flex;align-items:center;gap:9px;text-align:start;min-height:46px;padding:6px 12px}
-.duck-player-actions img {width:29px;height:29px;object-fit:contain}
-#duck-note {width:min(390px,82vw);border:3px solid white;border-radius:20px;background:#fff7e6;color:#2b3a55;box-shadow:0 8px 25px #273d553d;padding:18px 22px}
-#duck-note::backdrop {background:#17282077}
-#duck-note h2 {margin:0 0 8px} #duck-note p {margin:0 0 14px;line-height:1.55}
+#sheet:has(.duck-player-actions) {inset:0;margin:auto;height:fit-content;width:min(590px,94vw);max-height:calc(100dvh - 22px);border-radius:20px;border:2px solid #e2c794;background:#fff9eb;box-shadow:0 4px #ad8b57,0 12px 32px #32442944}
+#sheet:has(.duck-player-actions) .sheet-head {background:linear-gradient(110deg,#bfe5c9,#86cdb6);color:#234f42;text-shadow:none;min-height:38px}
+#sheet:has(.duck-player-actions) .sheet-body {padding:10px 12px}
+#sheet:has(.duck-player-actions) .sound-row {padding:3px 0;margin:7px 0 0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#sheet:has(.duck-player-actions) .sound-row .btn {margin:0;min-height:38px;padding:4px 9px;font-size:13px}
+.duck-player-actions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-bottom:10px;border-bottom:1px solid #ddcba5}
+.duck-player-actions .btn {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:74px;margin:0;padding:5px 3px;border:1px solid #dcc28b;border-radius:13px;background:linear-gradient(#fffdf5,#f9ebc9);box-shadow:0 2px #cfb37c;color:#354f42;font-size:14px}
+.duck-player-actions img {width:36px;height:36px;object-fit:contain;filter:drop-shadow(0 1px 1px #8a6b3933)}
+#duck-service-layer:not([hidden]) {position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:#293c395c}
+#duck-service-layer iframe {position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
+#duck-service-wait {position:relative;display:grid;gap:10px;justify-items:center;max-width:80vw;border:1px solid #d3b378;border-radius:16px;padding:15px 24px;background:#fff9e9;color:#344e43;box-shadow:0 3px #af9061}
+#duck-service-wait[hidden] {display:none}
+@media(max-width:470px){.duck-player-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.duck-player-actions .btn{flex-direction:row;min-height:46px}}
+.duck-shop-icon {width:36px;height:36px;background:url('../assets/duck-pack-counter.webp') 50% 100%/300% 200%;mix-blend-mode:multiply}
 </style>
 <template id="duck-player-actions">
   <nav class="duck-player-actions" aria-label="บริการผู้เล่น">
     <button type="button" class="btn" data-service="account"><img src="assets/p_chef.webp" alt="">บัญชี</button>
     <button type="button" class="btn" data-service="wallet"><img src="assets/ic_coin.webp" alt="">กระเป๋า DUCK</button>
-    <button type="button" class="btn" data-service="shop"><img src="../assets/shop-cart401.webp" alt="">ร้านค้า</button>
+    <button type="button" class="btn" data-service="shop"><span class="duck-shop-icon" aria-hidden="true"></span>ร้านค้า</button>
     <button type="button" class="btn" data-service="checkin"><img src="../assets/checkin-calendar-340.webp" alt="">เช็กอิน</button>
   </nav>
 </template>
-<dialog id="duck-note" aria-labelledby="duck-note-title">
-  <h2 id="duck-note-title">จาก Nova War สู่ Duck War</h2>
-  <p>ขอบคุณที่อยู่กับเรามาตั้งแต่ Nova War ครับ เหรียญ NOVA เดิมเปลี่ยนชื่อเป็น DUCK ยอดเดิมยังเท่าเดิม แตะฟันเฟืองเพื่อเปิดบัญชี กระเป๋า ร้านค้า และเช็กอิน</p>
-  <button id="duck-note-ok" class="btn green">เข้าเล่น Duck War</button>
-</dialog>
+<section id="duck-service-layer" role="dialog" aria-modal="true" aria-label="บริการผู้เล่น" hidden>
+  <div id="duck-service-wait"><span role="status"></span><button type="button" class="btn">กลับฐาน</button></div>
+</section>
