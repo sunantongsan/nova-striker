@@ -4,7 +4,15 @@
   const sheet = document.getElementById('sheet');
   const home = document.getElementById('home-ui');
   home.querySelector('.dock').append(services);
-  services.onclick = () => { writeSave(); window.DuckHost?.openServices(); };
+  const checkin = document.getElementById('duck-checkin');
+  home.append(checkin);
+  function openServices(entry) {
+    sessionStorage.setItem('duckwar.services.entry', entry);
+    writeSave();
+    window.DuckHost?.openServices();
+  }
+  services.onclick = () => openServices('wallet');
+  checkin.onclick = () => openServices('checkin');
   const key = 'duckwar.nova-welcome.v1';
   if (!localStorage.getItem(key) && (localStorage.getItem('novaRTS1') || window.NovaCloud?.hasAccount() || window.DuckHost?.upgraded())) {
     note.showModal();

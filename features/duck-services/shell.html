@@ -51,4 +51,21 @@ html.duck-services #modal#modal .chip412 .art345,
 html.duck-services #modal#modal .foot412 button[onclick*="shieldShop"] {
   display: none !important;
 }
+
+html.duck-services #modal:has(.duck-daily-layout) {z-index:90000;pointer-events:auto}
+html.duck-services #modal#modal[data-nova360]:has(.duck-daily-layout) .sheet.novaWindow360.novaWindow360 {min-height:0!important;width:min(780px,96vw)!important;max-width:96vw!important;max-height:calc(100dvh - 66px)!important}
+.duck-daily-layout {display:grid;gap:12px;align-items:start}
+.duck-daily-layout .daily-card340 {min-width:0;margin:0}
+.duck-daily-packs {min-width:0;padding:9px;border:1px solid #e7b763;border-radius:12px;background:#fff1d1;color:#473722}
+.duck-daily-packs h3 {font-size:16px;margin:0 0 7px;color:#68471d}
+.duck-daily-packs .storeGrid348 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.duck-daily-packs .packCard348 {min-width:0;background:linear-gradient(#fffefa,#fff6de);border-color:#e3c995}
+.duck-daily-packs .packCard348 b {color:#49351d}
+.duck-daily-packs .packCard348 button {min-height:40px;width:100%;background:#ffe197;color:#412d18;border:1px solid #c69b4c;border-radius:9px;text-shadow:none}
+.duck-daily-packs .storeNote348 {color:#624927}
+.duck-daily-packs .novaReferencePrices348 {display:none}
+.duck-daily-packs .packArt348 {display:inline-block;width:38px;height:38px}
+.duck-daily-packs button {touch-action:manipulation}
+html.duck-services #modal button[onclick*="legacyBalance339"] {display:none!important}
+@media(min-width:550px) {.duck-daily-layout {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
 </style>

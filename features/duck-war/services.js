@@ -54,5 +54,8 @@
     nav.append(button);
   });
   document.body.append(nav);
-  if (window.NovaCloud.hasAccount()) Game.treasury();
+  const entry = sessionStorage.getItem('duckwar.services.entry');
+  sessionStorage.removeItem('duckwar.services.entry');
+  if (entry === 'checkin') Game.openDaily340();
+  else if (window.NovaCloud.hasAccount()) Game.treasury();
 })();
