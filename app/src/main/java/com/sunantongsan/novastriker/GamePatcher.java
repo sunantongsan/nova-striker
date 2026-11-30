@@ -13,10 +13,15 @@ import java.util.concurrent.*;
 /** Downloads data/JS only; never installs APK, dex, native libraries or permissions. */
 final class GamePatcher {
     interface Listener { void progress(String message,int percent); void ready(); }
+    private final boolean base;
+    private final String assetPrefix, channel;
+    // Activity recreation may overlap the old download. Serialize base cache writers.
+    private static final ExecutorService serviceWorker=Executors.newSingleThreadExecutor();
+    private static final ExecutorService baseWorker=Executors.newSingleThreadExecutor();
     private final Context context;
     private final Listener listener;
     private final File directory, chunkDirectory;
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final ExecutorService worker;
     private volatile boolean stopped;
     private volatile HttpURLConnection connection;
     private volatile JSONObject selected;
@@ -24,11 +29,16 @@ final class GamePatcher {
     private final Map<String,String> bundledHashes=new HashMap<>();
     private volatile Map<String,JSONObject> selectedFiles=Collections.emptyMap();
     private final android.content.SharedPreferences prefs;
-    GamePatcher(Context ctx,Listener listener) {
+    GamePatcher(Context ctx,Listener listener, boolean base) {
+        this.base=base;
+        worker=base?baseWorker:serviceWorker;
+        assetPrefix=base?"duck/":"";
+        channel=base?"duck":BuildConfig.NOVA_PATCH_CHANNEL;
+        String cache=base?"duck-base-patches":"game-patches";
         this.context=ctx;this.listener=listener;
-        directory=new File(ctx.getFilesDir(),"game-patches");directory.mkdirs();
+        directory=new File(ctx.getFilesDir(),cache);directory.mkdirs();
         chunkDirectory=new File(directory,"chunks");chunkDirectory.mkdirs();
-        prefs=ctx.getSharedPreferences("game-patches",Context.MODE_PRIVATE);
+        prefs=ctx.getSharedPreferences(cache,Context.MODE_PRIVATE);
     }
     void start() { worker.execute(this::prepare); }
     private void status(String message,int percent) { if(!stopped)listener.progress(message,percent); }
@@ -38,12 +48,12 @@ final class GamePatcher {
     }
     private JSONObject parse(byte[] bytes) throws Exception {
         JSONObject m=new JSONObject(new String(bytes,StandardCharsets.UTF_8));
-        if(m.getInt("schema")!=1||!m.getString("channel").equals(BuildConfig.NOVA_PATCH_CHANNEL)||m.getInt("nativeVersion")!=BuildConfig.VERSION_CODE||m.getLong("contentVersion")<1||!PatchFiles.safeHash(m.getString("id")))throw new IOException("Incompatible manifest");
+        if(m.getInt("schema")!=1||!m.getString("channel").equals(channel)||m.getInt("nativeVersion")!=BuildConfig.VERSION_CODE||m.getLong("contentVersion")<1||!PatchFiles.safeHash(m.getString("id")))throw new IOException("Incompatible manifest");
         JSONArray files=m.getJSONArray("files");Set<String> paths=new HashSet<>();long total=0;
         if(files.length()<2||files.length()>512)throw new IOException("Invalid file count");
         for(int i=0;i<files.length();i++){
             JSONObject f=files.getJSONObject(i);String path=f.getString("path");long size=f.getLong("size");
-            if(!PatchFiles.safePath(path)||!paths.add(path)||!PatchFiles.safeHash(f.getString("sha256"))||size<1||size>PatchFiles.MAX_FILE)throw new IOException("Invalid patch file");total+=size;
+            if(!(base?PatchFiles.safeBasePath(path):PatchFiles.safePath(path))||!paths.add(path)||!PatchFiles.safeHash(f.getString("sha256"))||size<1||size>PatchFiles.MAX_FILE)throw new IOException("Invalid patch file");total+=size;
             if(f.has("chunks")) {
                 JSONArray chunks=f.getJSONArray("chunks");long chunkTotal=0;
                 if(chunks.length()<1||chunks.length()>1024)throw new IOException("Invalid chunk count");
@@ -56,6 +66,7 @@ final class GamePatcher {
             }
         }
         if(total>64L*1024*1024||!paths.contains("index.html")||!paths.contains("game.js"))throw new IOException("Invalid patch");
+        if(base && !paths.containsAll(Arrays.asList("bridge.js","services.js","transition.js")))throw new IOException("Missing base scripts");
         return m;
     }
     private JSONObject load(String name) {
@@ -83,7 +94,8 @@ final class GamePatcher {
         URL base=new URL(origin);
         if(!base.getProtocol().equals("https")||base.getHost().isEmpty()||base.getUserInfo()!=null||base.getQuery()!=null||base.getRef()!=null||(!base.getPath().isEmpty()&&!base.getPath().equals("/")))throw new IOException("HTTPS required");
         HttpURLConnection c=(HttpURLConnection)new URL(base,path).openConnection();connection=c;
-        c.setConnectTimeout(10000);c.setReadTimeout(15000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+        boolean manifest=path.endsWith("/manifest.json");
+        c.setConnectTimeout(manifest?3000:10000);c.setReadTimeout(manifest?3000:15000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
         c.setRequestProperty("Accept-Encoding","identity");
         try {
             int code=c.getResponseCode();if(code!=200)throw new IOException("Patch server HTTP "+code);
@@ -92,43 +104,56 @@ final class GamePatcher {
     }
     private JSONObject fetch()throws Exception {
         Exception failure=new IOException("No patch server configured");
-        JSONObject newest=null;
+        boolean backup=false;
         for(String origin:origins()) {
             if(stopped)throw new InterruptedIOException();
+            if(backup)status("กำลังตรวจสอบแหล่งอัปเดตสำรอง…",-1);
+            backup=true;
             HttpURLConnection c=null;
             try {
-                c=open(origin,"/patches/"+BuildConfig.NOVA_PATCH_CHANNEL+"/native-"+BuildConfig.VERSION_CODE+"/manifest.json");
+                c=open(origin,"/patches/"+channel+"/native-"+BuildConfig.VERSION_CODE+"/manifest.json");
                 try(InputStream in=c.getInputStream()) {
                     JSONObject candidate=parse(read(in,1024*1024));
                     if(candidate.getLong("contentVersion")<Math.max(bundled.getLong("contentVersion"),previous.getLong("contentVersion"))||candidate.getString("id").equals(prefs.getString("rejected","")))throw new IOException("Stale or rejected patch");
-                    if(newest==null||candidate.getLong("contentVersion")>newest.getLong("contentVersion"))newest=candidate;
+                    return candidate;
                 }
             } catch(Exception e) {failure=e;}
             finally {if(c!=null)c.disconnect();connection=null;}
-            if(!stopped)status("กำลังตรวจสอบแหล่งอัปเดตสำรอง…",-1);
         }
-        if(newest!=null)return newest;
         throw failure;
     }
     private void select(JSONObject manifest) throws Exception {
         Map<String,JSONObject> map=new HashMap<>();JSONArray files=manifest.getJSONArray("files");for(int i=0;i<files.length();i++){JSONObject f=files.getJSONObject(i);map.put(f.getString("path"),f);}
         selectedFiles=Collections.unmodifiableMap(map);selected=manifest;
     }
+    private void openBaseline() throws Exception {
+        try(InputStream in=context.getAssets().open(assetPrefix+"patch-bundled.json")){
+            bundled=parse(read(in,1024*1024));
+        }
+        JSONArray files=bundled.getJSONArray("files");
+        for(int i=0;i<files.length();i++){
+            JSONObject file=files.getJSONObject(i);
+            bundledHashes.put(file.getString("path"),file.getString("sha256"));
+        }
+        previous=load("active.json");
+        if(!complete(previous) || previous.getLong("contentVersion")<bundled.getLong("contentVersion") ||
+                previous.optString("id").equals(prefs.getString("rejected","")))previous=bundled;
+    }
     private void prepare() {
         try {
-            try(InputStream in=context.getAssets().open("patch-bundled.json")){bundled=parse(read(in,1024*1024));}
-            JSONArray base=bundled.getJSONArray("files");for(int i=0;i<base.length();i++){JSONObject f=base.getJSONObject(i);bundledHashes.put(f.getString("path"),f.getString("sha256"));}
-            previous=load("active.json");if(!complete(previous))previous=bundled;
+            if(stopped)return;
+            openBaseline();
+            if(base){
+                String trial=prefs.getString("trial","");
+                if(!trial.isEmpty() && !trial.equals(previous.optString("id")))
+                    prefs.edit().putString("rejected",trial).remove("trial").commit();
+            }
             if(origins().isEmpty()){select(previous);status("กำลังเตรียมฐานทัพ…",100);listener.ready();return;}
             JSONObject pending=load("pending.json"),target=null;
-            {
-                for(int attempt=0;attempt<2&&!stopped;attempt++){
-                    try{status("กำลังตรวจสอบข้อมูลเกม…",-1);target=fetch();break;}
-                    catch(Exception e){if(attempt==0)status("กำลังเชื่อมต่อศูนย์อัปเดตอีกครั้ง…",-1);}
-                }
-            }
+            status("กำลังตรวจแพตช์…",-1);
+            try{target=fetch();}catch(Exception ignored){ /* Offline: use a complete local version. */ }
             if(stopped)return;
-            if(target==null)target=pending;
+            if(target==null && complete(pending))target=pending;
             if(target==null){select(previous);status("ออฟไลน์ • ใช้ข้อมูลเกมที่พร้อมแล้ว",100);listener.ready();return;}
             if(target.getLong("contentVersion")<Math.max(bundled.getLong("contentVersion"),previous.getLong("contentVersion"))||target.getString("id").equals(prefs.getString("rejected","")))target=previous;
             int retries=0;
@@ -141,7 +166,7 @@ final class GamePatcher {
                         select(previous);status("อัปเดตยังไม่พร้อม • ใช้ข้อมูลเกมที่พร้อมแล้ว",100);listener.ready();return;
                     }
                     int seconds=Math.min(15,3+retries*2);
-                    for(int s=seconds;s>0&&!stopped;s--){status(("Not enough storage".equals(e.getMessage())?"พื้นที่ไม่พอ กรุณาเพิ่มพื้นที่ว่าง • ":"โหลดข้อมูลยังไม่ครบ • ")+"ลองใหม่ใน "+s+" วินาที",-1);Thread.sleep(1000);}
+                    for(int s=seconds;s>0&&!stopped;s--){status("โหลดข้อมูลยังไม่ครบ • ลองใหม่ใน "+s+" วินาที",-1);Thread.sleep(1000);}
                 }
             }
             if(stopped)return;
@@ -172,7 +197,7 @@ final class GamePatcher {
             if(old!=null&&!bundledFile(old)&&PatchFiles.valid(object(old),old.getLong("size"),old.getString("sha256"))) {
                 try(InputStream in=new FileInputStream(object(old))){PatchChunks.reuse(in,chunkDirectory,wanted);}
             }
-            if(bundledHashes.containsKey(path))try(InputStream in=context.getAssets().open(path)){PatchChunks.reuse(in,chunkDirectory,wanted);}
+            if(bundledHashes.containsKey(path))try(InputStream in=context.getAssets().open(assetPrefix+path)){PatchChunks.reuse(in,chunkDirectory,wanted);}
         }
     }
     private void download(JSONObject target)throws Exception {
@@ -229,18 +254,29 @@ final class GamePatcher {
     WebResourceResponse resource(String path) {
         JSONObject f=selectedFiles.get(path);if(f==null)return null;
         try {
-            InputStream in=bundledFile(f)?context.getAssets().open(path):new FileInputStream(object(f));
+            InputStream in=bundledFile(f)?context.getAssets().open(assetPrefix+path):new FileInputStream(object(f));
             String mime=path.endsWith(".html")?"text/html":path.endsWith(".js")?"application/javascript":"image/webp";
             WebResourceResponse response=new WebResourceResponse(mime,"UTF-8",in);
             Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");response.setResponseHeaders(headers);return response;
         }catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));}
     }
+    void beginBoot() {
+        if(base && selected!=null && previous!=null && !selected.optString("id").equals(previous.optString("id")))
+            prefs.edit().putString("trial",selected.optString("id")).apply();
+    }
     void bootSucceeded() {
         worker.execute(()->{
-            try{if(selected!=null)save("active.json",selected);new AtomicFile(new File(directory,"pending.json")).delete();
-                Set<String> keep=new HashSet<>();for(JSONObject m:new JSONObject[]{selected,previous})if(m!=null){JSONArray files=m.getJSONArray("files");for(int i=0;i<files.length();i++)keep.add(files.getJSONObject(i).getString("sha256"));}
+            if(stopped)return;
+            try{if(selected!=null)save("active.json",selected);
+                if(base)prefs.edit().remove("trial").commit();
+                JSONObject partial=load("pending.json");
+                if(partial!=null && selected!=null && partial.optString("id").equals(selected.optString("id"))){
+                    new AtomicFile(new File(directory,"pending.json")).delete();
+                    partial=null;
+                }
+                Set<String> keep=new HashSet<>();for(JSONObject m:new JSONObject[]{selected,previous,partial})if(m!=null){JSONArray files=m.getJSONArray("files");for(int i=0;i<files.length();i++)keep.add(files.getJSONObject(i).getString("sha256"));}
                 Set<String> keepChunks=new HashSet<>();
-                for(JSONObject m:new JSONObject[]{selected,previous})if(m!=null){JSONArray fs=m.getJSONArray("files");for(int i=0;i<fs.length();i++){JSONArray cs=fs.getJSONObject(i).optJSONArray("chunks");if(cs!=null)for(int j=0;j<cs.length();j++)keepChunks.add(cs.getJSONObject(j).getString("sha256"));}}
+                for(JSONObject m:new JSONObject[]{selected,previous,partial})if(m!=null){JSONArray fs=m.getJSONArray("files");for(int i=0;i<fs.length();i++){JSONArray cs=fs.getJSONObject(i).optJSONArray("chunks");if(cs!=null)for(int j=0;j<cs.length();j++)keepChunks.add(cs.getJSONObject(j).getString("sha256"));}}
                 File[] parts=chunkDirectory.listFiles();if(parts!=null)for(File f:parts)if(PatchFiles.safeHash(f.getName())&&!keepChunks.contains(f.getName()))f.delete();
                 File[] all=directory.listFiles();if(all!=null)for(File f:all)if(PatchFiles.safeHash(f.getName())&&!keep.contains(f.getName()))f.delete();
             }catch(Exception ignored){}
@@ -251,7 +287,7 @@ final class GamePatcher {
         prefs.edit().putString("rejected",selected.optString("id")).apply();new AtomicFile(new File(directory,"pending.json")).delete();
         try{select(previous!=null&&!previous.optString("id").equals(selected.optString("id"))?previous:bundled);return true;}catch(Exception e){return false;}
     }
-    void destroy(){stopped=true;HttpURLConnection c=connection;if(c!=null)c.disconnect();worker.shutdownNow();}
+    void destroy(){stopped=true;HttpURLConnection c=connection;if(c!=null)c.disconnect();}
 }
 
 

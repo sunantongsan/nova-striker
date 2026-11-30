@@ -24,11 +24,15 @@ with ZipFile(sys.argv[1]) as archive:
     assert b'bridge.js' in archive.read(prefix + 'index.html')
     assert b'duck-services' in archive.read('base/assets/index.html')
     meta = json.loads(archive.read('base/assets/patch-bundled.json'))
-    assert meta['nativeVersion'] == 52 and meta['contentVersion'] >= 269
+    assert meta['nativeVersion'] == 53 and meta['contentVersion'] >= 269
     assert b'duck-player-actions' in archive.read(prefix + 'index.html')
     assert b'window.duckPlayerSettings(body)' in archive.read(prefix + 'game.js')
     assert b'Game.openDaily340()' in archive.read(prefix + 'services.js')
     assert b'duck-daily-packs' not in archive.read('base/assets/game.js')
+    base = json.loads(archive.read(prefix + 'patch-bundled.json'))
+    assert base['nativeVersion'] == meta['nativeVersion'] and base['channel'] == 'duck'
+    for f in base['files']:
+        assert hashlib.sha256(archive.read(prefix + f['path'])).hexdigest() == f['sha256']
     dex = b''.join(archive.read(n) for n in archive.namelist() if re.fullmatch(r'base/dex/classes\d*\.dex',n))
     for suffix in ['9131827435','9387691342','3978484391']:
         assert ('ca-app-pub-4585492700643566/'+suffix).encode() in dex

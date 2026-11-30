@@ -55,13 +55,15 @@ public class MainActivity extends Activity {
     void billingEvent348(String event, org.json.JSONObject data){if(!destroyed&&game!=null)serviceEvent("window.novaBilling348 && window.novaBilling348("+org.json.JSONObject.quote(event)+","+data.toString()+")");}
     void cloudEvent(String event, org.json.JSONObject data) { serviceEvent("window.novaCloudEvent && window.novaCloudEvent("+org.json.JSONObject.quote(event)+","+data.toString()+")"); }
     private boolean gameReady, destroyed, rolledBack;
-    private GamePatcher patcher;
+    private GamePatcher patcher, basePatcher;
+    private boolean baseRolledBack;
+    private final PatchLaunchGate launchGate=new PatchLaunchGate();
     private FrameLayout welcome;
     private TextView updateStatus;
     private ProgressBar updateProgress;
     private static final String GAME_URL="https://appassets.androidplatform.net/assets/index.html";
     private static final String DUCK_URL="https://appassets.androidplatform.net/assets/duck/index.html";
-    private boolean inServices, servicesPrepared, servicesPreparing;
+    private boolean inServices;
     private PlayUpdates playUpdates;
     private String serviceEntry;
     private int panelGeneration;
@@ -76,8 +78,7 @@ public class MainActivity extends Activity {
         setBannerLayoutAllowed(false);
         updateBanner();
         game.evaluateJavascript("window.duckBeginPanel("+org.json.JSONObject.quote(entry)+")",null);
-        if (servicesPrepared) loadPreparedGame();
-        else if (!servicesPreparing) { servicesPreparing=true; patcher.start(); }
+        loadPreparedGame();
     }
     private void closePanel() {
         if (!inServices) return;
@@ -139,7 +140,7 @@ public class MainActivity extends Activity {
         int gap=(int)(10*getResources().getDisplayMetrics().density);
         TextView title=new TextView(this);title.setText("Duck War");title.setTextColor(0xffffdf72);title.setTextSize(26);title.setGravity(Gravity.LEFT);title.setTypeface(null,android.graphics.Typeface.BOLD_ITALIC);title.setShadowLayer(5,0,4,0xff083760);title.setPadding(gap*2,gap,0,0);scene.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(gap*2,gap/2,gap*2,gap);panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00081936,0x77081936,0xbb081936}));
-        updateStatus=new TextView(this);updateStatus.setText("กำลังตรวจสอบข้อมูลเกม…");updateStatus.setTextColor(Color.WHITE);updateStatus.setTextSize(12);updateStatus.setGravity(Gravity.CENTER);updateStatus.setPadding(0,0,0,gap/2);panel.addView(updateStatus,new LinearLayout.LayoutParams(-1,-2));
+        updateStatus=new TextView(this);updateStatus.setText("กำลังตรวจแพตช์…");updateStatus.setTextColor(Color.WHITE);updateStatus.setTextSize(12);updateStatus.setGravity(Gravity.CENTER);updateStatus.setPadding(0,0,0,gap/2);panel.addView(updateStatus,new LinearLayout.LayoutParams(-1,-2));
         updateProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);updateProgress.setMax(100);updateProgress.setIndeterminate(true);updateProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffb8ef7d));panel.addView(updateProgress,new LinearLayout.LayoutParams(-1,Math.max(4,gap/2)));
         TextView hint=new TextView(this);hint.setText("เตรียมพร้อมเข้าสู่เกม");hint.setTextColor(0xffd0efff);hint.setTextSize(10);hint.setGravity(Gravity.CENTER);hint.setPadding(0,gap/2,0,0);panel.addView(hint);
         scene.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));return scene;
@@ -177,11 +178,15 @@ public class MainActivity extends Activity {
                     game.evaluateJavascript("!!window.duckReady && !window.duckError", value -> {
                         if (destroyed || inServices) return;
                         if ("true".equals(value)) {
+                            basePatcher.bootSucceeded();
                             gameReady=true;
                             welcome.setVisibility(View.GONE);
                             updateBanner();
                             if (pendingAuth!=null) openPanel("account");
                             else playUpdates.check();
+                        } else if(!baseRolledBack && basePatcher.rollback()){
+                            baseRolledBack=true;
+                            game.reload();
                         } else showProgress("เปิด Duck War ไม่สำเร็จ กรุณาเปิดเกมอีกครั้ง",0);
                     });
                 }
@@ -191,7 +196,9 @@ public class MainActivity extends Activity {
                 WebResourceResponse response=null;
                 if(patcher!=null && "https".equals(request.getUrl().getScheme()) && "appassets.androidplatform.net".equals(request.getUrl().getHost())) {
                     String path=request.getUrl().getPath();
-                    if(path!=null && path.startsWith("/assets/"))response=patcher.resource(path.substring(8));
+                    if(path!=null && path.startsWith("/assets/duck/") && basePatcher!=null)
+                        response=basePatcher.resource(path.substring("/assets/duck/".length()));
+                    else if(path!=null && path.startsWith("/assets/"))response=patcher.resource(path.substring(8));
                 }
                 android.net.Uri uri = request.getUrl();
                 if (!request.isForMainFrame() && "https".equals(uri.getScheme())
@@ -248,16 +255,29 @@ public class MainActivity extends Activity {
         setContentView(root);
         immersive303();
         root.requestApplyInsets();
-        patcher=new GamePatcher(this,new GamePatcher.Listener(){
-            public void progress(String text,int percent){runOnUiThread(()->showProgress(text,percent));}
-            public void ready(){runOnUiThread(()->{servicesPrepared=true;servicesPreparing=false;if(inServices)loadPreparedGame();});}
-        });
+        patcher=new GamePatcher(this,launchListener(false),false);
+        basePatcher=new GamePatcher(this,launchListener(true),true);
         ads.begin();
         pendingAuth=getIntent().getData();
-        game.loadUrl(DUCK_URL);
+        basePatcher.start();
+        patcher.start();
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
         }
+    }
+    private GamePatcher.Listener launchListener(boolean base){
+        return new GamePatcher.Listener(){
+            public void progress(String text,int percent){runOnUiThread(()->{
+                if(!launchGate.hasStarted())showProgress((base?"ฐานทัพ • ":"เมนู • ")+text,percent);
+            });}
+            public void ready(){runOnUiThread(()->{
+                if(!destroyed && launchGate.ready(base)){
+                    basePatcher.beginBoot();
+                    showProgress("กำลังเข้าสู่ฐานทัพ…",100);
+                    game.loadUrl(DUCK_URL);
+                }
+            });}
+        };
     }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); if(cloud!=null && intent.getData()!=null) {
         if(inServices && panelReady) cloud.callback(intent.getData());
@@ -291,7 +311,7 @@ public class MainActivity extends Activity {
         }
     }
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)immersive303();}
-    @Override protected void onDestroy() { destroyed=true;if(billing!=null)billing.destroy();game.removeJavascriptInterface("NovaBilling");if(patcher!=null)patcher.destroy();cloud.destroy(); game.removeJavascriptInterface("NovaCloud"); ads.destroy(); game.removeJavascriptInterface("NovaAds"); game.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { destroyed=true;if(billing!=null)billing.destroy();game.removeJavascriptInterface("NovaBilling");if(patcher!=null)patcher.destroy();if(basePatcher!=null)basePatcher.destroy();cloud.destroy(); game.removeJavascriptInterface("NovaCloud"); ads.destroy(); game.removeJavascriptInterface("NovaAds"); game.destroy(); super.onDestroy(); }
 }
 
 

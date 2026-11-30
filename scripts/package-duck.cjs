@@ -36,3 +36,7 @@ fs.writeFileSync(path.join(output, 'game.js'), 'window.DuckContent=' + JSON.stri
 for (const script of ['transition.js', 'services.js', 'bridge.js']) {
   fs.copyFileSync(path.join(integration, script), path.join(output, script));
 }
+
+const duckConfig = JSON.parse(fs.readFileSync(path.join(root, 'patch-config.json'), 'utf8')).duckBase;
+const baseline = require('./duck-base-patch.cjs').buildDuckPatch(output, null, duckConfig);
+fs.writeFileSync(path.join(output, 'patch-bundled.json'), JSON.stringify(baseline));

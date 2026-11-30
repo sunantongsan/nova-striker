@@ -9,6 +9,9 @@ public final class PatchFiles {
     public static boolean safePath(String path) {
         return path.equals("index.html") || path.equals("game.js") || path.matches("assets/[a-zA-Z0-9_-]+\\.webp");
     }
+    public static boolean safeBasePath(String path) {
+        return safePath(path) || path.equals("bridge.js") || path.equals("services.js") || path.equals("transition.js");
+    }
     public static boolean safeHash(String hash) { return hash.matches("[a-f0-9]{64}"); }
     public static String digest(InputStream input, long limit) throws Exception {
         MessageDigest hash = MessageDigest.getInstance("SHA-256");
