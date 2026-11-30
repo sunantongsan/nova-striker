@@ -145,6 +145,13 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 @media (max-height:340px){.pop-colonel{width:92px;height:92px}#tut .tut-face{width:100px;height:100px}}
 .pop-pulse{animation:pulse .5s ease-out 2}
 @keyframes pulse{50%{transform:scale(1.15)}}
+
+/* Scouting an opponent base */
+.scout{display:flex;gap:12px;align-items:stretch;justify-content:center}
+.scout-pic{border-radius:14px;border:3px solid #fff;box-shadow:0 3px 0 #c9b38a,0 6px 14px rgba(0,0,0,.2);flex:none}
+.scout-info{display:flex;flex-direction:column;gap:6px;justify-content:center;min-width:140px;font-size:14px}
+.scout-name{font-size:18px;color:#7a4a12}.scout-loot{background:#fff;border:2px solid #f0e2c2;border-radius:12px;padding:6px 8px;font-size:15px;font-weight:700}
+.scout-btns{display:flex;gap:10px;justify-content:center;margin-top:10px}.scout-btns .btn{min-width:150px;justify-content:center}
 </style>
 </head>
 <body>

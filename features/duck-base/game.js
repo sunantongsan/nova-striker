@@ -2969,11 +2969,54 @@ function opponentTask(task,done,starting) {
     raidLine(body,onlineError(e)); raidButton(body,'ค้นหาอีกครั้ง',findBase); raidButton(body,'บุกฐานแมว',catMenu);
   }); });
 }
+
+// A picture of an opponent's base for scouting: the real building art, fitted into a small canvas.
+function basePreview(layout, w, h) {
+  var cv = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1), tries = 0;
+  cv.className = 'scout-pic'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  var list = layout.filter(function (b) { return b && B[b.k]; }).map(function (b) { return { id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv, aim: 2.36 }; });
+  var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  list.forEach(function (b) { var s = B[b.k].size; [[b.x, b.y], [b.x + s, b.y], [b.x, b.y + s], [b.x + s, b.y + s]].forEach(function (p) {
+    var sx = (p[0] - p[1]) * H, sy = (p[0] + p[1]) * H * ISO; minX = Math.min(minX, sx); maxX = Math.max(maxX, sx); minY = Math.min(minY, sy); maxY = Math.max(maxY, sy); }); });
+  if (!list.length) { minX = minY = -1; maxX = maxY = 1; }
+  var scale = Math.min(w * .9 / Math.max(1, maxX - minX), h * .72 / Math.max(1, maxY - minY));
+  var pcam = { s: scale, x: -(minX + maxX) / 2 * scale, y: -(minY + maxY) / 2 * scale + h * .1 }, pview = { w: w, h: h, dpr: dpr };
+  function paint() {
+    var c2 = cv.getContext('2d'), keep = [ctx, cam, view], missing = false;
+    ctx = c2; cam = pcam; view = pview;
+    try {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9fd877'); g.addColorStop(1, '#78bf55'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      var a = toScreen(0, 0), b2 = toScreen(MAP, 0), c3 = toScreen(MAP, MAP), d4 = toScreen(0, MAP);   // the base plot
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(c3.x, c3.y); ctx.lineTo(d4.x, d4.y); ctx.closePath(); ctx.fillStyle = 'rgba(70,130,40,.25)'; ctx.fill();
+      buildWallSet(list);
+      list.slice().sort(function (p, q) { return (p.x + p.y + B[p.k].size) - (q.x + q.y + B[q.k].size); }).forEach(function (o) { drawBuilding(o, { buildings: list }); });
+      missing = list.some(function (o) { var d = B[o.k]; if (d.wall) return false; var st = d.turret ? levelArt(o.lv, ART.turrets[d.turret].stages) : levelArt(o.lv, ART.buildings[d.art].stages); return !ready(img(st.file)); });
+    } catch (e) { missing = false; }
+    finally { ctx = keep[0]; cam = keep[1]; view = keep[2]; WALLSET = null; dirty = true; }
+    if (missing && tries++ < 12) setTimeout(paint, 350);   // art still downloading: paint again shortly
+  }
+  paint();
+  return cv;
+}
 function findBase() {
   opponentTask(function (visible) {
     return syncBase(true).then(function () { if (visible()) return raidCall('findOpponent',{skip:raidSeen.slice(-12)}); });
   },function (base) {
     raidSeen.push(base.id); openSheet('บุกผู้เล่น',function (body) {
+      if (Array.isArray(base.layout) && base.layout.length) {   // Clash-style scouting: see the base, then attack or skip
+        var wrap = h('div','scout'), side = h('div','scout-info');
+        var bh = Math.round(Math.max(120, Math.min(220, (window.innerHeight || 360) * .4))), bw = Math.round(Math.min(bh * 1.8, (body.clientWidth || 600) - 190));   // leaves room for the buttons below
+        wrap.appendChild(basePreview(base.layout, bw, bh));
+        side.appendChild(h('b','scout-name',base.name));
+        side.appendChild(h('small','','🏠 บ้านเป็ดเลเวล '+base.hq+'<br>🎖️ '+fmt(base.medals || 0)));
+        side.appendChild(h('div','scout-loot','<small>ปล้นได้สูงสุด</small><br>'+lootText(base.loot)));
+        wrap.appendChild(side); body.appendChild(wrap);
+        var row = h('div','scout-btns'); body.appendChild(row);
+        raidButton(row,'ค้นหาฐานถัดไป',findBase);
+        raidButton(row,'⚔ เริ่มบุก',function () { beginPlayerRaid(base); },'green');
+        return;
+      }
       raidLine(body,base.name+' · บ้านเป็ดเลเวล '+base.hq+' · 🎖️ เหรียญกล้าหาญผ่านศึก '+fmt(base.medals || 0));
       raidLine(body,'ปล้นได้สูงสุด · '+lootText(base.loot));
       raidButton(body,'⚔ เริ่มบุก',function () { beginPlayerRaid(base); },'green');
@@ -3201,15 +3244,18 @@ function duckConfirm(what, price, go) {
     row.appendChild(no); row.appendChild(ok); card.appendChild(row);
   });
 }
-function duckGain(n, why) { if (n > 0) DUCK_GAINS.push({ n: n, why: why }); }
+function duckGain(n, why, auto) { if (n > 0) DUCK_GAINS.push({ n: n, why: why, auto: !!auto }); }
+window.duckCheckinDone = function (n) { duckGain(n, 'เช็กอินรายวันสำเร็จ', true); };
 function showGain() {
   var g = DUCK_GAINS.shift(); sfx('coin');
-  popCard('pop-gain', function (card) {
+  var back = popCard('pop-gain', function (card) {
     card.appendChild(h('div', 'pop-title', 'ได้รับ DUCK!'));
     card.appendChild(h('div', 'pop-big', '<span class="ic ic-coin"></span>+' + fmt(g.n)));
     card.appendChild(h('p', 'pop-what', g.why));
+    function take() { if (POP_OPEN !== back) return; popClose(); sfx('coin'); buzz('success'); hud(); var c = document.querySelector('#duck-wallet-shortcut,#stores'); if (c) { c.classList.remove('pop-pulse'); void c.offsetWidth; c.classList.add('pop-pulse'); } }
+    if (g.auto) { card.appendChild(h('small', 'pop-left', 'ยินดีด้วยทหาร!')); setTimeout(take, 2600); card.onclick = take; return; }   // just a congratulation, nothing to tap
     var row = h('div', 'pop-btns'), ok = h('button', 'btn gold', 'รับ');
-    ok.onclick = function () { popClose(); sfx('coin'); buzz('success'); hud(); var c = document.querySelector('#duck-wallet-shortcut,#stores'); if (c) { c.classList.remove('pop-pulse'); void c.offsetWidth; c.classList.add('pop-pulse'); } };
+    ok.onclick = take;
     row.appendChild(ok); card.appendChild(row);
   });
 }

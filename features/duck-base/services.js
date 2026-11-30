@@ -67,8 +67,24 @@
       renderBalance();
     }
     if (message && message.request_id === balanceRequest) return;
-    return previousEvent.apply(this, arguments);
+    const handled = previousEvent.apply(this, arguments);
+    // Check-in: once the claim (free or video x3) is confirmed, go straight back to the base,
+    // where a short congratulation shows the DUCK received. No result windows to tap through.
+    const c = result && result.checkin233;
+    if (claimTapped && event === 'war' && c && c.claimed && Number(c.reward) > 0 && !celebrated) {
+      celebrated = true;
+      const reward = Number(c.reward);
+      setTimeout(() => {
+        if (typeof parent.duckCheckinDone === 'function') parent.duckCheckinDone(reward);
+        DuckHost.backToDucks();
+      }, 350);
+    }
+    return handled;
   };
+  let claimTapped = false, celebrated = false;
+  document.addEventListener('click', event => {
+    if (event.target.closest('button[onclick*="checkinFree395"],button[onclick="Game.checkin()"]')) claimTapped = true;
+  }, true);
   const actions = {
     account: () => Game.cloud(),
     wallet: () => Game.treasury(),
