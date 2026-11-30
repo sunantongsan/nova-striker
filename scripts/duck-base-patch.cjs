@@ -16,7 +16,11 @@ function buildDuckPatch(source, output, {nativeVersion, contentVersion}, images 
   const objects = output && path.join(output, 'objects');
   if (objects) fs.mkdirSync(objects, {recursive:true});
   const files = paths.map(name => {
-    const bytes = fs.readFileSync(path.join(source, name));
+    let bytes = fs.readFileSync(path.join(source, name));
+    if (name === 'index.html') {
+      bytes = Buffer.from(bytes.toString('utf8').replace('data-content-version="__DUCK_BASE_VERSION__"',
+        'data-content-version="' + contentVersion + '"'));
+    }
     if (!bytes.length || bytes.length > 16 * 1024 * 1024) throw Error('Invalid size for ' + name);
     const file = {path:name, sha256:sha(bytes), size:bytes.length};
     if (objects) fs.writeFileSync(path.join(objects, file.sha256), bytes);

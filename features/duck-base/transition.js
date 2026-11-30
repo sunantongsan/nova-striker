@@ -1,14 +1,59 @@
 (() => {
+  const patchVersion = Number(document.getElementById('home-ui').dataset.contentVersion);
+  if (Number.isSafeInteger(patchVersion) && patchVersion > 0) {
+    try {
+      const key = 'duck.base.lastShownPatch';
+      if (localStorage.getItem(key) !== String(patchVersion)) {
+        toast('อัปเดตแพตช์ฐาน ' + patchVersion + ' แล้ว');
+        localStorage.setItem(key, String(patchVersion));
+      }
+    } catch (_) {}
+  }
+  let opener;
+  function openService(button, entry) {
+    if (window.duckViewingPanel) return;
+    opener = button;
+    writeSave();
+    DuckHost.openPlayerPanel(entry);
+  }
+  document.querySelectorAll('[data-home-service]').forEach(button => {
+    button.onclick = () => openService(button, button.dataset.homeService);
+  });
   window.duckPlayerSettings = function (body) {
     const group = document.getElementById('duck-player-actions').content.cloneNode(true);
     group.querySelectorAll('[data-service]').forEach(button => {
-      button.onclick = () => {
-        writeSave();
-        window.DuckHost.openPlayerPanel(button.dataset.service);
-      };
+      button.onclick = () => openService(button, button.dataset.service);
     });
     body.prepend(group);
   };
+
+  const walletButton = document.getElementById('duck-wallet-shortcut');
+  function walletOwner() {
+    return JSON.parse(NovaCloud.accountInfo()).id || '';
+  }
+  function showWalletBalance(amount) {
+    const known = Number.isSafeInteger(amount) && amount >= 0;
+    const value = known ? amount.toLocaleString('en-US') : 'กระเป๋า';
+    walletButton.querySelector('b').textContent = value;
+    walletButton.setAttribute('aria-label', known ? 'กระเป๋า DUCK ยอดล่าสุด ' + value : 'กระเป๋า DUCK');
+  }
+  function restoreWalletLabel() {
+    showWalletBalance(null);
+    try {
+      const owner = walletOwner();
+      if (!owner) return;
+      const cached = localStorage.getItem('duck.wallet.balance.' + owner);
+      if (cached !== null) return showWalletBalance(JSON.parse(cached));
+      const saved = JSON.parse(localStorage.getItem('novaRTS1'));
+      if (saved && saved.onlineCrystal && saved.onlineCrystal.owner === owner) showWalletBalance(saved.gems);
+    } catch (_) { /* The wallet stays available if its local cache is missing. */ }
+  }
+  window.duckWalletConfirmed = function (owner, amount) {
+    if (!owner || owner !== walletOwner() || !Number.isSafeInteger(amount) || amount < 0) return;
+    showWalletBalance(amount);
+    try { localStorage.setItem('duck.wallet.balance.' + owner, JSON.stringify(amount)); } catch (_) {}
+  };
+  restoreWalletLabel();
   const layer = document.getElementById('duck-service-layer');
   const wait = document.getElementById('duck-service-wait');
   const status = wait.querySelector('[role="status"]');
@@ -72,7 +117,8 @@
     if (SAVE_KEY !== 'duckwar.save.v1.' + owner) return true;
     bannerVisible = null;
     syncHomeBanner();
-    gear.focus();
+    restoreWalletLabel();
+    (opener && opener.isConnected ? opener : gear).focus();
     return false;
   };
   document.addEventListener('visibilitychange', function () {

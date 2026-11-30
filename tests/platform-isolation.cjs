@@ -19,6 +19,10 @@ try {
  const base=JSON.parse(fs.readFileSync(duckManifest));
  assert.equal(base.channel,'duck');
  assert.equal(base.contentVersion,duckConfig.contentVersion);
+ const baseEntry=base.files.find(f=>f.path==='index.html');
+ const baseHtml=fs.readFileSync(path.join(output,'objects',baseEntry.sha256),'utf8');
+ assert(baseHtml.includes('data-content-version="'+base.contentVersion+'"'),'the base must identify the installed patch');
+ assert(!baseHtml.includes('__DUCK_BASE_VERSION__'));
  assert(base.files.some(f=>f.path==='bridge.js'));
  const entry=m.files.find(f=>f.path==='index.html');
  const nativeHTML=fs.readFileSync(path.join(output,'objects',entry.sha256),'utf8');

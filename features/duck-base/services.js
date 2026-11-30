@@ -18,16 +18,56 @@
     }
     node.childNodes.forEach(updateLabel);
   }
+  let confirmed = null;
+  function renderBalance() {
+    const balance = document.querySelector('.wallet412 .bal412');
+    if (!balance) return;
+    const localLabel = balance.querySelector('#bal412');
+    if (!localLabel) return;
+    let serverLabel = balance.querySelector('[data-duck-balance]');
+    if (confirmed === null) {
+      if (serverLabel) serverLabel.remove();
+      if (localLabel.hidden) localLabel.hidden = false;
+      return;
+    }
+    if (!serverLabel) {
+      serverLabel = document.createElement('b');
+      serverLabel.dataset.duckBalance = '';
+      balance.append(serverLabel);
+    }
+    if (!localLabel.hidden) localLabel.hidden = true;
+    if (serverLabel.textContent !== confirmed) serverLabel.textContent = confirmed;
+  }
   const labels = new MutationObserver(records => {
     for (const record of records) {
       if (record.type === 'childList') record.addedNodes.forEach(updateLabel);
       else updateLabel(record.target);
     }
+    renderBalance();
   });
   for (const panel of document.querySelectorAll('#modal,#toast')) {
     updateLabel(panel);
     labels.observe(panel, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:attributes});
   }
+  // Use the signed-in account's wallet response for the base shortcut. A dedicated
+  // status request has no purchase, reward, or gameplay side effects in the UI.
+  const balanceRequest = 'duck-balance-' + Date.now();
+  const previousEvent = window.novaCloudEvent;
+  window.novaCloudEvent = function (event, message) {
+    const result = message && message.data;
+    if (event === 'signed_out' || event === 'signed_in') {
+      confirmed = null;
+      renderBalance();
+    }
+    if (event === 'war' && result && Number.isSafeInteger(result.test_gems) && result.test_gems >= 0 &&
+        result.owner && result.owner === JSON.parse(NovaCloud.accountInfo()).id) {
+      confirmed = result.test_gems.toLocaleString('en-US');
+      renderBalance();
+      if (typeof parent.duckWalletConfirmed === 'function') parent.duckWalletConfirmed(result.owner, result.test_gems);
+    }
+    if (message && message.request_id === balanceRequest) return;
+    return previousEvent.apply(this, arguments);
+  };
   const actions = {
     account: () => Game.cloud(),
     wallet: () => Game.treasury(),
@@ -37,6 +77,8 @@
   window.duckOpenService = function (entry) {
     if (!Object.prototype.hasOwnProperty.call(actions, entry)) entry = 'account';
     actions[entry]();
+    if (window.NovaCloud && NovaCloud.hasAccount() && NovaCloud.warAvailable() && NovaCloud.warRequest)
+      NovaCloud.warRequest('test_status', '{}', balanceRequest);
     const rootPanel = {
       account: 'button[onclick="Game.cloudLogin()"],button[onclick="Game.accountLogout282()"]',
       wallet: '.wallet412', shop: '.store348', checkin: '.daily-card340'

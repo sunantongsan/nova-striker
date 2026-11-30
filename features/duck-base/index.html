@@ -109,11 +109,15 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 <body>
 <canvas id="world"></canvas>
 <div id="status-cluster">
-  <div id="res"><div class="stat-row" id="stores"></div><div class="stat-row" id="base-stats"></div></div>
+  <div id="res"><div class="stat-row" id="stores"></div><div class="duck-stat-line"><div class="stat-row" id="base-stats"></div><button type="button" id="duck-wallet-shortcut" data-home-service="wallet" aria-label="กระเป๋า DUCK">DUCK <b>กระเป๋า</b></button></div></div>
   <button id="btn-sound" class="round" aria-label="ตั้งค่า">⚙️</button>
 </div>
 <div id="corner-space" aria-hidden="true"></div>
-<div id="home-ui">
+<div id="home-ui" data-content-version="__DUCK_BASE_VERSION__">
+  <nav class="duck-home-tools" aria-label="บริการหน้าฐาน">
+    <button type="button" data-home-service="shop" aria-label="ร้านค้า"><span class="duck-shop-icon" aria-hidden="true"></span><small>ร้านค้า</small></button>
+    <button type="button" data-home-service="checkin" aria-label="เช็กอินรายวัน"><img src="../assets/checkin-calendar-340.webp" alt=""><small>เช็กอิน</small></button>
+  </nav>
   <div class="dock">
     <button class="round" id="btn-build">🔨<small>สร้าง</small></button>
     <button class="round" id="btn-army">🪖<small>กองทัพ <span id="army-count"></span></small></button>
@@ -171,6 +175,16 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #duck-service-wait[hidden] {display:none}
 @media(max-width:470px){.duck-player-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.duck-player-actions .btn{flex-direction:row;min-height:46px}}
 .duck-shop-icon {width:36px;height:36px;background:url('../assets/duck-pack-counter.webp') 50% 100%/300% 200%;mix-blend-mode:multiply}
+.duck-stat-line {display:flex;align-items:center;gap:4px}
+#duck-wallet-shortcut {pointer-events:auto;display:inline-flex;gap:4px;align-items:center;padding:1px 6px;height:23px;border-radius:9px;border:1px solid #d9efdc;background:#e8f7e9;color:#23523c;font-size:10px;font-weight:800;white-space:nowrap}
+#duck-wallet-shortcut b {font-size:12px;font-variant-numeric:tabular-nums}
+.duck-home-tools {position:fixed;left:calc(var(--edge) + var(--safe-lt));top:calc(var(--edge) + var(--safe-t) + 54px);display:flex;gap:5px}
+.duck-home-tools button {display:grid;justify-items:center;align-content:center;width:46px;height:46px;border:2px solid #fff9e5;border-radius:13px;background:linear-gradient(#fffdf0,#f9e8bb);box-shadow:0 2px 0 #b18e54;color:#344936}
+.duck-home-tools img,.duck-home-tools .duck-shop-icon {width:26px;height:26px;object-fit:contain}
+.duck-home-tools small {font-size:10px;font-weight:750;line-height:1.1}
+.duck-home-tools button:active {transform:translateY(2px)}
+body:has(#confirm:not([hidden]),#sheet.open,#panel.open) .duck-home-tools,
+body:has(#home-ui[hidden],#confirm:not([hidden])) #duck-wallet-shortcut {display:none}
 </style>
 <template id="duck-player-actions">
   <nav class="duck-player-actions" aria-label="บริการผู้เล่น">
