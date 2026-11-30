@@ -566,7 +566,7 @@ function train(k) {
   if (armyUsed(true) + u.space > armySpace()) { toast('ค่ายพักเต็ม'); return; }
   if (!pay(u.res, u.cost)) return;
   var start = D.queue.length ? D.queue[D.queue.length - 1].until : now();
-  D.queue.push({ k: k, until: start + u.time * 1000 }); writeSave(); sfx('train'); buzz('light');
+  D.queue.push({ k: k, until: start + u.time * 1000 }); writeSave(); sfx('train'); buzz('light'); return true;
 }
 function finishTraining() {
   if (!D.queue.length) return; var c = coinsFor(D.queue[D.queue.length - 1].until - now());
@@ -601,6 +601,7 @@ function boostWithVideo(b, done) {
 }
 // Native callbacks complete only the current request. A second tap keeps its original reward target.
 function showRewardedVideo(cb) {
+  if (navigator.onLine === false) { toast('ต่ออินเทอร์เน็ตเพื่อดูวิดีโอ'); return; }
   if (window.DuckAds && window.DuckAds.showRewarded) {
     if (window.duckAdResult) return;
     window.duckAdResult = function (status) {
@@ -641,18 +642,33 @@ function colonelPlan(c) {
   var list = D.buildings.filter(function (b) { return b.k !== 'wall' && b !== c.last; }); if (!list.length) return;
   var w = list.map(function (b) { return B[b.k].kind === 'defense' ? 3 : 1; }), tot = w.reduce(function (a, b) { return a + b; }, 0), r = Math.random() * tot, pick = list[0];
   for (var i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) { pick = list[i]; break; } }
-  var blocked = new Uint8Array(MAP * MAP); D.buildings.forEach(function (b) { var s = B[b.k].size; for (var x = b.x; x < b.x + s; x++) for (var y = b.y; y < b.y + s; y++) if (x >= 0 && y >= 0 && x < MAP && y < MAP) blocked[y * MAP + x] = 1; });
+  var blocked = homeFootprints();
   var s = B[pick.k].size, goals = {};
   for (var gx = pick.x - 1; gx <= pick.x + s; gx++) for (var gy = pick.y - 1; gy <= pick.y + s; gy++) if (gx >= 1 && gy >= 1 && gx < MAP - 1 && gy < MAP - 1 && !blocked[gy * MAP + gx]) goals[gy * MAP + gx] = 1;
   var sx = clamp(Math.floor(c.x), 0, MAP - 1), sy = clamp(Math.floor(c.y), 0, MAP - 1), start = sy * MAP + sx, prev = new Int32Array(MAP * MAP).fill(-2), q = [start], end = -1; prev[start] = -1;
-  while (q.length && end < 0) { var cur = q.shift(); if (goals[cur]) { end = cur; break; } var cx = cur % MAP, cy = (cur / MAP) | 0;
+  for (var head = 0; head < q.length && end < 0; head++) { var cur = q[head]; if (goals[cur]) { end = cur; break; } var cx = cur % MAP, cy = (cur / MAP) | 0;
     [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (dd) { var nx = cx + dd[0], ny = cy + dd[1]; if (nx < 1 || ny < 1 || nx >= MAP - 1 || ny >= MAP - 1) return; var n = ny * MAP + nx; if (prev[n] !== -2 || blocked[n]) return; prev[n] = cur; q.push(n); }); }
   if (end < 0) { c.last = pick; return; }
   var path = []; for (var p = end; p >= 0 && p !== start; p = prev[p]) path.unshift({ x: p % MAP + .5 + (Math.random() - .5) * .3, y: ((p / MAP) | 0) + .5 + (Math.random() - .5) * .3 });
   for (var k = path.length - 2; k > 0; k--) { var A = path[k - 1], Bp = path[k + 1]; if (Math.abs(A.x - Bp.x) < .6 || Math.abs(A.y - Bp.y) < .6) path.splice(k, 1); }   // drop the middle of straight runs
   c.path = path; c.last = pick; c.visit = { k: pick.k, x: pick.x + s / 2, y: pick.y + s / 2 };
 }
-function onFootprint(x, y) { return D.buildings.some(function (b) { var s = B[b.k].size; return x > b.x && y > b.y && x < b.x + s && y < b.y + s; }); }
+var homeTiles = null;
+function homeFootprints() {
+  if (homeTiles) return homeTiles;
+  homeTiles = new Array(MAP * MAP);
+  D.buildings.forEach(function (b) {
+    var size = B[b.k].size;
+    for (var y=Math.max(0,b.y); y<Math.min(MAP,b.y+size); y++)
+      for (var x=Math.max(0,b.x); x<Math.min(MAP,b.x+size); x++) homeTiles[y*MAP+x] = b;
+  });
+  return homeTiles;
+}
+function onFootprint(x, y) {
+  if (x < 0 || y < 0 || x >= MAP || y >= MAP) return false;
+  var b = homeFootprints()[Math.floor(y)*MAP+Math.floor(x)];
+  return !!b && x > b.x && y > b.y;
+}
 function openSpot(x, y) { for (var r = 1; r < 8; r++) for (var i = 0; i < 16; i++) { var a = i / 16 * 6.283, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (px > 1 && py > 1 && px < MAP - 1 && py < MAP - 1 && !insideBuilding(px, py)) return { x: px, y: py }; } return null; }
 function insideBuilding(x, y) { return D.buildings.some(function (b) { var s = B[b.k].size; return x > b.x - .45 && y > b.y - .45 && x < b.x + s + .45 && y < b.y + s + .45; }); }
 var COLONEL_LINES = ['ทหารเป็ด! เตรียมพร้อม!', 'แมวจะไม่ได้แตะไข่ของเราแม้แต่ฟองเดียว', 'อัปเกรดฐานให้แข็งแรงไว้นะ', 'ก๊าบ! ผู้พันตรวจแถว', 'น้ำผึ้งพร้อม น้ำผักพร้อม บุกได้!'];
@@ -2742,7 +2758,8 @@ function tutTick() {
 // ---- src/067-online.js ----
 // Local simulation. Networking is limited to home, matchmaking and final settlement.
 var raidWork = Promise.resolve(), raidScheduled = false, raidTimer, verdictTimer;
-var raidLastBase = '', raidSeen = [], raidSaveTimer;
+var raidSeen = [], raidSaveTimer;
+var layoutRevision = 0, sentRevision = -1, sentResources, lastStockUpload = 0;
 function oldRaidApp() {
   return location.hostname === 'appassets.androidplatform.net' && !(window.DuckAds && window.DuckAds.vpsRaids);
 }
@@ -2756,6 +2773,7 @@ function deviceTicket() {
 }
 function raidCall(name,data) {
   if (screen === 'raid' && R && !R.over) return Promise.reject(Error('battle'));
+  if (navigator.onLine === false) return Promise.reject(Error('offline'));
   if (!RAID_SERVER.enabled) return Promise.reject(Error('config'));
   if (oldRaidApp()) return Promise.reject(Error('update'));
   var controller = new AbortController(), timeout = setTimeout(function () { controller.abort(); },12000);
@@ -2788,7 +2806,7 @@ function receiveReports() {
       adjustResources(r.lost, -1); D.defenseSeq = r.seq;
       D.defenseInbox = [r].concat(D.defenseInbox || []).slice(0,30); D.defenseUnread = true;
     });
-    writeSave();
+    if (v.reports.length) writeSave();
     if (v.reports.length === 40) return receiveReports();
   });
 }
@@ -2813,39 +2831,61 @@ function settlePending() {
     return award;
   });
 }
-function syncBase() {
-  if (!D.name || screen !== 'home' || document.hidden) return Promise.resolve();
+// An online presence ping keeps the base protected while its owner is playing.
+// It only needs the report sequence. Build a layout snapshot for actual changes,
+// an explicit matchmaking request, or an occasional update to the loot stock.
+function syncBase(freshStock) {
+  if (navigator.onLine === false || !D.name || screen !== 'home' || document.hidden) return Promise.resolve();
   return settlePending().then(function () {
     if (D.playerAttack) throw Error('pending');
-    var base = snapshotBase(), signature = JSON.stringify(base);
-    return raidCall('uploadBase', signature === raidLastBase ? {seq:base.seq} : base).then(function (v) {
+    if (navigator.onLine === false || screen !== 'home' || document.hidden) return;
+    var revision = layoutRevision, changed = sentRevision !== revision;
+    if (!changed && (freshStock || now() - lastStockUpload >= 300000)) {
+      changed = ['honey','veggie','syrup'].some(function (key) { return Math.floor(D.res[key]) !== sentResources[key]; });
+    }
+    var payload = changed ? snapshotBase() : {seq:D.defenseSeq || 0};
+    return raidCall('uploadBase',payload).then(function (v) {
       if (v.recover) {
         D.playerAttack = {id:v.recover,events:[],ticks:0}; writeSave();
-        return syncBase();
+        return syncBase(freshStock);
       }
-      if (v.needReports) return receiveReports().then(syncBase);
-      if (v.needBase) { raidLastBase = ''; return syncBase(); }
+      if (v.needReports) return receiveReports().then(function () { sentRevision = -1; return syncBase(freshStock); });
+      if (v.needBase) { sentRevision = -1; return syncBase(freshStock); }
       if (v.locked) throw Error('locked');
-      raidLastBase = signature; D.medals = v.medals || 0; writeSave();
+      if (changed) {
+        sentRevision = revision; sentResources = payload.res; lastStockUpload = now();
+      }
+      if (D.medals !== (v.medals || 0)) { D.medals = v.medals || 0; writeSave(); }
       if (D.defenseUnread && !$('sheet').classList.contains('open') && screen === 'home') defenseMenu();
     });
   });
 }
 function scheduleBase() {
-  if (raidScheduled || screen !== 'home' || document.hidden) return;
+  if (raidScheduled || navigator.onLine === false || screen !== 'home' || document.hidden) return;
   raidScheduled = true;
-  raidQueue(syncBase).then(function () { raidScheduled = false; }, function () { raidScheduled = false; });
+  raidQueue(function () { return syncBase(false); }).then(function () { raidScheduled = false; }, function () { raidScheduled = false; });
+}
+function deferBaseSync() {
+  clearTimeout(raidTimer);
+  if (navigator.onLine !== false && !document.hidden) raidTimer = setTimeout(scheduleBase, 5000);
 }
 function baseChanged() {
-  homeWallIndex=null;
-  if (!window.duckReady || !RAID_SERVER.enabled) return;
-  clearTimeout(raidTimer); raidTimer = setTimeout(scheduleBase, 900);
+  homeTiles = null; homeWallIndex = null; layoutRevision++;
+  if (window.duckReady && RAID_SERVER.enabled) deferBaseSync();
 }
 function bootRaids() {
   if (typeof navigator === 'undefined' || !RAID_SERVER.enabled || oldRaidApp()) return;
-  scheduleBase(); setInterval(scheduleBase, 60000);
-  window.addEventListener('online', scheduleBase);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleBase(); });
+  var heartbeat;
+  function networkChanged() {
+    clearInterval(heartbeat); clearTimeout(raidTimer);
+    if (navigator.onLine !== false && !document.hidden) {
+      deferBaseSync(); heartbeat = setInterval(scheduleBase, 60000);
+    }
+  }
+  networkChanged();
+  window.addEventListener('online', networkChanged);
+  window.addEventListener('offline', networkChanged);
+  document.addEventListener('visibilitychange', networkChanged);
 }
 function raidButton(body, label, fn, style) {
   var button = h('button', 'btn ' + (style || 'blue'), label); button.onclick = fn; body.appendChild(button); return button;
@@ -2896,6 +2936,7 @@ function attackMenu() {
   });
 }
 function onlineError(e) {
+  if (e.message === 'offline') return 'บุกผู้เล่นต้องต่ออินเทอร์เน็ต เล่นด่านฐานแมวออฟไลน์ได้';
   if (e.message === 'pending') return 'กำลังยืนยันผลบุกครั้งก่อน กลับฐานได้เลย';
   if (e.message === 'update') return 'กรุณาอัปเดตแอปผ่าน Google Play เพื่อบุกผู้เล่น';
   if (e.message === 'config') return 'เชื่อมต่อฐานผู้เล่นไม่ได้ ขณะนี้เซิร์ฟเวอร์บุกผู้เล่นยังไม่เปิดให้บริการ';
@@ -2915,7 +2956,7 @@ function opponentTask(task,done,starting) {
 }
 function findBase() {
   opponentTask(function (visible) {
-    return syncBase().then(function () { if (visible()) return raidCall('findOpponent',{skip:raidSeen.slice(-12)}); });
+    return syncBase(true).then(function () { if (visible()) return raidCall('findOpponent',{skip:raidSeen.slice(-12)}); });
   },function (base) {
     raidSeen.push(base.id); openSheet('บุกผู้เล่น',function (body) {
       raidLine(body,base.name+' · บ้านเป็ดเลเวล '+base.hq+' · 🎖️ เหรียญกล้าหาญผ่านศึก '+fmt(base.medals || 0));
@@ -2968,6 +3009,7 @@ function finishPlayerRaid() {
 
 // ---- src/07-main.js ----
 // Duck War — start-up, the main loop, and what taps do on each screen.
+var nextTutorialTick = 0;
 var last = 0, nextEconomyTick = 0, nextHudTick = 0, nextBaseSave = 0, lastPanelKey = null;
 function scene() { return screen === 'raid' ? R : D; }
 function buildingAt(w, list) {
@@ -3047,7 +3089,7 @@ function frame(t) {
     if (pinchFrame) { pinchFrame = null; canvas.style.transform = ''; }
     draw(dt);
   }
-  tutTick();
+  if (t >= nextTutorialTick) { nextTutorialTick = t + 100; tutTick(); }
   if (!(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
   requestAnimationFrame(frame);
 }

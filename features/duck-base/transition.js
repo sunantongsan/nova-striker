@@ -13,8 +13,20 @@
   let queuedService;
   function openService(button, entry) {
     if (window.duckViewingPanel) return;
+    if (navigator.onLine === false && (entry === 'shop' || entry === 'checkin')) {
+      toast(entry === 'shop' ? 'ต่ออินเทอร์เน็ตเพื่อเปิดร้านค้า' : 'ต่ออินเทอร์เน็ตเพื่อเช็กอิน'); return;
+    }
+    if (entry === 'wallet' && navigator.onLine === false) {
+      openSheet('กระเป๋า DUCK', function (body) {
+        const total = window.duckAvailable();
+        if (total !== null) body.appendChild(h('p','', 'ยอดรวมล่าสุด ' + total.toLocaleString('en-US') + ' DUCK'));
+        body.appendChild(h('b','', 'ใช้ในฐานออฟไลน์ได้ ' + localSpendable().toLocaleString('en-US') + ' DUCK'));
+        if (D.duckPurchase) body.appendChild(h('p','note','รายการที่ค้างจะตรวจยอดเมื่อกลับมาออนไลน์'));
+      });
+      return;
+    }
     if (paymentOpen) { queuedService = {button, entry}; return; }
-    if (entry === 'wallet' && D.duckPurchase) { openPurchase(); return; }
+    if (entry === 'wallet' && navigator.onLine !== false && D.duckPurchase) { openPurchase(); return; }
     opener = button;
     writeSave();
     DuckHost.openPlayerPanel(entry);
@@ -39,6 +51,10 @@
   let sentPurchase;
   function walletOwner() { return JSON.parse(NovaCloud.accountInfo()).id || ''; }
   function baseCoins() { return Math.max(0, Math.floor(D.res.coin || 0)); }
+  function localSpendable() {
+    const p = D.duckPurchase;
+    return Math.max(0, baseCoins() - (p ? p.price - p.amount : 0));
+  }
   window.duckAvailable = function () {
     if (baseOwner === 'guest') return baseCoins();
     return accountBalance === null ? null : accountBalance + baseCoins();
@@ -78,7 +94,7 @@
   // Earned and previously held DUCK are spent first. Only the unpaid part is debited
   // from the account. Client-provided rewards can never mint paid wallet currency.
   function openPurchase() {
-    if (!D.duckPurchase || paymentOpen || window.duckViewingPanel || document.hidden) return;
+    if (navigator.onLine === false || !D.duckPurchase || paymentOpen || window.duckViewingPanel || document.hidden) return;
     paymentOpen = true;
     sentPurchase = null;
     // Also recover if Android was not ready to route callbacks after a restart.
@@ -90,8 +106,24 @@
     DuckHost.openPlayerPanel('wallet');
   }
   window.duckFundAction = function (purpose, price, target) {
-    if (D.duckPurchase) { openPurchase(); return false; }
+    const pending = D.duckPurchase;
+    if (pending) {
+      // Keep only the local contribution to the unfinished purchase reserved.
+      // A different action can use newly earned coins without retrying the wallet.
+      const sameTarget = purpose === pending.purpose && (purpose === 'training' ||
+        (purpose === 'hero' && target.key === pending.target.key) ||
+        (purpose === 'fill' && target.resource === pending.target.resource) ||
+        (purpose === 'building' && target.id === pending.target.id));
+      if (!sameTarget && price <= localSpendable()) return true;
+      if (navigator.onLine === false) toast('มีรายการเดิมรออินเทอร์เน็ต เล่นฐานต่อได้');
+      else openPurchase();
+      return false;
+    }
     if (price <= baseCoins() || baseOwner === 'guest') return true;
+    if (navigator.onLine === false) {
+      toast('ในเครื่องมี ' + baseCoins().toLocaleString('en-US') + ' DUCK · ต่อเน็ตเพื่อใช้ยอดจากบัญชี');
+      return false;
+    }
     // The RPC compares this base owner to auth.uid(). Account reads here would
     // synchronously decrypt Android Keystore data on the input path.
     toast('กำลังใช้ ' + price.toLocaleString('en-US') + ' DUCK…');
