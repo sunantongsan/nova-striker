@@ -189,7 +189,7 @@
     if (baseOwner === 'guest') return true;
     if (D.duckBudget && D.duckBudget.mode !== 'active') { openPurchase(); toast('วงเงินกำลังรอยืนยัน'); return false; }
     if (navigator.onLine === false) {
-      toast('ในเครื่องมี ' + baseCoins().toLocaleString('en-US') + ' DUCK · ต่อเน็ตเพื่อใช้ยอดจากบัญชี');
+      toast('ในเครื่องมี ' + localSpendable().toLocaleString('en-US') + ' DUCK · ต่อเน็ตเพื่อใช้ยอดจากบัญชี');
       return false;
     }
     // The RPC compares this base owner to auth.uid(). Account reads here would
