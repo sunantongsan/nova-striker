@@ -174,6 +174,11 @@
     }, 12000);
     DuckHost.openPlayerPanel('wallet');
   }
+  // Called while the DUCK confirm card is up: finish an earlier background settlement now,
+  // so the confirmed spend does not have to wait for it.
+  window.duckPrepareSpend = function () {
+    if (D.duckPurchase && D.duckPurchase.applied && navigator.onLine !== false) openPurchase();
+  };
   window.duckFundAction = function (purpose, price, target) {
     const pending = D.duckPurchase;
     if (pending) {
