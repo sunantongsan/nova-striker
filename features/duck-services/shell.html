@@ -4,17 +4,37 @@ if (window.DuckHost) {
   document.addEventListener('DOMContentLoaded', function () {
     document.title = 'Duck War';
     document.getElementById('welcome').setAttribute('aria-label', 'Duck War');
-    // Guests can manage their account as soon as the native services menu appears.
+    // Builds 47 and 48 inject their navigation from the installed Android assets.
+    const entry = sessionStorage.getItem('duckwar.services.entry');
     const navigation = new MutationObserver(function () {
-      if (!document.getElementById('duck-account-nav')) return;
+      const nav = document.getElementById('duck-account-nav');
+      if (!nav) return;
       navigation.disconnect();
-      if (!window.NovaCloud.hasAccount() && document.getElementById('welcome').hidden &&
-          document.getElementById('baseNameGate').hidden &&
-          getComputedStyle(document.getElementById('modal')).display === 'none') {
-        window.Game.cloud();
-      }
+      const dialog = document.createElement('dialog');
+      dialog.id = 'duck-services-menu';
+      dialog.setAttribute('aria-label', 'ตั้งค่า');
+      const title = document.createElement('h2');
+      title.textContent = 'ตั้งค่า';
+      dialog.append(title, nav);
+      const gear = document.createElement('button');
+      gear.type = 'button';
+      gear.id = 'duck-services-gear';
+      gear.textContent = '⚙';
+      gear.setAttribute('aria-label', 'ตั้งค่า');
+      gear.onclick = () => dialog.showModal();
+      nav.addEventListener('click', event => {
+        if (event.target.closest('button')) dialog.close();
+      }, true);
+      document.body.append(dialog, gear);
+      if (entry !== 'checkin') dialog.showModal();
     });
     navigation.observe(document.body, {childList: true});
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.id = 'duck-services-back';
+    back.textContent = 'กลับเกมเป็ด';
+    back.onclick = () => DuckHost.backToDucks();
+    document.body.append(back);
     // The native host installs the navigation after checking the page is ready.
     // Close the current panel normally first so pending callbacks get cleaned up.
     document.addEventListener('click', function (event) {
@@ -52,20 +72,61 @@ html.duck-services #modal#modal .foot412 button[onclick*="shieldShop"] {
   display: none !important;
 }
 
-html.duck-services #modal:has(.duck-daily-layout) {z-index:90000;pointer-events:auto}
-html.duck-services #modal#modal[data-nova360]:has(.duck-daily-layout) .sheet.novaWindow360.novaWindow360 {min-height:0!important;width:min(780px,96vw)!important;max-width:96vw!important;max-height:calc(100dvh - 66px)!important}
-.duck-daily-layout {display:grid;gap:12px;align-items:start}
-.duck-daily-layout .daily-card340 {min-width:0;margin:0}
-.duck-daily-packs {min-width:0;padding:9px;border:1px solid #e7b763;border-radius:12px;background:#fff1d1;color:#473722}
-.duck-daily-packs h3 {font-size:16px;margin:0 0 7px;color:#68471d}
-.duck-daily-packs .storeGrid348 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.duck-daily-packs .packCard348 {min-width:0;background:linear-gradient(#fffefa,#fff6de);border-color:#e3c995}
-.duck-daily-packs .packCard348 b {color:#49351d}
-.duck-daily-packs .packCard348 button {min-height:40px;width:100%;background:#ffe197;color:#412d18;border:1px solid #c69b4c;border-radius:9px;text-shadow:none}
-.duck-daily-packs .storeNote348 {color:#624927}
-.duck-daily-packs .novaReferencePrices348 {display:none}
-.duck-daily-packs .packArt348 {display:inline-block;width:38px;height:38px}
-.duck-daily-packs button {touch-action:manipulation}
-html.duck-services #modal button[onclick*="legacyBalance339"] {display:none!important}
-@media(min-width:550px) {.duck-daily-layout {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+html.duck-services #duck-account-nav {display:none}
+html.duck-services #houseBanner401 {display:none!important}
+#duck-services-menu {width:min(310px,86vw);box-sizing:border-box;border:2px solid #d8bc82;border-radius:18px;padding:16px;background:#fff9e8;color:#244b46;box-shadow:0 8px 32px #1b433c55}
+#duck-services-menu h2 {margin:0 0 10px;font-size:20px}
+#duck-services-menu::backdrop {background:#183d4477}
+html.duck-services #duck-services-menu #duck-account-nav {position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:transparent}
+html.duck-services #duck-services-menu #duck-account-nav button {min-height:44px;border-radius:10px;background:#e4f3e9;color:#234c42}
+#duck-services-gear,#duck-services-back {min-height:44px;border:2px solid #d5ba83;border-radius:14px;background:#fff6da;color:#344e4e;cursor:pointer}
+#duck-services-gear {position:fixed;top:max(5px,env(safe-area-inset-top));left:max(5px,env(safe-area-inset-left));z-index:99000;width:44px;font-size:24px}
+#duck-services-back {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none}
+html.duck-services body:has(#welcome[hidden]):has(#baseNameGate[hidden]) #duck-services-back {display:block}
+html.duck-services body:has(#modal[style*="flex"]) #duck-services-back {visibility:hidden}
+html.duck-services #app :is(#welcome,#baseNameGate,#modal) {bottom:0!important}
+html.duck-services #app #modal#modal[data-nova360] {padding:8px!important;background:#183c4938!important}
+html.duck-services #app #modal#modal[data-nova360] .sheet.novaWindow360 {
+  width:min(650px,94vw)!important;max-width:94vw!important;min-height:0!important;max-height:calc(100dvh - 18px)!important;
+  border:2px solid #aa9166!important;border-radius:18px!important;background:#fffae9!important;box-shadow:0 5px 0 #66553f,0 9px 25px #193c454d!important;
+}
+html.duck-services body:has(#duck-services-gear) #app #modal#modal[data-nova360] .sheet.novaWindow360 {max-width:calc(100vw - 104px)!important}
+html.duck-services #app #modal#modal[data-nova360] .novaHead360 {background:linear-gradient(#c5eee0,#a6dcca)!important;border-bottom:2px solid #81bba6!important;padding:4px 10px!important;min-height:40px!important;height:40px!important}
+html.duck-services #app #modal#modal[data-nova360] .novaHead360 h2 {font:bold 18px/1.3 system-ui,sans-serif!important;color:#214e46!important;text-shadow:none!important}
+html.duck-services #app #modal#modal[data-nova360] .novaHead360 h2:before {content:none!important}
+html.duck-services #app #modal#modal[data-nova360] .novaContent360 {background:#fff9e9!important;padding:9px!important}
+html.duck-services #app #modal#modal .storeGrid348 {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+html.duck-services #app #modal#modal .store348 .packCard348 {
+  display:grid!important;grid-template-columns:40px minmax(0,1fr)!important;grid-template-rows:auto auto;align-items:center;justify-items:center;
+  gap:4px!important;padding:7px!important;border:1px solid #e4c58b!important;border-radius:13px!important;background:linear-gradient(145deg,#fffefa,#ffebc0)!important;min-width:0!important;
+}
+html.duck-services #app #modal#modal .packCard348:nth-child(n+4) {background:linear-gradient(145deg,#f7fffb,#d4efdf)!important;border-color:#acd3be!important}
+html.duck-services #app #modal#modal .packArt348 {width:38px!important;height:38px!important;min-height:0!important;margin:0!important;filter:drop-shadow(0 2px 1px #c7984477)}
+html.duck-services #app #modal#modal .packCard348 b {font:bold 17px/1.15 system-ui,sans-serif!important;color:#294d45!important;text-shadow:none!important}
+html.duck-services #app #modal#modal .packCard348 b:after {content:' DUCK';display:block;font-size:9px;letter-spacing:1px;color:#57776a}
+html.duck-services #app #modal#modal .packCard348 .novaReferencePrices348 {display:none!important}
+html.duck-services #app #modal#modal .packCard348 button {grid-column:1/-1;width:100%;border-radius:10px!important;border-color:#348166!important;background:linear-gradient(#4e9d78,#39835f)!important;color:white!important;text-shadow:none!important;min-height:36px!important}
+html.duck-services #app #modal#modal .daily-week340 {grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:4px!important}
+html.duck-services #app #modal#modal .daily-day340 {grid-column:auto!important;padding:6px 2px!important;border-radius:10px!important}
+html.duck-services #app #modal#modal .daily-day340 small {white-space:nowrap;overflow-wrap:normal}
+html.duck-services #app #modal#modal .daily-card340 {padding:9px!important;background:#eef7e9!important;border:1px solid #bad6b7!important;border-radius:14px!important}
+html.duck-services #app #modal button[onclick*="legacyBalance339"] {display:none!important}
+html.duck-services #app #modal#modal .daily-card340 > small:last-child:not([role]) {display:none}
+html.duck-services #app #modal#modal .store348 .packCard348 {grid-template-columns:minmax(58px,0.95fr) minmax(0,1fr)!important}
+.duck-pack-coins {display:block;position:relative;width:62px;height:47px;isolation:isolate}
+.duck-pack-coins:before {content:'';position:absolute;bottom:5px;left:4px;right:2px;height:8px;border-radius:50%;background:#c18f4144;filter:blur(2px)}
+.duck-pack-coins i {position:absolute;left:15px;bottom:4px;width:34px;height:34px;background:url('duck/assets/ic_coin.webp') center/contain no-repeat;filter:drop-shadow(0 1px 1px #9f692773)}
+.duck-pack-coins i:nth-child(2) {left:5px;bottom:9px;z-index:-1}
+.duck-pack-coins i:nth-child(3) {left:26px;bottom:10px;z-index:-2}
+.duck-pack-coins i:nth-child(4) {left:15px;bottom:17px;z-index:-3}
+.duck-pack-coins i:nth-child(5) {left:0;bottom:15px;z-index:-4}
+.duck-pack-coins i:nth-child(6) {left:31px;bottom:16px;z-index:-5}
+html.duck-services #app #modal#modal:has(.store348) .novaHead360 {
+  background:linear-gradient(0deg,#e6b772 0 2px,transparent 2px),repeating-linear-gradient(100deg,#ffdf9a 0 18px,#fff0c7 18px 36px)!important;border-bottom-color:#be9555!important;
+}
+html.duck-services #app #modal#modal:has(.store348) .novaHead360 h2 {color:#62401d!important}
+@media(max-width:540px) {
+  html.duck-services #app #modal#modal .storeGrid348 {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html.duck-services #app #modal#modal .daily-week340 {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
 </style>

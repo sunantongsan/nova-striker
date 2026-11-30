@@ -104,60 +104,42 @@ var titanFunding343=false;
 var shopTab348='nova',billingProducts348={},billingBusy348=false,billingMessage348='';
 var novaPacks348=[{"id":"nova_1000","nova":1000,"thb":30,"usd":"0.89"},{"id":"nova_2100","nova":2100,"thb":59,"usd":"1.69"},{"id":"nova_3600","nova":3600,"thb":99,"usd":"2.89"},{"id":"nova_7600","nova":7600,"thb":200,"usd":"5.99"},{"id":"nova_16000","nova":16000,"thb":400,"usd":"11.99"},{"id":"nova_34000","nova":34000,"thb":800,"usd":"23.99"}];
 function shopEscape348(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function packArt348(i){return '<span class="packArt348" aria-hidden="true" style="background-position:'+(i%2*100)+'% '+(Math.floor(i/2)*50)+'%"></span>';}
-function packCards348(){return novaPacks348.map(function(pack,i){var live=billingProducts348[pack.id],ready=!!live&&!billingBusy348;return '<article class="packCard348">'+packArt348(i)+'<b>'+pack.nova.toLocaleString()+'</b><small class="novaReferencePrices348">฿'+pack.thb+' · US$'+pack.usd+'</small><button '+(!ready?'disabled':'')+' onclick="Game.buyNova348(\''+pack.id+'\')">'+shopEscape348(live?live.price:'—')+'</button></article>';}).join('');}
-function catalogFooter348(){
- var html='';
-  var note=billingBusy348?mt251('กำลังติดต่อ Google Play…','Connecting to Google Play…'):billingMessage348;
-  if(!note&&!root.NovaBilling)note=mt251('เปิดเกมจากแอป Android เพื่อซื้อผ่าน Google Play','Open the Android app to buy with Google Play');
-  if(note&&(!Object.keys(billingProducts348).length||billingBusy348||billingLastEvent348!=='catalog'))html+='<p class="storeNote348" role="status">'+shopEscape348(note)+'</p>';
-  if(root.NovaBilling&&!billingBusy348)html+='<button type="button" class="storeRetry348" onclick="Game.reloadNovaCatalog348()">'+mt251('โหลดราคาอีกครั้ง','Reload prices')+'</button>';
- return html;
-}
-function dailyPacks348(){
- return '<h3>'+mt251('แพ็ก DUCK','DUCK packs')+'</h3><div class="storeGrid348">'+packCards348()+'</div>'+catalogFooter348();
-}
-var calendarWithoutPacks348=dailyCalendarHTML340;
-dailyCalendarHTML340=function(){
- var calendar=calendarWithoutPacks348();
- if(!root.DuckHost||!dailyView340)return calendar;
- return '<div class="duck-daily-layout">'+calendar+'<section class="duck-daily-packs">'+dailyPacks348()+'</section></div>';
-};
-var openDailyWithoutPacks348=Game.openDaily340;
-Game.openDaily340=function(){
- openDailyWithoutPacks348();
- if(root.DuckHost && root.NovaBilling && !billingBusy348)Game.reloadNovaCatalog348();
-};
-function refreshBillingView348(){
- if(modal.style.display!=='flex')return;
- var packs=modal.querySelector('.duck-daily-packs');
- if(packs)packs.innerHTML=dailyPacks348();
- else if(modal.hasAttribute('data-shop348'))renderShop348(titanState342||{});
-}
+function packArt348(i){
+ if(root.DuckHost){
+  var coins='';
+  for(var n=0;n<=i;n++)coins+='<i></i>';
+  return '<span class="duck-pack-coins" aria-hidden="true">'+coins+'</span>';
+ }
+ return '<span class="packArt348" aria-hidden="true" style="background-position:'+(i%2*100)+'% '+(Math.floor(i/2)*50)+'%"></span>';}
 function renderShop348(s){var lv=s.level||0,html='<section class="store348"><h2>'+mt251('ร้านค้า','Store')+'</h2><div class="storeTabs348">';
  ['nova','skills','support'].forEach(function(id,i){html+='<button class="'+(id===shopTab348?'active':'')+'" onclick="Game.shop348(\''+id+'\')">'+art345([1,4,11][i])+'<span>'+mt251(['NOVA','สกิล','เสริมฐาน'][i],['NOVA','Skills','Support'][i])+'</span></button>';});html+='</div><div class="storeGrid348">';
- if(shopTab348==='nova')html+=packCards348();
+ if(shopTab348==='nova')novaPacks348.forEach(function(pack,i){var live=billingProducts348[pack.id],ready=!!live&&!billingBusy348;html+='<article class="packCard348">'+packArt348(i)+'<b>'+pack.nova.toLocaleString()+'</b><small class="novaReferencePrices348">฿'+pack.thb+' · US$'+pack.usd+'</small><button '+(!ready?'disabled':'')+' onclick="Game.buyNova348(\''+pack.id+'\')">'+shopEscape348(live?live.price:'—')+'</button></article>';});
  else if(shopTab348==='skills'){
   if(!lv)html+='<article class="packCard348">'+art345(0)+'<button onclick="Game.titan342()">'+mt251('สร้างหุ่น','Build NOVA Mech')+'</button></article>';
   Object.keys(Titan342.skills).filter(function(id){return Titan342.skills[id].level<=lv;}).forEach(function(id){var k=Titan342.skills[id],n=(s.skills||{})[id]||0,i=['slash','palm','dash','shield','nova'].indexOf(id)+4;html+='<article class="skillCard348">'+art345(i)+'<b>'+mt251(k.name,k.en)+'</b><small>Lv.'+n+' / 5</small>';if(n<5)html+='<div class="actions345">'+action345(1,(250*(n+1)*(n+1)).toLocaleString(),"Game.titanAction342('skill','"+id+"')",!!titanBusy342,'NOVA')+action345(2,((s.ads||{})['skill:'+id]||0)+' / '+5*(n+1),"Game.titanAd342('skill:"+id+"')",!!titanBusy342,mt251('วิดีโอ','Videos'))+'</div>';html+='</article>';});
  }else html+='<article class="skillCard348">'+art345(11)+'<b>'+mt251('โดรนก่อสร้าง','Builder drones')+'</b><button onclick="Game.droneShop()">'+mt251('เลือก','Open')+'</button></article><article class="skillCard348">'+art345(7)+'<b>'+mt251('โล่ป้องกันฐาน','Base shield')+'</b><button onclick="Game.shieldShop()">'+mt251('เลือก','Open')+'</button></article><article class="skillCard348">'+art345(0)+'<b>'+mt251('หุ่น NOVA','NOVA Mech')+'</b><button onclick="Game.titan342()">'+mt251('จัดการ','Manage')+'</button></article>';
  html+='</div>';
- if(shopTab348==='nova')html+=catalogFooter348();
+ if(shopTab348==='nova'){
+  var note=billingBusy348?mt251('กำลังติดต่อ Google Play…','Connecting to Google Play…'):billingMessage348;
+  if(!note&&!root.NovaBilling)note=mt251('เปิดเกมจากแอป Android เพื่อซื้อผ่าน Google Play','Open the Android app to buy with Google Play');
+  if(note&&(!Object.keys(billingProducts348).length||billingBusy348||billingLastEvent348!=='catalog'))html+='<p class="storeNote348" role="status">'+shopEscape348(note)+'</p>';
+  if(root.NovaBilling&&!billingBusy348&&(!root.DuckHost||Object.keys(billingProducts348).length<novaPacks348.length))html+='<button type="button" class="storeRetry348" onclick="Game.reloadNovaCatalog348()">'+mt251('โหลดราคาอีกครั้ง','Reload prices')+'</button>';
+ }
  html+='</section>';var old=modal.querySelector('.novaContent360')||modal.querySelector('.sheet'),scroll=old?old.scrollTop:0;open(html);modal.setAttribute('data-shop348','true');var sheet=modal.querySelector('.novaContent360')||modal.querySelector('.sheet');if(sheet)sheet.scrollTop=scroll;
 }
 function buildCountdown348(){var b=E.d.titanBuild348;if(!b||!b.ends)return mt251('รอทรัพยากร','Waiting');return duration(Math.max(0,(b.ends-Date.now()+(b.offset||0))/1000));}
-Game.shop348=function(tab){shopTab348=['nova','skills','support'].includes(tab)?tab:'nova';titanShopOnly342=true;titanPanelOpen342=true;dailyView340=false;renderShop348(titanState342||{});if(shopTab348==='nova'&&root.NovaBilling&&!billingBusy348)Game.reloadNovaCatalog348();titanSend342('status');};
+Game.shop348=function(tab){shopTab348=['nova','skills','support'].includes(tab)?tab:'nova';dailyView340=false;titanShopOnly342=true;titanPanelOpen342=true;if(shopTab348==='nova'&&root.NovaBilling&&!billingBusy348)Game.reloadNovaCatalog348();else renderShop348(titanState342||{});if(!root.DuckHost)titanSend342('status');};
 Game.reloadNovaCatalog348=function(){
  if(billingBusy348||!root.NovaBilling)return;
- billingBusy348=true;billingMessage348='';refreshBillingView348();
+ billingBusy348=true;billingMessage348='';renderShop348(titanState342||{});
  try{root.NovaBilling.catalog();}catch(e){
   root.novaBilling348('status',{message:mt251('ติดต่อ Google Play ไม่สำเร็จ ลองโหลดราคาอีกครั้ง','Could not contact Google Play. Reload prices to retry.')});
  }
 };
 Game.skillShop342=function(){Game.shop348('skills');};
-Game.buyNova348=function(id){if(billingBusy348||!billingProducts348[id]||!root.NovaBilling)return;billingBusy348=true;refreshBillingView348();root.NovaBilling.buy(id);};
+Game.buyNova348=function(id){if(billingBusy348||!billingProducts348[id]||!root.NovaBilling)return;billingBusy348=true;renderShop348(titanState342||{});root.NovaBilling.buy(id);};
 var billingLastEvent348='';
-root.novaBilling348=function(event,data){billingLastEvent348=event;billingBusy348=false;data=data||{};if(event==='catalog'){billingProducts348={};(data.products||[]).forEach(function(p){if(novaPacks348.some(function(x){return x.id===p.id;}))billingProducts348[p.id]=p;});billingMessage348=data.message||'';}else if(event==='granted'){billingMessage348=mt251('รับ NOVA แล้ว','NOVA received');if(typeof data.gems==='number'){E.d.gems=data.gems;if(testWallet)testWallet.gems=data.gems;E.save();hud();}titanSend342('status');}else billingMessage348=data.message||mt251('ยังไม่สำเร็จ กดลองอีกครั้ง','Not completed. Try again.');refreshBillingView348();};
+root.novaBilling348=function(event,data){billingLastEvent348=event;billingBusy348=false;data=data||{};if(event==='catalog'){billingProducts348={};(data.products||[]).forEach(function(p){if(novaPacks348.some(function(x){return x.id===p.id;}))billingProducts348[p.id]=p;});billingMessage348=data.message||'';}else if(event==='granted'){billingMessage348=mt251('รับ NOVA แล้ว','NOVA received');if(typeof data.gems==='number'){E.d.gems=data.gems;if(testWallet)testWallet.gems=data.gems;E.save();hud();}titanSend342('status');}else billingMessage348=data.message||mt251('ยังไม่สำเร็จ กดลองอีกครั้ง','Not completed. Try again.');if(modal.style.display==='flex'&&modal.hasAttribute('data-shop348'))renderShop348(titanState342||{});};
 
 var previewMech342=null;Game.titanPreview342=function(level){if(level>Math.max(1,(titanState342||{}).level||0))return;previewMech342=titan342(level,0,0);previewMech342.heading=.8;root.NovaTitan3D&&root.NovaTitan3D.load(Titan342.models[level-1]).catch(function(e){toast(e.message);});};
 var titanCloud342=root.novaCloudEvent;root.novaCloudEvent=function(event,data){if(data&&data.request_id&&data.request_id.indexOf('titan342-')===0){if(!titanBusy342||data.request_id!==titanBusy342.id)return;var mode=titanBusy342.mode,requestOwner442=titanBusy342.owner;clearTimeout(titanBusy342.timer);titanBusy342=null;var d=data.data;if(event!=='war'||!d||!d.titan342||!d.state||requestOwner442&&d.owner!==requestOwner442){titanFunding343=false;if(mode==='deploy'&&screen==='raid'&&E.raid&&!E.raid.result)deployTitan342=true;titanRefresh442();toast(data.message||'ตรวจข้อมูลหุ่นไม่สำเร็จ');return;}if(mode==='control'&&d.combat)return;if(!['status','control','deploy','prepare','claim'].includes(mode))delete E.d.pendingTitanAction342;if(d.recovery_ack347&&E.d.pendingRecovery347&&d.recovery_ack347===E.d.pendingRecovery347.id)delete E.d.pendingRecovery347;if(d.state.recovery_until347&&!E.d.pendingRecovery347&&screen==='home'){var remaining347=Math.max(0,Date.parse(d.state.recovery_until347)-Date.parse(d.server_time));E.d.titanRecovery347={fraction:Math.max(0,1-remaining347/1800000),at:E.now(),active:false,destroyed:!!d.state.recovery_destroyed347};}if(screen==='home'&&!E.d.pendingRecovery347&&d.state.resting347===false){E.d.titanRecovery347={fraction:1,at:E.now(),active:false,destroyed:false};}if(mode==='status'&&d.state.resting347===false&&!E.d.pendingRecovery347&&E.d.pendingTitanAction342&&E.d.pendingTitanAction342.key==='heal:'){delete E.d.pendingTitanAction342;}var healed442=mode==='heal'&&d.state.resting347===false;E.d.titanBuild348={ordered:!!d.state.ordered345&&!(d.state.level>0),ends:Date.parse(d.state.finishes_at||0)||0,offset:Date.now()-Date.parse(d.server_time)};titanState342=d.state;titanState342.offset342=Date.now()-Date.parse(d.server_time);titanOwner342=d.owner;E.d.titan342={owner:d.owner,level:d.state.level,skills:d.state.skills};if(d.online)syncCrystal(d.online);if(typeof d.gems==='number'){E.d.gems=d.gems;if(testWallet)testWallet.gems=d.gems;}var saved442=E.save();if(!saved442){titanRefresh442();toast(mt251('บันทึกผลไม่สำเร็จ กรุณาตรวจสถานะอีกครั้ง','Could not save result. Check status again.'));return;}if(healed442){coinSuccess442();toast(mt251('รักษาหุ่นสำเร็จ พร้อมใช้งาน','Mech healed and ready'));drawNeeded=true;}if(mode==='wait'){close();return;}if(d.combat)return;var p=E.d.pendingTitan342;if(d.receipt&&p&&d.receipt.id===p.request_id){if(d.receipt.claimed){delete E.d.pendingTitan342;E.save();titanAd342=false;}else if(mode==='prepare'){p.provider=d.receipt.provider;E.save();titanAd342=true;var ads=root.NovaAds;try{if(ads&&ads.rewardVerified)ads.rewardVerified(p.owner,p.request_id);else throw Error('โฆษณายังไม่พร้อม');}catch(e){titanAd342=false;toast(e.message);}return;}else if(mode==='claim'&&p.completed){p.retries=(p.retries||0)+1;if(p.retries<=12)setTimeout(function(){titanSend342('claim',p);},5000);else toast('รอยืนยันรางวัล กดวิดีโอเดิมเพื่อตรวจอีกครั้งโดยไม่ต้องดูซ้ำ');}}if(!d.combat&&titanPanelOpen342&&modal.style.display==='flex'&&(modal.hasAttribute('data-guardian343')||modal.hasAttribute('data-shop348')))titanPanel342();hud();return;}titanCloud342(event,data);};

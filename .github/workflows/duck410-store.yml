@@ -1,8 +1,8 @@
-name: Duck War 0.4.10 Play update
+name: Duck War 0.4.11 Play update
 on:
   workflow_dispatch:
   push:
-    branches: [release/duck410-wallet48]
+    branches: [fix/duck-settings-shop]
 permissions: {contents: write}
 jobs:
   bundle:
@@ -42,9 +42,9 @@ jobs:
           key="$RUNNER_TEMP/nova-upload"
           trap 'rm -f "$key"' EXIT
           printf %s "$KEYSTORE_B64" | base64 --decode > "$key"
-          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar DuckWar-0.4.10-48.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
-          jarsigner -verify DuckWar-0.4.10-48.aab
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar DuckWar-0.4.11-49.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify DuckWar-0.4.11-49.aab
       - name: Publish signed build for Play Console
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create duck410-play-48 DuckWar-0.4.10-48.aab --target "$GITHUB_SHA" --prerelease --title 'Duck War 0.4.10 (48)' --notes 'Verified update for com.sunantongsan.novastriker.'
+        run: gh release create duck411-play-49 DuckWar-0.4.11-49.aab --target "$GITHUB_SHA" --prerelease --title 'Duck War 0.4.11 (49)' --notes 'Verified update for com.sunantongsan.novastriker.'

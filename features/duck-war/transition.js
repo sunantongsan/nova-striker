@@ -1,18 +1,16 @@
 (() => {
-  const services = document.getElementById('duck-services');
   const note = document.getElementById('duck-note');
-  const sheet = document.getElementById('sheet');
-  const home = document.getElementById('home-ui');
-  home.querySelector('.dock').append(services);
-  const checkin = document.getElementById('duck-checkin');
-  home.append(checkin);
-  function openServices(entry) {
-    sessionStorage.setItem('duckwar.services.entry', entry);
-    writeSave();
-    window.DuckHost?.openServices();
-  }
-  services.onclick = () => openServices('wallet');
-  checkin.onclick = () => openServices('checkin');
+  window.duckPlayerSettings = function (body) {
+    const group = document.getElementById('duck-player-actions').content.cloneNode(true);
+    group.querySelectorAll('[data-service]').forEach(button => {
+      button.onclick = () => {
+        sessionStorage.setItem('duckwar.services.entry', button.dataset.service);
+        writeSave();
+        window.DuckHost.openServices();
+      };
+    });
+    body.prepend(group);
+  };
   const key = 'duckwar.nova-welcome.v1';
   if (!localStorage.getItem(key) && (localStorage.getItem('novaRTS1') || window.NovaCloud?.hasAccount() || window.DuckHost?.upgraded())) {
     note.showModal();

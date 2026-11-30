@@ -1,15 +1,21 @@
 <style>
-#duck-services {width:auto;padding-inline:12px;font-size:14px}
-#duck-checkin {position:fixed;right:calc(14px + var(--safe-r));bottom:calc(108px + var(--safe-b));width:60px;height:58px;border-radius:17px;gap:2px;color:#344b36}
-#duck-checkin img {width:29px;height:29px;object-fit:contain}
+.duck-player-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.duck-player-actions .btn {display:flex;align-items:center;gap:9px;text-align:start;min-height:46px;padding:6px 12px}
+.duck-player-actions img {width:29px;height:29px;object-fit:contain}
 #duck-note {width:min(390px,82vw);border:3px solid white;border-radius:20px;background:#fff7e6;color:#2b3a55;box-shadow:0 8px 25px #273d553d;padding:18px 22px}
 #duck-note::backdrop {background:#17282077}
 #duck-note h2 {margin:0 0 8px} #duck-note p {margin:0 0 14px;line-height:1.55}
 </style>
-<button id="duck-services" class="round" type="button">บัญชี / ร้านค้า</button>
-<button id="duck-checkin" class="round" type="button"><img src="../assets/checkin-calendar-340.webp" alt=""><small>เช็กอิน</small></button>
+<template id="duck-player-actions">
+  <nav class="duck-player-actions" aria-label="บริการผู้เล่น">
+    <button type="button" class="btn" data-service="account"><img src="assets/p_chef.webp" alt="">บัญชี</button>
+    <button type="button" class="btn" data-service="wallet"><img src="assets/ic_coin.webp" alt="">กระเป๋า DUCK</button>
+    <button type="button" class="btn" data-service="shop"><img src="../assets/shop-cart401.webp" alt="">ร้านค้า</button>
+    <button type="button" class="btn" data-service="checkin"><img src="../assets/checkin-calendar-340.webp" alt="">เช็กอิน</button>
+  </nav>
+</template>
 <dialog id="duck-note" aria-labelledby="duck-note-title">
   <h2 id="duck-note-title">จาก Nova War สู่ Duck War</h2>
-  <p>ทีมงานขออภัยที่เปลี่ยนแนวเกมจากที่คุณเคยเล่น และขอบคุณที่อยู่กับเรามาตั้งแต่ Nova War ครับ เหรียญ NOVA เดิมเปลี่ยนชื่อเป็น DUCK ยอดเดิมยังเท่าเดิม เปิดกระเป๋า เช็กอิน และดูบัญชีได้ที่ “บัญชี / ร้านค้า”</p>
+  <p>ขอบคุณที่อยู่กับเรามาตั้งแต่ Nova War ครับ เหรียญ NOVA เดิมเปลี่ยนชื่อเป็น DUCK ยอดเดิมยังเท่าเดิม แตะฟันเฟืองเพื่อเปิดบัญชี กระเป๋า ร้านค้า และเช็กอิน</p>
   <button id="duck-note-ok" class="btn green">เข้าเล่น Duck War</button>
 </dialog>
