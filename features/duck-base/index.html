@@ -145,6 +145,28 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 @media (max-height:340px){.pop-colonel{width:92px;height:92px}#tut .tut-face{width:100px;height:100px}}
 .pop-pulse{animation:pulse .5s ease-out 2}
 @keyframes pulse{50%{transform:scale(1.15)}}
+
+/* Scouting an opponent base */
+.scout{display:flex;gap:12px;align-items:stretch;justify-content:center}
+.scout-pic{border-radius:14px;border:3px solid #fff;box-shadow:0 3px 0 #c9b38a,0 6px 14px rgba(0,0,0,.2);flex:none}
+.scout-info{display:flex;flex-direction:column;gap:6px;justify-content:center;min-width:140px;font-size:14px}
+.scout-name{font-size:18px;color:#7a4a12}.scout-loot{background:#fff;border:2px solid #f0e2c2;border-radius:12px;padding:6px 8px;font-size:15px;font-weight:700}
+.scout-btns{display:flex;gap:10px;justify-content:center;margin-top:10px}.scout-btns .btn{min-width:150px;justify-content:center}
+
+/* Clash-style scouting screen */
+.scout-screen{position:fixed;inset:0;z-index:36;background:#7cc8f0}
+.scout-screen.loading{background:#7cc8f0 url(assets/welcome.webp) center/cover no-repeat}
+.scout-screen .scout-pic{position:absolute;inset:0;border:0;border-radius:0;box-shadow:none}
+.scout-wait{position:absolute;left:0;right:0;bottom:0;padding:22px 0 calc(14px + var(--safe-b));text-align:center;color:#fff;font-size:18px;font-weight:800;text-shadow:0 2px 3px #13365a;background:linear-gradient(transparent,rgba(19,54,90,.7))}
+.scout-spin{display:inline-block;width:18px;height:18px;margin-right:8px;vertical-align:-3px;border:3px solid #fff;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.scout-home{position:absolute;top:calc(var(--edge,6px) + var(--safe-t));right:calc(var(--edge,6px) + var(--safe-r));z-index:2}
+.scout-card{position:absolute;top:calc(var(--edge,6px) + var(--safe-t));left:calc(var(--edge,6px) + var(--safe-l));display:flex;flex-direction:column;background:rgba(255,255,255,.92);border:2px solid #fff;border-radius:14px;padding:4px 12px 6px;box-shadow:0 3px 8px rgba(0,0,0,.2)}
+.scout-card b{font-size:18px;color:#7a4a12}.scout-card small{font-size:12px}
+.scout-loot{position:absolute;top:calc(64px + var(--safe-t));left:calc(var(--edge,6px) + var(--safe-l));display:flex;flex-direction:column;gap:2px;background:rgba(40,50,70,.78);color:#fff;border-radius:12px;padding:5px 12px;font-weight:800;font-size:16px}
+.scout-loot small{font-weight:500;font-size:11px;opacity:.85}
+.scout-next{position:absolute;right:calc(var(--edge,6px) + var(--safe-r));bottom:calc(100px + var(--safe-b));font-size:16px}
+.scout-go{position:absolute;right:calc(var(--edge,6px) + var(--safe-r));bottom:calc(var(--edge,6px) + var(--safe-b));width:130px;height:84px;border-radius:26px;background:linear-gradient(#ff8a5a,#e2453a);color:#fff;font-size:26px;font-weight:900;text-shadow:0 2px 0 #9d2a22;border:3px solid #fff;box-shadow:0 5px 0 #9d2a22,0 8px 14px rgba(0,0,0,.25)}
+.scout-go:active,.scout-next:active{transform:translateY(3px) scale(.97)}
 </style>
 </head>
 <body>
