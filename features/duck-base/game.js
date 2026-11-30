@@ -49,28 +49,53 @@ function preload(files) { files.forEach(function (f) { if (f) img(f); }); }
 // ---------- input: one finger pans, two fingers zoom, a short touch is a tap ----------
 var pointers = new Map(), gesture = null, dirty = true;
 var input = { tap: null, drag: null };   // the active screen sets these
+var wheelZoomUntil = 0;
+function beginPinch() {
+  var points = pointers.values(), a = points.next().value, b = points.next().value, r = rect();
+  gesture = { pinch: Math.hypot(a.x - b.x, a.y - b.y) || 1, scale: cam.s,
+    anchorX: (a.x + b.x) / 2 - r.left - view.w / 2 - cam.x,
+    anchorY: (a.y + b.y) / 2 - r.top - view.h / 2 - cam.y, left: r.left, top: r.top };
+}
+function updatePinch() {
+  if (!gesture || !gesture.pending) return;
+  var points = pointers.values(), a = points.next().value, b = points.next().value;
+  cam.s = clamp(gesture.scale * Math.hypot(a.x - b.x, a.y - b.y) / gesture.pinch, 11, 140);
+  var ratio = cam.s / gesture.scale;
+  cam.x = (a.x + b.x) / 2 - gesture.left - view.w / 2 - gesture.anchorX * ratio;
+  cam.y = (a.y + b.y) / 2 - gesture.top - view.h / 2 - gesture.anchorY * ratio;
+  gesture.pending = false; dirty = true;
+}
 canvas.addEventListener('pointerdown', function (e) {
   canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pointers.size === 1) gesture = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, t: now(), moved: false, id: e.pointerId, hold: null };
-  else gesture = { pinch: dist2(), s: cam.s, cx: cam.x, cy: cam.y, mid: mid2() };
-  if (pointers.size === 1 && input.press) { var w = toWorld(e.clientX - rect().left, e.clientY - rect().top); gesture.hold = input.press(w, e); }
+  if (pointers.size === 2) {
+    if (gesture && gesture.hold && input.release) input.release();
+    beginPinch();
+  } else if (pointers.size === 1) {
+    gesture = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, t: now(), moved: false };
+    if (input.press) { var r = rect(); gesture.hold = input.press(toWorld(e.clientX - r.left, e.clientY - r.top), e); }
+  }
 });
 canvas.addEventListener('pointermove', function (e) {
   if (!pointers.has(e.pointerId)) return; pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (!gesture) return;
-  if (gesture.pinch) {
-    var s = clamp(gesture.s * dist2() / gesture.pinch, 11, 140), m = gesture.mid, r = rect();
-    var wx = toWorld(m.x - r.left, m.y - r.top); cam.s = s; var after = toScreen(wx.x, wx.y);
-    cam.x += m.x - r.left - after.x; cam.y += m.y - r.top - after.y; dirty = true; return;
-  }
+  if (gesture.pinch) { gesture.pending = true; return; }
   var dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
   if (Math.abs(dx) + Math.abs(dy) > 8) gesture.moved = true;
   if (gesture.moved && gesture.hold && input.drag) { var r2 = rect(); input.drag(toWorld(e.clientX - r2.left, e.clientY - r2.top)); return; }
   if (gesture.moved) { cam.x = gesture.cx + dx; cam.y = gesture.cy + dy; dirty = true; }
 });
 function endPointer(e) {
-  if (!pointers.has(e.pointerId)) return; pointers.delete(e.pointerId);
-  if (gesture && !gesture.pinch && !gesture.moved && now() - gesture.t < 450 && input.tap) {
+  if (!pointers.has(e.pointerId)) return;
+  updatePinch(); pointers.delete(e.pointerId);
+  if (gesture && gesture.pinch) {
+    if (pointers.size >= 2) beginPinch();
+    else if (pointers.size) {
+      var remaining = pointers.values().next().value;
+      gesture = { x: remaining.x, y: remaining.y, cx: cam.x, cy: cam.y, moved: true };
+    } else gesture = null;
+    return;
+  }
+  if (e.type !== 'pointercancel' && gesture && !gesture.moved && now() - gesture.t < 450 && input.tap) {
     var r = rect(); input.tap(toWorld(e.clientX - r.left, e.clientY - r.top), { x: e.clientX - r.left, y: e.clientY - r.top });
   }
   if (gesture && gesture.hold && input.release) input.release();
@@ -78,13 +103,11 @@ function endPointer(e) {
 }
 canvas.addEventListener('pointerup', endPointer); canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', function (e) {
-  e.preventDefault(); var r = rect(), w = toWorld(e.clientX - r.left, e.clientY - r.top);
+  e.preventDefault(); wheelZoomUntil = performance.now() + 140; var r = rect(), w = toWorld(e.clientX - r.left, e.clientY - r.top);
   cam.s = clamp(cam.s * (e.deltaY < 0 ? 1.1 : 0.9), 11, 140); var a = toScreen(w.x, w.y);
   cam.x += e.clientX - r.left - a.x; cam.y += e.clientY - r.top - a.y; dirty = true;
 }, { passive: false });
 function rect() { return canvas.getBoundingClientRect(); }
-function dist2() { var p = Array.from(pointers.values()); return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1; }
-function mid2() { var p = Array.from(pointers.values()); return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 }; }
 
 // ---------- haptics, toast ----------
 function buzz(kind) { try { if (window.DuckHaptics) window.DuckHaptics.tap(kind || 'light'); } catch (e) {} }
@@ -1075,68 +1098,52 @@ function endRaid() {
 // ---- src/05-render.js ----
 // Duck War — drawing: grass field with tufts, flowers, rocks and trees, buildings (with contact shadows baked in), turrets that turn, walls that join,
 // troops from 8-direction sheets with cartoon squash & stretch, shots and effects. Depth = x + y (back to front).
-// Keep the visible terrain and deployment overlay in one screen-sized bitmap.
-var groundCache = null;
-// Keep a margin around the home viewport so a drag can move the cached bitmap.
-var homeTerrain = null;
-function drawHomeTerrain() {
-  var margin = Math.min(128, Math.ceil(view.h / 4));
-  var theme = groundTheme(), dpr = view.dpr;
-  if (!homeTerrain) homeTerrain = { image: document.createElement('canvas') };
-  var cache = homeTerrain, image = cache.image;
-  if (cache.w !== view.w || cache.h !== view.h || cache.scale !== cam.s || cache.dpr !== dpr ||
-      cache.theme !== theme || Math.abs(cam.x - cache.x) >= margin || Math.abs(cam.y - cache.y) >= margin) {
-    cache.w = view.w; cache.h = view.h; cache.x = cam.x; cache.y = cam.y;
-    cache.scale = cam.s; cache.dpr = dpr; cache.theme = theme;
-    try {
-      view.w += 2 * margin; view.h += 2 * margin;
-      var w = Math.ceil(view.w * dpr), h = Math.ceil(view.h * dpr);
-      if (image.width !== w) image.width = w;
-      if (image.height !== h) image.height = h;
-      var g = image.getContext('2d');
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      paintGround(g, theme);
-    } finally { view.w = cache.w; view.h = cache.h; }
-  }
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(image, Math.round((cam.x-cache.x-margin)*dpr), Math.round((cam.y-cache.y-margin)*dpr));
-  ctx.restore();
-}
+// A padded ground bitmap follows the camera. During a pinch, sample the visible
+// rectangle directly, then repaint at the final resolution once the fingers lift.
+var groundCache = { terrain: document.createElement('canvas') };
 function drawGround() {
-  if (screen === 'home') { groundCache = null; drawHomeTerrain(); return; }
-  homeTerrain = null;
+  var cache = groundCache, image = cache.terrain, margin = Math.min(128, Math.ceil(view.h / 4));
+  var zooming = (gesture && gesture.pinch) || performance.now() < wheelZoomUntil;
+  var ratio = cam.s / cache.scale, dpr = view.dpr, theme = groundTheme();
+  var sx = view.w / 2 + cache.x + margin - (view.w / 2 + cam.x) / ratio;
+  var sy = view.h / 2 + cache.y + margin - (view.h / 2 + cam.y) / ratio;
+  var repaint = cache.w !== view.w || cache.h !== view.h || cache.dpr !== dpr || cache.theme !== theme ||
+    (!zooming && ratio !== 1) || ratio > 2 || sx < 0 || sy < 0 ||
+    sx + view.w / ratio > cache.w + 2 * margin || sy + view.h / ratio > cache.h + 2 * margin;
   var raid = screen === 'raid' && R && !R.over && R.pick ? R : null;
   var flash = !!(raid && raid.redFlash && now() - raid.redFlash < 700);
-  var revision = raid ? raid.groundRevision : 0, theme = groundTheme();
-  if (!groundCache) groundCache = { terrain: document.createElement('canvas'), overlay: document.createElement('canvas') };
-  var cache = groundCache, terrain = cache.terrain, image = terrain;
-  var moved = cache.x !== cam.x || cache.y !== cam.y || cache.scale !== cam.s ||
-    cache.w !== view.w || cache.h !== view.h || cache.dpr !== view.dpr || cache.theme !== theme;
-  if (moved) {
-    if (terrain.width !== canvas.width) terrain.width = canvas.width;
-    if (terrain.height !== canvas.height) terrain.height = canvas.height;
-    var ground = terrain.getContext('2d');
-    ground.setTransform(view.dpr,0,0,view.dpr,0,0); paintGround(ground);
-    cache.x = cam.x; cache.y = cam.y; cache.scale = cam.s;
-    cache.w = view.w; cache.h = view.h; cache.dpr = view.dpr; cache.theme = theme;
-  }
-  if (raid) {
-    image = cache.overlay;
-    if (moved || cache.raid !== raid || cache.revision !== revision || cache.flash !== flash) {
-      if (image.width !== canvas.width) image.width = canvas.width;
-      if (image.height !== canvas.height) image.height = canvas.height;
-      var c = image.getContext('2d');
-      c.setTransform(1,0,0,1,0,0); c.drawImage(terrain,0,0);
-      c.setTransform(view.dpr,0,0,view.dpr,0,0); paintDeployZone(c,raid,flash);
-      cache.revision = revision; cache.flash = flash;
+  var overlayChanged = raid && (repaint || raid !== cache.raid || flash !== cache.flash || raid.groundRevision !== cache.revision);
+  if (repaint || overlayChanged) {
+    var w = view.w, h = view.h, x = cam.x, y = cam.y, scale = cam.s;
+    if (repaint) {
+      cache.w = w; cache.h = h; cache.x = x; cache.y = y;
+      cache.scale = scale; cache.dpr = dpr; cache.theme = theme;
+      ratio = 1; sx = sy = margin;
     }
+    try {
+      view.w = w + 2 * margin; view.h = h + 2 * margin;
+      cam.x = cache.x; cam.y = cache.y; cam.s = cache.scale;
+      if (repaint) {
+        var pw = Math.ceil(view.w * dpr), ph = Math.ceil(view.h * dpr);
+        if (image.width !== pw) image.width = pw;
+        if (image.height !== ph) image.height = ph;
+        var ground = image.getContext('2d');
+        ground.setTransform(dpr,0,0,dpr,0,0); paintGround(ground,theme);
+      }
+      if (overlayChanged) {
+        var overlay = cache.overlay || (cache.overlay = document.createElement('canvas'));
+        if (overlay.width !== image.width) overlay.width = image.width;
+        if (overlay.height !== image.height) overlay.height = image.height;
+        var c = overlay.getContext('2d');
+        c.setTransform(1,0,0,1,0,0); c.drawImage(image,0,0);
+        c.setTransform(dpr,0,0,dpr,0,0); paintDeployZone(c,raid,flash);
+        cache.revision = raid.groundRevision; cache.flash = flash;
+      }
+    } finally { view.w = w; view.h = h; cam.x = x; cam.y = y; cam.s = scale; }
   }
   cache.raid = raid;
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(image, 0, 0);
-  ctx.restore();
+  if (!raid) cache.overlay = null;
+  ctx.drawImage(raid ? cache.overlay : image, sx*dpr, sy*dpr, view.w*dpr/ratio, view.h*dpr/ratio, 0, 0, view.w, view.h);
 }
 function paintDeployZone(c, raid, flash) {
   var red = flash ? 'rgba(255,60,60,.24)' : 'rgba(255,80,80,.12)', enc = enclosed();
@@ -2961,6 +2968,7 @@ input.release = function () { stream = null; if (screen === 'home' && moving && 
 
 function frame(t) {
   if (window.duckViewingPanel) { last=t; requestAnimationFrame(frame); return; }
+  updatePinch();
   var dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
   if (screen === 'home') { colonelTick(dt);
     if (t >= nextEconomyTick) { homeTick(); nextEconomyTick = t + 200; }
@@ -2984,7 +2992,7 @@ function frame(t) {
     if (stream && now() > stream.next && R.army[R.pick] > 0) { stream.next = now() + 110; dropTroop(stream.x + (Math.random() - .5) * .4, stream.y + (Math.random() - .5) * .4); }
   }
   draw(dt); tutTick();
-  if (screen !== 'raid' || cam.s > 64) sheetWork(screen === 'raid' ? 1 : 3);
+  if (!(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
   requestAnimationFrame(frame);
 }
 function rangeRing(b) {
@@ -2996,7 +3004,7 @@ function rangeRing(b) {
   ctx.restore(); dirty = true;
 }
 function draw(dt) {
-  FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' ? 'low' : 'medium';
+  FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' || (gesture && gesture.pinch) ? 'low' : 'medium';
   drawGround();
   var sc = scene(), list = [];
   if (screen === 'home' && !moving) selection().forEach(function (b) { tileDiamond(b.x, b.y, B[b.k].size, 'rgba(255,255,255,.18)', 'rgba(255,255,255,.75)'); });
