@@ -517,9 +517,9 @@ function count(k) { return D.buildings.filter(function (b) { return b.k === k; }
 function homeTick() {
   var t0 = D.t, t = now(), dt = Math.max(0, Math.min(t - t0, 30 * 864e5)) / 3600000; D.t = t;
   ['honey', 'veggie', 'syrup'].forEach(function (r) {
-    var add = 0; D.buildings.forEach(function (b) { var d = B[b.k]; if (d.kind === 'make' && d.make === r && !b.up) {
-      var boosted = b.boost ? Math.max(0, Math.min(t, b.boost) - Math.max(t0, t - dt * 3600000)) / 3600000 : 0;   // hours of this stretch under x2
-      add += rate(b) * (dt + boosted); } });
+    var add = 0; D.buildings.forEach(function (b) { var d = B[b.k]; if (d.kind === 'make' && d.make === r && b.lv > 0 && !b.up) {
+      var boosted = b.boost ? Math.max(0, Math.min(t, b.boost) - Math.max(t0, t - dt * 3600000)) / 3600000 : 0;   // hours within the active boost
+      add += rate(b) * (dt + (BOOST_FACTOR - 1) * boosted); } });
     D.res[r] = Math.min(capacity(r), D.res[r] + add);
   });
   D.buildings.forEach(function (b) { if (b.up && b.up.until <= t) { b.lv = b.up.to; delete b.up; baseChanged(); b.pop = now(); toast(B[b.k].name + ' เลเวล ' + b.lv + ' เสร็จแล้ว!'); sfx('done'); buzz('success'); dirty = true; } });
@@ -576,8 +576,8 @@ function finishTraining() {
 function moveBuilding(b, x, y) { if (!footprintFree(b.k, x, y, b.id)) return false; b.x = x; b.y = y; baseChanged(); writeSave(); return true; }
 
 // ---------- speed-ups for resources ----------
-// a rewarded video doubles one maker's output for an hour; duck coins fill that resource's storage right away
-var BOOST_MS = 3600000, VIDEO_PER_DAY = 5;
+// a rewarded video triples one maker's output for an hour; duck coins fill that resource's storage right away
+var BOOST_FACTOR = 3, BOOST_MS = 3600000, VIDEO_PER_DAY = 5;
 function totalRate(r) { var t = 0; D.buildings.forEach(function (b) { var d = B[b.k]; if (d.kind === 'make' && d.make === r && b.lv > 0 && !b.up) t += rate(b); }); return t; }
 function fillMissing(r) { return Math.max(0, Math.floor(capacity(r) - D.res[r])); }
 function fillCoins(r) { // priced like any other speed-up: 1 duck coin per minute the makers would need
@@ -594,7 +594,14 @@ function fillWithCoins(r) {
   writeSave(); dirty = true; return true;
 }
 function videosLeft() { var day = new Date().toDateString(); if (D.vidDay !== day) { D.vidDay = day; D.vids = 0; } return VIDEO_PER_DAY - (D.vids || 0); }
-function applyBoost(b) { b.boost = Math.max(now(), b.boost || 0) + BOOST_MS; b.pop = now(); sfx('boost'); buzz('success'); toast('⚡ ' + B[b.k].name + ' ผลิตเร็ว x2 นาน 1 ชั่วโมง'); writeSave(); dirty = true; }
+function applyBoost(b) {
+  homeTick(); // Credit elapsed time using the previous expiry before extending it.
+  b.pop = now();
+  b.boost = Math.max(b.pop, b.boost || 0) + BOOST_MS;
+  sfx('boost'); buzz('success');
+  toast('⚡ ' + B[b.k].name + ' ผลิต ×' + BOOST_FACTOR + ' เพิ่มเวลา 1 ชั่วโมง');
+  writeSave(); dirty = true;
+}
 // Watching a video takes 30 minutes off a build, training or hero rest. No daily limit: free players can grow by watching.
 var VIDEO_CUT = 30 * 60000;
 function speedWithVideo(apply, done) {
@@ -1589,11 +1596,34 @@ function emitSmoke(x, y, z, kind, size, n, lifetime) {
     vx: (Math.random() - .5) * (kind === 'dust' ? 1.6 : .15), vy: (Math.random() - .5) * (kind === 'dust' ? 1.6 : .15), age: 0, life: lifetime || (kind === 'dust' ? .9 + Math.random() * .6 : 2.2 + Math.random() * 1.2),
     size: size * (.45 + Math.random() * .3), kind: kind, tex: Math.random() < .5 ? 0 : 1, rot: Math.random() * 6.28, spin: (Math.random() - .5) * .6 });
 }
-function drawBoost(b, c) { // little ⚡x2 tag with time left over a boosted maker
-  var p = toScreen(c.x, c.y), y = p.y - cam.s * 1.9 - Math.sin(now() / 300) * 3, txt = '⚡x2 ' + clock(b.boost - now());
-  ctx.font = 'bold 12px sans-serif'; var w = ctx.measureText(txt).width + 14;
-  ctx.fillStyle = 'rgba(255,190,30,.92)'; roundRect(p.x - w / 2, y - 16, w, 20, 10); ctx.fill();
-  ctx.fillStyle = '#5a3300'; ctx.textAlign = 'center'; ctx.fillText(txt, p.x, y - 2);
+function drawBoost(b, c) {
+  var t = now(), p = toScreen(c.x, c.y), scale = cam.s;
+  var radius = scale * B[b.k].size * .61;
+  var phase = (t % 2400) / 2400 + b.x * .17 + b.y * .23;
+  ctx.save();
+  // A moving golden rim follows the front of the footprint, leaving the building visible.
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.ellipse(p.x, p.y, radius, radius * ISO, 0, 0, Math.PI);
+  ctx.strokeStyle = '#ffe47d'; ctx.lineWidth = Math.max(2, scale * .065); ctx.stroke();
+  for (var i = 0; i < 3; i++) {
+    var rise = (phase + i / 3) % 1, side = i === 1 ? -1 : 1;
+    var x = p.x + side * radius * (.72 + .18 * rise);
+    var y = p.y + radius * .15 - rise * scale * 1.7;
+    var size = Math.max(3, scale * .13) * Math.sin(Math.PI * rise);
+    ctx.fillStyle = i === 1 ? '#9cfff0' : '#fff2a3';
+    ctx.beginPath(); ctx.moveTo(x, y - size * 1.6); ctx.lineTo(x + size * .35, y - size * .35);
+    ctx.lineTo(x + size, y); ctx.lineTo(x + size * .35, y + size * .35);
+    ctx.lineTo(x, y + size * 1.6); ctx.lineTo(x - size * .35, y + size * .35);
+    ctx.lineTo(x - size, y); ctx.lineTo(x - size * .35, y - size * .35); ctx.closePath(); ctx.fill();
+  }
+  var label = '⚡ ×' + BOOST_FACTOR + '  ' + clock(b.boost - t);
+  var top = p.y - scale * 1.9 - 17;
+  ctx.font = 'bold 12px sans-serif';
+  var width = ctx.measureText(label).width + 16;
+  roundRect(p.x - width / 2, top, width, 21, 10);
+  ctx.fillStyle = '#fff1a7'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#a66524'; ctx.stroke();
+  ctx.fillStyle = '#583916'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, p.x, top + 11); ctx.restore();
 }
 function smoke(c, b) { // a damaged building keeps smoking, thicker and darker the lower its HP
   var hurt = 1 - b.hp / b.max; b.smokeT = (b.smokeT || 0) - FDT; if (b.smokeT > 0) return;
@@ -2264,7 +2294,7 @@ function selectBuilding(b, keepGroup) {
   var lvTxt = b.lv ? 'เลเวล ' + b.lv : 'กำลังสร้าง';
   p.appendChild(h('div', 'p-title', '<b>' + d.name + '</b><small>' + lvTxt + '</small>'));
   var info = [];
-  if (d.kind === 'make') info.push(icon(d.make) + ' ' + fmt(rate(b)) + '/ชม.');
+  if (d.kind === 'make') info.push(icon(d.make) + ' ' + fmt(rate(b) * (b.boost > now() && !b.up ? BOOST_FACTOR : 1)) + '/ชม.');
   if (d.kind === 'store') info.push('จุ ' + icon(d.store) + ' ' + fmt(d.cap * Math.pow(1.7, b.lv - 1)));
   if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + ' · ระยะ ' + d.range + (d.air && d.ground ? ' · ยิงพื้น+อากาศ' : d.air ? ' · ยิงอากาศ' : ''));
   if (d.kind === 'camp') info.push('จุทหาร ' + Math.round(B.camp.space * (1 + .25 * (b.lv - 1))));
@@ -2287,7 +2317,7 @@ function selectBuilding(b, keepGroup) {
   }
   if (d.kind === 'make' && b.lv > 0 && !b.up) {
     var on = b.boost && b.boost > now(), row2 = h('div', 'p-row boost'), r = d.make, fc = fillCoins(r);
-    var bv = h('button', 'btn video', on ? '▶ ต่อเวลา x2 <small>⚡ ' + clock(b.boost - now()) + ' · เหลือ ' + videosLeft() + '</small>' : '▶ ดูวิดีโอ ผลิต x2 1 ชม. <small>เหลือ ' + videosLeft() + '</small>');
+    var bv = h('button', 'btn video', on ? '▶ ต่อเวลา ×' + BOOST_FACTOR + ' อีก 1 ชม. <small>⚡ ' + clock(b.boost - now()) + ' · เหลือ ' + videosLeft() + '</small>' : '▶ ดูวิดีโอ ผลิต ×' + BOOST_FACTOR + ' 1 ชม. <small>เหลือ ' + videosLeft() + '</small>');
     bv.onclick = function () { boostWithVideo(b, function () { selectBuilding(b); }); }; row2.appendChild(bv);
     var bc = h('button', 'btn gold' + (fc ? '' : ' off'), fc ? 'เติม' + RES[r].name + 'เต็มทันที ' + costTag('coin', fc) : 'คลังเต็มแล้ว');
     bc.onclick = function () { if (!fc) { fillWithCoins(r); return; } duckConfirm('เติม' + RES[r].name + 'เต็มคลังทันที', fillCoins(r), function () { if (fillWithCoins(r)) { selectBuilding(b); hud(); } }); }; row2.appendChild(bc);
@@ -2687,7 +2717,7 @@ var TUT_STEPS = [
 // one-time tips once the tutorial is over (each shown on the home screen when it first applies)
 var TIPS = [
   { id: 'boost', any: true, when: function () { return selected && B[selected.k].kind === 'make' && selected.lv > 0 && !selected.up; }, at: function () { return tutQ('#panel .btn.video'); },
-    say: 'ดูวิดีโอสั้นๆ ให้อาคารนี้ผลิตเร็ว x2 ได้ 1 ชั่วโมง หรือใช้DUCKเติมให้เต็มคลังทันทีก็ได้นะทหาร' }
+    say: 'ดูวิดีโอสั้นๆ ให้อาคารนี้ผลิตเร็ว ×' + BOOST_FACTOR + ' ได้ 1 ชั่วโมง หรือใช้DUCKเติมให้เต็มคลังทันทีก็ได้นะทหาร' }
 ];
 
 function tutStart() { // new players get the tutorial; a base that is already past it only keeps future tips
