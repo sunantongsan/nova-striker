@@ -45,13 +45,14 @@
   let waitingPurchase = false;
   let syncTimer;
   function walletOwner() { return JSON.parse(NovaCloud.accountInfo()).id || ''; }
-  function baseCoins() { return Math.max(0, Math.floor(D.res.coin || 0)); }
+  // May be negative: an instant spend the account later declined is owed back from future DUCK.
+  function baseCoins() { return Math.floor(D.res.coin || 0); }
   function reserveLeft() {
     const b = D.duckBudget;
     return b && b.mode !== 'reserve' ? b.amount - b.spent : 0;
   }
   function availableOnDevice() {
-    return baseCoins() + (D.duckBudget && D.duckBudget.mode === 'active' ? reserveLeft() : 0);
+    return Math.max(0, baseCoins() + (D.duckBudget && D.duckBudget.mode === 'active' ? reserveLeft() : 0));
   }
   function openWallet() {
     openSheet('กระเป๋า DUCK', body => {
@@ -102,7 +103,7 @@
   // The caller debits D.res.coin and saves the action, its effects and this
   // cumulative spend together in the same base save, before deferred settlement.
   function useOnDevice(price) {
-    const needed = Math.max(0,price - baseCoins());
+    const needed = Math.max(0,price - Math.max(0,baseCoins())) + Math.max(0,-baseCoins());
     if (needed) {
       D.duckBudget.spent += needed; D.res.coin = baseCoins() + needed;
       syncLater();
@@ -111,7 +112,7 @@
   }
   function localSpendable() {
     const p = D.duckPurchase;
-    return Math.max(0, availableOnDevice() - (p ? p.price - p.amount : 0));
+    return Math.max(0, availableOnDevice() - (p && !p.applied ? p.price - p.amount : 0));
   }
   window.duckAvailable = function () {
     if (baseOwner === 'guest') return baseCoins();
@@ -166,7 +167,9 @@
     // Also recover if Android was not ready to route callbacks after a restart.
     paymentTimer = setTimeout(() => {
       paymentOpen = false;
-      if (!budgetRequest || budgetRequest.op !== 'sync') toast('ยังติดต่อกระเป๋าไม่ได้ แตะ DUCK เพื่อลองอีกครั้ง');
+      const quiet = budgetRequest ? budgetRequest.op === 'sync' : D.duckPurchase && D.duckPurchase.applied;
+      if (!quiet) toast('ยังติดต่อกระเป๋าไม่ได้ แตะ DUCK เพื่อลองอีกครั้ง');
+      else syncLater();
       DuckHost.backToDucks();
     }, 12000);
     DuckHost.openPlayerPanel('wallet');
@@ -181,6 +184,7 @@
         (purpose === 'fill' && target.resource === pending.target.resource) ||
         (purpose === 'building' && target.id === pending.target.id));
       if (!sameTarget && price <= localSpendable()) return useOnDevice(price);
+      if (pending.applied) { toast('กำลังยืนยันรายการก่อนหน้า ลองอีกครั้งในอีกครู่'); openPurchase(); return false; }
       if (navigator.onLine === false) toast('มีรายการเดิมรออินเทอร์เน็ต เล่นฐานต่อได้');
       else openPurchase();
       return false;
@@ -194,8 +198,23 @@
     }
     // The RPC compares this base owner to auth.uid(). Account reads here would
     // synchronously decrypt Android Keystore data on the input path.
+    const id = newId(), fromAccount = price - availableOnDevice();
+    if (accountBalance !== null && fromAccount <= accountBalance) {
+      // Instant, Clash-style: the last confirmed balance covers it, so the action happens
+      // now and the account is debited in the background with the same receipt ID.
+      // The credited DUCK and the receipt are saved together; if the account declines,
+      // the amount is owed back from DUCK earned later.
+      const before = D.res.coin;
+      D.duckPurchase = {owner:baseOwner, id, purpose, target, price, amount:fromAccount, applied:true};
+      const budgetBefore = D.duckBudget && {...D.duckBudget};
+      useOnDevice(price - fromAccount);   // earned DUCK and any device allowance go first
+      D.res.coin += fromAccount;
+      if (!writeSave()) { delete D.duckPurchase; D.res.coin = before; if (budgetBefore) D.duckBudget = budgetBefore; toast('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก DUCK'); return false; }
+      accountBalance -= fromAccount; window.duckRefreshTotal();
+      setTimeout(openPurchase, 0);
+      return true;
+    }
     toast('กำลังใช้ ' + price.toLocaleString('en-US') + ' DUCK…');
-    const id = newId();
     D.duckPurchase = {owner:baseOwner, id, purpose, target, price, amount:price-availableOnDevice()};
     if (!writeSave()) { delete D.duckPurchase; toast('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก DUCK'); return false; }
     openPurchase();
@@ -231,12 +250,14 @@
     if (event !== 'war' || !receipt || result.owner !== p.owner || receipt.id !== p.id ||
         receipt.purpose !== p.purpose || receipt.amount !== p.amount || typeof receipt.paid !== 'boolean' ||
         !Number.isSafeInteger(result.test_gems) || result.test_gems < 0) {
+      if (p.applied) { syncLater(); DuckHost.backToDucks(); return; }
       toast('ข้อมูลยังมาไม่ครบ แตะ DUCK เพื่อลองอีกครั้ง');
       DuckHost.backToDucks();
       return;
     }
     const before = D.res.coin;
-    if (receipt.paid) D.res.coin = baseCoins() + p.amount;
+    if (p.applied) { if (!receipt.paid) D.res.coin -= p.amount; }   // already credited and used; a decline is owed back
+    else if (receipt.paid) D.res.coin = baseCoins() + p.amount;
     delete D.duckPurchase;
     // Persist the receipt and its value together BEFORE applying the local action. If
     // the app closes here the player still owns the full value and can spend it again.
@@ -247,6 +268,12 @@
       return;
     }
     storeBalance(result.test_gems);
+    if (p.applied) {
+      if (!receipt.paid) toast('DUCK ในบัญชีไม่พอ หัก ' + p.amount.toLocaleString('en-US') + ' DUCK จากรายได้ถัดไป');
+      if (screen === 'home') hud();
+      DuckHost.backToDucks();
+      return;
+    }
     if (!receipt.paid) toast('DUCK ไม่พอ');
     else if (screen === 'home') useFundedAction(p);
     else toast('ยอด DUCK พร้อมใช้เมื่อกลับฐาน');
@@ -364,8 +391,8 @@
     panel = null;
     layer.hidden = true;
     window.duckViewingPanel = false;
-    const owner = JSON.parse(NovaCloud.accountInfo()).id || 'guest';
-    if (SAVE_KEY !== 'duckwar.save.v1.' + owner) return true;
+    // A wallet payment cannot change the signed-in account; skip the synchronous Keystore read.
+    if (!wasPayment && SAVE_KEY !== 'duckwar.save.v1.' + (JSON.parse(NovaCloud.accountInfo()).id || 'guest')) return true;
     bannerVisible = null;
     syncHomeBanner();
     window.duckRefreshTotal();
