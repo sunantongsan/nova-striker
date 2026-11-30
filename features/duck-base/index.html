@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Duck War สงครามเป็ดเป็ด</title>
+<style>
+:root{--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+ --ink:#2b3a55;--cream:#fff7e6;--blue:#5bb8ff;--green:#5fcf3d;--gold:#ffc531}
+[hidden]{display:none!important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#6fb84a;font-family:"Kanit","Prompt","Noto Sans Thai",system-ui,sans-serif;color:var(--ink)}
+#world{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.ic{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.28em;background:center/contain no-repeat;margin-right:.15em}
+.ic-honey{background-image:url(assets/ic_honey.webp)}.ic-veggie{background-image:url(assets/ic_veggie.webp)}.ic-syrup{background-image:url(assets/ic_syrup.webp)}.ic-coin{background-image:url(assets/ic_coin.webp)}
+#status-cluster{position:fixed;top:calc(5px + var(--safe-t));left:calc(6px + var(--safe-l));display:flex;gap:5px;align-items:center;pointer-events:none}
+#res{display:grid;gap:3px}.stat-row{display:flex;gap:3px;align-items:center}
+.pill{pointer-events:auto;position:relative;overflow:hidden;display:inline-flex;align-items:center;height:23px;gap:2px;background:linear-gradient(#fffefa,#fff2ce);border:1px solid #fff9e7;border-radius:9px;padding:1px 6px 2px;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 1px 2px #44300f52;white-space:nowrap}
+.pill b{font-weight:800}.pill small{color:#58646c;font-size:10px}.pill .ic{width:14px;height:14px;margin:0}
+.pill .fill{position:absolute;left:0;bottom:0;height:2px;opacity:.9}
+#corner-space{position:fixed;top:var(--safe-t);right:var(--safe-r);width:336px;height:66px;visibility:hidden;pointer-events:none}
+#home-ui .dock{position:fixed;bottom:calc(10px + var(--safe-b));left:calc(10px + var(--safe-l));display:flex;gap:10px}
+.round{width:68px;height:68px;border-radius:22px;background:linear-gradient(#fffdf5,#ffe9b8);border:3px solid #fff;box-shadow:0 4px 0 #c99a4a,0 6px 12px rgba(0,0,0,.2);font-size:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.round small{font-size:12px;font-weight:700;margin-top:4px}
+.round:active,.btn:active,.card:active,.tcard:active{transform:translateY(3px) scale(.97)}
+#btn-attack{position:fixed;right:calc(14px + var(--safe-r));bottom:calc(10px + var(--safe-b));width:118px;height:84px;border-radius:26px;background:linear-gradient(#ffd25a,#ff9a2e);color:#fff;font-size:22px;font-weight:900;text-shadow:0 2px 0 #b35a00;border:3px solid #fff;box-shadow:0 5px 0 #b35a00,0 8px 14px rgba(0,0,0,.25)}
+#panel{position:fixed;left:50%;bottom:calc(6px + var(--safe-b));transform:translate(-50%,140%);min-width:320px;max-width:min(92vw,620px);background:var(--cream);border:3px solid #fff;border-radius:18px;padding:6px 12px 8px;box-shadow:0 6px 0 #d9b46a,0 10px 20px rgba(0,0,0,.25);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+#panel.open{transform:translate(-50%,0)}
+.p-title{display:flex;align-items:baseline;gap:10px;font-size:16px}.p-title small{opacity:.65}
+.p-info{font-size:12px;margin:0 0 5px;opacity:.85}
+.p-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#panel .btn{padding:5px 10px;font-size:14px;border-radius:12px}
+.drag-hint{font-size:11px;margin-top:3px}
+.btn{padding:8px 14px;border-radius:14px;background:#fff;border:2px solid #e2d3b0;box-shadow:0 3px 0 #d6c39b;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px}
+.btn small{font-weight:500;opacity:.7}
+.btn.green{background:linear-gradient(#8de362,#4fbf33);color:#fff;border-color:#fff;box-shadow:0 3px 0 #2f8a1c;text-shadow:0 1px 0 #2f8a1c}
+.btn.gold{background:linear-gradient(#ffe27a,#ffb428);border-color:#fff;box-shadow:0 3px 0 #c27a0c}
+.btn.big{font-size:20px;padding:12px 30px;margin-top:10px}
+.cost{display:inline-flex;align-items:center;gap:2px;font-weight:800}.cost.short{color:#e23b3b}
+.note{opacity:.75;font-size:13px}
+#sheet{position:fixed;inset:6% 8%;background:var(--cream);border:4px solid #fff;border-radius:26px;box-shadow:0 8px 0 #d9b46a,0 14px 30px rgba(0,0,0,.35);display:none;flex-direction:column;overflow:hidden}
+#sheet.open{display:flex;animation:pop .28s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+.sheet-head{background:linear-gradient(#8fd2ff,#4aa8f0);color:#fff;font-size:22px;padding:10px 18px;display:flex;justify-content:space-between;align-items:center;text-shadow:0 2px 0 #2a6fae}
+.sheet-head .x{width:40px;height:40px;border-radius:50%;background:linear-gradient(#ff8a7a,#e2453a);color:#fff;font-size:20px;border:3px solid #fff}
+.sheet-body{padding:14px;overflow:auto;flex:1}
+.credits{text-align:center;line-height:1.35}.cr-h{font-weight:800;font-size:14px;margin:4px 0 1px;color:#7a4a12}.cr-l{font-size:12px;opacity:.8;margin:2px 8px}
+.gp-note{text-align:center;font-size:13px;opacity:.75;margin:-8px 0 4px}
+.gp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:560px;margin:0 auto}
+.gp-card{padding:5px;cursor:pointer;gap:1px}.gp-card.on{border-color:#4fbf33;box-shadow:0 3px 0 #2f8a1c}
+.gp-card small{text-align:center;opacity:.7;font-size:10px;line-height:1.15}.gp-card b{font-size:13px}
+@media (max-aspect-ratio:1/1){.gp-grid{grid-template-columns:repeat(2,1fr)}}
+.gp-pic{width:100%;aspect-ratio:220/124;border-radius:12px;display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{position:relative;background:#fff;border:2px solid #f0e2c2;border-radius:18px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 3px 0 #e2cfa6;font-size:14px}
+.card.off{opacity:.55}.card b{font-size:14px;text-align:center}.card small{opacity:.7;font-size:11px;text-align:center}
+.card .n{position:absolute;left:8px;top:6px;background:var(--ink);color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
+.thumb{width:86px;height:70px;background:center bottom/contain no-repeat}.wallthumb{font-size:40px;display:flex;align-items:center;justify-content:center}
+.portrait{display:block;width:64px;height:64px;background:center/contain no-repeat}
+.army-head{margin-bottom:8px}
+.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.lvl{background:#fff;border:2px solid #f0e2c2;border-radius:14px;padding:6px;display:flex;flex-direction:column;align-items:center;box-shadow:0 3px 0 #e2cfa6}.lvl.off{opacity:.45}.lvl b{font-size:20px}
+#confirm{position:fixed;top:calc(56px + var(--safe-t));left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);border-radius:18px;padding:6px 8px 6px 14px;display:flex;gap:8px;align-items:center;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+#confirm .btn{padding:6px 14px}
+#raid-top{position:fixed;top:calc(8px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.9);border-radius:18px;padding:4px 16px;border:2px solid #fff;font-size:15px}
+.stars{color:#ffbf1f;font-size:24px;letter-spacing:2px;text-shadow:0 2px 0 #b97a00}.stars em,.result-stars em{color:#d9d2c2;font-style:normal;text-shadow:none}
+#troops .tcard.hero{border-color:#ffcc2e;background:linear-gradient(#fff6d0,#ffe08a)}#troops .tcard.hero.skill{animation:skillpulse .8s ease-in-out infinite alternate;border-color:#ff7a1a}
+#troops .tcard.hero.on{border-color:#ff9a00;box-shadow:0 4px 0 #d08a00,0 0 0 3px #ffd34a}#troops .tcard .crown{position:absolute;top:-6px;left:-4px;font-size:16px}@keyframes skillpulse{from{transform:scale(1)}to{transform:scale(1.08);box-shadow:0 0 12px #ff9a2a}}
+.p-heroes{display:flex;gap:6px;margin:4px 0}.p-heroes .hcell{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;background:rgba(255,240,200,.6);border-radius:10px;padding:4px;font-size:11px;gap:2px}
+.p-heroes .hcell.off{opacity:.5}.p-heroes .portrait{width:44px;height:44px;background-size:cover;background-position:center;display:block}.p-heroes .sk{color:#8a4b00}.p-heroes .btn{font-size:11px;padding:3px 6px}
+#troops{position:fixed;bottom:calc(8px + var(--safe-b));left:calc(10px + var(--safe-l));right:140px;display:flex;gap:8px;overflow-x:auto}
+.tcard{position:relative;flex:0 0 auto;width:84px;background:#fff;border:3px solid #fff;border-radius:16px;padding:4px;display:flex;flex-direction:column;align-items:center;box-shadow:0 4px 0 #c9b38a}
+.tcard.on{border-color:#ffc531;box-shadow:0 4px 0 #d08a00,0 0 0 3px #ffe38a}.tcard.off{opacity:.45}
+.tcard .cnt{position:absolute;top:2px;right:6px;font-weight:800;font-size:13px}.tcard small{font-size:11px;white-space:nowrap;overflow:hidden;max-width:100%}
+.tcard .portrait{width:52px;height:52px}
+#btn-end{position:fixed;right:calc(14px + var(--safe-r));bottom:calc(14px + var(--safe-b));background:linear-gradient(#ff8a7a,#e2453a);color:#fff;font-weight:800;border-radius:16px;padding:12px 18px;border:3px solid #fff;box-shadow:0 4px 0 #9d2a22}
+.result-stars{text-align:center;font-size:64px;color:#ffbf1f;text-shadow:0 4px 0 #b97a00}.result{text-align:center;font-size:18px}
+.sheet-body:has(.result-stars){text-align:center}
+.p-row.boost{margin-top:5px;padding-top:5px;border-top:2px dashed #ecd9a8}
+.btn.video{background:linear-gradient(#b9a0ff,#7b5cf0);color:#fff;border-color:#fff;box-shadow:0 3px 0 #4b33a8}
+.adfake{position:fixed;inset:0;background:rgba(10,10,20,.92);color:#fff;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:18px}.adfake b{font-size:56px}
+#btn-sound{pointer-events:auto;width:34px;height:36px;border-radius:12px;border-width:2px;font-size:19px;box-shadow:0 2px 0 #bd934d,0 2px 5px #44300f48}
+.sound-row{justify-content:center;gap:14px;padding:20px 0}.sound-row .btn{font-size:18px;padding:12px 20px}
+#toast{position:fixed;top:30%;left:50%;transform:translate(-50%,-10px);background:rgba(40,50,70,.9);color:#fff;padding:10px 18px;border-radius:16px;font-size:16px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.p-fork{background-image:url(assets/p_fork.webp)}.p-sling{background-image:url(assets/p_sling.webp)}.p-giant{background-image:url(assets/p_giant.webp)}.p-digger{background-image:url(assets/p_digger.webp)}
+.p-pot{background-image:url(assets/p_pot.webp)}.p-nurse{background-image:url(assets/p_nurse.webp)}.p-chef{background-image:url(assets/p_chef.webp)}.p-pig{background-image:url(assets/p_pig.webp)}.p-dog{background-image:url(assets/p_dog.webp)}.p-balloon{background-image:url(assets/p_balloon.webp)}.p-plane{background-image:url(assets/p_plane.webp)}
+#tut{position:fixed;left:50%;translate:-50% 0;width:min(600px,76vw);display:none;align-items:flex-end;gap:6px;z-index:30;pointer-events:none}
+#tut.show{display:flex;animation:pop .28s cubic-bezier(.3,1.6,.5,1)}
+#tut.top{top:calc(59px + var(--safe-t))}#tut.bottom{bottom:calc(8px + var(--safe-b))}
+#tut .tut-face{flex:none;width:86px;height:86px;background-repeat:no-repeat;filter:drop-shadow(0 3px 2px rgba(0,0,0,.35))}
+#tut .tut-talk{pointer-events:auto;flex:1;background:var(--cream);border:3px solid #fff;border-radius:18px;padding:5px 12px 7px;box-shadow:0 5px 0 #d9b46a,0 10px 20px rgba(0,0,0,.3)}
+#tut .tut-talk b{color:#b5651d;font-size:13px}#tut p{margin:2px 0 4px;font-size:15px;line-height:1.35}
+#tut .tut-btns{display:flex;gap:10px;justify-content:flex-end;align-items:center}#tut .tut-btns .btn{padding:4px 14px;font-size:14px}
+#tut .skip{background:none;border:0;opacity:.55;font-size:12px;text-decoration:underline;color:inherit}
+.tut-ring{position:fixed;border:4px solid #ffe14d;border-radius:16px;box-shadow:0 0 0 4px rgba(255,160,0,.45),0 0 18px #ffd000;pointer-events:none;z-index:29;display:none;animation:tutpulse .7s ease-in-out infinite alternate}
+.tut-hand{position:fixed;font-size:38px;line-height:1;pointer-events:none;z-index:31;display:none;animation:tutbob .55s ease-in-out infinite alternate;filter:drop-shadow(0 3px 2px rgba(0,0,0,.4))}
+@keyframes tutpulse{to{transform:scale(1.07);opacity:.75}}@keyframes tutbob{to{translate:0 9px}}
+
+#base-naming{color:var(--ink);background:var(--cream);width:min(370px,94vw);max-height:92vh;overflow:auto;border:3px solid #fff;border-radius:18px;padding:12px 18px;box-shadow:0 5px 0 #d9b46a}
+#base-naming::backdrop{background:rgba(23,41,35,.58)}
+#base-name-form{display:grid;gap:7px}
+#base-name-form label{font-size:20px;font-weight:800}
+#base-name{font:inherit;color:var(--ink);user-select:text;width:100%;border:2px solid #83b9cf;border-radius:10px;padding:6px 10px}
+#base-name-error{font-size:13px;color:#822a12}#base-name-error:empty{display:none}
+</style>
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="status-cluster">
+  <div id="res"><div class="stat-row" id="stores"></div><div class="stat-row" id="base-stats"></div></div>
+  <button id="btn-sound" class="round" aria-label="ตั้งค่า">⚙️</button>
+</div>
+<div id="corner-space" aria-hidden="true"></div>
+<div id="home-ui">
+  <div class="dock">
+    <button class="round" id="btn-build">🔨<small>สร้าง</small></button>
+    <button class="round" id="btn-army">🪖<small>กองทัพ <span id="army-count"></span></small></button>
+  </div>
+  <button id="btn-attack">⚔ บุก!</button>
+</div>
+<div id="raid-ui" hidden><div id="raid-top"></div><div id="troops"></div><button id="btn-end">จบการบุก</button></div>
+<div id="confirm" hidden><span id="confirm-text"></span><button class="btn green" id="btn-ok">✓ วาง</button><button class="btn" id="btn-no">✕</button></div>
+<div id="panel"></div>
+<div id="sheet"></div>
+<dialog id="base-naming" aria-labelledby="base-name-label">
+  <form id="base-name-form" novalidate>
+    <label id="base-name-label" for="base-name">🦆 ตั้งชื่อฐานเป็ดของคุณ</label>
+    <input id="base-name" type="text" maxlength="40" required autocomplete="off" enterkeyhint="done" placeholder="เช่น กองพันเป็ดริมน้ำ" aria-describedby="base-name-error">
+    <span id="base-name-error" role="alert"></span>
+    <button type="submit" class="btn green">ยืนยันชื่อฐาน</button>
+  </form>
+</dialog>
+<div id="toast"></div>
+<template id="privacy-policy">
+<article lang="th">
+<h1>นโยบายความเป็นส่วนตัว</h1>
+<p>Duck War สงครามเป็ดเป็ด โดย Cockro Network • 29 พฤศจิกายน 2569</p>
+<h2>ข้อมูลการเล่น</h2>
+<p>รุ่นทดสอบเก็บฐาน ทหาร ทรัพยากร และความคืบหน้าในอุปกรณ์ ผู้เล่นเปิดเกมได้โดยไม่ต้องสมัครบัญชี ลบข้อมูลการเล่นได้จากการตั้งค่า Android โดยเลือกล้างข้อมูลแอป หรือถอนการติดตั้งเกม</p>
+<p>เมื่อเชื่อมต่อบริการบุกผู้เล่น เกมสร้างรหัสประจำการติดตั้งบนเครื่องและใช้เชื่อมต่อบริการ Duck War บน VPS เก็บชื่อฐาน ผัง เลเวล ทรัพยากร เหรียญกล้าหาญผ่านศึก และประวัติการบุกบนเซิร์ฟเวอร์ เกมส่งคำสั่งที่ใช้ในการรบและผลเบื้องต้นหลังจบเพื่อยืนยันรางวัล ผู้เล่นอื่นเห็นชื่อและข้อมูลฐานเมื่อจับคู่ รวมถึงชื่อฐานและเหรียญสะสมในตารางอันดับ การล้างข้อมูลเครื่องจะลบเซฟบนเครื่องและสิทธิ์เข้าถึงบัญชีเดิม ติดต่อขอลบข้อมูลบนเซิร์ฟเวอร์ได้ที่อีเมลด้านล่าง</p>
+<h2>โฆษณาและบริการของ Google</h2>
+<p>เกมใช้ Google Mobile Ads SDK และระบบจัดการความยินยอมของ Google รุ่นทดสอบใช้หน่วยโฆษณาตัวอย่าง เมื่อเรียกบริการโฆษณา SDK อาจรวบรวมและส่งให้ Google ซึ่งรวมถึงที่อยู่ IP ที่ใช้ประมาณตำแหน่ง การเปิดแอป การแตะ การดูวิดีโอ ข้อมูลการขัดข้องและประสิทธิภาพ รวมถึงรหัสอุปกรณ์ เช่น รหัสโฆษณาและรหัสชุดแอป เพื่อส่งโฆษณา วิเคราะห์การใช้งาน และป้องกันการทุจริต ข้อมูลส่งผ่านการเชื่อมต่อที่เข้ารหัส</p>
+<p>ในพื้นที่ที่มีตัวเลือกความเป็นส่วนตัวของ Google สามารถเปิดได้จากเมนูตั้งค่าของเกม ผู้เล่นยังจัดการหรือลบรหัสโฆษณาได้ในการตั้งค่า Android การประมวลผลและระยะเก็บข้อมูลของ Google เป็นไปตามนโยบายที่ policies.google.com/privacy</p>
+<h2>แพตช์และการติดต่อ</h2>
+<p>เกมเชื่อมต่อ GitHub Pages ผ่าน HTTPS เพื่อตรวจและดาวน์โหลดแพตช์ ผู้ให้บริการได้รับข้อมูลเครือข่ายที่จำเป็นต่อการส่งไฟล์ เช่น IP และข้อมูลคำขอ ดูรายละเอียดที่ docs.github.com/site-policy/privacy-policies</p>
+<p>หากติดต่อฝ่ายสนับสนุน Cockro Network จะใช้ที่อยู่อีเมลและรายละเอียดที่คุณส่งมาเพื่อตอบและติดตามปัญหา โดยเก็บเท่าที่จำเป็นสำหรับคำขอนั้นหรือการปฏิบัติตามกฎหมาย ติดต่อเรื่องข้อมูลหรือขอให้ลบข้อความที่คุณส่งถึงเราได้ที่ sunan.tongsan@gmail.com</p>
+</article>
+</template>
+<style>
+/* Corner HUD flush to the screen edges: one even gap, and per-corner cutout insets from the app */
+:root{--safe-lt:var(--safe-l);--safe-lb:var(--safe-l);--safe-rt:var(--safe-r);--safe-rb:var(--safe-r);--edge:6px}
+#status-cluster{top:calc(var(--edge) + var(--safe-t));left:calc(var(--edge) + var(--safe-lt))}
+#corner-space{right:var(--safe-rt)}
+#home-ui .dock{bottom:calc(var(--edge) + var(--safe-b));left:calc(var(--edge) + var(--safe-lb));gap:8px}
+#btn-attack{right:calc(var(--edge) + var(--safe-rb));bottom:calc(var(--edge) + var(--safe-b))}
+#troops{bottom:calc(var(--edge) + var(--safe-b));left:calc(var(--edge) + var(--safe-lb));right:calc(124px + var(--safe-rb))}
+#btn-end{right:calc(var(--edge) + var(--safe-rb));bottom:calc(var(--edge) + var(--safe-b))}
+#sheet:has(.duck-player-actions) {inset:0;margin:auto;height:fit-content;width:min(590px,94vw);max-height:calc(100dvh - 22px);border-radius:20px;border:2px solid #e2c794;background:#fff9eb;box-shadow:0 4px #ad8b57,0 12px 32px #32442944}
+#sheet:has(.duck-player-actions) .sheet-head {background:linear-gradient(110deg,#bfe5c9,#86cdb6);color:#234f42;text-shadow:none;min-height:38px}
+#sheet:has(.duck-player-actions) .sheet-body {padding:10px 12px}
+#sheet:has(.duck-player-actions) .sound-row {padding:3px 0;margin:7px 0 0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#sheet:has(.duck-player-actions) .sound-row .btn {margin:0;min-height:38px;padding:4px 9px;font-size:13px}
+.duck-player-actions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-bottom:10px;border-bottom:1px solid #ddcba5}
+.duck-player-actions .btn {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:74px;margin:0;padding:5px 3px;border:1px solid #dcc28b;border-radius:13px;background:linear-gradient(#fffdf5,#f9ebc9);box-shadow:0 2px #cfb37c;color:#354f42;font-size:14px}
+.duck-player-actions img {width:36px;height:36px;object-fit:contain;filter:drop-shadow(0 1px 1px #8a6b3933)}
+#duck-service-layer:not([hidden]) {position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:#293c395c}
+#duck-service-layer iframe {position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
+#duck-service-wait {position:relative;display:grid;gap:10px;justify-items:center;max-width:80vw;border:1px solid #d3b378;border-radius:16px;padding:15px 24px;background:#fff9e9;color:#344e43;box-shadow:0 3px #af9061}
+#duck-service-wait[hidden] {display:none}
+@media(max-width:470px){.duck-player-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.duck-player-actions .btn{flex-direction:row;min-height:46px}}
+.duck-shop-icon {width:36px;height:36px;background:url('../assets/duck-pack-counter.webp') 50% 100%/300% 200%;mix-blend-mode:multiply}
+</style>
+<template id="duck-player-actions">
+  <nav class="duck-player-actions" aria-label="บริการผู้เล่น">
+    <button type="button" class="btn" data-service="account"><img src="assets/p_chef.webp" alt="">บัญชี</button>
+    <button type="button" class="btn" data-service="wallet"><img src="assets/ic_coin.webp" alt="">กระเป๋า DUCK</button>
+    <button type="button" class="btn" data-service="shop"><span class="duck-shop-icon" aria-hidden="true"></span>ร้านค้า</button>
+    <button type="button" class="btn" data-service="checkin"><img src="../assets/checkin-calendar-340.webp" alt="">เช็กอิน</button>
+  </nav>
+</template>
+<section id="duck-service-layer" role="dialog" aria-modal="true" aria-label="บริการผู้เล่น" hidden>
+  <div id="duck-service-wait"><span role="status"></span><button type="button" class="btn">กลับฐาน</button></div>
+</section>
+
+<script src="bridge.js"></script><script src="game.js"></script>
+<script src="transition.js"></script>
+</body>
+</html>

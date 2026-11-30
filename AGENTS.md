@@ -10,3 +10,9 @@ Base environments must be accessible from Construction. Meadow and desert are fr
 
 # Patch publishing preference (owner, 2026-11-21)
 When the owner asks to fix NOVA, complete the fix, run the relevant tests, and publish the game-content patch through the existing main-branch deployment without asking for confirmation again. The owner explicitly authorized this for future fixes as well. Pause only for a concrete new risk or an action outside the requested fix; explain the reason.
+
+# Duck War in-game updates
+
+The Android app replacing Nova uses two feeds. For native version 53, the Duck base loads from `features/duck-base/`. Edit the scripts there and increment `duckBase.contentVersion` in `patch-config.json` when publishing a base change. Include all previously published artwork overrides in `features/duck-base/assets/` alongside any new WebP files. Images without overrides come from the installed app. Keep the existing Duck save key and game origin across patches.
+
+Player-service menus use the existing service content version. Run the game tests and `node scripts/patch.cjs` before publishing. Verify the live manifests under `/patches/duck/native-53/` and `/patches/test/native-53/` against the build. Android SDK, permissions, and native bridge changes need a Play build.

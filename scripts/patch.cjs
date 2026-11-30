@@ -24,6 +24,10 @@ function build(source=root,output=path.join(root,'patch-dist')){
  fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
  for(const version of config.compatibleNativeVersions||[]){if(!Number.isSafeInteger(version)||version<19)throw Error('Invalid compatible native version');const compatible={...manifest,nativeVersion:version};if(version<39)compatible.files=files.map(({chunks,...file})=>file);delete compatible.id;compatible.id=hash(Buffer.from(JSON.stringify(compatible)));const compatDir=path.join(output,'patches',config.channel,'native-'+version);fs.mkdirSync(compatDir,{recursive:true});fs.writeFileSync(path.join(compatDir,'manifest.json'),JSON.stringify(compatible));}
  fs.writeFileSync(path.join(output,'index.html'),'<!doctype html><meta charset="utf-8"><title>Nova Striker Updates</title><p>Nova Striker game content delivery</p>');
+ if(config.duckBase){
+  const base=path.join(source,'features/duck-base'),art=path.join(base,'assets');
+  require('./duck-base-patch.cjs').buildDuckPatch(base,output,config.duckBase,fs.existsSync(art)?fs.readdirSync(art):[]);
+ }
  return manifest;
 }
 function android(source=root,expectedNative){

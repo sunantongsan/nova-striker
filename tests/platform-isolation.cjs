@@ -6,6 +6,7 @@ try {
  const source=path.join(temp,'source'),output=path.join(temp,'output');
  fs.mkdirSync(path.join(source,'assets'),{recursive:true});fs.mkdirSync(path.join(source,'web'));
  for(const p of ['index.html','game.js','patch-config.json','web/index.html','web/telegram.js'])fs.copyFileSync(path.join(__dirname,'..',p),path.join(source,p));
+ fs.cpSync(path.join(__dirname,'../features/duck-base'),path.join(source,'features/duck-base'),{recursive:true});
  const vm=require('node:vm'),game=fs.readFileSync(path.join(source,'game.js'),'utf8');
  const cloud=game.slice(game.indexOf('var accountId282='),game.indexOf('Game.emailForm=function'));
  let menu='';const ctx={Game:{},root:{NovaCloud:{provider:'telegram',available:()=>true}},tr:s=>s,mt251:s=>s,escapeHTML:s=>s,open:s=>menu=s};
@@ -13,6 +14,12 @@ try {
  assert(menu.includes('Telegram'));assert(!menu.includes('Google'));assert(!menu.includes('emailForm'));
  ctx.root.NovaCloud={available:()=>true};ctx.Game.cloud();assert(menu.includes('Google'));assert(menu.includes('emailForm'));
  const m=android(source,output),before=JSON.stringify(m);
+ const duckConfig=JSON.parse(fs.readFileSync(path.join(source,'patch-config.json'))).duckBase;
+ const duckManifest=path.join(output,'patches/duck/native-'+duckConfig.nativeVersion+'/manifest.json');
+ const base=JSON.parse(fs.readFileSync(duckManifest));
+ assert.equal(base.channel,'duck');
+ assert.equal(base.contentVersion,duckConfig.contentVersion);
+ assert(base.files.some(f=>f.path==='bridge.js'));
  const entry=m.files.find(f=>f.path==='index.html');
  const nativeHTML=fs.readFileSync(path.join(output,'objects',entry.sha256),'utf8');
  assert(!nativeHTML.includes('telegram-web-app.js'));if(JSON.parse(fs.readFileSync(path.join(source,'patch-config.json'))).titan342){
@@ -30,6 +37,9 @@ try {
  assert.equal(JSON.stringify(m),before);
  fs.appendFileSync(path.join(source,'web/index.html'),'<!-- Telegram-only edit -->');
  assert.deepEqual(android(source,output),m,'Telegram entry edits must not change Android patch');
+ fs.appendFileSync(path.join(source,'features/duck-base/game.js'),'/* Duck-only change */');
+ assert.deepEqual(android(source,output),m,'Duck base edits must not change service menus');
+ assert.notEqual(JSON.parse(fs.readFileSync(duckManifest)).id,base.id);
  telegram(source,output);
  assert(fs.readFileSync(path.join(output,'play/index.html'),'utf8').includes('Telegram-only edit'));
  assert(!fs.existsSync(path.join(output,'play/backend')));
