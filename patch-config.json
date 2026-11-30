@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "channel": "test",
-  "nativeVersion": 51,
+  "nativeVersion": 52,
   "compatibleNativeVersions": [
     19,
     20,
@@ -30,8 +30,8 @@
     43,
     44
   ],
-  "contentVersion": 268,
-  "label": "0.4.12-base-panels",
+  "contentVersion": 269,
+  "label": "0.4.14-wallet-menus",
   "maxBytes": 67108864,
   "titan342": true
 }

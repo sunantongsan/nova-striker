@@ -53,10 +53,15 @@ def check(browser, width, height):
         page.wait_for_function("window.panelReady === true")
         frame = page.frame_locator("#duck-service-layer iframe")
         frame.locator(".novaHead360").wait_for()
+        if entry == "wallet":
+            frame.locator(".wallet412").wait_for()
+            assert frame.locator(".daily-card340,.promo425,.store348").count() == 0
         if entry == "shop":
+            assert frame.locator(".daily-card340,.wallet412").count() == 0
             assert frame.locator(".duck-pack-art").count() == 6
         if entry == "checkin":
             assert frame.locator(".daily-day340").count() == 7
+            assert frame.locator(".store348,.promo425").count() == 0
         frame.locator(".novaHead360 .window-close243").click()
         page.wait_for_function("!window.duckViewingPanel")
         assert page.url == ORIGIN + "duck/index.html"

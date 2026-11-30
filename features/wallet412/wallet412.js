@@ -62,9 +62,10 @@ function compactWallet412(){
  if(!sheet.querySelector('.bal412'))content.appendChild(el412('span','bal412','<i class="nova412" aria-hidden="true"></i><b id="bal412">'+(E.d.gems||0).toLocaleString()+'</b>'));
  // reward chips
  var chips=el412('div','chips412');
- if(raid){var c=el412('button','chip412');c.setAttribute('onclick',raid.getAttribute('onclick'));c.innerHTML='<span class="art345" aria-hidden="true" style="background-position:100% 0%"></span><span><small>'+mt251('รางวัลโจมตี','Raid rewards')+'</small><b>'+(raidAmt?raidAmt.textContent:'')+'</b></span>';chips.appendChild(c);}
+ if(raid){var c=el412('button','chip412');c.setAttribute('onclick',raid.getAttribute('onclick'));c.innerHTML='<span class="art345" aria-hidden="true" style="background-position:100% 0%"></span><span><small>'+mt251('รางวัลโจมตี','Raid rewards')+'</small><b>'+(root.DuckHost?mt251('ดูรายการ','View rewards'):(raidAmt?raidAmt.textContent:''))+'</b></span>';chips.appendChild(c);}
  if(welcome){var wb=welcome.querySelector('button');if(wb){var w=el412('div','chip412 welcome412');w.innerHTML='<img src="assets/nova-core.webp" alt=""><span><small>'+mt251('โบนัสต้อนรับ','Welcome bonus')+'</small><b>'+((welcome.querySelector('strong')||{}).textContent||'')+'</b></span>';wb.className='mini412 green';w.appendChild(wb);chips.appendChild(w);}}
  if(chips.children.length)content.appendChild(chips);
+ if(!root.DuckHost){
  // check-in: title, one row of days, two buttons side by side, one note
  daily.classList.add('daily412');var title=daily.querySelector('.daily-title340 p');if(title)title.textContent=mt251('5 NOVA · ดูวิดีโอ x3 · วันที่ 7 รับ 15 / 45','5 NOVA · video x3 · day 7: 15 / 45');
  var btns=Array.prototype.filter.call(daily.children,function(n){return n.tagName==='BUTTON';});if(btns.length){var row=el412('div','pair412');btns.forEach(function(b){b.classList.remove('wide');row.appendChild(b);});daily.appendChild(row);}
@@ -72,6 +73,7 @@ function compactWallet412(){
  content.appendChild(daily);
  // 425: NOVA packs advertised where the production tiles were (refills moved to the resource counters at the top).
  content.appendChild(promo425());
+ }
  // footer
  var foot=el412('div','foot412');[shield,legacy].forEach(function(b){if(!b)return;b.classList.remove('wide');b.classList.add('mini412');foot.appendChild(b);});if(shield)shield.innerHTML='🛡️ '+shield.textContent;if(legacy)legacy.textContent=mt251('ยอดเดิมที่ยังไม่เคลม','Unclaimed balance');
  if(foot.children.length)content.appendChild(foot);
@@ -83,10 +85,16 @@ function absorbWallet412(){var sheet=modal.querySelector('.sheet.wallet412'),con
  var h2=head&&head.querySelector('h2');if(bal&&h2&&bal.parentNode!==h2)h2.appendChild(bal);
  var chips=content.querySelector('.chips412');if(!chips){chips=el412('div','chips412');content.insertBefore(chips,content.firstChild);}
  Array.prototype.slice.call(content.children).forEach(function(n){
-  if(n.matches('button[onclick*="raidRewards260"]')){var c=el412('button','chip412');c.setAttribute('onclick',n.getAttribute('onclick'));c.innerHTML='<span class="art345" aria-hidden="true" style="background-position:100% 0%"></span><span><small>'+mt251('รางวัลโจมตี','Raid rewards')+'</small><b>'+mt251('รอรับ','Pending')+' ›</b></span>';chips.insertBefore(c,chips.firstChild);n.remove();}
+  if(n.matches('button[onclick*="raidRewards260"]')){var c=el412('button','chip412');c.setAttribute('onclick',n.getAttribute('onclick'));c.innerHTML='<span class="art345" aria-hidden="true" style="background-position:100% 0%"></span><span><small>'+mt251('รางวัลโจมตี','Raid rewards')+'</small><b>'+(root.DuckHost?mt251('ดูรายการ','View rewards'):mt251('รอรับ','Pending'))+' ›</b></span>';chips.insertBefore(c,chips.firstChild);n.remove();}
   else if(n.tagName==='P'&&/^\s*[\d,]+\s*NOVA\s*$/.test(n.textContent))n.remove();
   else if(n.tagName==='H2')n.remove();});
  if(!chips.children.length)chips.remove();}
+// An offline Duck wallet can show its last balance without opening the legacy war screen.
+var refreshWallet412=Game.refreshCheckin233;
+Game.refreshCheckin233=function(){
+ if(root.DuckHost&&!dailyView340&&modal.querySelector('.wallet412')&&(!root.NovaCloud||!root.NovaCloud.warAvailable()))return;
+ return refreshWallet412.apply(this,arguments);
+};
 var treasury412=treasury;
 treasury=function(){var r=treasury412.apply(this,arguments);try{compactWallet412();absorbWallet412();}catch(e){}[0,60,250].forEach(function(t){setTimeout(function(){try{compactWallet412();absorbWallet412();}catch(e){}},t);});return r;};
 var hud412=hud;hud=function(){var r=hud412.apply(this,arguments);var b=$('bal412');if(b){var t=(E.d.gems||0).toLocaleString();if(b.textContent!==t)b.textContent=t;}return r;};
