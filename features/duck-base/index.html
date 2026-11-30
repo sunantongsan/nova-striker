@@ -107,6 +107,44 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 #panel.hall-panel.open{left:auto;right:calc(6px + var(--safe-r));bottom:calc(6px + var(--safe-b));transform:none;transition:none;width:min(46vw,460px);min-width:0;max-height:calc(100% - 62px - var(--safe-b) - var(--safe-t));overflow-y:auto;overscroll-behavior:contain}
 #panel.hall-panel.open.dock-left{left:calc(6px + var(--safe-l));right:auto}
 #panel.hall-panel .hcell{min-width:0;overflow-wrap:anywhere}
+
+/* Tutorial: big colonel beside a speech bubble, the rest of the screen dimmed around the spotlight */
+#tut{width:min(660px,88vw);gap:0;align-items:flex-end}
+#tut .tut-face{width:148px;height:148px;margin:0 -22px -6px -16px;z-index:1;filter:drop-shadow(0 4px 3px rgba(0,0,0,.45));animation:colbob 1.1s ease-in-out infinite alternate;transform-origin:50% 100%}
+#tut .tut-talk{position:relative;border:3px solid #ffd77a;border-radius:20px;padding:8px 14px 9px 22px;background:linear-gradient(#fffdf4,#fff2d4);box-shadow:0 5px 0 #c9953e,0 12px 26px rgba(0,0,0,.4);margin-bottom:10px}
+#tut .tut-talk::before{content:"";position:absolute;left:-12px;bottom:22px;border:10px solid transparent;border-right:14px solid #ffd77a;border-left:0}
+#tut .tut-talk>b{display:inline-block;background:linear-gradient(#5f7d3c,#40592a);color:#ffe9a6;font-size:12px;padding:1px 10px 2px;border-radius:9px;margin:-20px 0 2px -8px;box-shadow:0 2px 0 #2b3d1c}
+#tut p{font-size:15.5px;line-height:1.4;color:#3a2a12}
+.tut-ring{box-shadow:0 0 0 4px rgba(255,160,0,.5),0 0 18px #ffd000,0 0 0 200vmax rgba(10,18,30,.55)}
+.tut-dim{position:fixed;inset:0;background:rgba(10,18,30,.55);z-index:28;pointer-events:none;display:none}
+body:has(#tut.show) .tut-dim{display:block}
+body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
+  .tut-ring.nodim{box-shadow:0 0 0 4px rgba(255,160,0,.5),0 0 18px #ffd000}
+@keyframes colbob{from{transform:translateY(0) scale(1,1)}to{transform:translateY(-3px) scale(1.03,.97)}}
+/* DUCK confirm / reward / unlock cards */
+.pop-back{position:fixed;inset:0;z-index:40;background:rgba(10,18,30,.6);display:flex;align-items:center;justify-content:center;animation:popfade .18s ease-out}
+@keyframes popfade{from{opacity:0}to{opacity:1}}
+.pop-card{position:relative;min-width:260px;max-width:min(560px,92vw);background:linear-gradient(#fffdf4,#fff0cf);border:3px solid #ffd77a;border-radius:22px;padding:12px 18px 14px;text-align:center;box-shadow:0 6px 0 #c9953e,0 16px 36px rgba(0,0,0,.45);animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
+.pop-title{font-size:19px;font-weight:900;color:#8a4b00;text-shadow:0 1px 0 #fff}
+.pop-big{font-size:34px;font-weight:900;color:#3a2a12;display:flex;align-items:center;justify-content:center;gap:6px;margin:2px 0}
+.pop-big .ic{width:36px;height:36px;margin:0}
+.pop-what{margin:2px 0 4px;font-size:15px}.pop-left{display:block;opacity:.7;font-size:12px;margin-bottom:6px}
+.pop-btns{display:flex;gap:10px;justify-content:center;margin-top:8px}.pop-btns .btn{min-width:104px;justify-content:center;font-size:16px;padding:8px 16px}
+.pop-gain .pop-big{color:#b86b00;animation:gainpop .6s cubic-bezier(.3,1.8,.5,1)}
+@keyframes gainpop{from{transform:scale(.3)}to{transform:none}}
+.pop-gain .pop-card::before{content:"";position:absolute;inset:-40px;z-index:-1;background:radial-gradient(circle,rgba(255,214,90,.7),transparent 65%);animation:spin 6s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+.pop-unlock .pop-card{display:flex;align-items:flex-end;gap:4px;text-align:left;padding-left:8px;max-width:min(620px,94vw)}
+.pop-unlock .pop-main{flex:1}.pop-unlock .pop-btns{justify-content:flex-end}
+.pop-colonel{flex:none;display:block;width:140px;height:140px;margin:0 -10px -8px -14px;background-repeat:no-repeat;filter:drop-shadow(0 4px 3px rgba(0,0,0,.4));animation:colbob 1.1s ease-in-out infinite alternate;transform-origin:50% 100%}
+.pop-items{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0}
+.pop-item{display:flex;flex-direction:column;align-items:center;width:84px;background:#fff;border:2px solid #f0e2c2;border-radius:14px;padding:4px;box-shadow:0 3px 0 #e2cfa6;animation:pop .35s cubic-bezier(.3,1.6,.5,1) backwards}
+.pop-item:nth-child(2){animation-delay:.08s}.pop-item:nth-child(3){animation-delay:.16s}.pop-item:nth-child(4){animation-delay:.24s}
+.pop-item b{font-size:11px;text-align:center;line-height:1.2}.pop-item.more{justify-content:center;font-size:18px}
+.pop-pic{width:62px;height:52px;background:center bottom/contain no-repeat;font-size:34px;display:flex;align-items:center;justify-content:center}
+@media (max-height:340px){.pop-colonel{width:92px;height:92px}#tut .tut-face{width:100px;height:100px}}
+.pop-pulse{animation:pulse .5s ease-out 2}
+@keyframes pulse{50%{transform:scale(1.15)}}
 </style>
 </head>
 <body>
