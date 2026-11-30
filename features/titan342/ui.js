@@ -104,7 +104,13 @@ var titanFunding343=false;
 var shopTab348='nova',billingProducts348={},billingBusy348=false,billingMessage348='';
 var novaPacks348=[{"id":"nova_1000","nova":1000,"thb":30,"usd":"0.89"},{"id":"nova_2100","nova":2100,"thb":59,"usd":"1.69"},{"id":"nova_3600","nova":3600,"thb":99,"usd":"2.89"},{"id":"nova_7600","nova":7600,"thb":200,"usd":"5.99"},{"id":"nova_16000","nova":16000,"thb":400,"usd":"11.99"},{"id":"nova_34000","nova":34000,"thb":800,"usd":"23.99"}];
 function shopEscape348(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function packArt348(i){return '<span class="packArt348" aria-hidden="true" style="background-position:'+(i%2*100)+'% '+(Math.floor(i/2)*50)+'%"></span>';}
+function packArt348(i){
+ if(root.DuckHost){
+  var coins='';
+  for(var n=0;n<=i;n++)coins+='<i></i>';
+  return '<span class="duck-pack-coins" aria-hidden="true">'+coins+'</span>';
+ }
+ return '<span class="packArt348" aria-hidden="true" style="background-position:'+(i%2*100)+'% '+(Math.floor(i/2)*50)+'%"></span>';}
 function renderShop348(s){var lv=s.level||0,html='<section class="store348"><h2>'+mt251('ร้านค้า','Store')+'</h2><div class="storeTabs348">';
  ['nova','skills','support'].forEach(function(id,i){html+='<button class="'+(id===shopTab348?'active':'')+'" onclick="Game.shop348(\''+id+'\')">'+art345([1,4,11][i])+'<span>'+mt251(['NOVA','สกิล','เสริมฐาน'][i],['NOVA','Skills','Support'][i])+'</span></button>';});html+='</div><div class="storeGrid348">';
  if(shopTab348==='nova')novaPacks348.forEach(function(pack,i){var live=billingProducts348[pack.id],ready=!!live&&!billingBusy348;html+='<article class="packCard348">'+packArt348(i)+'<b>'+pack.nova.toLocaleString()+'</b><small class="novaReferencePrices348">฿'+pack.thb+' · US$'+pack.usd+'</small><button '+(!ready?'disabled':'')+' onclick="Game.buyNova348(\''+pack.id+'\')">'+shopEscape348(live?live.price:'—')+'</button></article>';});
@@ -117,12 +123,12 @@ function renderShop348(s){var lv=s.level||0,html='<section class="store348"><h2>
   var note=billingBusy348?mt251('กำลังติดต่อ Google Play…','Connecting to Google Play…'):billingMessage348;
   if(!note&&!root.NovaBilling)note=mt251('เปิดเกมจากแอป Android เพื่อซื้อผ่าน Google Play','Open the Android app to buy with Google Play');
   if(note&&(!Object.keys(billingProducts348).length||billingBusy348||billingLastEvent348!=='catalog'))html+='<p class="storeNote348" role="status">'+shopEscape348(note)+'</p>';
-  if(root.NovaBilling&&!billingBusy348)html+='<button type="button" class="storeRetry348" onclick="Game.reloadNovaCatalog348()">'+mt251('โหลดราคาอีกครั้ง','Reload prices')+'</button>';
+  if(root.NovaBilling&&!billingBusy348&&(!root.DuckHost||Object.keys(billingProducts348).length<novaPacks348.length))html+='<button type="button" class="storeRetry348" onclick="Game.reloadNovaCatalog348()">'+mt251('โหลดราคาอีกครั้ง','Reload prices')+'</button>';
  }
  html+='</section>';var old=modal.querySelector('.novaContent360')||modal.querySelector('.sheet'),scroll=old?old.scrollTop:0;open(html);modal.setAttribute('data-shop348','true');var sheet=modal.querySelector('.novaContent360')||modal.querySelector('.sheet');if(sheet)sheet.scrollTop=scroll;
 }
 function buildCountdown348(){var b=E.d.titanBuild348;if(!b||!b.ends)return mt251('รอทรัพยากร','Waiting');return duration(Math.max(0,(b.ends-Date.now()+(b.offset||0))/1000));}
-Game.shop348=function(tab){shopTab348=['nova','skills','support'].includes(tab)?tab:'nova';titanShopOnly342=true;titanPanelOpen342=true;if(shopTab348==='nova'&&root.NovaBilling&&!billingBusy348)Game.reloadNovaCatalog348();else renderShop348(titanState342||{});titanSend342('status');};
+Game.shop348=function(tab){shopTab348=['nova','skills','support'].includes(tab)?tab:'nova';dailyView340=false;titanShopOnly342=true;titanPanelOpen342=true;if(shopTab348==='nova'&&root.NovaBilling&&!billingBusy348)Game.reloadNovaCatalog348();else renderShop348(titanState342||{});if(!root.DuckHost)titanSend342('status');};
 Game.reloadNovaCatalog348=function(){
  if(billingBusy348||!root.NovaBilling)return;
  billingBusy348=true;billingMessage348='';renderShop348(titanState342||{});
