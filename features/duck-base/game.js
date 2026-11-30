@@ -2775,7 +2775,7 @@ function tutTick() {
 // ---- src/067-online.js ----
 // Local simulation. Networking is limited to home, matchmaking and final settlement.
 var raidWork = Promise.resolve(), raidScheduled = false, raidTimer, verdictTimer;
-var raidSeen = [], raidSaveTimer, raidBotsOnly = false;
+var raidSeen = [], raidSaveTimer;
 var layoutRevision = 0, sentRevision = -1, sentResources, lastStockUpload = 0;
 function oldRaidApp() {
   return location.hostname === 'appassets.androidplatform.net' && !(window.DuckAds && window.DuckAds.vpsRaids);
@@ -2947,8 +2947,7 @@ function attackMenu() {
   preloadRaidArmy(D.army, []);
   openSheet('เลือกโหมดบุก',function (body) {
     raidButton(body,'🐱 บุกฐานแมว',catMenu).id='cat-mode';
-    raidButton(body,'⚔ บุกผู้เล่น',function () { searchRaidBases(false); },'green');
-    raidButton(body,'🤖 บุกฐานบอต',function () { searchRaidBases(true); });
+    raidButton(body,'⚔ บุกผู้เล่น',function () { raidSeen=[]; findBase(); },'green');
     raidButton(body,'🛡 รายงานถูกบุก',defenseMenu);
     raidButton(body,'🎖️ อันดับผู้เล่น',medalLeaderboard);
   });
@@ -3024,16 +3023,13 @@ function scoutShow(base) {
   var go = h('button', 'scout-go', '⚔ บุก!'); go.onclick = function () { scoutClose(); beginPlayerRaid(base); }; el.appendChild(go);
 }
 function escapeText(t) { var d = document.createElement('div'); d.textContent = String(t || ''); return d.innerHTML; }
-function searchRaidBases(botsOnly) {
-  raidBotsOnly = botsOnly; raidSeen = []; findBase();
-}
 function findBase() {
-  closeSheet(); scoutLoading(raidBotsOnly ? 'กำลังค้นหาฐานบอต…' : 'กำลังค้นหาฐานเป็ด…');
+  closeSheet(); scoutLoading('กำลังค้นหาฐานเป็ด…');
   var token = ++SCOUT_TOKEN;
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
   raidQueue(function () {
     if (!live()) return null;
-    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{skip:raidSeen.slice(-12),botsOnly:raidBotsOnly}); });
+    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{skip:raidSeen.slice(-12)}); });
   }).then(function (base) {
     if (!base || !live()) return;
     raidSeen.push(base.id);
