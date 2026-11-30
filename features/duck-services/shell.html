@@ -1,6 +1,9 @@
 <script>
 if (window.DuckHost) {
   document.documentElement.classList.add('duck-services');
+  if (window.frameElement && window.frameElement.closest('#duck-service-layer')) {
+    document.documentElement.classList.add('duck-over-base');
+  }
   document.addEventListener('DOMContentLoaded', function () {
     document.title = 'Duck War';
     document.getElementById('welcome').setAttribute('aria-label', 'Duck War');
@@ -28,7 +31,7 @@ if (window.DuckHost) {
       document.body.append(dialog, gear);
       if (entry !== 'checkin') dialog.showModal();
     });
-    navigation.observe(document.body, {childList: true});
+    if (!document.documentElement.classList.contains('duck-over-base')) navigation.observe(document.body, {childList: true});
     const back = document.createElement('button');
     back.type = 'button';
     back.id = 'duck-services-back';
@@ -49,7 +52,7 @@ if (window.DuckHost) {
 </script>
 <style>
 html.duck-services #app {
-  background: #e5f4db url('duck/assets/welcome.webp') center/cover no-repeat !important;
+  background:linear-gradient(145deg,#e5eedc,#bddccc) !important;
 }
 html.duck-services #app > :not(#welcome):not(#baseNameGate):not(#modal):not(#toast),
 html.duck-services #welcome .nova-logo,
@@ -57,7 +60,7 @@ html.duck-services #baseNameGate .name-card > img {
   display: none !important;
 }
 html.duck-services #welcome {
-  background-image: url('duck/assets/welcome.webp') !important;
+  background:linear-gradient(145deg,#e5eedc,#bddccc) !important;
 }
 html.duck-services #modal#modal .packArt348,
 html.duck-services #modal#modal .nova412 {
@@ -113,14 +116,8 @@ html.duck-services #app #modal#modal .daily-card340 {padding:9px!important;backg
 html.duck-services #app #modal button[onclick*="legacyBalance339"] {display:none!important}
 html.duck-services #app #modal#modal .daily-card340 > small:last-child:not([role]) {display:none}
 html.duck-services #app #modal#modal .store348 .packCard348 {grid-template-columns:minmax(58px,0.95fr) minmax(0,1fr)!important}
-.duck-pack-coins {display:block;position:relative;width:62px;height:47px;isolation:isolate}
-.duck-pack-coins:before {content:'';position:absolute;bottom:5px;left:4px;right:2px;height:8px;border-radius:50%;background:#c18f4144;filter:blur(2px)}
-.duck-pack-coins i {position:absolute;left:15px;bottom:4px;width:34px;height:34px;background:url('duck/assets/ic_coin.webp') center/contain no-repeat;filter:drop-shadow(0 1px 1px #9f692773)}
-.duck-pack-coins i:nth-child(2) {left:5px;bottom:9px;z-index:-1}
-.duck-pack-coins i:nth-child(3) {left:26px;bottom:10px;z-index:-2}
-.duck-pack-coins i:nth-child(4) {left:15px;bottom:17px;z-index:-3}
-.duck-pack-coins i:nth-child(5) {left:0;bottom:15px;z-index:-4}
-.duck-pack-coins i:nth-child(6) {left:31px;bottom:16px;z-index:-5}
+.duck-pack-art {display:block;width:clamp(52px,10vw,86px);max-width:100%;aspect-ratio:1;background-image:url('assets/duck-pack-counter.webp');background-size:300% 200%;background-repeat:no-repeat;mix-blend-mode:multiply}
+@media(max-height:360px){.duck-pack-art{width:56px}}
 html.duck-services #app #modal#modal:has(.store348) .novaHead360 {
   background:linear-gradient(0deg,#e6b772 0 2px,transparent 2px),repeating-linear-gradient(100deg,#ffdf9a 0 18px,#fff0c7 18px 36px)!important;border-bottom-color:#be9555!important;
 }
@@ -129,4 +126,22 @@ html.duck-services #app #modal#modal:has(.store348) .novaHead360 h2 {color:#6240
   html.duck-services #app #modal#modal .storeGrid348 {grid-template-columns:repeat(2,minmax(0,1fr))!important}
   html.duck-services #app #modal#modal .daily-week340 {grid-template-columns:repeat(4,minmax(0,1fr))!important}
 }
+/* Keep the account controls grouped on short landscape screens. */
+html.duck-services #app #modal#modal .novaContent360:has(>button[onclick="Game.cloudLogin()"]) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:12px!important;
+}
+html.duck-services #app #modal#modal .novaContent360:has(>button[onclick="Game.cloudLogin()"]) > p {grid-column:1/-1;margin:2px 0!important}
+html.duck-services #app #modal#modal .novaContent360:has(>button[onclick="Game.cloudLogin()"]) > button {
+  min-height:40px!important;margin:0!important;border:1px solid #c5d8c4!important;border-bottom-width:2px!important;border-radius:11px!important;
+  background:linear-gradient(#fafff6,#e4efdd)!important;color:#314f42!important;box-shadow:none!important;text-shadow:none!important;
+}
+html.duck-services #app #modal#modal .novaContent360 > button[onclick="Game.accountLogout282()"] {color:#80523c!important}
+@media(max-width:380px){html.duck-services #app #modal#modal .novaContent360:has(>button[onclick="Game.cloudLogin()"]) {grid-template-columns:1fr}}
+/* The native Duck base stays mounted beneath this transparent services document. */
+html.duck-over-base,html.duck-over-base body,html.duck-over-base body #app#app#app {background:transparent!important}
+html.duck-over-base #welcome,html.duck-over-base #boot {visibility:hidden!important;pointer-events:none!important}
+html.duck-over-base #app #modal#modal[data-nova360] {background:transparent!important}
+html.duck-services body:has(#duck-services-menu[open]) #modal {visibility:hidden}
+html.duck-services body:has(#duck-services-menu[open]) #duck-services-back {visibility:hidden}
+html.duck-services:not(.duck-over-base) body:not(:has(#duck-account-nav)):not(:has(#modal[style*="flex"])) #duck-services-back {visibility:hidden}
 </style>

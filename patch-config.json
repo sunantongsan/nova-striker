@@ -31,10 +31,11 @@
     44,
     47,
     48,
-    49
+    49,
+    50
   ],
-  "contentVersion": 267,
-  "label": "0.4.11-duck-settings",
+  "contentVersion": 268,
+  "label": "0.4.12-base-panels",
   "maxBytes": 67108864,
   "titan342": true
 }
