@@ -104,6 +104,9 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 #base-name-form label{font-size:20px;font-weight:800}
 #base-name{font:inherit;color:var(--ink);user-select:text;width:100%;border:2px solid #83b9cf;border-radius:10px;padding:6px 10px}
 #base-name-error{font-size:13px;color:#822a12}#base-name-error:empty{display:none}
+#panel.hall-panel.open{left:auto;right:calc(6px + var(--safe-r));bottom:calc(6px + var(--safe-b));transform:none;transition:none;width:min(46vw,460px);min-width:0;max-height:calc(100% - 62px - var(--safe-b) - var(--safe-t));overflow-y:auto;overscroll-behavior:contain}
+#panel.hall-panel.open.dock-left{left:calc(6px + var(--safe-l));right:auto}
+#panel.hall-panel .hcell{min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>

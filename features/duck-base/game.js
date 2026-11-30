@@ -2245,7 +2245,13 @@ window.addEventListener('pointercancel', releasePanelTouch, true);
 window.addEventListener('blur', function () { panelTouches.clear(); });
 function selectBuilding(b, keepGroup) {
   if (!keepGroup || b !== selected) group = null; if (moving && b !== selected) moving = null;
-  var fresh = b !== selected; selected = b; var p = $('panel'); p.innerHTML = ''; if (!b) { p.classList.remove('open'); return; } var d = B[b.k];
+  var fresh = b !== selected; selected = b; var p = $('panel');
+  p.classList.toggle('hall-panel', !!b && b.k === 'herohall');
+  if (b && b.k === 'herohall' && fresh) {
+    var hall = toScreen(b.x + 1,b.y + 1);
+    p.classList.toggle('dock-left', hall.x > view.w / 2);
+  }
+  p.innerHTML = ''; if (!b) { p.classList.remove('open'); return; } var d = B[b.k];
   var lvTxt = b.lv ? 'เลเวล ' + b.lv : 'กำลังสร้าง';
   p.appendChild(h('div', 'p-title', '<b>' + d.name + '</b><small>' + lvTxt + '</small>'));
   var info = [];
@@ -2286,7 +2292,7 @@ function selectBuilding(b, keepGroup) {
     p.appendChild(hl); }
   if (d.kind === 'train' || d.kind === 'camp') { var a = h('button', 'btn', '🪖 กองทัพ'); a.onclick = armyMenu; row.appendChild(a); }
   p.appendChild(row); p.appendChild(h('div', 'note drag-hint', '✋ แตะค้างแล้วลากเพื่อย้าย' + (group && group.length > 1 ? 'ทั้งแถว' : ''))); p.classList.add('open');
-  if (fresh) keepClearOfPanel(b);
+  if (fresh && b.k !== 'herohall') keepClearOfPanel(b);
 }
 function keepClearOfPanel(b) { // if the panel would cover the selected building, slide the view up a little
   var top = view.h - $('panel').offsetHeight - 14, s = B[b.k].size, c = toScreen(b.x + s / 2, b.y + s / 2);
