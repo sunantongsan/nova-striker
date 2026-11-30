@@ -2489,6 +2489,8 @@ function goHome() { adsBattle(false); clearFx(); screen = 'home'; closeSheet(); 
 function soundMenu() {
   openSheet('ตั้งค่า', function (body) {
     window.duckPlayerSettings(body);
+    var patch = $('home-ui').dataset.contentVersion;
+    if (/^[0-9]+$/.test(patch)) raidLine(body, 'แพตช์ฐานที่ใช้อยู่ '+patch);
     var row = h('div', 'p-row sound-row');
     var a = h('button', 'btn ' + (SND.on ? 'green' : ''), (SND.on ? '🔊' : '🔇') + ' เสียงเอฟเฟกต์ ' + (SND.on ? 'เปิด' : 'ปิด')); a.onclick = function () { setSound(!SND.on); soundMenu(); sfx('quack'); };
     var m = h('button', 'btn ' + (SND.music ? 'green' : ''), '🎵 เพลง ' + (SND.music ? 'เปิด' : 'ปิด')); m.onclick = function () { setMusic(!SND.music); soundMenu(); };
@@ -2536,7 +2538,7 @@ function aboutMenu() {
   openSheet('เกี่ยวกับเกม', function (body) {
     var box = h('div', 'credits');
     box.appendChild(h('div', 'cr-h', 'Duck War สงครามเป็ดเป็ด'));
-    box.appendChild(h('div', 'cr-l', 'เวอร์ชัน ' + (info.label || '-') + (info.contentVersion ? ' (แพตช์ ' + info.contentVersion + ')' : '') + (info.channel === 'test' ? ' · รุ่นทดสอบ' : '')));
+    box.appendChild(h('div', 'cr-l', 'เวอร์ชัน ' + (info.label || '-') + ' · แพตช์ฐาน ' + $('home-ui').dataset.contentVersion + (info.channel === 'test' ? ' · รุ่นทดสอบ' : '')));
     box.appendChild(h('div', 'cr-l', 'กองทัพเป็ดบุกฐานแมว สร้างฐาน ฝึกเป็ด แล้วออกไปบุก!'));
     body.appendChild(box); backRow(body, otherMenu);
   });
@@ -2773,7 +2775,7 @@ function tutTick() {
 // ---- src/067-online.js ----
 // Local simulation. Networking is limited to home, matchmaking and final settlement.
 var raidWork = Promise.resolve(), raidScheduled = false, raidTimer, verdictTimer;
-var raidSeen = [], raidSaveTimer;
+var raidSeen = [], raidSaveTimer, raidBotsOnly = false;
 var layoutRevision = 0, sentRevision = -1, sentResources, lastStockUpload = 0;
 function oldRaidApp() {
   return location.hostname === 'appassets.androidplatform.net' && !(window.DuckAds && window.DuckAds.vpsRaids);
@@ -2945,7 +2947,8 @@ function attackMenu() {
   preloadRaidArmy(D.army, []);
   openSheet('เลือกโหมดบุก',function (body) {
     raidButton(body,'🐱 บุกฐานแมว',catMenu).id='cat-mode';
-    raidButton(body,'⚔ บุกผู้เล่น',function () { raidSeen=[]; findBase(); },'green');
+    raidButton(body,'⚔ บุกผู้เล่น',function () { searchRaidBases(false); },'green');
+    raidButton(body,'🤖 บุกฐานบอต',function () { searchRaidBases(true); });
     raidButton(body,'🛡 รายงานถูกบุก',defenseMenu);
     raidButton(body,'🎖️ อันดับผู้เล่น',medalLeaderboard);
   });
@@ -3021,13 +3024,16 @@ function scoutShow(base) {
   var go = h('button', 'scout-go', '⚔ บุก!'); go.onclick = function () { scoutClose(); beginPlayerRaid(base); }; el.appendChild(go);
 }
 function escapeText(t) { var d = document.createElement('div'); d.textContent = String(t || ''); return d.innerHTML; }
+function searchRaidBases(botsOnly) {
+  raidBotsOnly = botsOnly; raidSeen = []; findBase();
+}
 function findBase() {
-  closeSheet(); scoutLoading('กำลังค้นหาฐานเป็ด…');
+  closeSheet(); scoutLoading(raidBotsOnly ? 'กำลังค้นหาฐานบอต…' : 'กำลังค้นหาฐานเป็ด…');
   var token = ++SCOUT_TOKEN;
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
   raidQueue(function () {
     if (!live()) return null;
-    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{skip:raidSeen.slice(-12)}); });
+    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{skip:raidSeen.slice(-12),botsOnly:raidBotsOnly}); });
   }).then(function (base) {
     if (!base || !live()) return;
     raidSeen.push(base.id);
