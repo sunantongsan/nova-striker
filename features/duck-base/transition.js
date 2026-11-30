@@ -12,6 +12,7 @@
   let opener;
   function openService(button, entry) {
     if (window.duckViewingPanel) return;
+    if (entry === 'wallet' && D.duckPurchase) { openPurchase(); return; }
     opener = button;
     writeSave();
     DuckHost.openPlayerPanel(entry);
@@ -28,32 +29,121 @@
   };
 
   const walletButton = document.getElementById('duck-wallet-shortcut');
-  function walletOwner() {
-    return JSON.parse(NovaCloud.accountInfo()).id || '';
-  }
-  function showWalletBalance(amount) {
-    const known = Number.isSafeInteger(amount) && amount >= 0;
-    const value = known ? amount.toLocaleString('en-US') : 'กระเป๋า';
+  const baseOwner = SAVE_KEY.slice('duckwar.save.v1.'.length);
+  let accountBalance = null;
+  let visibleTotal;
+  let paymentOpen = false;
+  let paymentTimer;
+  function walletOwner() { return JSON.parse(NovaCloud.accountInfo()).id || ''; }
+  function baseCoins() { return Math.max(0, Math.floor(D.res.coin || 0)); }
+  window.duckAvailable = function () {
+    if (baseOwner === 'guest') return baseCoins();
+    return accountBalance === null ? null : accountBalance + baseCoins();
+  };
+  window.duckRefreshTotal = function () {
+    const amount = window.duckAvailable();
+    const value = D.duckPurchase ? 'ตรวจรายการ' : amount === null ? 'กระเป๋า' : amount.toLocaleString('en-US');
+    if (value === visibleTotal) return;
+    visibleTotal = value;
     walletButton.querySelector('b').textContent = value;
-    walletButton.setAttribute('aria-label', known ? 'กระเป๋า DUCK ยอดล่าสุด ' + value : 'กระเป๋า DUCK');
-  }
+    walletButton.setAttribute('aria-label', 'กระเป๋า DUCK ' + value);
+  };
   function restoreWalletLabel() {
-    showWalletBalance(null);
+    accountBalance = null;
     try {
-      const owner = walletOwner();
-      if (!owner) return;
-      const cached = localStorage.getItem('duck.wallet.balance.' + owner);
-      if (cached !== null) return showWalletBalance(JSON.parse(cached));
-      const saved = JSON.parse(localStorage.getItem('novaRTS1'));
-      if (saved && saved.onlineCrystal && saved.onlineCrystal.owner === owner) showWalletBalance(saved.gems);
-    } catch (_) { /* The wallet stays available if its local cache is missing. */ }
+      if (baseOwner !== 'guest' && baseOwner === walletOwner()) {
+        const cached = JSON.parse(localStorage.getItem('duck.wallet.balance.' + baseOwner));
+        const saved = cached === null && JSON.parse(localStorage.getItem('novaRTS1'));
+        const value = cached !== null ? cached : saved && saved.onlineCrystal && saved.onlineCrystal.owner === baseOwner ? saved.gems : null;
+        if (Number.isSafeInteger(value) && value >= 0) accountBalance = value;
+      }
+    } catch (_) {}
+    window.duckRefreshTotal();
   }
   window.duckWalletConfirmed = function (owner, amount) {
-    if (!owner || owner !== walletOwner() || !Number.isSafeInteger(amount) || amount < 0) return;
-    showWalletBalance(amount);
+    if (owner !== baseOwner || owner !== walletOwner() || !Number.isSafeInteger(amount) || amount < 0) return;
+    accountBalance = amount;
     try { localStorage.setItem('duck.wallet.balance.' + owner, JSON.stringify(amount)); } catch (_) {}
+    window.duckRefreshTotal();
   };
   restoreWalletLabel();
+
+  // Earned and previously held DUCK are spent first. Only the unpaid part is debited
+  // from the account. Client-provided rewards can never mint paid wallet currency.
+  function openPurchase() {
+    if (paymentOpen || window.duckViewingPanel) return;
+    paymentOpen = true;
+    DuckHost.openPlayerPanel('wallet');
+  }
+  window.duckFundAction = function (purpose, price, target) {
+    if (D.duckPurchase) { openPurchase(); return false; }
+    if (price <= baseCoins() || baseOwner === 'guest') return true;
+    if (baseOwner !== walletOwner()) { toast('กรุณาเปิดฐานของบัญชีที่ใช้อยู่'); return false; }
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, n => n.toString(16).padStart(2,'0')).join('');
+    const id = [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+    D.duckPurchase = {owner:baseOwner, id, purpose, target, price, amount:price-baseCoins()};
+    if (!writeSave()) { delete D.duckPurchase; toast('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก DUCK'); return false; }
+    window.duckRefreshTotal();
+    openPurchase();
+    return false;
+  };
+  function useFundedAction(p) {
+    const target = p.target;
+    if (target.until && coinsFor(target.until-now()) > p.price) return;
+    if (p.purpose === 'fill' && fillCoins(target.resource) <= p.price && fillMissing(target.resource)) {
+      fillWithCoins(target.resource);
+    } else if (p.purpose === 'building') {
+      const b = D.buildings.find(b => b.id === target.id);
+      if (b && b.up && b.up.until === target.until && b.up.until > now()) finishNow(b);
+    } else if (p.purpose === 'training' && D.queue.length &&
+        D.queue[D.queue.length-1].until === target.until && target.until > now()) {
+      finishTraining();
+    } else if (p.purpose === 'hero' && D.heroRest && D.heroRest[target.key] === target.until && target.until > now()) {
+      heroWake(target.key);
+    }
+  }
+  function receivePayment(event, message) {
+    const p = D.duckPurchase;
+    if (!paymentOpen || !p || !message || message.request_id !== p.id || p.owner !== walletOwner()) return;
+    clearTimeout(paymentTimer);
+    const result = message.data, receipt = result && result.duck_spend;
+    if (event !== 'war' || !receipt || result.owner !== p.owner || receipt.id !== p.id ||
+        receipt.purpose !== p.purpose || receipt.amount !== p.amount || typeof receipt.paid !== 'boolean' ||
+        !Number.isSafeInteger(result.test_gems) || result.test_gems < 0) {
+      status.textContent = 'ยังยืนยันยอดไม่ได้ กลับฐานแล้วแตะ DUCK เพื่อตรวจรายการเดิม';
+      return;
+    }
+    const before = D.res.coin;
+    if (receipt.paid) D.res.coin = baseCoins() + p.amount;
+    delete D.duckPurchase;
+    // Persist the receipt and its value together BEFORE applying the local action. If
+    // the app closes here the player still owns the full value and can spend it again.
+    if (!writeSave()) {
+      D.res.coin = before; D.duckPurchase = p;
+      status.textContent = 'บันทึกรายการไม่สำเร็จ เพิ่มพื้นที่แล้วแตะ DUCK เพื่อลองอีกครั้ง';
+      return;
+    }
+    window.duckWalletConfirmed(p.owner,result.test_gems);
+    if (receipt.paid) useFundedAction(p);
+    else toast('DUCK ไม่พอ');
+    hud();
+    if (selected) selectBuilding(selected,true);
+    DuckHost.backToDucks();
+  }
+  const paymentWindow = {novaCloudEvent:receivePayment};
+  function sendPayment() {
+    const p = D.duckPurchase;
+    if (!p || p.owner !== walletOwner()) return;
+    status.textContent = 'กำลังตรวจรายการ ' + p.price.toLocaleString('en-US') + ' DUCK…';
+    paymentTimer = setTimeout(() => {
+      status.textContent = 'ยังยืนยันยอดไม่ได้ กลับฐานแล้วแตะ DUCK เพื่อตรวจรายการเดิม';
+    },12000);
+    NovaCloud.warRequest('test_claim',JSON.stringify({duck_spend:true,owner:p.owner,request_id:p.id,
+      purpose:p.purpose,amount:p.amount}),p.id);
+  }
   const layer = document.getElementById('duck-service-layer');
   const wait = document.getElementById('duck-service-wait');
   const status = wait.querySelector('[role="status"]');
@@ -63,7 +153,7 @@
   wait.querySelector('button').onclick = () => DuckHost.backToDucks();
   window.duckBeginPanel = function (entry) {
     window.duckViewingPanel = true;
-    closeSheet();
+    if (!paymentOpen) closeSheet();
     layer.hidden = false;
     wait.hidden = false;
     status.textContent = 'กำลังเปิด' + labels[entry] + '…';
@@ -79,8 +169,9 @@
     wait.hidden = false;
     status.textContent = 'เปิดเมนูไม่สำเร็จ กรุณากลับฐานแล้วลองอีกครั้ง';
   };
-  window.duckPanelWindow = () => panel && panel.contentWindow;
+  window.duckPanelWindow = () => paymentOpen ? paymentWindow : panel && panel.contentWindow;
   window.duckLoadPanel = function (entry, generation) {
+    if (paymentOpen) { sendPayment(); return; }
     if (panel) panel.remove();
     const frame = document.createElement('iframe');
     panel = frame;
@@ -109,6 +200,8 @@
     layer.append(frame);
   };
   window.duckClosePanel = function () {
+    clearTimeout(paymentTimer);
+    paymentOpen = false;
     if (panel) panel.remove();
     panel = null;
     layer.hidden = true;
@@ -117,7 +210,7 @@
     if (SAVE_KEY !== 'duckwar.save.v1.' + owner) return true;
     bannerVisible = null;
     syncHomeBanner();
-    restoreWalletLabel();
+    window.duckRefreshTotal();
     (opener && opener.isConnected ? opener : gear).focus();
     return false;
   };

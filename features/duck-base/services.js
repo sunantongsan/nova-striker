@@ -61,9 +61,10 @@
     }
     if (event === 'war' && result && Number.isSafeInteger(result.test_gems) && result.test_gems >= 0 &&
         result.owner && result.owner === JSON.parse(NovaCloud.accountInfo()).id) {
-      confirmed = result.test_gems.toLocaleString('en-US');
-      renderBalance();
       if (typeof parent.duckWalletConfirmed === 'function') parent.duckWalletConfirmed(result.owner, result.test_gems);
+      const total = typeof parent.duckAvailable === 'function' ? parent.duckAvailable() : result.test_gems;
+      if (Number.isSafeInteger(total)) confirmed = total.toLocaleString('en-US');
+      renderBalance();
     }
     if (message && message.request_id === balanceRequest) return;
     return previousEvent.apply(this, arguments);
@@ -76,6 +77,10 @@
   };
   window.duckOpenService = function (entry) {
     if (!Object.prototype.hasOwnProperty.call(actions, entry)) entry = 'account';
+    if (entry === 'wallet' && typeof parent.duckAvailable === 'function') {
+      const total = parent.duckAvailable();
+      if (Number.isSafeInteger(total)) confirmed = total.toLocaleString('en-US');
+    }
     actions[entry]();
     if (window.NovaCloud && NovaCloud.hasAccount() && NovaCloud.warAvailable() && NovaCloud.warRequest)
       NovaCloud.warRequest('test_status', '{}', balanceRequest);

@@ -95,7 +95,7 @@ function clock(ms) { var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s
 // ---------- save ----------
 var SAVE_KEY = 'duckwar.save.v1.' + (window.NovaCloud ? JSON.parse(NovaCloud.accountInfo()).id || 'guest' : 'guest');
 function loadSave() { try { var d = JSON.parse(localStorage.getItem(SAVE_KEY)); if (d && d.v === 1) return d; } catch (e) {} return null; }
-function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(D)); } catch (e) {} }
+function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(D)); return true; } catch (e) { return false; } }
 
 // ---- src/015-sound.js ----
 // Duck War — sound: every effect and the music are synthesized with Web Audio (no audio files, nothing to download).
@@ -444,7 +444,7 @@ var HEROES = { colonel: { name: 'ผู้พันเป็ด', art: 'colonel'
 var CATS = { cat_spatula: { art: 'cat_spatula', h: 1, hp: 120, dmg: 12, rate: 1, range: 0.6, speed: 1.5, hit: 'smash' },
              cat_pan: { art: 'cat_pan', h: 1.15, hp: 260, dmg: 16, rate: 1.3, range: 0.6, speed: 1.1, hit: 'smash' },
              cat_king: { art: 'cat_king', h: 1.35, hp: 900, dmg: 40, rate: 1.4, range: 0.7, speed: 1.0, hit: 'smash' } };
-var RES = { honey: { name: 'น้ำผึ้ง', color: '#ffc93a' }, veggie: { name: 'น้ำผัก', color: '#77d957' }, syrup: { name: 'ไซรัป', color: '#e3425a' }, coin: { name: 'เหรียญเป็ด', color: '#ffb000' } };
+var RES = { honey: { name: 'น้ำผึ้ง', color: '#ffc93a' }, veggie: { name: 'น้ำผัก', color: '#77d957' }, syrup: { name: 'ไซรัป', color: '#e3425a' }, coin: { name: 'DUCK', color: '#ffb000' } };
 
 // ---- src/03-home.js ----
 // Duck War — the home base: resources, building/upgrading with builder ducks, training, offline progress.
@@ -479,7 +479,14 @@ function hallLv() { var m = 0; D.buildings.forEach(function (b) { if (b.k === 'h
 function heroOpen(k) { return hallLv() > 0 && hqLv() >= U[k].hq; }
 function heroRest(k) { var r = (D.heroRest || {})[k] || 0; return Math.max(0, r - now()); }
 function heroRestMs(lv) { return TEST ? 30000 : (4 + lv) * 60000; }
-function heroWake(k) { var ms = heroRest(k); if (!ms) return true; if (!pay('coin', coinsFor(ms))) return false; D.heroRest[k] = 0; writeSave(); return true; }
+function heroWake(k) {
+  var ms = heroRest(k);
+  if (!ms) return true;
+  var cost = coinsFor(ms);
+  if (window.duckFundAction && !window.duckFundAction('hero', cost, {key:k,until:D.heroRest[k]})) return false;
+  if (!pay('coin', cost)) return false;
+  D.heroRest[k] = 0; writeSave(); return true;
+}
 function busyBuilders() { return D.buildings.filter(function (b) { return b.up; }).length; }
 function count(k) { return D.buildings.filter(function (b) { return b.k === k; }).length; }
 
@@ -528,6 +535,7 @@ function upgradeBuilding(b) {
 }
 function finishNow(b) {
   if (!b.up) return; var c = coinsFor(b.up.until - now());
+  if (window.duckFundAction && !window.duckFundAction('building', c, {id:b.id,until:b.up.until})) return;
   if (!pay('coin', c)) return; b.up.until = now(); homeTick(); writeSave();
 }
 function train(k) {
@@ -539,6 +547,7 @@ function train(k) {
 }
 function finishTraining() {
   if (!D.queue.length) return; var c = coinsFor(D.queue[D.queue.length - 1].until - now());
+  if (window.duckFundAction && !window.duckFundAction('training', c, {until:D.queue[D.queue.length-1].until})) return;
   if (!pay('coin', c)) return; D.queue.forEach(function (q) { q.until = now(); }); homeTick(); writeSave();
 }
 function moveBuilding(b, x, y) { if (!footprintFree(b.k, x, y, b.id)) return false; b.x = x; b.y = y; baseChanged(); writeSave(); return true; }
@@ -555,8 +564,9 @@ function fillCoins(r) { // priced like any other speed-up: 1 duck coin per minut
 function fillWithCoins(r) {
   var miss = fillMissing(r), c = fillCoins(r);
   if (!miss) { toast('คลัง' + RES[r].name + 'เต็มอยู่แล้ว'); return false; }
-  if (D.res.coin < c) { toast('เหรียญเป็ดไม่พอ'); buzz('heavy'); return false; }
-  D.res.coin -= c; D.res[r] += miss; sfx('coin'); buzz('success'); toast('🪙 เติม' + RES[r].name + ' +' + fmt(miss) + ' เต็มคลังแล้ว!');
+  if (window.duckFundAction && !window.duckFundAction('fill', c, {resource:r})) return false;
+  if (D.res.coin < c) { toast('DUCK ไม่พอ'); buzz('heavy'); return false; }
+  D.res.coin -= c; D.res[r] = capacity(r); sfx('coin'); buzz('success'); toast('🪙 เติม' + RES[r].name + ' +' + fmt(miss) + ' เต็มคลังแล้ว!');
   D.buildings.forEach(function (b) { var d = B[b.k]; if ((d.kind === 'store' && d.store === r) || (d.kind === 'make' && d.make === r)) b.pop = now(); });
   writeSave(); dirty = true; return true;
 }
@@ -1499,7 +1509,18 @@ function slingHead(b, st, dir, k, cell) {
   if (screen !== 'raid' || (p.f > .02 && p.f < .99) || p.e < .45) dirty = true;   // keep animating while the band moves
 }
 var WALLSET = null;   // live wall tiles of the scene being drawn, rebuilt each frame (was a scan of every building per wall)
-function buildWallSet(list) { var set = new Set(); for (var i = 0; i < list.length; i++) { var o = list[i]; if (o.k === 'wall' && !o.dead) set.add(o.x * 1000 + o.y); } WALLSET = { list: list, set: set }; }
+var homeWallIndex = null;
+function buildWallSet(list) {
+  var home = screen === 'home' && list === D.buildings;
+  if (home && homeWallIndex && homeWallIndex.list === list) { WALLSET = homeWallIndex; return; }
+  var set = new Set();
+  for (var i = 0; i < list.length; i++) {
+    var wall = list[i];
+    if (wall.k === 'wall' && !wall.dead) set.add(wall.x * 1000 + wall.y);
+  }
+  WALLSET = {list:list, set:set};
+  if (home) homeWallIndex = WALLSET;
+}
 function drawWall(b, scene) {
   var set = WALL_ART[clamp(b.lv || 1, 1, MAX_LV)]; if (!set) return;
   var list = scene.buildings, set2 = WALLSET && WALLSET.list === list ? WALLSET.set : null,
@@ -2118,7 +2139,10 @@ function clearFx() { PARTS.length = 0; WORDS.length = 0; SHAKE.a = 0; if (SHAKE.
 var screen = 'home', selected = null, placing = null, moving = null;
 function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
 function icon(r) { return '<i class="ic ic-' + r + '"></i>'; }
-function costTag(r, n) { return '<span class="cost' + (D.res[r] >= n ? '' : ' short') + '">' + icon(r) + fmt(n) + '</span>'; }
+function costTag(r, n) {
+  var balance = r === 'coin' && window.duckAvailable ? window.duckAvailable() : D.res[r];
+  return '<span class="cost' + (balance !== null && balance < n ? ' short' : '') + '">' + icon(r) + fmt(n) + (r === 'coin' ? ' DUCK' : '') + '</span>';
+}
 var bannerVisible = null;
 function syncHomeBanner() {
   var ads = window.DuckAds;
@@ -2145,26 +2169,47 @@ function openSheet(title, body) {
 }
 
 // ---------- HUD ----------
+var resourcePills = {}, statMedals, statBuilders;
+function hudText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
 function hud() {
   var stores = $('stores'), stats = $('base-stats');
-  stores.innerHTML = ''; stats.innerHTML = '';
-  ['honey', 'veggie', 'syrup', 'coin'].forEach(function (r) {
-    if (r === 'syrup' && hqLv() < 5 && !D.res.syrup) return;
-    var cap = capacity(r), pill = h(r === 'coin' ? 'div' : 'button', 'pill', icon(r) + '<b>' + fmt(D.res[r]) + '</b>' + (cap !== Infinity ? '<small>/' + fmt(cap) + '</small>' : ''));
-    if (cap !== Infinity) { var bar = h('span', 'fill'); bar.style.width = Math.min(100, D.res[r] / cap * 100) + '%'; bar.style.background = RES[r].color; pill.appendChild(bar); }
-    if (r !== 'coin') pill.onclick = function () { // tap a resource: jump to its maker to boost it
-      if (screen !== 'home') return; var mk = D.buildings.filter(function (b) { return B[b.k].kind === 'make' && B[b.k].make === r && b.lv > 0; });
-      if (!mk.length) { toast('ยังไม่มีอาคารผลิต' + RES[r].name); return; }
-      mk.sort(function (a, b) { return (a.boost || 0) - (b.boost || 0); }); closeSheet(); selectBuilding(mk[0]); dirty = true; };
-    (r === 'coin' ? stats : stores).appendChild(pill);
+  ['honey', 'veggie', 'syrup'].forEach(function (r) {
+    var pill = resourcePills[r], visible = r !== 'syrup' || hqLv() >= 5 || D.res.syrup > 0;
+    if (!visible && !pill) return;
+    if (!pill) {
+      var node = h('button', 'pill', icon(r) + '<b></b><small></small><span class="fill"></span>');
+      pill = resourcePills[r] = {node:node, amount:node.querySelector('b'), cap:node.querySelector('small'), bar:node.lastElementChild};
+      pill.bar.style.background = RES[r].color;
+      node.onclick = function () {
+        if (screen !== 'home') return;
+        var makers = D.buildings.filter(function (b) { return B[b.k].kind === 'make' && B[b.k].make === r && b.lv > 0; });
+        if (!makers.length) { toast('ยังไม่มีอาคารผลิต' + RES[r].name); return; }
+        makers.sort(function (a, b) { return (a.boost || 0) - (b.boost || 0); });
+        closeSheet(); selectBuilding(makers[0]); dirty = true;
+      };
+      stores.appendChild(node);
+    }
+    pill.node.hidden = !visible;
+    if (!visible) return;
+    var cap = capacity(r);
+    hudText(pill.amount,fmt(D.res[r])); hudText(pill.cap,'/' + fmt(cap));
+    var percent = Math.min(100,Math.round(D.res[r] / cap * 100));
+    if (pill.percent !== percent) { pill.percent = percent; pill.bar.style.width = percent + '%'; }
   });
-  var medals = h('button', 'pill', '🎖️ <b>' + fmt(D.medals || 0) + '</b>');
-  medals.title = 'เหรียญกล้าหาญผ่านศึก · ดูอันดับ'; medals.setAttribute('aria-label', medals.title);
-  medals.onclick = medalLeaderboard; stats.appendChild(medals);
-  stats.appendChild(h('div', 'pill', '🔨 <b>' + (D.builders - busyBuilders()) + '/' + D.builders + '</b>'));
+  if (!statMedals) {
+    var medals = h('button','pill','🎖️ <b></b>'); statMedals=medals.lastElementChild;
+    medals.title='เหรียญกล้าหาญผ่านศึก · ดูอันดับ'; medals.setAttribute('aria-label',medals.title);
+    medals.onclick=medalLeaderboard; stats.appendChild(medals);
+    var builders=h('div','pill','🔨 <b></b>'); statBuilders=builders.lastElementChild; stats.appendChild(builders);
+  }
+  hudText(statMedals,fmt(D.medals || 0));
+  hudText(statBuilders,(D.builders - busyBuilders()) + '/' + D.builders);
   $('home-ui').hidden = screen !== 'home'; $('raid-ui').hidden = screen !== 'raid'; $('res').hidden = screen === 'raid';
+  if (window.duckRefreshTotal) window.duckRefreshTotal();
   syncHomeBanner();
-  $('army-count').textContent = armyUsed() + '/' + armySpace();
+  hudText($('army-count'),armyUsed() + '/' + armySpace());
 }
 
 // ---------- building panel ----------
@@ -2542,7 +2587,7 @@ var TUT_STEPS = [
       TUT_BASE.slingId = Math.max.apply(null, D.buildings.filter(function (b) { return b.k === 'slingshot'; }).map(function (b) { return b.id; })); return true;
     } },
   { skip: function () { var b = newSling(); return !b || b.lv > 0; },
-    say: 'เป็ดช่างกำลังสร้างอยู่ รอแป๊บเดียว! ถ้ารีบ แตะที่อาคารแล้วกด "เสร็จทันที" ใช้เหรียญเป็ดได้นะทหาร',
+    say: 'เป็ดช่างกำลังสร้างอยู่ รอแป๊บเดียว! ถ้ารีบ แตะที่อาคารแล้วกด "เสร็จทันที" ใช้DUCKได้นะทหาร',
     at: function () { return selected && selected === newSling() ? tutQ('#panel .btn.gold') : bRect(newSling()); },
     done: function () { var b = newSling(); return !b || b.lv > 0; } },
   { skip: function () { return armyUsed(true) + U.fork.space > armySpace(); },
@@ -2573,7 +2618,7 @@ var TIPS = [
   { id: 'hq5', when: function () { return hqLv() >= 5; }, at: function () { return $('btn-build'); },
     say: 'เลเวล 5 แล้วทหาร! สร้างเตาเคี่ยวไซรัปกับโหลไซรัปได้แล้ว ไซรัปเอาไว้ฝึกทหารตัวพิเศษนะทหาร' },
   { id: 'boost', any: true, when: function () { return selected && B[selected.k].kind === 'make' && selected.lv > 0 && !selected.up; }, at: function () { return tutQ('#panel .btn.video'); },
-    say: 'ดูวิดีโอสั้นๆ ให้อาคารนี้ผลิตเร็ว x2 ได้ 1 ชั่วโมง หรือใช้เหรียญเป็ดเติมให้เต็มคลังทันทีก็ได้นะทหาร' }
+    say: 'ดูวิดีโอสั้นๆ ให้อาคารนี้ผลิตเร็ว x2 ได้ 1 ชั่วโมง หรือใช้DUCKเติมให้เต็มคลังทันทีก็ได้นะทหาร' }
 ];
 
 function tutStart() { // new players get the tutorial; a base that is already past it only keeps future tips
@@ -2727,7 +2772,7 @@ function settlePending() {
     adjustResources(award.got, 1); D.res.coin += award.coins; if (typeof award.medals === 'number') D.medals = award.medals;
     D.lastPlayerResult = award; delete D.playerAttack; writeSave(); hud();
     if (screen === 'raid' && R && R.over && R.online) { R.result=award; showResult(); }
-    if (screen === 'home') toast('ยืนยันผลบุกแล้ว · '+award.stars+' ดาว · เหรียญกล้าหาญผ่านศึก +'+(award.medalsEarned || 0)+' · เหรียญเป็ด +'+award.coins);
+    if (screen === 'home') toast('ยืนยันผลบุกแล้ว · '+award.stars+' ดาว · เหรียญกล้าหาญผ่านศึก +'+(award.medalsEarned || 0)+' · DUCK +'+award.coins);
     return award;
   });
 }
@@ -2755,6 +2800,7 @@ function scheduleBase() {
   raidQueue(syncBase).then(function () { raidScheduled = false; }, function () { raidScheduled = false; });
 }
 function baseChanged() {
+  homeWallIndex=null;
   if (!window.duckReady || !RAID_SERVER.enabled) return;
   clearTimeout(raidTimer); raidTimer = setTimeout(scheduleBase, 900);
 }
@@ -2875,7 +2921,7 @@ function finishPlayerRaid() {
   openSheet('ผลการบุก · รอยืนยัน',function (body) {
     raidLine(body,'ทำลาย '+pct+'% · '+projectedStars+' ดาว');
     raidLine(body,'ปล้นได้ตามผลในเครื่อง · '+lootText(R.taken));
-    raidLine(body,'กลับบ้านได้เลย เหรียญกล้าหาญผ่านศึกและเหรียญเป็ดจะเข้าหลังตรวจผล');
+    raidLine(body,'กลับบ้านได้เลย เหรียญกล้าหาญผ่านศึกและDUCKจะเข้าหลังตรวจผล');
     raidButton(body,'กลับบ้าน',goHome,'green');
   });
   raidQueue(settlePending).catch(function () {
@@ -2885,7 +2931,7 @@ function finishPlayerRaid() {
 
 // ---- src/07-main.js ----
 // Duck War — start-up, the main loop, and what taps do on each screen.
-var last = 0, nextEconomyTick = 0, nextHudTick = 0;
+var last = 0, nextEconomyTick = 0, nextHudTick = 0, nextBaseSave = 0, lastPanelKey = null;
 function scene() { return screen === 'raid' ? R : D; }
 function buildingAt(w, list) {
   var hit = null; list.forEach(function (b) { var s = B[b.k].size; if (w.x >= b.x && w.x < b.x + s && w.y >= b.y && w.y < b.y + s) hit = b; }); return hit;
@@ -2918,7 +2964,21 @@ function frame(t) {
   var dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
   if (screen === 'home') { colonelTick(dt);
     if (t >= nextEconomyTick) { homeTick(); nextEconomyTick = t + 200; }
-    if (t >= nextHudTick) { nextHudTick = t + 1000; hud(); if (selected && !moving) selectBuilding(selected, true); writeSave(); } }
+    if (t >= nextHudTick) {
+      nextHudTick = t + 1000;
+      hud();
+      if (selected && !moving) {
+        var b = selected, def = B[b.k], funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
+        // Refresh a selected panel only when its price, timer, level or availability changes.
+        var key = [b.id,b.lv,hqLv(),b.up && coinsFor(b.up.until-now()),b.boost && clock(b.boost-now()),
+          def.make && fillCoins(def.make),def.make && videosLeft(),D.res[def.res] >= bCost(b.k,b.lv+1),funds,
+          def.kind==='hero' && HERO_KEYS.map(function(k){return Math.ceil(heroRest(k)/1000);}).join(','),
+          group && group.length, b.k==='wall' && Math.floor(D.res[def.res])].join('|');
+        if (key !== lastPanelKey) { lastPanelKey=key; selectBuilding(b,true); }
+      } else lastPanelKey=null;
+    }
+    if (t >= nextBaseSave) { nextBaseSave=t+15000; writeSave(); }
+  }
   if (screen === 'raid' && R) {
     advanceRaid(dt); raidHud();
     if (stream && now() > stream.next && R.army[R.pick] > 0) { stream.next = now() + 110; dropTroop(stream.x + (Math.random() - .5) * .4, stream.y + (Math.random() - .5) * .4); }
