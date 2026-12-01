@@ -876,6 +876,7 @@ function damage(target, amount, from) {
     target.hp = 0; target.dead = true; target.deadAt = battleClock();
     if (target.k) {
       R.occupancy = null; R.routeCache.clear(); R.groundRevision++;
+      if (target.k !== 'wall') target.fallStarted = now();
       sfx(target.k === 'wall' ? 'wall' : 'crash'); var c2 = center(target); R.fx.push({ t: 'boom', x: c2.x, y: c2.y, life: .9, max: .9, size: B[target.k].size }); if (target.k !== 'wall') crashFx(c2.x, c2.y, B[target.k].size, target.k === 'hq'); else burst(c2.x, c2.y, .4, 6, 'dot', ['#b98552', '#e2c08a'], 2.4, 2.4, .5, 3.5); buzz(target.k === 'hq' ? 'heavy' : 'medium');
       if (target.loot) ['honey', 'veggie', 'syrup'].forEach(function (r) { R.taken[r] += target.loot[r] || 0; target.loot[r] = 0; }); }
     else { if (target.side === 'duck' && U[target.kind].hero) { D.heroRest = D.heroRest || {}; D.heroRest[target.kind] = now() + heroRestMs(target.lv || 1); toast('💫 ' + U[target.kind].name + ' หมดแรง ต้องพักฟื้นก่อนบุกครั้งหน้า'); if (typeof raidBar === 'function') raidBar(); }
@@ -1063,8 +1064,8 @@ function shotTick(s, dt) {
   if (k < 1) return false;
   if (s.splash) { R.troops.concat(R.buildings).forEach(function (o) { if (o.dead) return; var ox = o.k ? center(o).x : o.x, oy = o.k ? center(o).y : o.y;
       if ((s.from.k ? !o.k && o.side === 'duck' && !o.under && (!U[o.kind].air || B[s.from.k].air) : o.k) && Math.hypot(ox - s.tx, oy - s.ty) <= s.splash) damage(o, s.dmg, s.from); });
-    R.fx.push({ t: s.kind === 'cracker' || s.kind === 'toast' ? 'boom' : 'splat', x: s.tx, y: s.ty, life: s.kind === 'tomato' ? .9 : .5, max: s.kind === 'tomato' ? .9 : .5, kind: s.kind, size: s.kind === 'cracker' ? 1 : s.splash, seed: Math.random() * 100 }); impactFx(s.kind, s.tx, s.ty); sfx(LAND_SFX[s.kind] || 'splat'); }
-  else if (s.target) { sfx(LAND_SFX[s.kind] || 'thud'); impactFx(s.kind, s.tx, s.ty); damage(s.target, s.dmg, s.from); if (R.fx.length < 160) R.fx.push({ t: 'hit', x: s.tx, y: s.ty, life: .25, max: .25, kind: s.kind }); }
+    R.fx.push({ t: s.kind === 'cracker' || s.kind === 'toast' ? 'boom' : 'splat', x: s.tx, y: s.ty, life: s.kind === 'tomato' ? .9 : .5, max: s.kind === 'tomato' ? .9 : .5, kind: s.kind, size: s.kind === 'cracker' ? 1 : s.splash, seed: Math.random() * 100 }); impactFx(s.kind, s.tx, s.ty, s.tz); sfx(LAND_SFX[s.kind] || 'splat'); }
+  else if (s.target) { sfx(LAND_SFX[s.kind] || 'thud'); impactFx(s.kind, s.tx, s.ty, s.tz); damage(s.target, s.dmg, s.from); if (R.fx.length < 160) R.fx.push({ t: 'hit', x: s.tx, y: s.ty, life: .25, max: .25, kind: s.kind }); }
   return true;
 }
 // soft separation so ducks don't stack on one spot: a 1-tile bucket grid, so each duck only checks its neighbours
@@ -1503,6 +1504,17 @@ function drawProducerMotion(b, c, art, squash) {
   }
   ctx.restore();
 }
+function drawFallingBuilding(b, elapsed) {
+  var c = center(b), p = toScreen(c.x, c.y), q = Math.min(1, elapsed / 480);
+  var fall = q * q, lean = (b.id % 2 ? 1 : -1) * .21 * fall;
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(lean);
+  ctx.scale(1 + fall * .12, 1 - fall * .78); ctx.translate(-p.x, -p.y);
+  ctx.globalAlpha = Math.min(1, (1 - q) * 3);
+  var def = B[b.k];
+  if (def.turret) drawTurret(b, c, false);
+  else sprite(levelArt(b.lv, ART.buildings[def.art].stages), c.x, c.y);
+  ctx.restore();
+}
 function drawBuilding(b, scene) {
   var d = B[b.k], s = d.size, c = { x: b.x + s / 2, y: b.y + s / 2 };
   if (d.wall) return drawWall(b, scene);
@@ -1777,6 +1789,8 @@ function drawTroop(t) {
   else col = L.idle[0] + Math.floor(n / 180 + (t.x * 7 | 0)) % L.idle[1];
   var p = toScreen(t.x, t.y), k = u.h * cam.s * 1.05 / a.h, sx = 1, sy = 1, ox = 0, oy = 0, m = cam.s * 2;
   if (p.x < -m || p.x > view.w + m || p.y < -m * .5 || p.y > view.h + m * 1.5) return;   // off screen: skip
+  if (raid && !t.dead && t.moving && t.side === 'duck' &&
+      (t.kind === 'fork' || t.kind === 'sling' || t.kind === 'giant' || t.kind === 'duckling')) wetDuckStep(t, n);
   var alt = airAlt(t), rot = 0, pose = null, fx = Math.cos(t.face || 0) - Math.sin(t.face || 0), fy = (Math.cos(t.face || 0) + Math.sin(t.face || 0)) * ISO, fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;
   if (u.air && !t.dead && t.moving) rot = Math.sin(n / 300 + t.x) * .05;   // flyers sway as they cruise
   if (!t.dead && atkQ < 1) { // every kind of troop attacks its own way (see ATK_POSE)
@@ -2187,7 +2201,106 @@ function trailFx(s) { // called every frame per shot in flight; cheap, throttled
 
   else if (s.kind === 'water') part({ k: 'drop', x: s.x, y: s.y, z: s.z, vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6, vz: -.5, life: .3, age: 0, c: '#9fe3ff', s: 2.5, r: 0 });
 }
-function impactFx(kind, x, y, big) { // a shot lands
+// Ground impressions live only in the current raid. Paint each little texture once.
+var fieldTextures = {};
+var fieldMaterials = {
+  water: { life: 5, radius: .73, cap: 14 },
+  toast: { life: 4, radius: .89, cap: 10 },
+  divot: { life: 5, radius: .55, cap: 12 },
+  tomato: { life: 4, radius: .6, cap: 10 },
+  footprint: { life: 2.2, radius: .16, cap: 20 }
+};
+function fieldTexture(kind) {
+  if (fieldTextures[kind]) return fieldTextures[kind];
+  var tile = document.createElement('canvas');
+  tile.width = tile.height = 96;
+  var g = tile.getContext('2d');
+  function oval(x, y, rx, ry, angle, color) {
+    g.fillStyle = color; g.beginPath(); g.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2); g.fill();
+  }
+  if (kind === 'footprint') {
+    g.fillStyle = '#385c54'; g.beginPath(); g.moveTo(39, 72);
+    g.lineTo(12, 29); g.quadraticCurveTo(34, 41, 46, 10);
+    g.quadraticCurveTo(55, 39, 81, 25); g.lineTo(56, 71);
+    g.quadraticCurveTo(49, 85, 39, 72); g.fill();
+  } else if (kind === 'divot') {
+    oval(46, 50, 29, 16, -.18, '#c8a36a');
+    oval(45, 47, 27, 13, -.18, '#896846');
+    oval(44, 51, 21, 8, -.17, '#ac8754');
+    oval(75, 57, 5, 3, .4, '#aa844f'); oval(15, 37, 4, 3, -.4, '#c3a16d');
+  } else if (kind === 'toast') {
+    var noise = rnd(71);
+    for (var i = 0; i < 19; i++) {
+      var angle = noise() * Math.PI * 2, distance = Math.sqrt(noise()) * 39;
+      var x = 48 + Math.cos(angle) * distance, y = 48 + Math.sin(angle) * distance;
+      var size = 1.5 + noise() * 3.7;
+      oval(x, y + 2, size * 1.15, size * .75, angle, '#91613d');
+      oval(x, y, size, size * .7, angle, '#edbe73');
+    }
+  } else {
+    var wet = kind === 'water';
+    var body = wet ? '#6bb9be' : '#d85d42', edge = wet ? '#468f9d' : '#a94437';
+    oval(44, 53, 32, 22, -.23, edge); oval(44, 50, 32, 22, -.23, body);
+    oval(66, 40, 16, 13, -.4, body); oval(15, 27, 7, 4, .2, body);
+    oval(83, 64, 5, 3, -.4, body);
+    oval(34, 41, 12, 2, -.27, wet ? '#d9ffff' : '#ffaf74');
+    oval(65, 34, 5, 1.6, -.3, wet ? '#efffff' : '#ffe0a0');
+  }
+  fieldTextures[kind] = tile;
+  return tile;
+}
+function leaveFieldMark(kind, x, y, angle, delay) {
+  if (!R || screen !== 'raid') return;
+  var marks = R.fieldMarks || (R.fieldMarks = {});
+  var group = marks[kind] || (marks[kind] = []), mat = fieldMaterials[kind];
+  if (group.length >= mat.cap) group.shift();
+  group.push({ x: x, y: y, angle: angle, born: now() + (delay || 0) });
+}
+function drawFieldMarks() {
+  if (!R.fieldMarks) return;
+  var time = now();
+  ctx.save();
+  for (var kind in R.fieldMarks) {
+    var group = R.fieldMarks[kind], mat = fieldMaterials[kind], keep = 0;
+    for (var i = 0; i < group.length; i++) {
+      var mark = group[i], age = (time - mark.born) / 1000;
+      if (age >= mat.life) continue;
+      group[keep++] = mark;
+      if (age < 0) continue;
+      var p = toScreen(mark.x, mark.y);
+      var r = cam.s * mat.radius * (.72 + .28 * Math.min(1, age * 5));
+      if (p.x < -r || p.x > view.w + r || p.y < -r || p.y > view.h + r) continue;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1, ISO); ctx.rotate(mark.angle);
+      ctx.globalAlpha = (kind === 'footprint' ? .56 : .85) * Math.min(1, (mat.life - age) * 1.4);
+      ctx.drawImage(fieldTexture(kind), -r, -r, 2 * r, 2 * r); ctx.restore();
+    }
+    group.length = keep;
+  }
+  ctx.restore();
+}
+function wetDuckStep(t, time) {
+  var pools = R.fieldMarks && R.fieldMarks.water;
+  if (!pools || (!pools.length && !t.wetSteps) || (t.walk || 0) < (t.nextPrint || 0)) return;
+  t.nextPrint = (t.walk || 0) + .43;
+  for (var i = pools.length - 1; i >= 0; i--) {
+    var dx = t.x - pools[i].x, dy = t.y - pools[i].y;
+    if (time >= pools[i].born && time - pools[i].born < 4500 && dx * dx + dy * dy < .38) {
+      t.wetSteps = 4; t.dryAt = time + 2200; break;
+    }
+  }
+  if (!t.wetSteps || time >= t.dryAt) return;
+  t.wetSteps--; t.printSide = -(t.printSide || 1);
+  var side = .11 * t.printSide, face = t.face || 0;
+  leaveFieldMark('footprint', t.x - Math.sin(face) * side, t.y + Math.cos(face) * side, face + Math.PI * .75);
+}
+function impactFx(kind, x, y, height) { // a shot lands
+  if (!(height > .25) && kind === 'rock') leaveFieldMark('divot', x, y, Math.sin(x + y));
+  if (kind === 'water' && height > .25) {
+    burst(x, y, height, 5, 'drop', ['#cdf4ff', '#78cee6'], .5, -.8, .82, 3);
+    leaveFieldMark(kind, x, y, Math.sin(x + y) * .42, Math.sqrt(2 * height / 9) * 850);
+  } else if (kind === 'water' || (!(height > .25) && (kind === 'toast' || kind === 'tomato'))) {
+    leaveFieldMark(kind, x, y, Math.sin(x * 7 + y * 11) * .42);
+  }
   if (kind === 'rock') { burst(x, y, .3, 8, 'dot', ['#8a7a6a', '#bda88a', '#5e5246'], 2.4, 2.6, .6, 3.5); emitSmoke(x, y, .1, 'dust', .45, 2); word('ปั้ก!', x, y, 1.1, '#fff2c2'); shake(1.5); }
   else if (kind === 'pebble') burst(x, y, .4, 4, 'spark', ['#fff4cf', '#ffd36b'], 2.6, 1.2, .2, 2);
   else if (kind === 'toast') {
@@ -2204,6 +2317,7 @@ function impactFx(kind, x, y, big) { // a shot lands
 }
 var HIT_WORD = { stab: ['ฉึก!', '#ffffff'], smash: ['ปึ้ก!', '#ffe08a'], bite: ['งับ!', '#ff8a7a'], spin: ['วืด!', '#cfefff'] };
 function meleeFx(kind, x, y, attacker, big) { // a blow lands
+  if (kind === 'smash' && big) leaveFieldMark('divot', x, y, attacker.face || 0);
   if (kind === 'stab') burst(x, y, .5, 5, 'spark', ['#ffffff', '#fff1b0'], 3.4, 1, .18, 2.2);
   else if (kind === 'smash') { burst(x, y, .3, big ? 12 : 6, 'dot', ['#c8a46e', '#8f7450', '#efe1c0'], 2.6, 2.6, .55, 3.5); ring(x, y, big ? 1.4 : .9, 'rgba(255,240,190,', .35, 5); emitSmoke(x, y, .1, 'dust', big ? .8 : .5, big ? 3 : 1); shake(big ? 4 : 1.5); }
   else if (kind === 'bite') { burst(x, y, .6, 6, 'star', ['#ffffff', '#ffd0c8'], 2, 1, .3, 3); shake(1.5); }
@@ -3324,6 +3438,7 @@ function rangeRing(b) {
 function draw(dt) {
   FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' || (gesture && gesture.pinch) ? 'low' : 'medium';
   drawGround();
+  if (screen === 'raid' && R) drawFieldMarks();
   var sc = scene(), list = [];
   if (screen === 'home' && !moving) selection().forEach(function (b) { tileDiamond(b.x, b.y, B[b.k].size, 'rgba(255,255,255,.18)', 'rgba(255,255,255,.75)'); });
   // a defense that is tapped, being placed or moved shows how far it reaches: faint ring on the grass (and the mortar's blind spot)
@@ -3337,7 +3452,15 @@ function draw(dt) {
   if (moving && screen === 'home') sc = { buildings: D.buildings.filter(function (b) { return movingSet.indexOf(b) < 0; }).concat(ghosts) };   // walls join up with where the moved walls are now
   buildWallSet(sc.buildings);
   // rubble lies flat on the ground: drawn first and faded, so ducks walk over it instead of under it
-  sc.buildings.forEach(function (b) { if (b.dead && b.k !== 'wall') { ctx.globalAlpha = .62; drawBuilding(b, sc); ctx.globalAlpha = 1; } });
+  var renderTime = now();
+  sc.buildings.forEach(function (b) {
+    if (!b.dead || b.k === 'wall') return;
+    ctx.globalAlpha = .62; drawBuilding(b, sc); ctx.globalAlpha = 1;
+    var elapsed = renderTime - b.fallStarted;
+    if (elapsed >= 0 && elapsed < 480) {
+      list.push({ d: b.x + b.y + B[b.k].size, f: function () { drawFallingBuilding(b, elapsed); } });
+    }
+  });
   sc.buildings.forEach(function (b) { if (b.dead || movingSet.indexOf(b) >= 0) return; var s = B[b.k].size;
     if (screen === 'home') {
       var pos = toScreen(b.x + s/2, b.y + s/2);
