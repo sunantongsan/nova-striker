@@ -1,4 +1,5 @@
 """Render Duck War's two 2x2 producers. Blender -b -P render_producers.py -- OUTPUT [LEVEL ...].
+Pass --motion-sheet instead of levels to render the shared moving parts atlas.
 Level 0 is the rubble sprite. The orthographic frame matches Duck War's 48.59° camera.
 """
 import math
@@ -11,7 +12,8 @@ from mathutils import Vector
 args = sys.argv[sys.argv.index("--") + 1:]
 out = Path(args[0]).resolve()
 out.mkdir(parents=True, exist_ok=True)
-levels = [int(v) for v in args[1:]] or list(range(16))
+motion_sheet = args[1:] == ['--motion-sheet']
+levels = [] if motion_sheet else ([int(v) for v in args[1:]] or list(range(16)))
 pi = math.pi
 materials = {}
 
@@ -119,7 +121,7 @@ def jar(x,y,z,r,liquid):
     cylinder('Filled surface',(x,y,z+.285),r*.91,.018,liquid)
 
 
-def bee(x,y,z,scale):
+def bee(x,y,z,scale,wing_angle=.63):
     # Bold stripes and paired wings read even at the map's normal zoom.
     oval('Bee body',(x,y,z),(.19*scale,.13*scale,.12*scale),gold)
     for dx in (-.055,.055):
@@ -127,7 +129,7 @@ def bee(x,y,z,scale):
     oval('Bee head',(x+.15*scale,y,z+.01*scale),(.095*scale,)*3,cocoa)
     for side in (-1,1):
         w=oval('Pearl wing',(x-.035*scale,y+side*.092*scale,z+.13*scale),(.075*scale,.13*scale,.042*scale),pearl)
-        w.rotation_euler.x=side*.63
+        w.rotation_euler.x=side*wing_angle
 
 
 def flower(x,y):
@@ -300,3 +302,41 @@ for kind,builder in [('honey',honey),('carrot',press)]:
         for obj in list(scene.objects):
             if obj not in permanent: bpy.data.objects.remove(obj,do_unlink=True)
         bpy.ops.outliner.orphans_purge(do_recursive=True)
+
+
+if motion_sheet:
+    from tempfile import TemporaryDirectory
+    from PIL import Image
+
+    # Both rows share this orthographic scale and a central anchor. Top: flywheel,
+    # bottom: worker bee. The opaque wheel face covers the stationary spokes.
+    frames, cell = 12, 80
+    atlas = Image.new('RGBA', (frames*cell, 2*cell))
+    cam.location -= focus
+    cam.data.ortho_scale = .80
+    scene.render.resolution_x = scene.render.resolution_y = cell
+    scene.render.image_settings.file_format = 'PNG'
+    with TemporaryDirectory() as tmp:
+        for row in range(2):
+            for i in range(frames):
+                phase = 2*pi*i/frames
+                if row == 0:
+                    cylinder('Enamel flywheel face',(0,0,0),.257,.055,teal,36,(0,pi/2,0))
+                    ring('Red flywheel rim',(.033,0,0),.245,.041,red,(0,pi/2,0))
+                    for j in range(3):
+                        angle = phase + j*pi/3
+                        spoke = box('Brass spoke',(.047,0,0),(.04,.46,.037),gold,.013)
+                        spoke.rotation_euler.x = angle
+                    cylinder('Axle',(.062,0,0),.063,.035,bronze,24,(0,pi/2,0))
+                    cylinder('Crank knob',(.071,.19*math.cos(phase),.19*math.sin(phase)),.043,.065,cream,20,(0,pi/2,0))
+                else:
+                    bee(-.01,0,-.025,1.18,.74 + .71*math.sin(phase))
+                scene.render.filepath = str(Path(tmp)/'frame.png')
+                bpy.ops.render.render(write_still=True)
+                with Image.open(scene.render.filepath) as tile:
+                    atlas.paste(tile.convert('RGBA'),(cell*i,cell*row))
+                for obj in list(scene.objects):
+                    if obj not in permanent:
+                        bpy.data.objects.remove(obj,do_unlink=True)
+                bpy.ops.outliner.orphans_purge(do_recursive=True)
+    atlas.save(out/'producer-motion.webp',quality=94,method=6)

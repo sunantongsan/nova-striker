@@ -517,13 +517,15 @@ function busyBuilders() { return D.buildings.filter(function (b) { return b.up; 
 function count(k) { return D.buildings.filter(function (b) { return b.k === k; }).length; }
 
 // Advance the base to the current time (also after the app was closed).
+var producerLimits = {};
 function homeTick() {
   var t0 = D.t, t = now(), dt = Math.max(0, Math.min(t - t0, 30 * 864e5)) / 3600000; D.t = t;
   ['honey', 'veggie', 'syrup'].forEach(function (r) {
     var add = 0; D.buildings.forEach(function (b) { var d = B[b.k]; if (d.kind === 'make' && d.make === r && b.lv > 0 && !b.up) {
       var boosted = b.boost ? Math.max(0, Math.min(t, b.boost) - Math.max(t0, t - dt * 3600000)) / 3600000 : 0;   // hours within the active boost
       add += rate(b) * (dt + (BOOST_FACTOR - 1) * boosted); } });
-    D.res[r] = Math.min(capacity(r), D.res[r] + add);
+    producerLimits[r] = capacity(r);
+    D.res[r] = Math.min(producerLimits[r], D.res[r] + add);
   });
   D.buildings.forEach(function (b) { if (b.up && b.up.until <= t) { b.lv = b.up.to; delete b.up; baseChanged(); b.pop = now(); toast(B[b.k].name + ' เลเวล ' + b.lv + ' เสร็จแล้ว!'); sfx('done'); buzz('success'); dirty = true; } });
   while (D.queue.length && D.queue[0].until <= t) {
@@ -1453,12 +1455,65 @@ function wobble(o) { // jelly pop when placed / upgraded, squish when hit
   if (h < .25) { var q = Math.sin(h / .25 * Math.PI) * .07; sx *= 1 + q; sy *= 1 - q; }
   return [sx, sy];
 }
+// Pixel positions match the 288px producer sprites, with the origin at the middle of the footprint.
+var producerMotionPreference = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+function drawProducerMotion(b, c, art, squash) {
+  if (producerMotionPreference && producerMotionPreference.matches) return;
+  var pos = toScreen(c.x, c.y), scale = cam.s / art.ppu;
+  if (pos.x + 115 * scale < 0 || pos.x - 115 * scale > view.w ||
+      pos.y + 80 * scale < 0 || pos.y - 175 * scale > view.h || !ready(img(art.file))) return;
+  var atlas = img('producer-motion.webp');
+  if (!ready(atlas)) return;
+  var boosted = b.boost > now(), speed = boosted ? BOOST_FACTOR : 1;
+  var time = last * .001 * speed + b.x * .31 + b.y * .47;
+  ctx.save();
+  ctx.translate(pos.x, pos.y); ctx.scale(scale * squash[0], scale * squash[1]);
+  if (b.k === 'veggieblender') {
+    var crank = Math.floor(time * 9) % 12;
+    ctx.drawImage(atlas, crank * 80, 0, 80, 80, 31 - 32, -25 - 32, 64, 64);
+    // Juice bubbles well up from the lip of the receiving cup and pop.
+    for (var i = 0; i < (boosted ? 4 : 2); i++) {
+      var rise = (time * .68 + i * .37) % 1;
+      var size = (2.4 + i % 2) * Math.sin(Math.PI * rise);
+      var x = -36 + (i % 2 ? 1 : -1) * (2 + 7 * rise);
+      var y = -10 - (14 + 3 * (i % 2)) * rise;
+      ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2);
+      ctx.fillStyle = '#a7e356'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x - size * .22, y - size * .32, size * .34, 0, Math.PI * 2);
+      ctx.fillStyle = '#f2ffbb'; ctx.fill();
+    }
+  } else {
+    // A worker carries pollen between the hive and a flower at the side of the deck.
+    var flight = time * 1.65, sweep = Math.sin(flight);
+    var xBee = 18 + sweep * 49, yBee = -89 - Math.cos(flight) * 13 - sweep * 23 + Math.sin(time * 6) * 2.5;
+    var wing = Math.floor(time * 22) % 12;
+    ctx.save(); ctx.translate(xBee, yBee); ctx.scale(Math.cos(flight) < 0 ? -1 : 1, 1);
+    ctx.rotate(.10 * Math.sin(flight)); ctx.drawImage(atlas, wing * 80, 80, 80, 80, -32, -32, 64, 64);
+    ctx.restore();
+    // A falling bead sends a little gold ring across the honey in the barrel.
+    var fall = (time * 1.1) % 1, impact = Math.max(0, (fall - .56) / .44);
+    if (impact === 0) {
+      var drop = fall / .56;
+      ctx.fillStyle = '#e99b16'; ctx.beginPath(); ctx.ellipse(16, 2 + 11 * drop * drop, 2.9, 3.8, .1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff1a4'; ctx.beginPath(); ctx.arc(15.3, 1 + 11 * drop * drop, 1.2, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.globalAlpha *= 1 - impact; ctx.strokeStyle = '#fff1a4'; ctx.lineWidth = 1.7;
+      ctx.beginPath(); ctx.ellipse(16, 13, 2 + 8 * impact, 1 + 4.5 * impact, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 function drawBuilding(b, scene) {
   var d = B[b.k], s = d.size, c = { x: b.x + s / 2, y: b.y + s / 2 };
   if (d.wall) return drawWall(b, scene);
   if (b.dead) { var art = d.turret ? null : ART.buildings[d.art].rubble; if (art) sprite(art, c.x, c.y); else drawTurret(b, c, true); if (b.deadAt) smoulder(c, b); return; }
   if (d.turret) drawTurret(b, c, false);
-  else sprite(levelArt(b.lv, ART.buildings[d.art].stages), c.x, c.y, { squash: wobble(b), alpha: b.lv === 0 ? .55 : 1 });
+  else {
+    var art = levelArt(b.lv, ART.buildings[d.art].stages), squash = wobble(b);
+    sprite(art, c.x, c.y, { squash: squash, alpha: b.lv === 0 ? .55 : 1 });
+    if (scene === D && (b.k === 'honeypump' || b.k === 'veggieblender') &&
+        b.lv > 0 && !b.up && D.res[d.make] < producerLimits[d.make]) drawProducerMotion(b, c, art, squash);
+  }
   if (b.up) drawScaffold(b, c);
   else if (b.boost && b.boost > now()) drawBoost(b, c);
   if (b.max && b.hp < b.max * .5) smoke(c, b);
