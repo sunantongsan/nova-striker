@@ -191,6 +191,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 <div id="raid-ui" hidden><div id="raid-top"></div><div id="troops"></div><button id="btn-end">จบการบุก</button></div>
 <div id="confirm" hidden><span id="confirm-text"></span><button class="btn green" id="btn-ok">✓ วาง</button><button class="btn" id="btn-no">✕</button></div>
 <div id="panel"></div>
+<div id="battle-shade" hidden></div>
 <div id="sheet"></div>
 <dialog id="base-naming" aria-labelledby="base-name-label">
   <form id="base-name-form" novalidate>
@@ -249,6 +250,72 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 .duck-home-tools button:active {transform:translateY(2px)}
 body:has(#confirm:not([hidden]),#sheet.open,#panel.open) .duck-home-tools,
 body:has(#home-ui[hidden],#confirm:not([hidden])) #duck-wallet-shortcut {display:none}
+body:has(.battle-report,.raid-choices) #battle-shade[hidden]{display:block!important;position:fixed;inset:0;background:#193d455c;touch-action:none}
+body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visibility:hidden}
+/* End-of-raid poster. The effects are finite and only exist on a confirmed win. */
+#sheet:has(.battle-report),#sheet:has(.raid-choices){
+  inset:0;margin:auto;width:min(480px,92vw);height:fit-content;max-height:calc(100% - 20px - var(--safe-t) - var(--safe-b));
+  border:3px solid #fff4d3;border-radius:22px;background:#fff5da;
+  box-shadow:0 4px 0 #9c703c,0 9px 24px #25352d55
+}
+#sheet:has(.battle-report) .sheet-head{position:absolute;right:7px;top:7px;z-index:2;padding:0;background:none}
+#sheet:has(.battle-report) .sheet-head b{display:none}
+#sheet:has(.battle-report) .x{width:34px;height:34px;font-size:16px}
+#sheet .battle-report{padding:0;text-align:center;overscroll-behavior:contain}
+.battle-banner{position:relative;height:clamp(106px,34vh,170px);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  background:linear-gradient(0deg,#456b80,#a9d8df);isolation:isolate;border-bottom:4px solid #edbe67}
+.battle-banner.victory{background:linear-gradient(0deg,#283e5c99,transparent 70%),url(assets/victory-flock.webp) center 42%/cover}
+.battle-banner.retreat,.battle-banner.verifying{background:radial-gradient(ellipse at 50% 100%,#eff4c6,transparent 66%),linear-gradient(150deg,#94c6c4,#6fa6bf)}
+.battle-stars{display:flex;align-items:flex-end;gap:3px;line-height:1;filter:drop-shadow(0 2px 0 #805721);z-index:1}
+.battle-stars span{font:900 34px/1 system-ui;color:#c5c7b9;-webkit-text-stroke:1px #6e715f}
+.battle-stars span:nth-child(2){font-size:44px;margin-bottom:4px}
+.battle-stars .earned{color:#ffdc47;-webkit-text-stroke:1.4px #b17819;text-shadow:0 -2px #fff0a1,0 2px #ee9f20}
+.victory .earned{animation:medal-pop .34s backwards}
+.victory .earned:nth-child(2){animation-delay:.12s}.victory .earned:nth-child(3){animation-delay:.24s}
+@keyframes medal-pop{from{transform:translateY(9px) scale(.45);opacity:0}75%{transform:scale(1.14)}}
+.battle-ribbon{position:relative;display:block;margin:0 0 -9px;padding:0 22px 3px;line-height:1.2;z-index:1;
+  border:2px solid #91d9ff;border-radius:5px;background:linear-gradient(#2589c8,#155687);color:#ffdc50;
+  font-family:system-ui,sans-serif;font-weight:1000;font-size:clamp(28px,5vw,40px);letter-spacing:.015em;text-shadow:0 2px #985916,0 3px #3d463f;box-shadow:0 3px #163e66}
+.battle-ribbon::before,.battle-ribbon::after{content:"";position:absolute;width:23px;height:80%;top:24%;background:#1d6698;z-index:-1}
+.battle-ribbon::before{right:100%;clip-path:polygon(0 0,100% 5%,100% 100%,0 100%,24% 55%)}
+.battle-ribbon::after{left:100%;clip-path:polygon(0 5%,100% 0,76% 55%,100% 100%,0 100%)}
+.battle-summary{padding:14px 12px 12px;background:linear-gradient(#fff8e4,#fff1cd)}
+.battle-summary h2{margin:0;font-size:clamp(16px,3vw,21px);color:#504126}
+.battle-score{margin:0;color:#575a46;font-size:13px;font-weight:700}
+.battle-loot{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin:7px auto}
+.battle-resource{display:inline-flex;align-items:center;gap:3px;min-width:64px;justify-content:center;padding:3px 7px;background:#fffdf4;border:1px solid #e2c88f;border-radius:10px}
+.battle-resource .ic{width:23px;height:23px;margin:0}
+.battle-resource span{display:grid;line-height:1.16;text-align:left}
+.battle-resource small{font-size:10px;color:#655e4a}.battle-resource b{font-size:15px;color:#34422d;font-variant-numeric:tabular-nums}
+.battle-summary .note{margin:4px 0 7px;font-size:12px;color:#59513a;opacity:1}
+.battle-return{min-width:142px;min-height:38px;justify-content:center;font-weight:850}
+.battle-sparks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.battle-sparks i{position:absolute;left:18%;top:40%;width:64px;height:64px;border-radius:50%;opacity:0;
+  background:repeating-conic-gradient(from 7deg,transparent 0 23deg,#fff1aa 24deg 26deg,transparent 28deg 30deg);
+  -webkit-mask-image:radial-gradient(circle,transparent 23%,#000 33%,transparent 70%);animation:raid-spark .85s ease-out .1s}
+.battle-coins{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.battle-coins i{position:absolute;left:var(--x);bottom:0;width:16px;height:16px;background:url(assets/ic_coin.webp) center/contain no-repeat;opacity:0;animation:loot-lift .85s ease-out var(--delay)}
+@keyframes loot-lift{0%{opacity:0;transform:translateY(0) rotate(-18deg)}20%{opacity:1}100%{opacity:0;transform:translateY(-72px) rotate(25deg)}}
+.battle-sparks i:nth-child(2){left:69%;top:13%;animation-delay:.30s}.battle-sparks i:nth-child(3){left:54%;top:5%;width:45px;height:45px;animation-delay:.52s}
+@keyframes raid-spark{0%{transform:scale(.1);opacity:0}15%{opacity:1}100%{transform:scale(1.45);opacity:0}}
+/* Mode cards retain the existing buttons and tutorial targets. */
+#sheet:has(.raid-choices) .sheet-head{background:linear-gradient(120deg,#1c6586,#338faa);font-weight:850}
+#sheet .raid-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px}
+.raid-choices .btn{margin:0;justify-content:center;min-height:38px}
+.raid-choices .raid-choice{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:0;isolation:isolate;
+  overflow:hidden;min-height:clamp(96px,32vh,148px);padding:10px;border:2px solid #fff2be;border-radius:15px;background-size:cover;background-position:center;
+  color:#fff;text-align:left;text-shadow:0 1px 3px #102d38;box-shadow:0 3px #ad8953}
+.raid-choice::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#143649 0%,#143649ac 27%,transparent 70%)}
+.raid-choice.cat-choice{background-image:url(assets/victory-flock.webp);background-position:31% center}
+.raid-choice.player-choice{background-image:url(assets/scout-balloon.webp)}
+.raid-choice b{font-size:clamp(18px,3vw,24px)}
+.raid-choice small{opacity:1;color:#fff2c4;font-size:12px}
+#sheet[data-title="สร้างและพัฒนาฐาน"] .card,#sheet[data-title="กองทัพเป็ด"] .card{
+  background:radial-gradient(ellipse at 50% 35%,#fffef8 4%,#fcf1d2 76%);border-color:#e2c996}
+#sheet .card .n{background:#34566b;border:1px solid #fff4cc}
+#sheet .troop .portrait{border-radius:12px}
+@media(max-height:340px){.battle-banner{height:88px}.battle-summary{padding:11px 8px 6px}.battle-loot{margin:3px auto}.battle-stars span{font-size:24px}.battle-stars span:nth-child(2){font-size:31px}}
+@media(prefers-reduced-motion:reduce){#sheet:has(.battle-report),#sheet:has(.raid-choices),.victory .earned,.battle-sparks i,.battle-coins i{animation:none}}
 </style>
 <template id="duck-player-actions">
   <nav class="duck-player-actions" aria-label="บริการผู้เล่น">
