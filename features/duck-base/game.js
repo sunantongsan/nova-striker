@@ -107,7 +107,7 @@ canvas.addEventListener('wheel', function (e) {
   cam.s = clamp(cam.s * (e.deltaY < 0 ? 1.1 : 0.9), 11, 140); var a = toScreen(w.x, w.y);
   cam.x += e.clientX - r.left - a.x; cam.y += e.clientY - r.top - a.y; dirty = true;
 }, { passive: false });
-function rect() { return pinchFrame ? {left:0,top:0} : canvas.getBoundingClientRect(); }
+function rect() { return homeCameraFrame ? {left:0,top:0} : canvas.getBoundingClientRect(); }
 
 // ---------- haptics, toast ----------
 function buzz(kind) { try { if (window.DuckHaptics) window.DuckHaptics.tap(kind || 'light'); } catch (e) {} }
@@ -1636,17 +1636,19 @@ function slingHead(b, st, dir, k, cell) {
     ctx.fillStyle = s === 5 ? 'rgba(255,230,120,.9)' : 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(px - rr * .3, py - rr * .7, rr * .35, 0, 7); ctx.fill(); }
   if (screen !== 'raid' || (p.f > .02 && p.f < .99) || p.e < .45) dirty = true;   // keep animating while the band moves
 }
-var WALLSET = null;   // live wall tiles of the scene being drawn, rebuilt each frame (was a scan of every building per wall)
+var WALLSET = null;   // adjacency for the current draw, including a temporary placement preview
 var homeWallIndex = null;
 function buildWallSet(list) {
   var home = screen === 'home' && list === D.buildings;
   if (home && homeWallIndex && homeWallIndex.list === list) { WALLSET = homeWallIndex; return; }
+  var raid = screen === 'raid' && R && list === R.buildings;
+  if (raid && WALLSET && WALLSET.list === list && WALLSET.revision === R.groundRevision) return;
   var set = new Set();
   for (var i = 0; i < list.length; i++) {
     var wall = list[i];
     if (wall.k === 'wall' && !wall.dead) set.add(wall.x * 1000 + wall.y);
   }
-  WALLSET = {list:list, set:set};
+  WALLSET = {list:list, set:set, revision:raid ? R.groundRevision : null};
   if (home) homeWallIndex = WALLSET;
 }
 function drawWall(b, scene) {
@@ -1723,11 +1725,15 @@ function smoulder(c, b) { // rubble smoulders for a few seconds after it falls
   b.smokeT = .35 + t * .12; var s = B[b.k].size; emitSmoke(c.x + (Math.random() - .5) * s * .5, c.y + (Math.random() - .5) * s * .5, .2, t < 2 ? 'dark' : 'grey', .5 + s * .22);
 }
 function drawSmoke(dt) {
+  if (!SMOKE.length) return;
   var P = puffs(), dpr = view.dpr;
   SMOKE = SMOKE.filter(function (p) {
     p.age += dt; if (p.age >= p.life) return false; var q = p.age / p.life;
     p.z += p.vz * dt; p.vz *= p.kind === 'dust' ? .96 : .995; p.x += (p.vx + .18) * dt; p.y += (p.vy - .18) * dt; p.vx *= .97; p.vy *= .97; p.rot += p.spin * dt;   // gentle breeze
     var sc = toScreen(p.x, p.y, p.z), r = p.size * cam.s * (.55 + q * (p.kind === 'dust' ? 1.1 : 1.6)), a = Math.min(1, p.age / .18) * (1 - q) * (1 - q);
+    // Keep advancing smoke outside the view so it is the right age if the camera returns.
+    var margin = 3 * r;
+    if (sc.x < -margin || sc.x > view.w + margin || sc.y < -margin || sc.y > view.h + margin) return true;
     var cs = Math.cos(p.rot) * dpr, sn = Math.sin(p.rot) * dpr; ctx.setTransform(cs, sn, -sn, cs, sc.x * dpr, sc.y * dpr);
     var base = P[p.kind][p.tex], lite = P[p.kind === 'dust' ? 'dust' : 'light'][p.tex];
     ctx.globalAlpha = a * (1 - q * .7); ctx.drawImage(base, -r, -r, 2 * r, 2 * r);                     // starts dark and sooty
@@ -2687,7 +2693,14 @@ function raidBar() {
   });
 }
 function raidHud() {
-  if (!R) return; var s = $('raid-top');
+  if (!R) return;
+  var stars = R.stars || 0, percent = Math.floor((R.pct || 0) * 100), seconds = Math.ceil(R.time);
+  var honey = Math.floor(R.taken.honey), veggie = Math.floor(R.taken.veggie), syrup = Math.floor(R.taken.syrup);
+  var prev = R.hudValues;
+  if (prev && prev.stars === stars && prev.percent === percent && prev.seconds === seconds &&
+      prev.honey === honey && prev.veggie === veggie && prev.syrup === syrup) return;
+  R.hudValues = {stars:stars, percent:percent, seconds:seconds, honey:honey, veggie:veggie, syrup:syrup};
+  var s = $('raid-top');
   var html = '<span class="stars">' + '★★★'.slice(0, R.stars || 0) + '<em>' + '★★★'.slice(R.stars || 0) + '</em></span><b>' + Math.floor((R.pct || 0) * 100) + '%</b>' +
     '<span>⏱ ' + clock(R.time * 1000) + '</span><span>' + icon('honey') + fmt(R.taken.honey) + ' ' + icon('veggie') + fmt(R.taken.veggie) + (R.lootTotal.syrup ? ' ' + icon('syrup') + fmt(R.taken.syrup) : '') + '</span>';
   if (html !== R.hudHtml) { s.innerHTML = html; R.hudHtml = html; }
@@ -2910,7 +2923,7 @@ function sheetOpen() { return $('sheet').classList.contains('open'); }
 function sheetIs(title) { return sheetOpen() && $('sheet').dataset.title === title; }
 function hqB() { return D.buildings.find(function (b) { return b.k === 'hq'; }); }
 function bRect(b) { // a building on the canvas, as a screen box the finger can point at
-  if (!b) return null; var s = B[b.k].size, c = toScreen(b.x + s / 2, b.y + s / 2), r = canvas.getBoundingClientRect(), w = s * cam.s * 1.25;
+  if (!b) return null; var s = B[b.k].size, c = toScreen(b.x + s / 2, b.y + s / 2), r = rect(), w = s * cam.s * 1.25;
   return { left: r.left + c.x - w / 2, top: r.top + c.y - w * .75, width: w, height: w * .9 };
 }
 function tutBase(key, fn) { if (TUT_BASE[key] === undefined) TUT_BASE[key] = fn(); return TUT_BASE[key]; }
@@ -3390,18 +3403,19 @@ input.drag = function (w) {
 };
 input.release = function () { stream = null; if (screen === 'home' && moving && moving.from) dropDrag(); };
 
-// During home pinches the compositor moves the whole painted scene, including
-// buildings. Render a slightly wider view so dragging the midpoint has room.
-var pinchFrame = null;
-function drawHomePinch(t, dt) {
-  var image = pinchFrame, ratio = image && cam.s / image.scale;
+// Reuse a padded scene while the player moves the home camera. Render a fresh
+// snapshot when the view approaches its edge, and full detail on release.
+var homeCameraFrame = null;
+function drawHomeCamera(t, dt) {
+  var image = homeCameraFrame, ratio = image && cam.s / image.scale;
   var dx = image && cam.x - ratio * image.x, dy = image && cam.y - ratio * image.y;
-  if (!image || image.w !== view.w || image.h !== view.h || t - image.time >= 300 ||
+  var refreshMs = gesture && gesture.pinch ? 300 : 120;
+  if (!image || image.w !== view.w || image.h !== view.h || t - image.time >= refreshMs ||
       ratio > 1.85 || Math.abs(dx) > (ratio - 1) * view.w / 2 ||
       Math.abs(dy) > (ratio - 1) * view.h / 2) {
     ratio = 1.25; dx = dy = 0;
     var x = cam.x, y = cam.y, scale = cam.s;
-    image = pinchFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, time:t, w:view.w, h:view.h};
+    image = homeCameraFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, time:t, w:view.w, h:view.h};
     try {
       cam.x = image.x; cam.y = image.y; cam.s = image.scale;
       draw(dt);
@@ -3436,13 +3450,16 @@ function frame(t) {
     advanceRaid(dt); raidHud();
     if (stream && now() > stream.next && R.army[R.pick] > 0) { stream.next = now() + 110; dropTroop(stream.x + (Math.random() - .5) * .4, stream.y + (Math.random() - .5) * .4); }
   }
-  if (screen === 'home' && gesture && gesture.pinch && !SHAKE.on) drawHomePinch(t, dt);
+  var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold));
+  var homeCameraMoving = screen === 'home' && (cameraGesture || t < wheelZoomUntil) &&
+    !moving && !placing && !SHAKE.on && !SHAKE.a;
+  if (homeCameraMoving) drawHomeCamera(t, dt);
   else {
-    if (pinchFrame) { pinchFrame = null; canvas.style.transform = ''; }
+    if (homeCameraFrame) { homeCameraFrame = null; canvas.style.transform = ''; }
     draw(dt);
   }
   if (t >= nextTutorialTick) { nextTutorialTick = t + 100; tutTick(); popTick(); }
-  if (!(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
+  if (!homeCameraMoving && !(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
   requestAnimationFrame(frame);
 }
 function rangeRing(b) {
@@ -3480,12 +3497,10 @@ function draw(dt) {
     }
   });
   sc.buildings.forEach(function (b) { if (b.dead || movingSet.indexOf(b) >= 0) return; var s = B[b.k].size;
-    if (screen === 'home') {
-      var pos = toScreen(b.x + s/2, b.y + s/2);
-      // Includes the tallest turret, its attachments, and placement wobble.
-      var margin = (B[b.k].turret ? 12 : B[b.k].wall ? 3 : 9) * cam.s;
-      if (pos.x < -margin || pos.y < -margin || pos.x > view.w + margin || pos.y > view.h + margin) return;
-    }
+    var pos = toScreen(b.x + s/2, b.y + s/2);
+    // Includes turret attachments, adjacent wall links, and placement wobble.
+    var margin = (B[b.k].turret ? 12 : B[b.k].wall ? 3 : 9) * cam.s;
+    if (pos.x < -margin || pos.y < -margin || pos.x > view.w + margin || pos.y > view.h + margin) return;
     list.push({ d: b.x + b.y + s, f: function () { drawBuilding(b, sc); } }); });
   if (placing && screen === 'home') { var gb = { id: -1, k: placing.k, x: placing.x, y: placing.y, lv: 1, aim: 2.36 }; list.push({ d: placing.x + placing.y + B[placing.k].size, f: function () { ctx.globalAlpha = .8; drawBuilding(gb, { buildings: D.buildings.concat([gb]) }); ctx.globalAlpha = 1; } }); }
   ghosts.forEach(function (g) { list.push({ d: g.x + g.y + B[g.k].size, f: function () { ctx.globalAlpha = mvOk ? .9 : .7; drawBuilding(g, sc); ctx.globalAlpha = 1; } }); });
