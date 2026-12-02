@@ -203,6 +203,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
   <nav class="duck-home-tools" aria-label="บริการหน้าฐาน">
     <button type="button" data-home-service="shop" aria-label="ร้านค้า"><span class="duck-shop-icon" aria-hidden="true"></span><small>ร้านค้า</small></button>
     <button type="button" data-home-service="checkin" aria-label="เช็กอินรายวัน"><img src="../assets/checkin-calendar-340.webp" alt=""><small>เช็กอิน</small></button>
+    <button type="button" id="duck-language-shortcut" aria-label="ภาษา"><span aria-hidden="true">🌐</span><small>ภาษา</small></button>
   </nav>
   <div class="dock">
     <button class="round" id="btn-build">🔨<small>สร้าง</small></button>
@@ -269,6 +270,18 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 .duck-home-tools button {display:grid;justify-items:center;align-content:center;width:46px;height:46px;border:2px solid #fff9e5;border-radius:13px;background:linear-gradient(#fffdf0,#f9e8bb);box-shadow:0 2px 0 #b18e54;color:#344936}
 .duck-home-tools img,.duck-home-tools .duck-shop-icon {width:26px;height:26px;object-fit:contain}
 .duck-home-tools small {font-size:10px;font-weight:750;line-height:1.1}
+#duck-language-shortcut{width:auto;min-width:46px;padding:0 5px}
+#duck-language-shortcut span{font-size:21px;line-height:26px}
+#sheet:has(.duck-language-choices){inset:0;margin:auto;width:min(440px,94vw);height:fit-content;max-height:90%;border-radius:20px}
+.duck-language-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.duck-language-choices .btn{display:grid;place-items:center;text-align:center;margin:0;min-height:40px;font:700 15px/1.25 system-ui,sans-serif;overflow-wrap:anywhere}
+.duck-language-choices .btn:first-child{grid-column:1/-1}
+@media(min-width:520px) and (orientation:landscape){
+  #sheet:has(.duck-language-choices){width:min(540px,94vw)}
+  .duck-language-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .duck-language-choices .btn:first-child{grid-column:auto}
+}
+.duck-language-choices [aria-pressed="true"]{background:#d8f3ce;color:#204d28;border-color:#579c57}
 .duck-home-tools button:active {transform:translateY(2px)}
 body:has(#confirm:not([hidden]),#sheet.open,#panel.open) .duck-home-tools,
 body:has(#home-ui[hidden],#confirm:not([hidden])) #duck-wallet-shortcut {display:none}

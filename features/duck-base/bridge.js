@@ -460,6 +460,40 @@ window.DuckAds = {
     }
     localize(document.body);
   }
+  const selectedMode = manual ? preferred : 'auto';
+  const languageOptions = [['auto', translate('ตามภาษาเครื่อง')]].concat(Object.entries(names));
+  function applyChoice(value, beforeChange) {
+    if (beforeChange && beforeChange() === false) {
+      window.alert(translate('บันทึกภาษาไม่ได้ กรุณาตรวจพื้นที่จัดเก็บแล้วลองอีกครั้ง'));
+      return false;
+    }
+    try {
+      if (value === 'auto') localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, value);
+    } catch (_) {
+      window.alert(translate('บันทึกภาษาไม่ได้ กรุณาตรวจพื้นที่จัดเก็บแล้วลองอีกครั้ง'));
+      return false;
+    }
+    location.reload();
+    return true;
+  }
+  window.duckLanguageMenu = function (body, beforeChange, close) {
+    const choices = document.createElement('div');
+    choices.className = 'duck-language-choices';
+    for (const [code, name] of languageOptions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.lang = code === 'auto' ? language : code;
+      button.dir = 'auto';
+      const active = code === selectedMode;
+      button.setAttribute('aria-pressed', String(active));
+      button.textContent = name + (active ? ' ✓' : '');
+      button.onclick = () => { if (active) close(); else applyChoice(code, beforeChange); };
+      choices.appendChild(button);
+    }
+    body.appendChild(choices);
+  };
   window.duckLanguagePicker = function (container, beforeChange) {
     const row = document.createElement('label');
     row.className = 'duck-language';
@@ -467,20 +501,10 @@ window.DuckAds = {
     label.textContent = '🌐 ' + translate('ภาษา');
     row.appendChild(label);
     const select = document.createElement('select');
-    select.appendChild(new Option(translate('ตามภาษาเครื่อง'), 'auto'));
-    for (const code of Object.keys(names)) select.appendChild(new Option(names[code], code));
-    select.value = manual ? preferred : 'auto';
+    for (const [code, name] of languageOptions) select.appendChild(new Option(name, code));
+    select.value = selectedMode;
     select.onchange = function () {
-      if (beforeChange && beforeChange() === false) { select.value = manual ? preferred : 'auto'; return; }
-      try {
-        if (select.value === 'auto') localStorage.removeItem(storageKey);
-        else localStorage.setItem(storageKey, select.value);
-      } catch (_) {
-        select.value = manual ? preferred : 'auto';
-        window.alert(translate('บันทึกภาษาไม่ได้ กรุณาตรวจพื้นที่จัดเก็บแล้วลองอีกครั้ง'));
-        return;
-      }
-      location.reload();
+      if (!applyChoice(select.value, beforeChange)) select.value = selectedMode;
     };
     row.appendChild(select);
     container.prepend(row);
