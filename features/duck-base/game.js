@@ -362,9 +362,21 @@ var toasterStages = Array.from({ length: TOASTER_LEVELS }, function (_, i) {
 });
 toasterStages.byLevel = [null].concat(toasterStages);
 ART.turrets.mortar = { stages: toasterStages };
+// Each sculpt has its own rotating head, fixed base, ruin and menu portrait.
+['watergun', 'chili'].forEach(function (key) {
+  var stages = [];
+  for (var lv = 1; lv <= MAX_LV; lv++) {
+    var tier = stageOf(lv) - 1, step = (lv - 1) % 3, whale = key === 'watergun';
+    stages.push({ file: key + '_crew_' + String(lv).padStart(2, '0') + '.webp',
+      cell: 160, ax: 80, ay: 115.9, ppu: 160 / 3.30, columns: 5, restAim: -Math.PI / 8,
+      muzzleReach: whale ? .99 + .049 * tier + .025 * step : .90,
+      muzzleHeight: whale ? 1.51 + .090 * tier + .035 * step : 1.18 + .020 * tier });
+  }
+  ART.turrets[key] = { stages: stages };
+});
 Object.keys(ART.turrets).forEach(function (key) {
   var stages = ART.turrets[key].stages;
-  if (stages[0].lookout) stages.byLevel = [null].concat(stages);
+  if (stages[0].lookout || stages[0].columns) stages.byLevel = [null].concat(stages);
   else if (key !== 'mortar') indexLevelArt(stages, true);
 });
 // Eight crew directions, one fixed base and one shop portrait per level.
@@ -402,8 +414,8 @@ var B = {
   slingshot:     { name: 'หนังสติ๊กยักษ์',      size: 2, turret: 'slingshot',  hp: 520, res: 'honey', cost: 250, time: 8, kind: 'defense', range: 6.5, dmg: 18, rate: 0.9, shot: 'rock', ground: true, max: [2, 2, 3, 3, 4, 4, 5, 5] },
   boxtower:      { name: 'หอกล่องเป็ดยิงไกล',   size: 2, turret: 'boxtower',   hp: 480, res: 'honey', cost: 1000, time: 15, kind: 'defense', range: 8, dmg: 11, rate: 0.75, shot: 'pebble', ground: true, air: true, unlock: 2, max: [0, 1, 2, 2, 3, 3, 4, 4] },
   mortar:        { name: 'ป้อมเป็ดปิ้งขนมปัง',  size: 2, turret: 'mortar',     hp: 500, res: 'honey', cost: 6000, time: 40, kind: 'defense', range: 10, minRange: 3, dmg: 30, rate: 4.5, shot: 'toast', splash: 1.5, ground: true, unlock: 3, max: [0, 0, 1, 1, 2, 2, 3, 3] },
-  watergun:      { name: 'ปืนฉีดน้ำต่อสู้อากาศ', size: 2, turret: 'watergun',  hp: 600, res: 'honey', cost: 22000, time: 60, kind: 'defense', range: 9, dmg: 60, rate: 1, shot: 'water', air: true, unlock: 4, max: [0, 0, 0, 1, 1, 2, 2, 3] },
-  chili:         { name: 'ป้อมเชฟพริกไฟ',       size: 2, turret: 'chili',      hp: 650, res: 'honey', cost: 40000, time: 90, kind: 'defense', range: 5, dmg: 40, rate: 0.55, shot: 'chili', ground: true, air: true, unlock: 6, max: [0, 0, 0, 0, 0, 1, 1, 2] },
+  watergun:      { name: 'ป้อมวาฬพ่นฟ้า', size: 2, turret: 'watergun',  hp: 600, res: 'honey', cost: 22000, time: 60, kind: 'defense', range: 9, dmg: 60, rate: 1, shot: 'water', air: true, unlock: 4, max: [0, 0, 0, 1, 1, 2, 2, 3] },
+  chili:         { name: 'ป้อมมังกรพริก',       size: 2, turret: 'chili',      hp: 650, res: 'honey', cost: 40000, time: 90, kind: 'defense', range: 5, dmg: 40, rate: 0.55, shot: 'chili', ground: true, air: true, unlock: 6, max: [0, 0, 0, 0, 0, 1, 1, 2] },
   flamecrew:     { name: 'ป้อมเป็ดพ่นไฟ', size: 2, turret: 'flamecrew', hp: 720, res: 'honey', cost: 32000, time: 90, kind: 'defense', range: 4.2, dmg: 55, rate: 1.15, shot: 'flamefan', ground: true, unlock: 7, max: [0, 0, 0, 0, 0, 0, 1, 1, 2] },
   wall:          { name: 'กำแพง',               size: 1, wall: true,           hp: 300, res: 'honey', cost: 50, time: 0, kind: 'wall', max: [0, 25, 50, 75, 100, 125, 150, 175] }
 };
@@ -1551,7 +1563,7 @@ function drawBuilding(b, scene) {
 function drawTurret(b, c, dead) {
   var tu = ART.turrets[B[b.k].turret], st = levelArt(b.lv, tu.stages), im = img(st.file); if (!ready(im)) return;
   var p = toScreen(c.x, c.y), k = cam.s / st.ppu * (st.fit || tu.fit || 1), cs = st.cell, w = wobble(b);
-  var dir = ((Math.round((b.aim === undefined ? (st.lookout ? 0 : 2.36) : b.aim) / (Math.PI / 8)) % 16) + 16) % 16, rec = b.fire ? Math.max(0, 1 - (now() - b.fire) / 220) : 0;
+  var dir = ((Math.round((b.aim === undefined ? (st.restAim !== undefined ? st.restAim : st.lookout ? 0 : 2.36) : b.aim) / (Math.PI / 8)) % 16) + 16) % 16, rec = b.fire ? Math.max(0, 1 - (now() - b.fire) / 220) : 0;
   if (st.flameCrew) { drawFlameCrew(b, p, st, im, k, w, dead); return; }
   if (st.toaster) {
     var elapsed = b.fire ? (R && screen === 'raid' ? R.now || now() : now()) - b.fire : Infinity;
@@ -1561,7 +1573,7 @@ function drawTurret(b, c, dead) {
     ctx.drawImage(im, (pose % 3) * cs, Math.floor(pose / 3) * cs, cs, cs, -st.ax * k, -st.ay * k, cs * k, cs * k);
     ctx.restore(); return;
   }
-  var columns = st.lookout ? 5 : 6;
+  var columns = st.columns || (st.lookout ? 5 : 6);
   function cell(n, dx, dy) { ctx.drawImage(im, (n % columns) * cs, Math.floor(n / columns) * cs, cs, cs, -st.ax * k + dx, -st.ay * k + dy, cs * k, cs * k); }
   ctx.save(); ctx.translate(p.x, p.y); ctx.scale(w[0], w[1]); if (b.lv === 0) ctx.globalAlpha = .55;
   if (dead) { cell(17, 0, 0); ctx.restore(); return; }
@@ -1581,7 +1593,11 @@ function drawTurret(b, c, dead) {
     }
     ctx.restore(); return;
   }
-  cell(dir, -ax * rec * 4, -ay * rec * 4);
+  if (st.restAim !== undefined) {
+    var age = b.fire ? (R && screen === 'raid' ? R.now || now() : now()) - b.fire : Infinity;
+    var kick = clamp(1 - age / 190, 0, 1) * cam.s * .085;
+    cell(dir, -ax * kick, -ay * kick);
+  } else cell(dir, -ax * rec * 4, -ay * rec * 4);
   ctx.restore();
 }
 // The telescope catches a little light at rest, then flashes on the frame it fires.
@@ -2190,11 +2206,17 @@ function shake(a) { SHAKE.a = Math.min(7, Math.max(SHAKE.a, a)); }
 
 // ---------- what each weapon does ----------
 function muzzleFx(kind, x, y, z, from, shot) { // a shot leaves: flash + puff at the muzzle
-  if (shot && from && (from.k === 'slingshot' || from.k === 'boxtower')) {
+  if (shot && from && (from.k === 'slingshot' || from.k === 'boxtower' || from.k === 'watergun' || from.k === 'chili')) {
     var art = levelArt(from.lv, ART.turrets[from.k].stages);
     var dir = ((Math.round(from.aim / (Math.PI / 8)) % 16) + 16) % 16;
-    var pin = art.band ? art.band.dirs[dir].R : art.lenses[dir], c = center(from);
-    var sx = (pin[0] - art.ax) / art.ppu, sy = (pin[1] - art.ay) / art.ppu;
+    var c = center(from), sx, sy;
+    if (art.muzzleReach) {
+      var angle = dir * Math.PI / 8, dx = Math.cos(angle) * art.muzzleReach, dy = Math.sin(angle) * art.muzzleReach;
+      sx = (dx - dy) * H; sy = (dx + dy) * H * ISO - art.muzzleHeight * ZUP;
+    } else {
+      var pin = art.band ? art.band.dirs[dir].R : art.lenses[dir];
+      sx = (pin[0] - art.ax) / art.ppu; sy = (pin[1] - art.ay) / art.ppu;
+    }
     var side = ((x-c.x)-(y-c.y))*H, down = ((x-c.x)+(y-c.y))*H*ISO-z*ZUP;
     // Keep the simulation and flight duration independent of the painted launch point.
     shot.paintX = sx-side; shot.paintY = sy-down;
@@ -2546,7 +2568,7 @@ function buildMenu() {
       var have = count(k), max = maxCount(k, hqLv()), card = h('button', 'card' + (have >= max ? ' off' : ''));
       card.dataset.k = k;
       var art = d.turret ? ART.turrets[d.turret].stages[0] : d.wall ? null : ART.buildings[d.art].stages[0];
-      card.innerHTML = '<span class="n">' + have + '/' + max + '</span>' + (art ? '<span class="thumb" style="background-image:url(assets/' + art.file + ')' + (art.lookout ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') + '"></span>' : '<span class="thumb wallthumb">🧱</span>') +
+      card.innerHTML = '<span class="n">' + have + '/' + max + '</span>' + (art ? '<span class="thumb" style="background-image:url(assets/' + art.file + ')' + ((art.columns === 5 || art.lookout) ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') + '"></span>' : '<span class="thumb wallthumb">🧱</span>') +
         '<b>' + d.name + '</b>' + (have >= max ? '<small>' + (d.unlock && d.unlock > hqLv() ? 'ปลดล็อกบ้านเป็ดเลเวล ' + d.unlock : 'ครบแล้ว') + '</small>' : costTag(d.res, bCost(k, 1)));
       card.onclick = function () { if (have >= max) { toast(d.unlock && d.unlock > hqLv() ? 'ต้องมีบ้านเป็ดเลเวล ' + d.unlock : 'สร้างครบแล้ว'); return; } closeSheet(); startPlacing(k); };
       grid.appendChild(card);
@@ -3589,7 +3611,7 @@ function unlockThumb(key) {
   var k = key.slice(2), t = key[0];
   if (t === 'b') { var d = B[k], art = d.turret ? ART.turrets[d.turret].stages[0] : d.wall ? null : ART.buildings[d.art].stages[0];   // same crops as the build menu
     if (!art) return { name: d.name, style: '', emoji: '🧱' };
-    return { name: d.name, emoji: '', style: 'background-image:url(assets/' + art.file + ')' + (art.lookout ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') }; }
+    return { name: d.name, emoji: '', style: 'background-image:url(assets/' + art.file + ')' + ((art.columns === 5 || art.lookout) ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') }; }
   if (t === 'h') return { name: U[k].name, style: heroThumb(k), emoji: '' };
   return { name: U[k].name, style: 'background-image:url(assets/p_' + U[k].art + '.webp)', emoji: '' };
 }
