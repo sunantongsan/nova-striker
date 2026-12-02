@@ -3,7 +3,7 @@ window.DuckHaptics = window.NovaHaptics;
 window.DuckAds = {
   vpsRaids: () => true,
   cornerBanner(allowed) {
-    window.NovaAds.bannerLayoutAllowed(allowed && !window.duckViewingPanel && !document.hidden);
+    window.NovaAds.bannerLayoutAllowed(allowed && !document.documentElement.classList.contains('language-reentry') && !window.duckViewingPanel && !document.hidden);
   },
   battle: active => window.NovaAds.duckBattle(active),
   showRewarded: () => window.NovaAds.showDuckRewarded(),
@@ -405,6 +405,7 @@ window.DuckAds = {
     "เกมเชื่อมต่อ GitHub Pages ผ่าน HTTPS เพื่อตรวจและดาวน์โหลดแพตช์ ผู้ให้บริการได้รับข้อมูลเครือข่ายที่จำเป็นต่อการส่งไฟล์ เช่น IP และข้อมูลคำขอ ดูรายละเอียดที่": ["The game connects to GitHub Pages over HTTPS to check for and download patches. The provider receives network data needed to deliver files, such as IP addresses and request information. Details at", "Gim terhubung ke GitHub Pages lewat HTTPS untuk memeriksa dan mengunduh pembaruan. Penyedia menerima data jaringan yang diperlukan untuk mengirim berkas, seperti alamat IP dan informasi permintaan. Rincian di", "El juego se conecta a GitHub Pages mediante HTTPS para buscar y descargar parches. El proveedor recibe datos de red necesarios para enviar los archivos, como la IP y la información de la solicitud. Detalles en", "O jogo se conecta ao GitHub Pages por HTTPS para consultar e baixar atualizações. O provedor recebe dados de rede necessários para entregar os arquivos, como IP e informações da solicitação. Detalhes em", "पैच जाँचने और डाउनलोड करने के लिए गेम HTTPS से GitHub Pages से जुड़ता है। सेवा को फ़ाइलें भेजने के लिए आईपी पते और अनुरोध की जानकारी जैसे नेटवर्क डेटा मिलते हैं। विवरण देखें", "游戏通过 HTTPS 连接 GitHub Pages 以检查并下载补丁。服务提供方会收到发送文件所需的网络信息，如 IP 地址和请求信息。详情见", "遊戲通過 HTTPS 連接 GitHub Pages 以檢查並下載更新檔。服務提供方會收到發送文件所需的網路資訊，如 IP 地址和請求資訊。詳情見", "ゲームはHTTPSでGitHub Pagesに接続し、パッチを確認・ダウンロードします。配信に必要なIPアドレスやリクエスト情報などがサービス提供者に送られます。詳細はこちら：", "تتصل اللعبة بخدمة GitHub Pages عبر HTTPS للتحقق من التحديثات وتنزيلها. يتلقى مقدم الخدمة بيانات الشبكة اللازمة لإرسال الملفات مثل عنوان IP ومعلومات الطلب. التفاصيل على"],
     "หากติดต่อฝ่ายสนับสนุน Cockro Network จะใช้ที่อยู่อีเมลและรายละเอียดที่คุณส่งมาเพื่อตอบและติดตามปัญหา โดยเก็บเท่าที่จำเป็นสำหรับคำขอนั้นหรือการปฏิบัติตามกฎหมาย ติดต่อเรื่องข้อมูลหรือขอให้ลบข้อความที่คุณส่งถึงเราได้ที่": ["If you contact support, Cockro Network uses your email address and the details you send to reply and follow up. These are kept only as needed for the request or legal obligations. For data questions or to request deletion of your messages, contact", "Jika menghubungi dukungan, Cockro Network menggunakan alamat surel dan rincian yang kamu kirim untuk menjawab dan menindaklanjuti masalah. Data disimpan seperlunya untuk permintaan atau kewajiban hukum. Untuk pertanyaan data atau penghapusan pesan, hubungi", "Si contactas con soporte, Cockro Network usa tu correo y los datos que envíes para responder y dar seguimiento. Solo se conservan para atender la solicitud o cumplir obligaciones legales. Para consultas sobre datos o para solicitar que se borren tus mensajes, escribe a", "Se você contatar o suporte, a Cockro Network usa seu e-mail e os detalhes enviados para responder e acompanhar o problema. Os dados são mantidos pelo tempo necessário à solicitação ou às obrigações legais. Para dúvidas sobre dados ou exclusão das mensagens enviadas, escreva para", "सहायता माँगने पर Cockro Network जवाब देने और समस्या पर आगे काम करने के लिए आपका ईमेल और भेजी जानकारी इस्तेमाल करता है। इन्हें अनुरोध या कानूनी दायित्व पूरा करने के लिए आवश्यक अवधि तक ही रखा जाता है। डेटा के बारे में पूछने या अपने संदेश हटवाने के लिए संपर्क करें", "联系支持团队时，Cockro Network 会使用你的邮箱和提交的信息回复并跟进问题。仅在处理请求或履行法律义务所需的期限内保存这些信息。如有数据问题或希望删除你发送的消息，请联系", "聯繫支持團隊時，Cockro Network 會使用你的信箱和提交的資訊回復並跟進問題。僅在處理請求或履行法律義務所需的期限內保存這些資訊。如有資料問題或希望刪除你發送的消息，請聯繫", "サポートへのお問い合わせには、Cockro Networkがメールアドレスとご提供の情報を使って回答・対応します。情報はご依頼への対応または法令上必要な期間のみ保持します。データのお問い合わせや送信済みメッセージの削除依頼はこちら：", "عند التواصل مع الدعم تستخدم Cockro Network بريدك الإلكتروني والتفاصيل التي ترسلها للرد ومتابعة المشكلة. يُحتفظ بها بقدر ما يلزم للطلب أو للالتزام بالقانون. للاستفسار عن البيانات أو طلب حذف رسائلك تواصل عبر"],
     "บริการผู้เล่น": ["Player services", "Layanan pemain", "Servicios del jugador", "Serviços do jogador", "खिलाड़ी सेवाएँ", "玩家服务", "玩家服務", "プレイヤーサービス", "خدمات اللاعبين"],
+    "กำลังโหลดแพตช์ฐาน": ["Loading base patch", "Memuat patch markas", "Cargando el parche de la base", "Carregando a atualização da base", "अड्डे का पैच लोड हो रहा है", "正在加载基地补丁", "正在載入基地更新檔", "基地パッチを読み込み中", "جارٍ تحميل تحديث القاعدة"],
     "ภาษา": ["Language", "Bahasa", "Idioma", "Idioma", "भाषा", "语言", "語言", "言語", "اللغة"],
     "ตามภาษาเครื่อง": ["Use device language", "Ikuti bahasa perangkat", "Usar idioma del dispositivo", "Usar idioma do aparelho", "डिवाइस की भाषा इस्तेमाल करें", "使用设备语言", "使用裝置語言", "端末の言語を使用", "استخدام لغة الجهاز"],
     "บันทึกภาษาไม่ได้ กรุณาตรวจพื้นที่จัดเก็บแล้วลองอีกครั้ง": ["Could not save the language. Check device storage and try again.", "Gagal menyimpan bahasa. Periksa penyimpanan dan coba lagi.", "No se pudo guardar el idioma. Revisa el almacenamiento e inténtalo de nuevo.", "Não foi possível salvar o idioma. Confira o armazenamento e tente novamente.", "भाषा सहेजी नहीं गई। स्टोरेज जाँचकर फिर कोशिश करें।", "无法保存语言设置，请检查存储空间后重试。", "無法保存語言設定，請檢查儲存空間後重試。", "言語を保存できません。端末の空き容量を確認して再試行してください。", "تعذّر حفظ اللغة. تحقّق من مساحة التخزين وحاول مجددا."]
@@ -462,51 +463,84 @@ window.DuckAds = {
   }
   const selectedMode = manual ? preferred : 'auto';
   const languageOptions = [['auto', translate('ตามภาษาเครื่อง')]].concat(Object.entries(names));
-  function applyChoice(value, beforeChange) {
-    if (beforeChange && beforeChange() === false) {
-      window.alert(translate('บันทึกภาษาไม่ได้ กรุณาตรวจพื้นที่จัดเก็บแล้วลองอีกครั้ง'));
-      return false;
-    }
+  const root = document.documentElement;
+  if (root.classList.contains('language-reentry')) {
+    // Static game scripts are part of the active Android patch. The load event
+    // fires after they execute, including boot() and the restoration of the base.
+    window.addEventListener('load', () => {
+      if (!window.duckReady || window.duckError) return;
+      setTimeout(() => {
+        root.classList.remove('language-reentry');
+        bannerVisible = null;
+        syncHomeBanner();
+      }, Math.max(0, 850 - performance.now()));
+    }, {once:true});
+  }
+  function confirmChoice(value, beforeChange) {
+    if (value === selectedMode || root.classList.contains('language-reentry')) return;
     try {
+      if (beforeChange && beforeChange() === false) throw new Error('Save failed');
+      sessionStorage.setItem('duck.languageReentry', '1');
       if (value === 'auto') localStorage.removeItem(storageKey);
       else localStorage.setItem(storageKey, value);
     } catch (_) {
+      try { sessionStorage.removeItem('duck.languageReentry'); } catch (_) {}
       window.alert(translate('บันทึกภาษาไม่ได้ กรุณาตรวจพื้นที่จัดเก็บแล้วลองอีกครั้ง'));
-      return false;
+      return;
     }
-    location.reload();
-    return true;
+    root.classList.add('language-reentry');
+    window.DuckAds.cornerBanner(false);
+    // Give the loading screen a paint before navigating to the same patched URL.
+    requestAnimationFrame(() => requestAnimationFrame(() => location.reload()));
   }
-  window.duckLanguageMenu = function (body, beforeChange, close) {
+  function confirmButton() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn green duck-language-confirm';
+    button.textContent = translate('ยืนยัน');
+    button.disabled = true;
+    return button;
+  }
+  window.duckLanguageMenu = function (body, beforeChange) {
+    let pending = selectedMode;
     const choices = document.createElement('div');
     choices.className = 'duck-language-choices';
+    const confirm = confirmButton();
     for (const [code, name] of languageOptions) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'btn';
       button.lang = code === 'auto' ? language : code;
       button.dir = 'auto';
-      const active = code === selectedMode;
-      button.setAttribute('aria-pressed', String(active));
-      button.textContent = name + (active ? ' ✓' : '');
-      button.onclick = () => { if (active) close(); else applyChoice(code, beforeChange); };
+      button.dataset.language = code;
+      button.setAttribute('aria-pressed', String(code === pending));
+      button.textContent = name;
+      button.onclick = () => {
+        pending = code;
+        for (const choice of choices.children) choice.setAttribute('aria-pressed', String(choice === button));
+        confirm.disabled = pending === selectedMode;
+      };
       choices.appendChild(button);
     }
-    body.appendChild(choices);
+    confirm.onclick = () => confirmChoice(pending, beforeChange);
+    body.append(choices, confirm);
   };
   window.duckLanguagePicker = function (container, beforeChange) {
+    const field = document.createElement('div');
+    field.className = 'duck-language-field';
     const row = document.createElement('label');
     row.className = 'duck-language';
     const label = document.createElement('span');
     label.textContent = '🌐 ' + translate('ภาษา');
-    row.appendChild(label);
     const select = document.createElement('select');
     for (const [code, name] of languageOptions) select.appendChild(new Option(name, code));
     select.value = selectedMode;
-    select.onchange = function () {
-      if (!applyChoice(select.value, beforeChange)) select.value = selectedMode;
-    };
-    row.appendChild(select);
-    container.prepend(row);
+    const confirm = confirmButton();
+    confirm.hidden = true;
+    select.onchange = () => { confirm.hidden = confirm.disabled = select.value === selectedMode; };
+    confirm.onclick = () => confirmChoice(select.value, beforeChange);
+    row.append(label, select);
+    field.append(row, confirm);
+    container.prepend(field);
   };
 })();

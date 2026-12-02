@@ -5,7 +5,22 @@
 <link rel="preload" as="image" href="assets/scout-balloon.webp" fetchpriority="low">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Duck War สงครามเป็ดเป็ด</title>
+<script>
+try {
+  if (sessionStorage.getItem('duck.languageReentry') === '1') {
+    document.documentElement.classList.add('language-reentry');
+    sessionStorage.removeItem('duck.languageReentry');
+  }
+} catch (_) {}
+</script>
 <style>
+#language-loading{display:none}
+.language-reentry #language-loading{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;z-index:1000;background:#83c7e9 url(assets/welcome.webp) center/cover no-repeat;color:white}
+.language-reentry body>:not(#language-loading){visibility:hidden}
+.language-reentry dialog::backdrop{background:transparent}
+#language-loading .load-status{padding:16px max(20px,5vw);background:linear-gradient(transparent,#183451e8);font:700 16px system-ui;text-align:center}
+#language-loading progress{display:block;margin:8px auto 0;width:min(460px,85%);height:10px;accent-color:#b8ef7d}
+
 :root{--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
  --ink:#2b3a55;--cream:#fff7e6;--blue:#5bb8ff;--green:#5fcf3d;--gold:#ffc531}
 [hidden]{display:none!important}
@@ -193,6 +208,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 </style>
 </head>
 <body>
+<div id="language-loading" role="status" aria-live="polite"><div class="load-status"><span>กำลังโหลดแพตช์ฐาน</span><progress max="3" aria-hidden="true"></progress></div></div>
 <canvas id="world"></canvas>
 <div id="status-cluster">
   <div id="res"><div class="stat-row" id="stores"></div><div class="duck-stat-line"><div class="stat-row" id="base-stats"></div><button type="button" id="duck-wallet-shortcut" data-home-service="wallet" aria-label="กระเป๋า DUCK">DUCK <b>กระเป๋า</b></button></div></div>
@@ -274,13 +290,20 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 #duck-language-shortcut span{font-size:21px;line-height:26px}
 #sheet:has(.duck-language-choices){inset:0;margin:auto;width:min(440px,94vw);height:fit-content;max-height:90%;border-radius:20px}
 .duck-language-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.duck-language-choices .btn{display:grid;place-items:center;text-align:center;margin:0;min-height:40px;font:700 15px/1.25 system-ui,sans-serif;overflow-wrap:anywhere}
+.duck-language-choices .btn{padding:4px 6px;display:grid;place-items:center;text-align:center;margin:0;min-height:40px;font:700 15px/1.25 system-ui,sans-serif;overflow-wrap:anywhere}
 .duck-language-choices .btn:first-child{grid-column:1/-1}
 @media(min-width:520px) and (orientation:landscape){
   #sheet:has(.duck-language-choices){width:min(540px,94vw)}
   .duck-language-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
   .duck-language-choices .btn:first-child{grid-column:auto}
 }
+#sheet:has(.duck-language-choices) .sheet-body{display:flex;flex-direction:column;overflow:hidden;min-height:0}
+#sheet .duck-language-choices{grid-auto-rows:max-content;overflow-y:auto;min-height:0;padding:0 2px 4px}
+.duck-language-confirm{flex:none;align-self:flex-end;margin:8px 0 0;min-height:38px}
+.duck-language-confirm:disabled{opacity:.5}
+.duck-language-field{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.duck-language-field .duck-language{flex:1;margin:0}
+.duck-language-field .duck-language-confirm{margin:0}
 .duck-language-choices [aria-pressed="true"]{background:#d8f3ce;color:#204d28;border-color:#579c57}
 .duck-home-tools button:active {transform:translateY(2px)}
 body:has(#confirm:not([hidden]),#sheet.open,#panel.open) .duck-home-tools,
@@ -364,7 +387,19 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
   <div id="duck-service-wait"><span role="status"></span><button type="button" class="btn">กลับฐาน</button></div>
 </section>
 
-<script src="bridge.js"></script><script src="game.js"></script>
-<script src="transition.js"></script>
+<script>
+if (document.documentElement.classList.contains('language-reentry')) {
+  const progress = document.querySelector('#language-loading progress');
+  progress.value = 0;
+  // Count only the three blocking scripts served from the installed Duck patch.
+  document.addEventListener('load', function onScriptLoaded(event) {
+    if (event.target.tagName !== 'SCRIPT' || !event.target.hasAttribute('data-base-script')) return;
+    progress.value++;
+    if (progress.value === progress.max) document.removeEventListener('load', onScriptLoaded, true);
+  }, true);
+}
+</script>
+<script data-base-script src="bridge.js"></script><script data-base-script src="game.js"></script>
+<script data-base-script src="transition.js"></script>
 </body>
 </html>

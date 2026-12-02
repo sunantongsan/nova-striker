@@ -24,7 +24,7 @@
     DuckHost.openPlayerPanel(entry);
   }
   document.getElementById('duck-language-shortcut').onclick = function () {
-    openSheet(duckText('ภาษา'), body => duckLanguageMenu(body, writeSave, closeSheet));
+    openSheet(duckText('ภาษา'), body => duckLanguageMenu(body, writeSave));
   };
   document.querySelectorAll('[data-home-service]').forEach(button => {
     button.onclick = () => openService(button, button.dataset.homeService);
