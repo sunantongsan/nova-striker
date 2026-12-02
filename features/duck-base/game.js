@@ -1001,6 +1001,7 @@ function step(t, x, y, speed, dt) {
 }
 function attack(t, target, u) {
   if (t.cool > 0) return; var T = R.now || battleClock(); t.cool = u.rate; t.atk = T;
+  if (t.kind === 'fork') t.strikeFace = t.face;
   if (t.side === 'duck' && Math.random() < .45) sfx(CRY[t.kind] || 'quack');   // a war cry with the swing (the sound system keeps the crowd from getting noisy)
   if (t.side === 'duck' && ATK_SFX[t.kind]) sfx(ATK_SFX[t.kind]);
   var dmg = t.side === 'cat' ? u.dmg : uDmg(t.kind, t.lv);
@@ -1905,8 +1906,11 @@ function drawTroop(t) {
   var raid = screen === 'raid', compact = raid ? img(raidTroopFile(a)) : null;
   var im = raid && cam.s <= 64 && !(compact.complete && !compact.naturalWidth) ? compact : img(a.file);
   if (!ready(im)) { if (!ready(compact)) return; im = compact; }
-  var dir = ((Math.round((t.face === undefined ? Math.PI / 2 : t.face) / (Math.PI / 4)) % 8) + 8) % 8, col, n = now(), alpha = 1;
-  var atkQ = t.atk ? (n - t.atk) / 520 : 9;
+  var n = raid && R && R.online ? battleClock() : now(), alpha = 1, col;
+  var atkQ = t.atk === undefined ? 9 : Math.max(0, (n - t.atk) / 520);
+  var face = t.kind === 'fork' && atkQ < 1 && t.strikeFace !== undefined ? t.strikeFace : t.face;
+  if (face === undefined) face = Math.PI / 2;
+  var dir = (Math.round(face / (Math.PI / 4)) % 8 + 8) % 8;
   if (t.dead) { var dq = (n - t.deadAt) / 1000; col = L.death[0] + Math.min(L.death[1] - 1, Math.floor(dq / .14)); alpha = dq < 1.2 ? 1 : Math.max(0, 1 - (dq - 1.2) / .6); if (alpha <= 0) return; }
   else if (atkQ < 1) { var AS = atkStyle(t, u), fr = AS.frames[Math.min(AS.frames.length - 1, Math.floor(atkQ * AS.frames.length))]; col = fr < 0 ? L.idle[0] : L.attack[0] + fr; }
   else if (t.moving) col = L.walk[0] + Math.floor((t.walk || 0) * 9) % L.walk[1];
@@ -1915,7 +1919,7 @@ function drawTroop(t) {
   if (p.x < -m || p.x > view.w + m || p.y < -m * .5 || p.y > view.h + m * 1.5) return;   // off screen: skip
   if (raid && !t.dead && t.moving && t.side === 'duck' &&
       (t.kind === 'fork' || t.kind === 'sling' || t.kind === 'giant' || t.kind === 'duckling')) wetDuckStep(t, n);
-  var alt = airAlt(t), rot = 0, pose = null, fx = Math.cos(t.face || 0) - Math.sin(t.face || 0), fy = (Math.cos(t.face || 0) + Math.sin(t.face || 0)) * ISO, fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;
+  var alt = airAlt(t), rot = 0, pose = null, fx = Math.cos(face) - Math.sin(face), fy = (Math.cos(face) + Math.sin(face)) * ISO, fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;
   if (u.air && !t.dead && t.moving) rot = Math.sin(n / 300 + t.x) * .05;   // flyers sway as they cruise
   if (!t.dead && atkQ < 1) { // every kind of troop attacks its own way (see ATK_POSE)
     pose = ATK_POSE[atkStyle(t, u).pose](atkQ, t, n);
@@ -1946,15 +1950,22 @@ function drawTroop(t) {
 }
 // ---------- attack styles: which baked frames to use (the shared atlas attack bows forward, which reads as a peck,
 // so only birds and the dog keep that frame) and how the body moves. Frames: 0 ready, 1 wind-up, 2 forward bow, 3 recover, -1 idle.
-var ATK_KIND = { egret: 'peck', h_queen: 'shoot', dog: 'bite', h_king: 'bite', mop: 'spin', pig: 'stomp', chef: 'throw', witch: 'magic', nurse: 'heal',
+var ATK_KIND = { fork: 'fork', egret: 'peck', h_queen: 'shoot', dog: 'bite', h_king: 'bite', mop: 'spin', pig: 'stomp', chef: 'throw', witch: 'magic', nurse: 'heal',
   plane: 'dive', kite: 'swoop', prop: 'hurl', fan: 'blow', fanlet: 'blow', balloon: 'flail', bomber: 'blast', duckling: 'stab' };
 var ATK_HIT = { stab: 'stab', shot: 'shoot', smash: 'smash', bite: 'bite', fire: 'throw', magic: 'magic', heal: 'heal', spin: 'spin', blast: 'blast', cracker: 'flail' };
-var ATK_FRAMES = { stab: [1, 0, 1, 0], shoot: [1, 1, 0, 0], smash: [1, 1, 3, 3], stomp: [1, 1, 3, 3], throw: [1, 1, 0, 0], magic: [1, 1, 1, 0], heal: [1, 0, 0, 0],
+var ATK_FRAMES = { fork: [0, 1, 1, 2, 2, 3, 3, 0], stab: [1, 0, 1, 0], shoot: [1, 1, 0, 0], smash: [1, 1, 3, 3], stomp: [1, 1, 3, 3], throw: [1, 1, 0, 0], magic: [1, 1, 1, 0], heal: [1, 0, 0, 0],
   spin: [-1], peck: [0, 1, 1, 0], bite: [0, 2, 2, 3], dive: [-1], swoop: [-1], hover: [-1], blow: [-1], flail: [-1], hurl: [0, 1, 2, 3], blast: [1, 1, 3, 3], classic: [0, 1, 2, 3] };
 function atkStyle(t, u) { var k = t.side === 'hero' ? 'classic' : t.side === 'cat' ? 'smash' : ATK_KIND[t.kind] || ATK_HIT[u.hit] || 'stab'; return { pose: k, frames: ATK_FRAMES[k] }; }
 function bell(q, a, b) { return q < a || q > b ? 0 : Math.sin((q - a) / (b - a) * Math.PI); }
 function streak(c, x, y, fx, fy, len, w, col, a) { c.strokeStyle = col; c.globalAlpha = a; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + fx * len, y + fy * len); c.stroke(); c.globalAlpha = 1; }
 var ATK_POSE = {
+  fork: function (q) {
+    // The atlas carries the fork in the wing. Hold its extended pose across the damage tick.
+    var contact = .23 / .52, wind = Math.min(1, q / .28);
+    var reach = q < .28 ? 0 : q < contact ? (q - .28) / (contact - .28) : Math.max(0, 1 - (q - contact) / .46);
+    return { f: -.12 * wind * (1 - q) + .46 * reach, lift: .045 * reach,
+      sx: 1 + .06 * reach, sy: 1 - .04 * reach };
+  },
   classic: function (q) { var hit = q < .35 ? 0 : Math.sin(Math.min(1, (q - .35) / .45) * Math.PI), up = q < .35 ? Math.sin(q / .35 * Math.PI) : 0;   // the colonel's salute at home
     return { f: .3 * hit, sx: 1 - .14 * up + .3 * hit, sy: 1 + .2 * up - .25 * hit }; },
   stab: function (q) { var j = bell(q, 0, .45) + bell(q, .5, .95); return { f: .32 * j, sx: 1 + .16 * j, sy: 1 - .1 * j,   // two quick fork jabs
@@ -3355,22 +3366,37 @@ function raidLine(body,text) { var line=h('p','note'); line.textContent=text; bo
 function lootText(r) { return duckText('น้ำผึ้ง ')+fmt(r.honey)+duckText(' · น้ำผัก ')+fmt(r.veggie)+duckText(' · ไซรัป ')+fmt(r.syrup); }
 function medalLeaderboard() {
   openSheet(duckText('อันดับเหรียญกล้าหาญผ่านศึก'),function (body) {
-    var personal=h('p','note'), status=h('p','note');
-    personal.textContent=duckText('เหรียญของคุณ ')+(D.medals || 0).toLocaleString()+duckText(' เหรียญ');
-    body.appendChild(personal);
-    raidLine(body,duckText('บุกฐานผู้เล่นได้ 1 ดาว รับ 1 เหรียญ · แพ้ไม่เสียเหรียญ'));
-    body.appendChild(status);
+    body.classList.add('medal-board');
+    function label(parent, tag, cls, text) {
+      var item=h(tag,cls); item.textContent=text; parent.appendChild(item); return item;
+    }
+    var status=label(body,'p','medal-status',duckText('กำลังโหลดอันดับ…'));
+    status.setAttribute('role','status');
     if (!RAID_SERVER.enabled) {
       status.textContent=duckText('อันดับออนไลน์จะเปิดพร้อมระบบบุกผู้เล่น'); return;
     }
-    status.textContent=duckText('กำลังโหลดอันดับ…');
     raidCall('getLeaderboard',{}).then(function (board) {
       if (!body.isConnected) return;
-      personal.textContent=duckText('คุณ')+(board.ownRank ? duckText('อยู่อันดับ ')+board.ownRank : duckText('ยังไม่มีอันดับ'))+' · '+board.medals.toLocaleString()+duckText(' เหรียญ');
-      status.textContent=board.rows.length ? duckText('ผู้เล่นเหรียญสูงสุด ')+board.rows.length+duckText(' คน') : duckText('ยังไม่มีผู้เล่นสะสมเหรียญ');
-      board.rows.forEach(function (row) {
-        raidLine(body,duckText('อันดับ ')+row.rank+' · '+row.name+(row.self?duckText(' (คุณ)'):'')+' · '+row.medals.toLocaleString()+duckText(' เหรียญ'));
-      });
+      var card=h('div','medal-personal'); body.insertBefore(card,status);
+      var personal=h('div','medal-summary'); card.appendChild(personal);
+      label(personal,'small','',duckText('เหรียญของคุณ'));
+      label(personal,'strong','',board.medals.toLocaleString());
+      label(card,'b','medal-own-rank',board.ownRank ? duckText('อันดับ ')+board.ownRank : duckText('ยังไม่มีอันดับ'));
+      status.textContent=board.rows.length ? duckText('ผู้เล่นเหรียญสูงสุด') : duckText('ยังไม่มีผู้เล่นสะสมเหรียญ');
+      if (board.rows.length) {
+        var list=h('ol','medal-list'); body.appendChild(list);
+        board.rows.forEach(function (row) {
+          var item=h('li',row.self ? 'medal-row is-self' : 'medal-row');
+          item.dataset.rank=row.rank; list.appendChild(item);
+          var place=label(item,'b','medal-place',row.rank.toLocaleString());
+          place.setAttribute('aria-label',duckText('อันดับ ')+row.rank);
+          var name=label(item,'b','medal-name',row.name); name.dir='auto';
+          if (row.self) label(name,'small','medal-you',duckText('คุณ'));
+          var score=label(item,'strong','medal-score',row.medals.toLocaleString());
+          label(score,'small','',duckText('เหรียญ'));
+        });
+      }
+      label(body,'p','medal-hint',duckText('บุกฐานผู้เล่นได้ 1 ดาว รับ 1 เหรียญ · แพ้ไม่เสียเหรียญ'));
     }).catch(function () {
       if (!body.isConnected) return;
       status.textContent=duckText('เชื่อมต่ออันดับผู้เล่นไม่ได้');

@@ -388,6 +388,24 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
 #sheet .troop .portrait{border-radius:12px}
 @media(max-height:340px){.battle-banner{height:88px}.battle-summary{padding:11px 8px 6px}.battle-loot{margin:3px auto}.battle-stars span{font-size:24px}.battle-stars span:nth-child(2){font-size:31px}}
 @media(prefers-reduced-motion:reduce){#sheet:has(.battle-report),#sheet:has(.raid-choices),.victory .earned,.battle-sparks i,.battle-coins i{animation:none}}
+/* War Medal standings */
+#sheet:has(.medal-board){inset:0;margin:auto;width:min(480px,94vw);height:fit-content;max-height:calc(100% - 18px - var(--safe-t) - var(--safe-b));border:3px solid #fff2c8;border-radius:20px;background:#fff6df;box-shadow:0 4px 0 #a37b47,0 12px 30px #173f4655}
+#sheet:has(.medal-board) .sheet-head{padding:5px 13px;background:linear-gradient(115deg,#237777,#328c9c);font-size:clamp(16px,3vw,20px);text-shadow:0 1px #215f66}
+#sheet:has(.medal-board) .x{width:32px;height:32px;flex:none;font-size:16px}
+#sheet .medal-board{padding:9px 12px;overscroll-behavior:contain;color:#254c50;text-align:start}
+.medal-personal{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:8px;overflow:hidden;padding:8px 12px;min-height:56px;border-radius:13px;border:1px solid #80c2aa;color:#fff;background:#276a72}
+.medal-personal::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#235f65 0%,#235f65cc 24%,transparent 68%),url(assets/victory-flock.webp) center 46%/cover}
+.medal-summary{line-height:1.15;text-shadow:0 1px 3px #173c45}.medal-summary small,.medal-summary strong{display:block}.medal-summary strong{font-size:29px;color:#ffe586}
+.medal-own-rank{align-self:flex-end;padding:3px 9px;border:1px solid #fff3be;border-radius:20px;background:#fff0bd;color:#594119;font-size:12px}
+.medal-status{margin:8px 2px 5px;font-size:14px;font-weight:800}.medal-list{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+.medal-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:9px;align-items:center;padding:5px 10px;min-height:38px;border:1px solid #e4d5b3;border-radius:11px;background:#fffdf3}
+.medal-place{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;color:#476063;background:#ebefdf;font-variant-numeric:tabular-nums}
+.medal-row[data-rank="1"]{background:#fff1bf;border-color:#deaf4e}
+.medal-row[data-rank="1"] .medal-place,.medal-row[data-rank="2"] .medal-place,.medal-row[data-rank="3"] .medal-place{border:2px solid var(--rim);box-shadow:inset 0 0 0 1px #fff8,0 2px var(--rim);background:linear-gradient(145deg,#fff9e7,var(--metal) 62%);color:#493f37}
+.medal-row[data-rank="1"]{--rim:#c8993c;--metal:#ffcf55}.medal-row[data-rank="2"]{--rim:#97a9b0;--metal:#cfdee4}.medal-row[data-rank="3"]{--rim:#bb8663;--metal:#ecb78d}
+.medal-name{overflow-wrap:anywhere;line-height:1.2}.medal-score{text-align:end;color:#73561e;line-height:1.05;font-variant-numeric:tabular-nums}.medal-score small{display:block;font-size:10px;font-weight:600}
+.medal-row.is-self{box-shadow:inset 0 0 0 2px #43998a}.medal-you{display:inline-block;margin-inline-start:5px;border-radius:9px;background:#d5f1df;color:#235f51;padding:2px 6px;font-size:10px}
+.medal-hint{margin:7px 2px 0;font-size:12px;color:#656249}
 </style>
 <template id="duck-player-actions">
   <nav class="duck-player-actions" aria-label="บริการผู้เล่น">
