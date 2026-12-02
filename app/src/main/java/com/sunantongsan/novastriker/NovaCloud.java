@@ -76,24 +76,35 @@ final class NovaCloud {
     /** User-initiated referral sharing; no account tokens leave the bridge. */
     @JavascriptInterface public void shareInvite274(String text,String link,String channel){
         if(text==null||text.length()>1000||link==null||!link.matches("https://t\\.me/NovaStrikerRTS_bot\\?startapp=ref_[a-f0-9]{32}"))return;
+        shareLink(text,link,channel,"NOVA");
+    }
+
+    @JavascriptInterface public void shareDuckInvite(String text,String link,String channel){
+        if(text==null || text.length()>1000 || link==null ||
+                !link.matches("https://nova-striker-updates[.]vercel[.]app/invite/(th|en|id|es-419|pt-BR|hi|zh-Hans|zh-Hant|ja|ar)/[A-F0-9]{12}"))return;
+        shareLink(text,link,channel,"Duck War");
+    }
+
+    private void shareLink(String text,String link,String channel,String gameName){
         activity.runOnUiThread(()->{
             if(closed)return;
             try {
                 if("copy".equals(channel)){
                     android.content.ClipboardManager cb=(android.content.ClipboardManager)activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                    cb.setPrimaryClip(android.content.ClipData.newPlainText("NOVA",text+"\n"+link));
+                    cb.setPrimaryClip(android.content.ClipData.newPlainText(gameName,text+"\n"+link));
                     android.widget.Toast.makeText(activity,"คัดลอกลิงก์แล้ว",android.widget.Toast.LENGTH_SHORT).show();
                     return;
                 }
                 String target=null;
                 if("line".equals(channel))target="https://line.me/R/share?text="+Uri.encode(text+"\n"+link);
                 else if("facebook".equals(channel))target="https://www.facebook.com/sharer/sharer.php?u="+Uri.encode(link);
+                else if("x".equals(channel))target="https://twitter.com/intent/tweet?url="+Uri.encode(link)+"&text="+Uri.encode(text);
                 else if("telegram".equals(channel))target="https://t.me/share/url?url="+Uri.encode(link)+"&text="+Uri.encode(text);
                 else if("whatsapp".equals(channel))target="https://api.whatsapp.com/send?text="+Uri.encode(text+"\n"+link);
                 if(target!=null)activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(target)));
                 else {
                     Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text+"\n"+link);
-                    activity.startActivity(Intent.createChooser(share,"ชวนเพื่อนเล่น NOVA"));
+                    activity.startActivity(Intent.createChooser(share,gameName));
                 }
             }catch(android.content.ActivityNotFoundException e){status("ไม่พบแอปสำหรับแชร์ กรุณาคัดลอกลิงก์");}
         });

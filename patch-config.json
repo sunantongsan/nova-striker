@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "channel": "test",
-  "nativeVersion": 53,
+  "nativeVersion": 54,
   "compatibleNativeVersions": [
     19,
     20,
@@ -35,7 +35,7 @@
   "maxBytes": 67108864,
   "titan342": true,
   "duckBase": {
-    "nativeVersion": 53,
+    "nativeVersion": 54,
     "contentVersion": 1
   }
 }
