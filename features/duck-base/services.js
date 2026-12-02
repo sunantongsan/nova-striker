@@ -85,6 +85,8 @@
   document.addEventListener('click', event => {
     if (event.target.closest('button[onclick*="checkinFree395"],button[onclick="Game.checkin()"]')) claimTapped = true;
   }, true);
+  // The shared account and checkout panels currently ship in Thai and English.
+  if (window.NovaI18n) window.NovaI18n.setLanguage(parent.document.documentElement.lang === 'th' ? 'th' : 'en');
   const actions = {
     account: () => Game.cloud(),
     wallet: () => Game.treasury(),

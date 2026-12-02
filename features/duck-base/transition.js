@@ -4,7 +4,7 @@
     try {
       const key = 'duck.base.lastShownPatch';
       if (localStorage.getItem(key) !== String(patchVersion)) {
-        toast('อัปเดตแพตช์ฐาน ' + patchVersion + ' แล้ว');
+        toast(duckText('อัปเดตแพตช์ฐาน ') + patchVersion + duckText(' แล้ว'));
         localStorage.setItem(key, String(patchVersion));
       }
     } catch (_) {}
@@ -14,7 +14,7 @@
   function openService(button, entry, rewards) {
     if (window.duckViewingPanel) return;
     if (navigator.onLine === false && (entry === 'shop' || entry === 'checkin')) {
-      toast(entry === 'shop' ? 'ต่ออินเทอร์เน็ตเพื่อเปิดร้านค้า' : 'ต่ออินเทอร์เน็ตเพื่อเช็กอิน'); return;
+      toast(entry === 'shop' ? duckText('ต่ออินเทอร์เน็ตเพื่อเปิดร้านค้า') : duckText('ต่ออินเทอร์เน็ตเพื่อเช็กอิน')); return;
     }
     if (entry === 'wallet' && !rewards) { openWallet(); return; }
     if (paymentOpen) { queuedService = {button, entry}; return; }
@@ -55,45 +55,45 @@
     return Math.max(0, baseCoins() + (D.duckBudget && D.duckBudget.mode === 'active' ? reserveLeft() : 0));
   }
   function openWallet() {
-    openSheet('กระเป๋า DUCK', body => {
+    openSheet(duckText('กระเป๋า DUCK'), body => {
       const total = window.duckAvailable(), b = D.duckBudget;
-      if (total !== null) body.appendChild(h('p','', 'ยอดรวมล่าสุด ' + total.toLocaleString('en-US') + ' DUCK'));
-      body.appendChild(h('b','', 'ใช้ในฐานออฟไลน์ได้ ' + localSpendable().toLocaleString('en-US') + ' DUCK'));
+      if (total !== null) body.appendChild(h('p','', duckText('ยอดรวมล่าสุด ') + total.toLocaleString('en-US') + ' DUCK'));
+      body.appendChild(h('b','', duckText('ใช้ในฐานออฟไลน์ได้ ') + localSpendable().toLocaleString('en-US') + ' DUCK'));
       function button(text, click) {
         const el = h('button','btn',text); el.type = 'button'; el.onclick = click; body.appendChild(el); return el;
       }
       if (baseOwner !== 'guest') {
         if (b && b.mode === 'active') {
-          body.appendChild(h('p','note','วงเงินที่เหลือบนเครื่องนี้ ' + reserveLeft().toLocaleString('en-US') + ' DUCK'));
-          if (navigator.onLine !== false) button('คืนวงเงินที่เหลือเข้าบัญชี', () => changeBudget('return'));
+          body.appendChild(h('p','note',duckText('วงเงินที่เหลือบนเครื่องนี้ ') + reserveLeft().toLocaleString('en-US') + ' DUCK'));
+          if (navigator.onLine !== false) button(duckText('คืนวงเงินที่เหลือเข้าบัญชี'), () => changeBudget('return'));
         } else if (b || D.duckPurchase) {
-          body.appendChild(h('p','note','มีรายการรอยืนยันเมื่อกลับมาออนไลน์'));
-          if (navigator.onLine !== false) button('ตรวจรายการเดิม',openPurchase);
+          body.appendChild(h('p','note',duckText('มีรายการรอยืนยันเมื่อกลับมาออนไลน์')));
+          if (navigator.onLine !== false) button(duckText('ตรวจรายการเดิม'),openPurchase);
         } else if (navigator.onLine !== false) {
-          body.appendChild(h('p','note','วงเงินนี้ผูกกับเซฟบนเครื่อง ใช้ได้ทันทีแม้ปิดเน็ต กรุณาคืนยอดที่เหลือก่อนล้างข้อมูลหรือย้ายเครื่อง'));
-          const label = h('label','','จำนวน DUCK ');
+          body.appendChild(h('p','note',duckText('วงเงินนี้ผูกกับเซฟบนเครื่อง ใช้ได้ทันทีแม้ปิดเน็ต กรุณาคืนยอดที่เหลือก่อนล้างข้อมูลหรือย้ายเครื่อง')));
+          const label = h('label','',duckText('จำนวน DUCK '));
           const amount = document.createElement('input');
           amount.type = 'number'; amount.inputMode = 'numeric'; amount.min = '1'; amount.max = '10000'; amount.step = '1';
           amount.value = String(accountBalance > 0 ? Math.min(1000,accountBalance) : 1000);
           label.appendChild(amount); body.appendChild(label);
-          button('กันไว้ใช้บนเครื่อง', () => {
+          button(duckText('กันไว้ใช้บนเครื่อง'), () => {
             const n = amount.valueAsNumber;
-            if (!Number.isSafeInteger(n) || n < 1 || n > 10000) { toast('เลือกจำนวน 1–10,000 DUCK'); return; }
+            if (!Number.isSafeInteger(n) || n < 1 || n > 10000) { toast(duckText('เลือกจำนวน 1–10,000 DUCK')); return; }
             changeBudget('reserve', n);
           });
         }
       }
       if (navigator.onLine !== false) {
-        const link = button('กระเป๋าบัญชีและรางวัลการบุก', () => openService(link,'wallet',true));
+        const link = button(duckText('กระเป๋าบัญชีและรางวัลการบุก'), () => openService(link,'wallet',true));
       }
     });
   }
   function changeBudget(mode, amount) {
-    if (D.duckPurchase || paymentOpen || navigator.onLine === false) { toast('รอให้รายการเดิมเสร็จแล้วลองอีกครั้ง'); return; }
+    if (D.duckPurchase || paymentOpen || navigator.onLine === false) { toast(duckText('รอให้รายการเดิมเสร็จแล้วลองอีกครั้ง')); return; }
     const before = D.duckBudget;
     if (mode === 'reserve' && before || mode === 'return' && (!before || before.mode !== 'active')) return;
     D.duckBudget = mode === 'reserve' ? {id:newId(),mode,amount,spent:0,acked:0} : {...before, mode};
-    if (!writeSave()) { D.duckBudget = before; toast('พื้นที่ไม่พอบันทึกรายการ'); return; }
+    if (!writeSave()) { D.duckBudget = before; toast(duckText('พื้นที่ไม่พอบันทึกรายการ')); return; }
     openWallet(); openPurchase();
   }
   function syncLater() {
@@ -120,11 +120,11 @@
   };
   window.duckRefreshTotal = function () {
     const amount = window.duckAvailable();
-    const value = amount === null ? 'กระเป๋า' : amount.toLocaleString('en-US');
+    const value = amount === null ? duckText('กระเป๋า') : amount.toLocaleString('en-US');
     if (value === visibleTotal) return;
     visibleTotal = value;
     walletButton.querySelector('b').textContent = value;
-    walletButton.setAttribute('aria-label', 'กระเป๋า DUCK ' + value);
+    walletButton.setAttribute('aria-label', duckText('กระเป๋า DUCK ') + value);
   };
   function restoreWalletLabel() {
     accountBalance = null;
@@ -168,7 +168,7 @@
     paymentTimer = setTimeout(() => {
       paymentOpen = false;
       const quiet = budgetRequest ? budgetRequest.op === 'sync' : D.duckPurchase && D.duckPurchase.applied;
-      if (!quiet) toast('ยังติดต่อกระเป๋าไม่ได้ แตะ DUCK เพื่อลองอีกครั้ง');
+      if (!quiet) toast(duckText('ยังติดต่อกระเป๋าไม่ได้ แตะ DUCK เพื่อลองอีกครั้ง'));
       else syncLater();
       DuckHost.backToDucks();
     }, 12000);
@@ -189,16 +189,16 @@
         (purpose === 'fill' && target.resource === pending.target.resource) ||
         (purpose === 'building' && target.id === pending.target.id));
       if (!sameTarget && price <= localSpendable()) return useOnDevice(price);
-      if (pending.applied) { toast('กำลังยืนยันรายการก่อนหน้า ลองอีกครั้งในอีกครู่'); openPurchase(); return false; }
-      if (navigator.onLine === false) toast('มีรายการเดิมรออินเทอร์เน็ต เล่นฐานต่อได้');
+      if (pending.applied) { toast(duckText('กำลังยืนยันรายการก่อนหน้า ลองอีกครั้งในอีกครู่')); openPurchase(); return false; }
+      if (navigator.onLine === false) toast(duckText('มีรายการเดิมรออินเทอร์เน็ต เล่นฐานต่อได้'));
       else openPurchase();
       return false;
     }
     if (price <= availableOnDevice()) return useOnDevice(price);
     if (baseOwner === 'guest') return true;
-    if (D.duckBudget && D.duckBudget.mode !== 'active') { openPurchase(); toast('วงเงินกำลังรอยืนยัน'); return false; }
+    if (D.duckBudget && D.duckBudget.mode !== 'active') { openPurchase(); toast(duckText('วงเงินกำลังรอยืนยัน')); return false; }
     if (navigator.onLine === false) {
-      toast('ในเครื่องมี ' + localSpendable().toLocaleString('en-US') + ' DUCK · ต่อเน็ตเพื่อใช้ยอดจากบัญชี');
+      toast(duckText('ในเครื่องมี ') + localSpendable().toLocaleString('en-US') + duckText(' DUCK · ต่อเน็ตเพื่อใช้ยอดจากบัญชี'));
       return false;
     }
     // The RPC compares this base owner to auth.uid(). Account reads here would
@@ -214,14 +214,14 @@
       const budgetBefore = D.duckBudget && {...D.duckBudget};
       useOnDevice(price - fromAccount);   // earned DUCK and any device allowance go first
       D.res.coin += fromAccount;
-      if (!writeSave()) { delete D.duckPurchase; D.res.coin = before; if (budgetBefore) D.duckBudget = budgetBefore; toast('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก DUCK'); return false; }
+      if (!writeSave()) { delete D.duckPurchase; D.res.coin = before; if (budgetBefore) D.duckBudget = budgetBefore; toast(duckText('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก DUCK')); return false; }
       accountBalance -= fromAccount; window.duckRefreshTotal();
       setTimeout(openPurchase, 0);
       return true;
     }
-    toast('กำลังใช้ ' + price.toLocaleString('en-US') + ' DUCK…');
+    toast(duckText('กำลังใช้ ') + price.toLocaleString('en-US') + ' DUCK…');
     D.duckPurchase = {owner:baseOwner, id, purpose, target, price, amount:price-availableOnDevice()};
-    if (!writeSave()) { delete D.duckPurchase; toast('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก DUCK'); return false; }
+    if (!writeSave()) { delete D.duckPurchase; toast(duckText('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก DUCK')); return false; }
     openPurchase();
     return false;
   };
@@ -256,7 +256,7 @@
         receipt.purpose !== p.purpose || receipt.amount !== p.amount || typeof receipt.paid !== 'boolean' ||
         !Number.isSafeInteger(result.test_gems) || result.test_gems < 0) {
       if (p.applied) { syncLater(); DuckHost.backToDucks(); return; }
-      toast('ข้อมูลยังมาไม่ครบ แตะ DUCK เพื่อลองอีกครั้ง');
+      toast(duckText('ข้อมูลยังมาไม่ครบ แตะ DUCK เพื่อลองอีกครั้ง'));
       DuckHost.backToDucks();
       return;
     }
@@ -268,23 +268,23 @@
     // the app closes here the player still owns the full value and can spend it again.
     if (!writeSave()) {
       D.res.coin = before; D.duckPurchase = p;
-      toast('พื้นที่บันทึกไม่พอ เคลียร์พื้นที่แล้วแตะ DUCK อีกครั้ง');
+      toast(duckText('พื้นที่บันทึกไม่พอ เคลียร์พื้นที่แล้วแตะ DUCK อีกครั้ง'));
       DuckHost.backToDucks();
       return;
     }
     storeBalance(result.test_gems);
     if (p.applied) {
-      if (!receipt.paid) toast('DUCK ในบัญชีไม่พอ หัก ' + p.amount.toLocaleString('en-US') + ' DUCK จากรายได้ถัดไป');
+      if (!receipt.paid) toast(duckText('DUCK ในบัญชีไม่พอ หัก ') + p.amount.toLocaleString('en-US') + duckText(' DUCK จากรายได้ถัดไป'));
       if (screen === 'home') hud();
       DuckHost.backToDucks();
       return;
     }
-    if (!receipt.paid) toast('DUCK ไม่พอ');
+    if (!receipt.paid) toast(duckText('DUCK ไม่พอ'));
     else if (screen === 'home') useFundedAction(p);
-    else toast('ยอด DUCK พร้อมใช้เมื่อกลับฐาน');
+    else toast(duckText('ยอด DUCK พร้อมใช้เมื่อกลับฐาน'));
     if (screen === 'home') {
       hud();
-      if (p.purpose === 'training' && $('sheet').classList.contains('open') && $('sheet').dataset.title === 'กองทัพเป็ด') armyMenu();
+      if (p.purpose === 'training' && $('sheet').classList.contains('open') && $('sheet').dataset.title === duckText('กองทัพเป็ด')) armyMenu();
       else if (selected && !moving) selectBuilding(selected,true);
     }
     DuckHost.backToDucks();
@@ -295,7 +295,7 @@
     const data = message.data, reply = data && data.budget;
     if (event !== 'war' || !reply || reply.id !== b.id || data.owner !== baseOwner ||
         !Number.isSafeInteger(data.test_gems) || data.test_gems < 0) {
-      if (q.op !== 'sync') toast('ยังติดต่อกระเป๋าไม่ได้ ลองอีกครั้งเมื่อมีเน็ต');
+      if (q.op !== 'sync') toast(duckText('ยังติดต่อกระเป๋าไม่ได้ ลองอีกครั้งเมื่อมีเน็ต'));
       DuckHost.backToDucks(); return;
     }
     if (reply.denied === true && q.op === 'reserve') {
@@ -307,10 +307,10 @@
       if (reply.closed || reply.spent === b.amount) delete D.duckBudget;
       else D.duckBudget = {...b, mode:'active', spent, acked:reply.spent};
     }
-    if (!writeSave()) { D.duckBudget = b; toast('พื้นที่บันทึกไม่พอ'); DuckHost.backToDucks(); return; }
+    if (!writeSave()) { D.duckBudget = b; toast(duckText('พื้นที่บันทึกไม่พอ')); DuckHost.backToDucks(); return; }
     storeBalance(data.test_gems);
-    if (q.op !== 'sync') toast(reply.denied ? 'DUCK ในบัญชีไม่พอ' : q.op === 'return' ? 'คืนยอดที่เหลือเข้าบัญชีแล้ว' : 'DUCK พร้อมใช้บนเครื่องแล้ว');
-    if ($('sheet').classList.contains('open') && $('sheet').dataset.title === 'กระเป๋า DUCK') openWallet();
+    if (q.op !== 'sync') toast(reply.denied ? duckText('DUCK ในบัญชีไม่พอ') : q.op === 'return' ? duckText('คืนยอดที่เหลือเข้าบัญชีแล้ว') : duckText('DUCK พร้อมใช้บนเครื่องแล้ว'));
+    if ($('sheet').classList.contains('open') && $('sheet').dataset.title === duckText('กระเป๋า DUCK')) openWallet();
     if (D.duckBudget && D.duckBudget.spent > D.duckBudget.acked) syncLater();
     DuckHost.backToDucks();
   }
@@ -335,7 +335,7 @@
   const wait = document.getElementById('duck-service-wait');
   const status = wait.querySelector('[role="status"]');
   const gear = document.getElementById('btn-sound');
-  const labels = {account:'บัญชี', wallet:'กระเป๋า DUCK', shop:'ร้านค้า', checkin:'เช็กอิน'};
+  const labels = {account:duckText('บัญชี'), wallet:duckText('กระเป๋า DUCK'), shop:duckText('ร้านค้า'), checkin:duckText('เช็กอิน')};
   let panel = null;
   wait.querySelector('button').onclick = () => DuckHost.backToDucks();
   window.duckBeginPanel = function (entry) {
@@ -344,18 +344,18 @@
     closeSheet();
     layer.hidden = false;
     wait.hidden = false;
-    status.textContent = 'กำลังเปิด' + labels[entry] + '…';
+    status.textContent = duckText('กำลังเปิด') + labels[entry] + '…';
     wait.querySelector('button').focus();
   };
   window.duckPanelProgress = function (message) {
     const percent = message.match(/\d+%/);
-    if (percent) status.textContent = 'กำลังเตรียมเมนู ' + percent[0];
+    if (percent) status.textContent = duckText('กำลังเตรียมเมนู ') + percent[0];
   };
   window.duckPanelError = function () {
     if (panel) panel.remove();
     panel = null;
     wait.hidden = false;
-    status.textContent = 'เปิดเมนูไม่สำเร็จ กรุณากลับฐานแล้วลองอีกครั้ง';
+    status.textContent = duckText('เปิดเมนูไม่สำเร็จ กรุณากลับฐานแล้วลองอีกครั้ง');
   };
   window.duckPanelWindow = () => paymentOpen ? paymentWindow : panel && panel.contentWindow;
   window.duckLoadPanel = function (entry, generation) {
