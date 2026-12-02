@@ -397,45 +397,24 @@
     const name = document.createElement('strong'); name.textContent='Duck War';
     const line = document.createElement('span'); line.textContent=pitch;
     caption.append(name,line); preview.append(art,caption);
-    const group = add('div','','invite-channels');
-    const channels = {facebook:'Facebook',line:'LINE',whatsapp:'WhatsApp',x:'X',telegram:'Telegram'};
-    const allText = invitation + '\n' + url;
-    async function copyInvite(channel) {
-      let copied=false;
-      try { await navigator.clipboard.writeText(allText); copied=true; } catch (_) {
-        let field=referralPanel.querySelector('textarea');
-        if (!field) { field=add('textarea',''); field.readOnly=true; field.value=allText; field.setAttribute('aria-label',duckText('แชร์คำเชิญ')); }
-        field.focus(); field.select();
-        try { copied=document.execCommand('copy'); } catch (_) {}
-        if(copied) field.remove();
+    const shareButton = button(duckText('แชร์ให้เพื่อน'), async () => {
+      if (window.NovaCloud && typeof NovaCloud.shareDuckInvite === 'function') {
+        NovaCloud.shareDuckInvite(invitation,url,'more');
+        return;
       }
-      status.textContent = (copied ? duckText('คัดลอกคำเชิญแล้ว') : duckText('แตะข้อความค้างไว้เพื่อคัดลอก')) +
-        (channels[channel] ? ' · '+channels[channel]+' · '+duckText('เปิดแอปแล้ววางคำเชิญ') : '');
-      status.scrollIntoView({block:'nearest'});
-    }
-    async function share(channel) {
-      if (channel === 'copy') return copyInvite(channel);
-      const text=channel==='x' ? 'Duck War · '+pitch+' · '+data.code : invitation;
-      if (window.NovaCloud && typeof NovaCloud.shareDuckInvite==='function') {
-        NovaCloud.shareDuckInvite(text,url,channel); return;
+      if (typeof navigator.share !== 'function') {
+        status.textContent = duckText('กรุณาอัปเดต Duck War ใน Google Play เพื่อแชร์จากเกม');
+        status.scrollIntoView({block:'nearest'});
+        return;
       }
-      if (!window.DuckHost && channels[channel]) {
-        const encoded=encodeURIComponent(url), message=encodeURIComponent(allText);
-        const targets={facebook:'https://www.facebook.com/sharer/sharer.php?u='+encoded,
-          line:'https://line.me/R/share?text='+message,whatsapp:'https://api.whatsapp.com/send?text='+message,
-          x:'https://twitter.com/intent/tweet?url='+encoded+'&text='+encodeURIComponent(text),
-          telegram:'https://t.me/share/url?url='+encoded+'&text='+encodeURIComponent(text)};
-        window.open(targets[channel],'_blank','noopener,noreferrer'); return;
-      }
-      if (navigator.share) {
-        try { await navigator.share({title:'Duck War',text:text,url:url}); return; }
-        catch (e) { if(e.name==='AbortError') return; }
-      }
-      await copyInvite(channel);
-    }
-    Object.entries(channels).concat([['more',duckText('แชร์คำเชิญ')],['copy',duckText('คัดลอกคำเชิญ')]]).forEach(([id,label])=>{
-      const el=button(label,()=>share(id)); el.dataset.channel=id; group.append(el);
+      shareButton.disabled = true;
+      try {
+        await navigator.share({title:'Duck War',text:invitation,url});
+      } catch (error) {
+        if (error.name !== 'AbortError') status.textContent = duckText('เปิดเมนูแชร์ไม่ได้ ลองแตะแชร์อีกครั้ง');
+      } finally { shareButton.disabled = false; }
     });
+    shareButton.classList.add('green','invite-share');
     add('p',duckText('ชวนสำเร็จ')+' · '+data.count);
     if (data.redeemed) { status.textContent=duckText('รับโบนัสแนะนำเพื่อนแล้ว')+' · 2,000 DUCK'; return; }
     if (data.state==='self'||data.state==='cycle') status.textContent=duckText('ใช้รหัสตัวเองหรือแนะนำวนกลับไม่ได้');
