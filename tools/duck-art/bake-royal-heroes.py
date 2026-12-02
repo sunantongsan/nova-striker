@@ -17,7 +17,7 @@ entry = """<canvas id="studio"></canvas><script type="module">
 import {makeStudio} from '/tools/duck-art/royal-heroes.mjs';
 const render = makeStudio(studio);
 window.row = (kind,dir,portrait) => {
- const n=portrait?1:kind==='colonel'?29:25;
+ const n=portrait?1:kind==='colonel'?53:45;
  const w=portrait?320:180, h=portrait?320:192;
  const dst=document.createElement('canvas');dst.width=n*w;dst.height=h;
  const ctx=dst.getContext('2d');ctx.imageSmoothingQuality='high';
@@ -47,19 +47,24 @@ with sync_playwright() as p:
     for k in ('colonel','king','queen'):
         portrait=render(k,0,True)
         portrait.save(out / f'p_royal_{k}.webp',quality=92,method=5)
-        n=29 if k=='colonel' else 25
-        sheet=Image.new('RGBA',(180*16,192*16))
-        compact=Image.new('RGBA',(90*16,96*16))
+        n=53 if k=='colonel' else 45
+        # Cover all poses, including the walking cane tip and the queen's primary feathers.
+        left,top,right,bottom={'colonel':(4,18,176,166),'king':(10,20,170,158),'queen':(3,29,177,176)}[k]
+        width,height=right-left,bottom-top
+        columns=21
+        rows=(n*8+columns-1)//columns
+        sheet=Image.new('RGBA',(width*columns,height*rows))
+        compact=Image.new('RGBA',(90*columns,96*rows))
         for d in range(8):
             row=render(k,d)
             for col in range(n):
                 frame=row.crop((col*180,0,(col+1)*180,192))
                 bounds=frame.getchannel('A').getbbox()
-                assert bounds and bounds[0]>0 and bounds[1]>0 and bounds[2]<180 and bounds[3]<192,(k,d,col,bounds)
-                x,y=col%16,2*d+col//16
-                sheet.paste(frame,(x*180,y*192))
-                if col<25:
-                    compact.paste(frame.resize((90,96),Image.Resampling.LANCZOS),(x*90,y*96))
+                assert bounds and bounds[0]>left and bounds[1]>top and bounds[2]<right and bounds[3]<bottom,(k,d,col,bounds)
+                frame=frame.crop((left,top,right,bottom))
+                y,x=divmod(d*n+col,columns)
+                sheet.paste(frame,(x*width,y*height))
+                compact.paste(frame.resize((90,96),Image.Resampling.LANCZOS),(x*90,y*96))
         for image,prefix in ((compact,'raid_'),(sheet,'')):
             image.save(out / f'{prefix}u_royal_{k}.webp',quality=88,method=4)
         print(k,flush=True)
