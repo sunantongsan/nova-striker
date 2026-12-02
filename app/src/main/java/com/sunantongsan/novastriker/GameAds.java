@@ -43,6 +43,50 @@ final class GameAds {
     @JavascriptInterface public void acknowledgeReward(String id) {
         activity.runOnUiThread(() -> { if(id.equals(prefs.getString("rewardPending", ""))) prefs.edit().remove("rewardPending").apply(); });
     }
+    private boolean duckBattle;
+    @JavascriptInterface public void duckBattle(boolean active) {
+        activity.runOnUiThread(() -> {
+            duckBattle = active;
+            if (active) {
+                adHandler.removeCallbacks(rewardRetry);
+                adHandler.removeCallbacks(bannerRetry);
+            } else if (!destroyed && sdkReady) { load(); preloadReward(); }
+        });
+    }
+    @JavascriptInterface public void showDuckRewarded() {
+        activity.runOnUiThread(() -> {
+            if (destroyed) return;
+            if (!foreground || !enabled() || !consent.canRequestAds() || showing || rewardReady == null
+                    || SystemClock.elapsedRealtime() - rewardLoadedAt >= REWARD_TTL_MS) {
+                activity.duckRewardResult("unavailable");
+                preloadReward();
+                return;
+            }
+            RewardedAd ad = rewardReady;
+            rewardReady = null;
+            rewardCacheExpiresAt = 0;
+            showing = true;
+            boolean[] earned = {false};
+            ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                @Override public void onAdDismissedFullScreenContent() {
+                    showing = false;
+                    activity.duckRewardResult(earned[0] ? "earned" : "closed");
+                    preloadReward();
+                }
+                @Override public void onAdFailedToShowFullScreenContent(AdError error) {
+                    showing = false;
+                    activity.duckRewardResult("unavailable");
+                    recordRewardFailure("show", error);
+                }
+            });
+            try { ad.show(activity, reward -> earned[0] = true); }
+            catch (RuntimeException e) {
+                showing = false;
+                activity.duckRewardResult("unavailable");
+                recordRewardFailure("show", null);
+            }
+        });
+    }
     @JavascriptInterface public void reward() { rewardStatus("unconfigured"); }
     @JavascriptInterface public void rewardVerified(String owner, String intent) {
         if(owner==null || intent==null || !owner.matches("[0-9a-fA-F-]{36}") || !intent.matches("[0-9a-fA-F-]{36}")) return;
@@ -103,7 +147,7 @@ final class GameAds {
     }
     private void preloadReward() {
         long now = SystemClock.elapsedRealtime();
-        if (!sdkReady || destroyed || privacyFormOpen || !foreground || !consent.canRequestAds() || showing || rewardLoading) return;
+        if (!sdkReady || duckBattle || destroyed || privacyFormOpen || !foreground || !consent.canRequestAds() || showing || rewardLoading) return;
         long nextLoad = rewardReady == null ? rewardRetryAt : rewardLoadedAt + REWARD_TTL_MS;
         if (nextLoad > now) {
             scheduleReward(nextLoad - now);
@@ -212,7 +256,7 @@ final class GameAds {
         if (banner!=null) { banner.destroy(); banner=null; }
     }
     private void loadBanner() {
-        if (!sdkReady || !foreground || !bannerAllowed || !enabled() || !consent.canRequestAds() || banner!=null) return;
+        if (!sdkReady || duckBattle || !foreground || !bannerAllowed || !enabled() || !consent.canRequestAds() || banner!=null) return;
         adHandler.removeCallbacks(bannerRetry);
         long remaining = bannerRetryAt - SystemClock.elapsedRealtime();
         if (remaining > 0) {
@@ -291,7 +335,7 @@ final class GameAds {
     private void load() {
         preloadReward();
         loadBanner();
-        if (!enabled() || !consent.canRequestAds() || loading || ready!=null) return;
+        if (duckBattle || !enabled() || !consent.canRequestAds() || loading || ready!=null) return;
         loading=true;
         final int requestGeneration=generation;
         Bundle extras = new Bundle(); extras.putString("npa", "1");

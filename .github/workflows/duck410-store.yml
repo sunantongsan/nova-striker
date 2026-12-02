@@ -1,0 +1,54 @@
+name: Nova Duck 0.4.17 Play update
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/nova-duck-55]
+permissions: {contents: write}
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: true, persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.13'}
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - working-directory: vendor/duck-war
+        run: node tests/run.cjs && node tests/vps-raids.cjs
+      - name: Verify both patch channels gate launch
+        run: |
+          javac -d "$RUNNER_TEMP" app/src/main/java/com/sunantongsan/novastriker/PatchLaunchGate.java tests/PatchLaunchGateTest.java
+          java -cp "$RUNNER_TEMP" com.sunantongsan.novastriker.PatchLaunchGateTest
+      - run: gradle --no-daemon :app:bundleRelease
+      - name: Verify release payload
+        run: |
+          python3 scripts/verify-bundle.py app/build/outputs/bundle/release/app-release.aab
+          python3 scripts/verify-duck410.py app/build/outputs/bundle/release/app-release.aab
+      - name: Sign verified AAB
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -eu
+          umask 077
+          key="$RUNNER_TEMP/nova-upload"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$KEYSTORE_B64" | base64 --decode > "$key"
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Nova-Duck-0.4.17-55.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify Nova-Duck-0.4.17-55.aab
+      - name: Publish signed build for Play Console
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create nova-duck417-play-55 Nova-Duck-0.4.17-55.aab --target "$GITHUB_SHA" --prerelease --title 'Nova Duck 0.4.17 (55)' --notes 'Verified update for com.sunantongsan.novastriker.'
