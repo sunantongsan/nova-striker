@@ -1,0 +1,72 @@
+{
+  "th": {
+    "pitch": "กองทัพเป็ดบุกฐานแมว สร้างฐาน ฝึกเป็ด แล้วออกไปบุก",
+    "download": "ดาวน์โหลดบน Google Play",
+    "redeem": "ใส่รหัสในเมนูชวนเพื่อน รับ 2,000 DUCK เมื่อใช้ครั้งแรก",
+    "code": "กรอกรหัสเพื่อน",
+    "ends": "สิ้นสุด"
+  },
+  "en": {
+    "pitch": "Build a base, train ducks and raid the cats",
+    "download": "Download on Google Play",
+    "redeem": "Enter the code in Invite friends to get 2,000 DUCK on your first redemption.",
+    "code": "Enter your friend’s code",
+    "ends": "Ends"
+  },
+  "id": {
+    "pitch": "Bangun markas, latih bebek, lalu serbu kucing",
+    "download": "Unduh di Google Play",
+    "redeem": "Masukkan kode di Undang teman untuk mendapat 2.000 DUCK saat penukaran pertama.",
+    "code": "Masukkan kode teman",
+    "ends": "Berakhir"
+  },
+  "es-419": {
+    "pitch": "Construye tu base, entrena patos y ataca a los gatos",
+    "download": "Descargar en Google Play",
+    "redeem": "Ingresa el código en Invitar amigos para recibir 2.000 DUCK la primera vez.",
+    "code": "Introduce el código",
+    "ends": "Finaliza"
+  },
+  "pt-BR": {
+    "pitch": "Construa a base, treine patos e ataque os gatos",
+    "download": "Baixar no Google Play",
+    "redeem": "Use o código em Convidar amigos para receber 2.000 DUCK no primeiro resgate.",
+    "code": "Digite o código",
+    "ends": "Termina"
+  },
+  "hi": {
+    "pitch": "अड्डा बनाओ, बत्तखें प्रशिक्षित करो और बिल्लियों पर धावा बोलो",
+    "download": "Google Play से डाउनलोड करें",
+    "redeem": "दोस्त बुलाएँ में पहली बार कोड डालें और 2,000 DUCK पाएँ।",
+    "code": "दोस्त का कोड डालें",
+    "ends": "समाप्ति"
+  },
+  "zh-Hans": {
+    "pitch": "建造基地，训练鸭兵，突袭猫咪",
+    "download": "在 Google Play 下载",
+    "redeem": "在“邀请好友”中首次使用邀请码可领 2,000 DUCK。",
+    "code": "输入好友邀请码",
+    "ends": "截止"
+  },
+  "zh-Hant": {
+    "pitch": "建造基地，訓練鴨兵，突襲貓咪",
+    "download": "前往 Google Play 下載",
+    "redeem": "在「邀請好友」中首次使用邀請碼可領 2,000 DUCK。",
+    "code": "輸入好友邀請碼",
+    "ends": "截止"
+  },
+  "ja": {
+    "pitch": "基地を築き、アヒルを育てて猫の基地を襲撃しよう",
+    "download": "Google Play でダウンロード",
+    "redeem": "「友達を招待」で初めてコードを使うと 2,000 DUCK がもらえるよ。",
+    "code": "友達のコードを入力",
+    "ends": "終了"
+  },
+  "ar": {
+    "pitch": "ابنِ قاعدة ودرّب البط ثم أغِر على القطط",
+    "download": "نزّل من Google Play",
+    "redeem": "أدخل الرمز في «دعوة الأصدقاء» لتحصل على 2,000 DUCK عند استخدامه لأول مرة.",
+    "code": "أدخل رمز صديقك",
+    "ends": "ينتهي"
+  }
+}

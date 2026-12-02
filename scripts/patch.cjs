@@ -26,7 +26,10 @@ function build(source=root,output=path.join(root,'patch-dist')){
  fs.writeFileSync(path.join(output,'index.html'),'<!doctype html><meta charset="utf-8"><title>Nova Striker Updates</title><p>Nova Striker game content delivery</p>');
  if(config.duckBase){
   const base=path.join(source,'features/duck-base'),art=path.join(base,'assets');
-  require('./duck-base-patch.cjs').buildDuckPatch(base,output,config.duckBase,fs.existsSync(art)?fs.readdirSync(art):[]);
+  const images=fs.existsSync(art)?fs.readdirSync(art):[];
+  for(const nativeVersion of [config.duckBase.nativeVersion,...(config.duckBase.compatibleNativeVersions||[])]) {
+   require('./duck-base-patch.cjs').buildDuckPatch(base,output,{...config.duckBase,nativeVersion},images);
+  }
  }
  return manifest;
 }
