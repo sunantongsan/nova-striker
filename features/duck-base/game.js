@@ -17,11 +17,12 @@ var MAP = 40;                                            // the base is MAP x MA
 var canvas = $('world'), ctx = canvas.getContext('2d');
 var cam = { x: 0, y: 0, s: 40 };                         // s = screen px per world unit (one tile edge)
 var view = { w: 800, h: 400, dpr: 1 };
+var crowdedRaid = false;
 function fit() {
-  var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(2, window.devicePixelRatio || 1);
+  var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(crowdedRaid ? 1 : 2, window.devicePixelRatio || 1);
   view.w = r.width; view.h = r.height;
   canvas.width = Math.round(r.width * view.dpr); canvas.height = Math.round(r.height * view.dpr);
-  if (homeCameraFrame) { homeCameraFrame = null; canvas.style.transform = ''; }
+  if (cameraFrame) { cameraFrame = null; canvas.style.transform = ''; }
   dirty = true;
 }
 window.addEventListener('resize', fit);
@@ -82,6 +83,7 @@ canvas.addEventListener('pointermove', function (e) {
   if (gesture.pinch) { gesture.pending = true; return; }
   var dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
   if (Math.abs(dx) + Math.abs(dy) > 8) gesture.moved = true;
+  if (gesture.moved && stream && !stream.active) { stream = null; gesture.hold = false; }
   if (gesture.moved && gesture.hold && input.drag) { var r2 = rect(); input.drag(toWorld(e.clientX - r2.left, e.clientY - r2.top)); return; }
   if (gesture.moved) { cam.x = gesture.cx + dx; cam.y = gesture.cy + dy; gesture.lastPan = performance.now(); dirty = true; }
 });
@@ -96,7 +98,7 @@ function endPointer(e) {
     } else gesture = null;
     return;
   }
-  if (e.type !== 'pointercancel' && gesture && !gesture.moved && now() - gesture.t < 450 && input.tap) {
+  if (e.type !== 'pointercancel' && !(stream && stream.active) && gesture && !gesture.moved && now() - gesture.t < 450 && input.tap) {
     var r = rect(); input.tap(toWorld(e.clientX - r.left, e.clientY - r.top), { x: e.clientX - r.left, y: e.clientY - r.top });
   }
   if (gesture && gesture.hold && input.release) input.release();
@@ -108,7 +110,7 @@ canvas.addEventListener('wheel', function (e) {
   cam.s = clamp(cam.s * (e.deltaY < 0 ? 1.1 : 0.9), 11, 140); var a = toScreen(w.x, w.y);
   cam.x += e.clientX - r.left - a.x; cam.y += e.clientY - r.top - a.y; dirty = true;
 }, { passive: false });
-function rect() { return homeCameraFrame ? {left:0,top:0} : canvas.getBoundingClientRect(); }
+function rect() { return cameraFrame ? {left:0,top:0} : canvas.getBoundingClientRect(); }
 
 // ---------- haptics, toast ----------
 function buzz(kind) { try { if (window.DuckHaptics) window.DuckHaptics.tap(kind || 'light'); } catch (e) {} }
@@ -1783,7 +1785,10 @@ var PUFFS = null, SMOKE = [], FDT = 0;
 function puffs() { if (!PUFFS) PUFFS = { dark: [puffTexture('58,54,52', 3), puffTexture('62,58,55', 9)], grey: [puffTexture('140,136,134', 5), puffTexture('150,146,142', 11)], light: [puffTexture('236,232,226', 7), puffTexture('242,238,230', 13)], dust: [puffTexture('214,196,160', 17), puffTexture('226,210,176', 19)] }; return PUFFS; }
 var SMOKE_MAX = 140;   // a huge brawl makes lots of dust: keep the newest puffs within budget
 function emitSmoke(x, y, z, kind, size, n, lifetime) {
-  n = n || 1; if (SMOKE.length >= SMOKE_MAX) return; if (SMOKE.length > SMOKE_MAX * .6) n = Math.max(1, Math.ceil(n / 3));
+  var limit = crowdedRaid ? 40 : SMOKE_MAX;
+  n = n || 1; if (SMOKE.length >= limit) return;
+  if (crowdedRaid || SMOKE.length > limit * .6) n = Math.ceil(n / 3);
+  n = Math.min(n, limit - SMOKE.length);
   for (var i = 0; i < n; i++) SMOKE.push({ x: x + (Math.random() - .5) * .3 * size, y: y + (Math.random() - .5) * .3 * size, z: z, vz: kind === 'dust' ? .5 + Math.random() * .6 : .7 + Math.random() * .4,
     vx: (Math.random() - .5) * (kind === 'dust' ? 1.6 : .15), vy: (Math.random() - .5) * (kind === 'dust' ? 1.6 : .15), age: 0, life: lifetime || (kind === 'dust' ? .9 + Math.random() * .6 : 2.2 + Math.random() * 1.2),
     size: size * (.45 + Math.random() * .3), kind: kind, tex: Math.random() < .5 ? 0 : 1, rot: Math.random() * 6.28, spin: (Math.random() - .5) * .6 });
@@ -1900,11 +1905,11 @@ function sheetPrime(kinds) { // queue the sheets a raid (or the home base) is ab
 var SHADOW = null;   // one soft ellipse, stamped under every troop (a path + fill per duck was a big cost with hundreds on screen)
 function shadowImg() { if (SHADOW) return SHADOW; var c = document.createElement('canvas'); c.width = 64; c.height = 32; var g = c.getContext('2d');
   g.fillStyle = 'rgb(30,60,30)'; g.beginPath(); g.ellipse(32, 16, 31, 15, 0, 0, 7); g.fill(); return SHADOW = c; }
-function drawTroop(t) {
+function drawTroop(t, projected) {
   var u = t.side === 'cat' ? CATS[t.kind] : t.side === 'hero' ? HEROES[t.kind] : U[t.kind], a = ART.troops[u.art], L = ART.troopLayout; if (!a) return;
   if (t.under) return drawTunnel(t);
   var raid = screen === 'raid', compact = raid ? img(raidTroopFile(a)) : null;
-  var im = raid && cam.s <= 64 && !(compact.complete && !compact.naturalWidth) ? compact : img(a.file);
+  var im = raid && (crowdedRaid || cam.s <= 64) && !(compact.complete && !compact.naturalWidth) ? compact : img(a.file);
   if (!ready(im)) { if (!ready(compact)) return; im = compact; }
   var n = raid && R && R.online ? battleClock() : now(), alpha = 1, col;
   var atkQ = t.atk === undefined ? 9 : Math.max(0, (n - t.atk) / 520);
@@ -1915,7 +1920,7 @@ function drawTroop(t) {
   else if (atkQ < 1) { var AS = atkStyle(t, u), fr = AS.frames[Math.min(AS.frames.length - 1, Math.floor(atkQ * AS.frames.length))]; col = fr < 0 ? L.idle[0] : L.attack[0] + fr; }
   else if (t.moving) col = L.walk[0] + Math.floor((t.walk || 0) * 9) % L.walk[1];
   else col = L.idle[0] + Math.floor(n / 180 + (t.x * 7 | 0)) % L.idle[1];
-  var p = toScreen(t.x, t.y), k = u.h * cam.s * 1.05 / a.h, sx = 1, sy = 1, ox = 0, oy = 0, m = cam.s * 2;
+  var p = projected || toScreen(t.x, t.y), k = u.h * cam.s * 1.05 / a.h, sx = 1, sy = 1, ox = 0, oy = 0, m = cam.s * 2;
   if (p.x < -m || p.x > view.w + m || p.y < -m * .5 || p.y > view.h + m * 1.5) return;   // off screen: skip
   if (raid && !t.dead && t.moving && t.side === 'duck' &&
       (t.kind === 'fork' || t.kind === 'sling' || t.kind === 'giant' || t.kind === 'duckling')) wetDuckStep(t, n);
@@ -2280,7 +2285,7 @@ function drawFlameFan(f, phase) {
 // only flat shapes (no gradients, no blur), comic words rate-limited, and the shake moves the canvas with CSS (free on the GPU).
 var PARTS = [], PART_MAX = 260, WORDS = [], WORD_MAX = 5, WORD_LAST = 0, SHAKE = { a: 0 };
 function partBudget(n) { // how many of n particles we can afford right now
-  var room = PART_MAX - PARTS.length; if (room <= 0) return 0;
+  var room = (crowdedRaid ? 90 : PART_MAX) - PARTS.length; if (room <= 0) return 0;
   var crowd = R && R.troops ? R.troops.length : 0; if (crowd > 60) n = Math.ceil(n / 2);
   return Math.min(n, room);
 }
@@ -2505,7 +2510,8 @@ function drawParts(dt) {
     ctx.lineWidth = Math.max(3, fs * .22); ctx.strokeStyle = '#3a2210'; ctx.strokeText(w.t, 0, 0); ctx.fillStyle = w.c; ctx.fillText(w.t, 0, 0); ctx.restore(); }
   WORDS.length = m; ctx.globalAlpha = 1;
   // shake: move the canvas element itself (no redraw cost); decays quickly
-  if (SHAKE.a > .05) { SHAKE.a *= Math.pow(.0009, dt); var sx = (Math.random() - .5) * 2 * SHAKE.a, sy = (Math.random() - .5) * 2 * SHAKE.a; canvas.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)'; SHAKE.on = true; }
+  if (cameraFrame && cameraFrame.raid) { SHAKE.a = 0; SHAKE.on = false; }
+  else if (SHAKE.a > .05) { SHAKE.a *= Math.pow(.0009, dt); var sx = (Math.random() - .5) * 2 * SHAKE.a, sy = (Math.random() - .5) * 2 * SHAKE.a; canvas.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)'; SHAKE.on = true; }
   else if (SHAKE.on) { SHAKE.a = 0; SHAKE.on = false; canvas.style.transform = ''; }
 }
 function clearFx() { PARTS.length = 0; WORDS.length = 0; SHAKE.a = 0; if (SHAKE.on) { SHAKE.on = false; canvas.style.transform = ''; } }
@@ -3575,7 +3581,7 @@ input.tap = function (w) {
 input.press = function (w) {
   if (screen === 'home' && placing) { var o = placing, s = B[placing.k].size; return w.x >= o.x - .5 && w.x <= o.x + s + .5 && w.y >= o.y - .5 && w.y <= o.y + s + .5; }
   if (screen === 'home' && (selected || moving)) return startDrag(w);
-  if (screen === 'raid' && R && !R.over && R.pick) { stream = { x: w.x, y: w.y, next: now() + 350 }; return true; }
+  if (screen === 'raid' && R && !R.over && R.pick && canDeploy(w.x,w.y)) { stream = { x: w.x, y: w.y, next: now() + 350 }; return true; }
   return false;
 };
 var stream = null;
@@ -3586,24 +3592,26 @@ input.drag = function (w) {
 };
 input.release = function () { stream = null; if (screen === 'home' && moving && moving.from) dropDrag(); };
 
-// Reuse a padded scene while the player moves the home camera. Render a fresh
-// snapshot when the view approaches its edge, and full detail on release.
-var HOME_PAN_PADDING = 1.35, homeCameraFrame = null;
-function drawHomeCamera(t, dt) {
-  var image = homeCameraFrame, ratio = image && cam.s / image.scale;
+// The compositor moves the padded view between scene draws. Crowded battles
+// refresh the action regularly while simulation and deployment run every frame.
+var HOME_PAN_PADDING = 1.35, cameraFrame = null;
+function drawMovingCamera(t, dt, raid) {
+  var image = cameraFrame, ratio = image && cam.s / image.scale;
   var dx = image && cam.x - ratio * image.x, dy = image && cam.y - ratio * image.y;
   var panning = gesture && !gesture.pinch;
-  if (!image || image.w !== view.w || image.h !== view.h || (!panning && t - image.time >= 300) ||
+  if (raid && image && image.raid === raid) dt += image.pendingDt;
+  if (!image || image.raid !== raid || image.w !== view.w || image.h !== view.h ||
+      (raid ? t - image.time >= 40 : !panning && t - image.time >= 300) ||
       (panning && image.nativeScale !== cam.s) || ratio > 1.85 || Math.abs(dx) > (ratio - 1) * view.w / 2 ||
       Math.abs(dy) > (ratio - 1) * view.h / 2) {
-    ratio = panning ? HOME_PAN_PADDING : 1.25; dx = dy = 0;
+    ratio = raid ? 1.16 : panning ? HOME_PAN_PADDING : 1.25; dx = dy = 0;
     var x = cam.x, y = cam.y, scale = cam.s;
-    image = homeCameraFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, nativeScale:scale, time:t, w:view.w, h:view.h};
+    image = cameraFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, nativeScale:scale, time:t, w:view.w, h:view.h, raid:raid, pendingDt:0};
     try {
       cam.x = image.x; cam.y = image.y; cam.s = image.scale;
       draw(dt, panning ? scale : image.scale);
     } finally { cam.x = x; cam.y = y; cam.s = scale; }
-  }
+  } else if (raid) image.pendingDt = dt;
   canvas.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + ratio + ')';
 }
 function frame(t) {
@@ -3631,18 +3639,26 @@ function frame(t) {
   }
   if (screen === 'raid' && R) {
     advanceRaid(dt); raidHud();
-    if (stream && now() > stream.next && R.army[R.pick] > 0) { stream.next = now() + 110; dropTroop(stream.x + (Math.random() - .5) * .4, stream.y + (Math.random() - .5) * .4); }
+    if (stream && !R.over && now() > stream.next && R.army[R.pick] > 0) { stream.active = true; stream.next = now() + 110; dropTroop(stream.x + (Math.random() - .5) * .4, stream.y + (Math.random() - .5) * .4); }
   }
+  var fighters = screen === 'raid' && R && !R.over ? (R.ducks ? R.ducks.length + R.cats.length : R.troops.length) : 0;
+  // Two thresholds keep the canvas from resizing repeatedly when units fall or split.
+  var crowded = fighters >= (crowdedRaid ? 24 : 40);
+  if (crowded !== crowdedRaid) { crowdedRaid = crowded; fit(); }
   var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold && t - gesture.lastPan < 120));
   var homeCameraMoving = screen === 'home' && (cameraGesture || t < wheelZoomUntil) &&
     !moving && !placing && !SHAKE.on && !SHAKE.a;
-  if (homeCameraMoving) drawHomeCamera(t, dt);
+  var raidCameraMoving = crowdedRaid && (cameraGesture || t < wheelZoomUntil);
+  if (homeCameraMoving || raidCameraMoving) drawMovingCamera(t, dt, raidCameraMoving ? R : null);
   else {
-    if (homeCameraFrame) { homeCameraFrame = null; canvas.style.transform = ''; }
+    if (cameraFrame) {
+      if (screen === 'raid' && cameraFrame.raid === R) dt += cameraFrame.pendingDt;
+      cameraFrame = null; canvas.style.transform = '';
+    }
     draw(dt);
   }
   if (t >= nextTutorialTick) { nextTutorialTick = t + 100; tutTick(); popTick(); }
-  if (!homeCameraMoving && !(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
+  if (!crowdedRaid && !homeCameraMoving && !(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
   requestAnimationFrame(frame);
 }
 function rangeRing(b) {
@@ -3689,9 +3705,14 @@ function draw(dt, terrainScale) {
   ghosts.forEach(function (g) { list.push({ d: g.x + g.y + B[g.k].size, f: function () { ctx.globalAlpha = mvOk ? .9 : .7; drawBuilding(g, sc); ctx.globalAlpha = 1; } }); });
   if (screen === 'home' && COLONEL && ART.troops.colonel) list.push({ d: COLONEL.x + COLONEL.y + .2, f: function () { drawTroop(COLONEL); } });
   if (screen === 'raid' && R) {
-    R.troops.forEach(function (t) { list.push({ d: t.x + t.y + .2 + (t.side === 'duck' && U[t.kind].air ? 6 : 0), f: function () { drawTroop(t); } }); });   // flyers are drawn above the buildings
+    var margin = cam.s * 2;
+    R.troops.forEach(function (t) {
+      var p = toScreen(t.x, t.y);
+      if (p.x < -margin || p.x > view.w + margin || p.y < -margin || p.y > view.h + margin * 1.5) return;
+      list.push({ d: t.x + t.y + .2 + (t.side === 'duck' && U[t.kind].air ? 6 : 0), troop:t, pos:p });
+    });
   }
-  list.sort(function (a, b) { return a.d - b.d; }).forEach(function (o) { o.f(); });
+  list.sort(function (a, b) { return a.d - b.d; }).forEach(function (o) { if (o.troop) drawTroop(o.troop,o.pos); else o.f(); });
   drawSmoke(dt || 0);
   if (screen === 'raid' && R) {
     R.buildings.forEach(function (b) { if (!b.dead && b.hp < b.max && b.k !== 'wall') { var c = center(b); hpBar(c.x, c.y, B[b.k].size * 1.3, b.hp / b.max, '#7be36a'); } });
