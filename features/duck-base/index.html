@@ -115,6 +115,9 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 
 #base-naming{color:var(--ink);background:var(--cream);width:min(370px,94vw);max-height:92vh;overflow:auto;border:3px solid #fff;border-radius:18px;padding:12px 18px;box-shadow:0 5px 0 #d9b46a}
 #base-naming::backdrop{background:rgba(23,41,35,.58)}
+html[dir="rtl"] .brief-speech::before{left:auto;right:-11px;transform:rotate(225deg)}
+html[dir="rtl"] .raid-choices .raid-choice,html[dir="rtl"] .battle-resource span{text-align:start}
+html[dir="rtl"] #stores,html[dir="rtl"] #base-stats,html[dir="rtl"] #army-count,html[dir="rtl"] #duck-wallet-shortcut b{direction:ltr;unicode-bidi:isolate}
 #base-name-form{display:grid;gap:7px}
 .duck-language{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
 #base-name-form .duck-language,.duck-language{font:700 14px system-ui,sans-serif}
@@ -215,7 +218,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 <dialog id="base-naming" aria-labelledby="base-name-label">
   <form id="base-name-form" novalidate>
     <label id="base-name-label" for="base-name">🦆 ตั้งชื่อฐานเป็ดของคุณ</label>
-    <input id="base-name" type="text" maxlength="40" required autocomplete="off" enterkeyhint="done" placeholder="เช่น กองพันเป็ดริมน้ำ" aria-describedby="base-name-error">
+    <input id="base-name" dir="auto" type="text" maxlength="40" required autocomplete="off" enterkeyhint="done" placeholder="เช่น กองพันเป็ดริมน้ำ" aria-describedby="base-name-error">
     <span id="base-name-error" role="alert"></span>
     <button type="submit" class="btn green">ยืนยันชื่อฐาน</button>
   </form>
