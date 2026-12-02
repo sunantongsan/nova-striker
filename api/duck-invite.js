@@ -16,13 +16,13 @@ module.exports = function invitation(req, res) {
   const now = Date.now();
   const active = now >= starts && now < ends;
   const url = origin + '/invite/' + lang + (code ? '/' + code : '');
-  const game = lang === 'th' ? 'Duck War สงครามเป็ดเป็ด' : 'Duck War';
+  const game = lang === 'th' ? 'Nova Duck สงครามเป็ดเป็ด' : 'Nova Duck';
   const title = active ? t.headline : game;
   const date = new Intl.DateTimeFormat(lang,{dateStyle:'long',timeZone:'Asia/Bangkok'}).format(ends-1);
   const deadline = t.ends + ' ' + date + ' (GMT+7)';
   const instruction = code ? t.instruction.replace('{code}',code) : t.redeem;
   const description = active ? [instruction,deadline,t.pitch].join(' · ') : t.pitch + ' · ' + t.download;
-  const tags = {'og:type':'website','og:title':title,'og:site_name':'Duck War','og:description':description,
+  const tags = {'og:type':'website','og:title':title,'og:site_name':'Nova Duck','og:description':description,
     'og:url':url,'og:image':image,'og:image:type':'image/jpeg','og:image:width':'1200','og:image:height':'630','og:image:alt':game};
   const meta = Object.entries(tags).map(([key,val])=>'<meta property="'+key+'" content="'+esc(val)+'">').join('\n');
   res.setHeader('Content-Type','text/html; charset=utf-8');
