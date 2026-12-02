@@ -406,6 +406,20 @@ window.DuckAds = {
     "หากติดต่อฝ่ายสนับสนุน Cockro Network จะใช้ที่อยู่อีเมลและรายละเอียดที่คุณส่งมาเพื่อตอบและติดตามปัญหา โดยเก็บเท่าที่จำเป็นสำหรับคำขอนั้นหรือการปฏิบัติตามกฎหมาย ติดต่อเรื่องข้อมูลหรือขอให้ลบข้อความที่คุณส่งถึงเราได้ที่": ["If you contact support, Cockro Network uses your email address and the details you send to reply and follow up. These are kept only as needed for the request or legal obligations. For data questions or to request deletion of your messages, contact", "Jika menghubungi dukungan, Cockro Network menggunakan alamat surel dan rincian yang kamu kirim untuk menjawab dan menindaklanjuti masalah. Data disimpan seperlunya untuk permintaan atau kewajiban hukum. Untuk pertanyaan data atau penghapusan pesan, hubungi", "Si contactas con soporte, Cockro Network usa tu correo y los datos que envíes para responder y dar seguimiento. Solo se conservan para atender la solicitud o cumplir obligaciones legales. Para consultas sobre datos o para solicitar que se borren tus mensajes, escribe a", "Se você contatar o suporte, a Cockro Network usa seu e-mail e os detalhes enviados para responder e acompanhar o problema. Os dados são mantidos pelo tempo necessário à solicitação ou às obrigações legais. Para dúvidas sobre dados ou exclusão das mensagens enviadas, escreva para", "सहायता माँगने पर Cockro Network जवाब देने और समस्या पर आगे काम करने के लिए आपका ईमेल और भेजी जानकारी इस्तेमाल करता है। इन्हें अनुरोध या कानूनी दायित्व पूरा करने के लिए आवश्यक अवधि तक ही रखा जाता है। डेटा के बारे में पूछने या अपने संदेश हटवाने के लिए संपर्क करें", "联系支持团队时，Cockro Network 会使用你的邮箱和提交的信息回复并跟进问题。仅在处理请求或履行法律义务所需的期限内保存这些信息。如有数据问题或希望删除你发送的消息，请联系", "聯繫支持團隊時，Cockro Network 會使用你的信箱和提交的資訊回復並跟進問題。僅在處理請求或履行法律義務所需的期限內保存這些資訊。如有資料問題或希望刪除你發送的消息，請聯繫", "サポートへのお問い合わせには、Cockro Networkがメールアドレスとご提供の情報を使って回答・対応します。情報はご依頼への対応または法令上必要な期間のみ保持します。データのお問い合わせや送信済みメッセージの削除依頼はこちら：", "عند التواصل مع الدعم تستخدم Cockro Network بريدك الإلكتروني والتفاصيل التي ترسلها للرد ومتابعة المشكلة. يُحتفظ بها بقدر ما يلزم للطلب أو للالتزام بالقانون. للاستفسار عن البيانات أو طلب حذف رسائلك تواصل عبر"],
     "บริการผู้เล่น": ["Player services", "Layanan pemain", "Servicios del jugador", "Serviços do jogador", "खिलाड़ी सेवाएँ", "玩家服务", "玩家服務", "プレイヤーサービス", "خدمات اللاعبين"],
     "กำลังโหลดแพตช์ฐาน": ["Loading base patch", "Memuat patch markas", "Cargando el parche de la base", "Carregando a atualização da base", "अड्डे का पैच लोड हो रहा है", "正在加载基地补丁", "正在載入基地更新檔", "基地パッチを読み込み中", "جارٍ تحميل تحديث القاعدة"],
+    "ชวนเพื่อน": ["Invite friends", "Undang teman", "Invitar amigos", "Convidar amigos", "दोस्त बुलाएँ", "邀请好友", "邀請好友", "友達を招待", "دعوة الأصدقاء"],
+    "ผู้แนะนำรับ 5,000 DUCK เพื่อนรับ 2,000 DUCK เมื่อใช้รหัสครั้งแรก": ["You get 5,000 DUCK and your friend gets 2,000 DUCK when they redeem your code.", "Kamu mendapat 5.000 DUCK dan temanmu 2.000 DUCK saat mereka memakai kodemu.", "Recibes 5.000 DUCK y tu amigo 2.000 DUCK cuando usa tu código.", "Você ganha 5.000 DUCK e seu amigo ganha 2.000 DUCK ao usar seu código.", "आपका कोड इस्तेमाल करने पर आपको 5,000 DUCK और दोस्त को 2,000 DUCK मिलेंगे।", "好友使用邀请码后，你获5,000 DUCK，好友获2,000 DUCK。", "好友使用邀請碼後，你獲得5,000 DUCK，好友獲得2,000 DUCK。", "友達が招待コードを使うと、あなたに5,000 DUCK、友達に2,000 DUCK！", "عندما يستخدم صديقك رمزك تحصل على 5,000 DUCK ويحصل صديقك على 2,000 DUCK."],
+    "รหัสของฉัน": ["My code", "Kode saya", "Mi código", "Meu código", "मेरा कोड", "我的邀请码", "我的邀請碼", "自分のコード", "رمزي"],
+    "แชร์คำเชิญ": ["Share invitation", "Bagikan undangan", "Compartir invitación", "Compartilhar convite", "निमंत्रण साझा करें", "分享邀请", "分享邀請", "招待を共有", "مشاركة الدعوة"],
+    "ใช้รหัสเพื่อน": ["Redeem a friend’s code", "Pakai kode teman", "Usar código de un amigo", "Usar código de um amigo", "दोस्त का कोड इस्तेमाल करें", "使用好友邀请码", "使用好友邀請碼", "友達のコードを使う", "استخدام رمز صديق"],
+    "กรอกรหัสเพื่อน": ["Enter your friend’s code", "Masukkan kode teman", "Introduce el código", "Digite o código", "दोस्त का कोड डालें", "输入好友邀请码", "輸入好友邀請碼", "友達のコードを入力", "أدخل رمز صديقك"],
+    "ชวนสำเร็จ": ["Successful invites", "Undangan berhasil", "Invitaciones aceptadas", "Convites aceitos", "सफल निमंत्रण", "成功邀请", "成功邀請", "招待成功数", "الدعوات الناجحة"],
+    "รับโบนัสแนะนำเพื่อนแล้ว": ["Referral bonus received", "Bonus undangan diterima", "Bono de invitación recibido", "Bônus de convite recebido", "रेफ़रल बोनस मिल गया", "已领取邀请奖励", "已領取邀請獎勵", "招待ボーナス受取済み", "استُلمت مكافأة الدعوة"],
+    "ไม่พบรหัสนี้": ["Code not found", "Kode tidak ditemukan", "Código no encontrado", "Código não encontrado", "कोड नहीं मिला", "未找到邀请码", "找不到邀請碼", "コードが見つかりません", "الرمز غير موجود"],
+    "ใช้รหัสตัวเองหรือแนะนำวนกลับไม่ได้": ["You can’t refer yourself or create a referral loop.", "Tidak bisa mengundang diri sendiri atau membuat siklus undangan.", "No puedes invitarte ni crear un círculo de invitaciones.", "Você não pode indicar a si mesmo ou criar um ciclo de convites.", "खुद को या चक्र बनाकर आमंत्रित नहीं कर सकते।", "不能自邀或循环邀请。", "不能自邀或循環邀請。", "自分の招待や循環する招待はできません。", "لا يمكنك دعوة نفسك أو إنشاء حلقة دعوات."],
+    "โปรแนะนำเพื่อนสิ้นสุดแล้ว": ["Referral promotion ended", "Promo undangan berakhir", "La promoción ha terminado", "A promoção encerrou", "ऑफ़र समाप्त हो गया", "邀请活动已结束", "邀請活動已結束", "招待キャンペーン終了", "انتهى عرض الدعوات"],
+    "เข้าสู่บัญชีเพื่อรับโบนัส": ["Sign in to earn referral rewards", "Masuk untuk mendapat bonus", "Inicia sesión para recibir bonos", "Entre para receber bônus", "बोनस के लिए साइन इन करें", "登录以领取奖励", "登入以領取獎勵", "ログインして報酬を受け取る", "سجّل الدخول للحصول على المكافآت"],
+    "สิ้นสุด": ["Ends", "Berakhir", "Finaliza", "Termina", "समाप्ति", "截止", "截止", "終了", "ينتهي"],
+    "คัดลอกคำเชิญแล้ว": ["Invitation copied", "Undangan disalin", "Invitación copiada", "Convite copiado", "निमंत्रण कॉपी हुआ", "已复制邀请", "已複製邀請", "招待をコピーしました", "نُسخت الدعوة"],
     "ภาษา": ["Language", "Bahasa", "Idioma", "Idioma", "भाषा", "语言", "語言", "言語", "اللغة"],
     "ตามภาษาเครื่อง": ["Use device language", "Ikuti bahasa perangkat", "Usar idioma del dispositivo", "Usar idioma do aparelho", "डिवाइस की भाषा इस्तेमाल करें", "使用设备语言", "使用裝置語言", "端末の言語を使用", "استخدام لغة الجهاز"],
     "บันทึกภาษาไม่ได้ กรุณาตรวจพื้นที่จัดเก็บแล้วลองอีกครั้ง": ["Could not save the language. Check device storage and try again.", "Gagal menyimpan bahasa. Periksa penyimpanan dan coba lagi.", "No se pudo guardar el idioma. Revisa el almacenamiento e inténtalo de nuevo.", "Não foi possível salvar o idioma. Confira o armazenamento e tente novamente.", "भाषा सहेजी नहीं गई। स्टोरेज जाँचकर फिर कोशिश करें।", "无法保存语言设置，请检查存储空间后重试。", "無法保存語言設定，請檢查儲存空間後重試。", "言語を保存できません。端末の空き容量を確認して再試行してください。", "تعذّر حفظ اللغة. تحقّق من مساحة التخزين وحاول مجددا."]
@@ -464,18 +478,6 @@ window.DuckAds = {
   const selectedMode = manual ? preferred : 'auto';
   const languageOptions = [['auto', translate('ตามภาษาเครื่อง')]].concat(Object.entries(names));
   const root = document.documentElement;
-  if (root.classList.contains('language-reentry')) {
-    // Static game scripts are part of the active Android patch. The load event
-    // fires after they execute, including boot() and the restoration of the base.
-    window.addEventListener('load', () => {
-      if (!window.duckReady || window.duckError) return;
-      setTimeout(() => {
-        root.classList.remove('language-reentry');
-        bannerVisible = null;
-        syncHomeBanner();
-      }, Math.max(0, 850 - performance.now()));
-    }, {once:true});
-  }
   function confirmChoice(value, beforeChange) {
     if (value === selectedMode || root.classList.contains('language-reentry')) return;
     try {
@@ -489,9 +491,8 @@ window.DuckAds = {
       return;
     }
     root.classList.add('language-reentry');
+    window.duckReloadLanguage();
     window.DuckAds.cornerBanner(false);
-    // Give the loading screen a paint before navigating to the same patched URL.
-    requestAnimationFrame(() => requestAnimationFrame(() => location.reload()));
   }
   function confirmButton() {
     const button = document.createElement('button');

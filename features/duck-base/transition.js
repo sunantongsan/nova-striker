@@ -341,7 +341,118 @@
   const labels = {account:duckText('บัญชี'), wallet:duckText('กระเป๋า DUCK'), shop:duckText('ร้านค้า'), checkin:duckText('เช็กอิน')};
   let panel = null;
   wait.querySelector('button').onclick = () => DuckHost.backToDucks();
+  // Use the native account panel's authenticated callback channel, as the wallet does.
+  let referral = false, referralId = '', referralTimer;
+  const inviteLabel = duckText('ชวนเพื่อน');
+  const offer = duckText('ผู้แนะนำรับ 5,000 DUCK เพื่อนรับ 2,000 DUCK เมื่อใช้รหัสครั้งแรก');
+  const playLink = 'https://play.google.com/store/apps/details?id=com.sunantongsan.novastriker';
+  const referralPanel = document.getElementById('duck-referral');
+  const inviteButton = document.getElementById('duck-invite-shortcut');
+  inviteButton.onclick = () => {
+    if (paymentOpen || window.duckViewingPanel) return;
+    if (navigator.onLine === false) { toast(duckText('ยังติดต่อกระเป๋าไม่ได้ ลองอีกครั้งเมื่อมีเน็ต')); return; }
+    opener = inviteButton;
+    if (baseOwner === 'guest' || walletOwner() !== baseOwner) {
+      openSheet(inviteLabel, body => {
+        body.append(h('p','',offer));
+        const signIn = h('button','btn green',duckText('เข้าสู่บัญชีเพื่อรับโบนัส'));
+        signIn.onclick = () => openService(signIn,'account'); body.append(signIn);
+      });
+      return;
+    }
+    referral = true;
+    DuckHost.openPlayerPanel('account');
+  };
+  function showReferral(data) {
+    referralPanel.replaceChildren();
+    function add(tag, text, cls) {
+      const el = document.createElement(tag); el.className = cls || ''; el.textContent = text;
+      referralPanel.append(el); return el;
+    }
+    function button(label, fn) {
+      const el = add('button',label,'btn'); el.type='button'; el.onclick=fn; return el;
+    }
+    add('h2',inviteLabel);
+    button('✕',() => DuckHost.backToDucks()).classList.add('invite-close');
+    if (data && data.state === 'closed') { add('p',duckText('โปรแนะนำเพื่อนสิ้นสุดแล้ว')); return; }
+    add('p',offer);
+    add('small',duckText('สิ้นสุด')+' · '+new Intl.DateTimeFormat(document.documentElement.lang,
+      {dateStyle:'medium',timeZone:'Asia/Bangkok'}).format(new Date('2027-03-01T12:00:00+07:00')));
+    const status=add('p','','invite-status'); status.setAttribute('role','status');
+    if (!data) {
+      status.textContent='…';
+      button(duckText('ลองอีกครั้ง'),()=>referralRequest());
+      return;
+    }
+    add('p',duckText('รหัสของฉัน')+' · '+data.code,'invite-code');
+    const invitation=['Duck War',offer,duckText('รหัสของฉัน')+': '+data.code,playLink].join('\n');
+    button(duckText('แชร์คำเชิญ'), async () => {
+      try {
+        if (navigator.share) { await navigator.share({text:invitation}); return; }
+        await navigator.clipboard.writeText(invitation);
+        status.textContent=duckText('คัดลอกคำเชิญแล้ว');
+      } catch (e) {
+        if (e.name==='AbortError') return;
+        let field=referralPanel.querySelector('textarea');
+        if (!field) { field=add('textarea',''); field.readOnly=true; field.value=invitation; }
+        field.focus(); field.select();
+      }
+    });
+    add('p',duckText('ชวนสำเร็จ')+' · '+data.count);
+    if (data.redeemed) { status.textContent=duckText('รับโบนัสแนะนำเพื่อนแล้ว')+' · 2,000 DUCK'; return; }
+    if (data.state==='self'||data.state==='cycle') status.textContent=duckText('ใช้รหัสตัวเองหรือแนะนำวนกลับไม่ได้');
+    if (data.state==='invalid') status.textContent=duckText('ไม่พบรหัสนี้');
+    const input=add('input',''); input.placeholder=duckText('กรอกรหัสเพื่อน'); input.setAttribute('aria-label',input.placeholder);
+    input.dir='ltr'; input.maxLength=16; input.autocomplete='off'; input.spellcheck=false;
+    button(duckText('ใช้รหัสเพื่อน'),()=> {
+      const entered=input.value.trim().toUpperCase();
+      if (!/^[A-F0-9]{12}$/.test(entered)) { status.textContent=duckText('ไม่พบรหัสนี้'); input.focus(); return; }
+      referralRequest(entered);
+    });
+  }
+  function referralRequest(code) {
+    if (!referral || referralId) return;
+    const id='duck-ref-'+newId();
+    referralId=id;
+    const status=referralPanel.querySelector('.invite-status');
+    if (status) status.textContent='…';
+    function failure() {
+      if (referralId!==id) return;
+      referralId=''; showReferral(null);
+      referralPanel.querySelector('.invite-status').textContent=duckText('ลองอีกครั้ง');
+    }
+    referralTimer=setTimeout(failure,12000);
+    try { NovaCloud.warRequest(code?'test_claim':'test_status',JSON.stringify({duck_referral:true,owner:baseOwner,code}),id); }
+    catch (_) { clearTimeout(referralTimer); failure(); }
+  }
+  const referralWindow={novaCloudEvent(event,message) {
+    if (!referral || !message || !referralId || message.request_id!==referralId) return;
+    clearTimeout(referralTimer); referralId='';
+    const data=message.data;
+    if (event!=='war' || !data || data.owner!==baseOwner || !data.referral) {
+      showReferral(null); referralPanel.querySelector('.invite-status').textContent=duckText('ลองอีกครั้ง'); return;
+    }
+    if (Number.isSafeInteger(data.test_gems)) window.duckWalletConfirmed(data.owner,data.test_gems);
+    showReferral(data.referral);
+  }};
+
+  let languageReload = false;
+  window.duckReloadLanguage = function () {
+    languageReload = true;
+    // Returning true from duckClosePanel asks native 53 to load the base URL itself.
+    // A browser preview has no native host. Keep that path usable too.
+    const native = window.DuckHost && typeof DuckHost.openPlayerPanel === 'function';
+    setTimeout(() => location.reload(), native ? 1800 : 100);
+    const retry = document.getElementById('language-load-retry');
+    setTimeout(() => { retry.hidden=false; retry.onclick=()=>location.reload(); },5000);
+    if (native) DuckHost.openPlayerPanel('account');
+  };
   window.duckBeginPanel = function (entry) {
+    if (languageReload) { DuckHost.backToDucks(); return; }
+    if (referral) {
+      window.duckViewingPanel=true; closeSheet(); layer.hidden=false; wait.hidden=true;
+      referralPanel.hidden=false; showReferral(null); return;
+    }
     if (paymentOpen) { sendPayment(); return; }
     window.duckViewingPanel = true;
     closeSheet();
@@ -360,8 +471,10 @@
     wait.hidden = false;
     status.textContent = duckText('เปิดเมนูไม่สำเร็จ กรุณากลับฐานแล้วลองอีกครั้ง');
   };
-  window.duckPanelWindow = () => paymentOpen ? paymentWindow : panel && panel.contentWindow;
+  window.duckPanelWindow = () => referral ? referralWindow : paymentOpen ? paymentWindow : panel && panel.contentWindow;
   window.duckLoadPanel = function (entry, generation) {
+    if (languageReload) return;
+    if (referral) { DuckHost.panelLoaded(generation,true); referralRequest(); return; }
     if (paymentOpen) { sendPayment(); return; }
     if (panel) panel.remove();
     const frame = document.createElement('iframe');
@@ -391,6 +504,11 @@
     layer.append(frame);
   };
   window.duckClosePanel = function () {
+    if (languageReload) return true;
+    if (referral) {
+      clearTimeout(referralTimer); referral=false; referralId='';
+      referralPanel.hidden=true; referralPanel.replaceChildren();
+    }
     const wasPayment = paymentOpen;
     budgetRequest = null;
     clearTimeout(paymentTimer);
