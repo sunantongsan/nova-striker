@@ -376,8 +376,11 @@
     button('✕',() => DuckHost.backToDucks()).classList.add('invite-close');
     if (data && data.state === 'closed') { add('p',duckText('โปรแนะนำเพื่อนสิ้นสุดแล้ว')); return; }
     add('p',offer);
-    add('small',duckText('สิ้นสุด')+' · '+new Intl.DateTimeFormat(document.documentElement.lang,
-      {dateStyle:'medium',timeZone:'Asia/Bangkok'}).format(new Date('2027-03-01T12:00:00+07:00')));
+    const expiresAt = Date.parse('2027-03-02T00:00:00+07:00');
+    const date = new Intl.DateTimeFormat(document.documentElement.lang,
+      {dateStyle:'long',timeZone:'Asia/Bangkok'}).format(expiresAt - 1);
+    const deadline = duckText('สิ้นสุด') + ' ' + date + ' (GMT+7)';
+    add('small',deadline);
     const status=add('p','','invite-status'); status.setAttribute('role','status');
     if (!data) {
       status.textContent='…';
@@ -387,17 +390,19 @@
     add('p',duckText('รหัสของฉัน')+' · '+data.code,'invite-code');
     const url = inviteOrigin + document.documentElement.lang + '/' + data.code;
     const pitch = duckText('กองทัพเป็ดบุกฐานแมว สร้างฐาน ฝึกเป็ด แล้วออกไปบุก');
-    const redeem = duckText('ใส่รหัสในเมนูชวนเพื่อน รับ 2,000 DUCK เมื่อใช้ครั้งแรก');
+    const headline = duckText('รีบมาเล่น Duck War! รับ 2,000 DUCK ก่อนหมดโปร');
+    const instruction = duckText('ใช้รหัส {code} ในเมนู “ชวนเพื่อน” เป็นครั้งแรก').replace('{code}',data.code);
     const download = duckText('ดาวน์โหลดบน Google Play');
-    const invitation = ['Duck War · ' + pitch, redeem, data.code, download].join('\n');
+    const invitation = [headline, instruction, deadline, pitch, download].join('\n');
     const preview = add('div','','invite-preview');
     const art = document.createElement('img');
     art.src='assets/victory-flock.webp'; art.alt='';
     const caption = document.createElement('div');
-    const name = document.createElement('strong'); name.textContent='Duck War';
-    const line = document.createElement('span'); line.textContent=pitch;
+    const name = document.createElement('strong'); name.textContent=headline;
+    const line = document.createElement('span'); line.textContent=instruction;
     caption.append(name,line); preview.append(art,caption);
     const shareButton = button(duckText('แชร์ให้เพื่อน'), async () => {
+      if (Date.now() >= expiresAt) { showReferral({state:'closed'}); return; }
       if (window.NovaCloud && typeof NovaCloud.shareDuckInvite === 'function') {
         NovaCloud.shareDuckInvite(invitation,url,'more');
         return;
@@ -409,7 +414,7 @@
       }
       shareButton.disabled = true;
       try {
-        await navigator.share({title:'Duck War',text:invitation,url});
+        await navigator.share({title:headline,text:invitation,url});
       } catch (error) {
         if (error.name !== 'AbortError') status.textContent = duckText('เปิดเมนูแชร์ไม่ได้ ลองแตะแชร์อีกครั้ง');
       } finally { shareButton.disabled = false; }
