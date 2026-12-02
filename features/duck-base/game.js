@@ -509,7 +509,8 @@ function capacity(r) {
   return Math.round(c);
 }
 function rate(b) { var d = B[b.k]; return d.rate * Math.pow(1.4, b.lv - 1); }   // per hour
-function armySpace() { var s = 0; D.buildings.forEach(function (b) { if (B[b.k].kind === 'camp' && b.lv > 0) s += Math.round(B.camp.space * (1 + .25 * (b.lv - 1))); }); return s; }
+function campSpace(lv) { return Math.round(B.camp.space * (1 + .25 * (lv - 1))); }
+function armySpace() { var s = 0; D.buildings.forEach(function (b) { if (B[b.k].kind === 'camp' && b.lv > 0) s += campSpace(b.lv); }); return s; }
 function armyUsed(withQueue) { var s = 0; Object.keys(D.army).forEach(function (k) { s += (D.army[k] || 0) * U[k].space; }); if (withQueue) D.queue.forEach(function (q) { s += U[q.k].space; }); return s; }
 function barracksLv() { var m = 0; D.buildings.forEach(function (b) { if (b.k === 'barracks') m = Math.max(m, b.lv); }); return m; }
 // heroes: unlocked by the leaders' hall + duck-house level; one that falls in a raid rests a while before the next one
@@ -2575,6 +2576,52 @@ function releasePanelTouch(event) { panelTouches.delete(event.pointerId); }
 window.addEventListener('pointerup', releasePanelTouch, true);
 window.addEventListener('pointercancel', releasePanelTouch, true);
 window.addEventListener('blur', function () { panelTouches.clear(); });
+// The colonel describes the mechanics available in this version of the base.
+var BUILDING_BRIEF = {
+  hq: 'บ้านเป็ดคือศูนย์กลางของฐานเรา อัปเกรดบ้านเพื่อปลดล็อกอาคาร เพิ่มจำนวนที่สร้างได้ และขยายที่เก็บน้ำผึ้งกับน้ำผัก',
+  honeypump: 'ผึ้งงานจะส่งน้ำผึ้งเข้าคลังให้เอง เอาไว้สร้างบ้านเป็ดและป้อมป้องกัน อัปเกรดโรงสกัดเพื่อให้ได้น้ำผึ้งต่อชั่วโมงมากขึ้น',
+  veggieblender: 'แครอตที่คั้นจะกลายเป็นน้ำผักเข้าคลัง เอาไปฝึกเป็ดส้อมหรือสร้างค่ายพักได้ ถ้าใช้น้ำผักบ่อย อัปเกรดโรงคั้นให้ผลิตเร็วขึ้นนะทหาร!',
+  syrupstove: 'เตานี้เคี่ยวไซรัปไว้ฝึกหน่วยพิเศษอย่างเป็ดขี่หมู อัปเกรดเตาเพื่อเคี่ยวได้มากขึ้นต่อชั่วโมง และเตรียมโหลไซรัปไว้เก็บด้วย',
+  honeyjar: 'โหลนี้เพิ่มที่เก็บน้ำผึ้งให้ทั้งฐาน ถ้าน้ำผึ้งเต็มก่อนจะเก็บพออัปเกรดบ้านหรือซื้อป้อม ให้ขยายโหลนี้ก่อน',
+  veggiejar: 'น้ำผักจากโรงคั้นเก็บไว้ที่นี่ อัปเกรดโหลให้จุมากขึ้น จะได้สำรองน้ำผักไว้ฝึกกองทัพหรืออัปเกรดอาคาร',
+  syrupjar: 'โหลนี้รับไซรัปจากเตาเคี่ยว ยิ่งโหลใหญ่ก็ยิ่งเก็บไซรัปไว้ฝึกหน่วยพิเศษได้มาก อัปเกรดเมื่อเตาเคี่ยวจนคลังเต็มบ่อย ๆ',
+  camp: 'เป็ดที่ฝึกเสร็จจะมาพักที่ค่ายนี้ ทหารแต่ละชนิดใช้พื้นที่ต่างกัน ถ้าค่ายเต็ม ให้ขยายค่ายเพื่อพากองทัพที่ใหญ่ขึ้นออกบุก',
+  barracks: 'อยากได้ทหารเพิ่ม ให้เปิดกองทัพแล้วเลือกเป็ดเข้าคิวฝึก อัปเกรดลานฝึกเพื่อปลดล็อกเป็ดชนิดใหม่ และเผื่อที่ในค่ายพักไว้รับทหารด้วย',
+  lab: 'ห้องทดลองเป็นอาคารประจำฐาน ตอนนี้ยังไม่มีคำสั่งวิจัยทหาร การอัปเกรดจะเพิ่มพลังชีวิตให้ตัวอาคาร ทหารที่บุกมาต้องใช้เวลาทำลายนานขึ้น',
+  herohall: 'ผู้นำเป็ดรวมพลที่นี่ แตะศาลาเพื่อดูสกิลและเวลาพักฟื้นของแต่ละตัว เลเวลบ้านเป็ดกำหนดว่าผู้นำคนไหนเข้าร่วมได้ ส่วนเลเวลศาลาเพิ่มความแข็งแกร่งให้ผู้นำตอนออกบุก',
+  workshop: 'โรงนาช่างเป็ดเป็นอาคารตกแต่งฐาน ตั้งไว้แต่งมุมหมู่บ้านได้ตามชอบ อัปเกรดแล้วตัวอาคารจะมีพลังชีวิตเพิ่มขึ้น จำนวนช่างก่อสร้างเท่าเดิม',
+  slingshot: 'หนังสติ๊กยิงก้อนหินใส่ทหารภาคพื้นดินทีละตัว วางหลังกำแพงให้มีเวลายิงระหว่างที่ศัตรูตีทางเข้า อัปเกรดแล้วหินแต่ละนัดแรงขึ้น',
+  boxtower: 'หอนี้ยิงได้ไกลทั้งเป้าหมายบนพื้นและบนฟ้า ลองวางให้ระยะยิงครอบคลุมหลายอาคาร หอเดียวจะช่วยคุ้มกันได้หลายจุด อัปเกรดแล้วแต่ละนัดแรงขึ้น',
+  mortar: 'ป้อมนี้ยิงขนมปังตกใส่ศัตรูภาคพื้นดิน โดนทีเดียวได้หลายตัว แต่ยิงศัตรูที่ประชิดไม่ได้ วางไว้ด้านในแล้วให้ป้อมอื่นช่วยกันทางเข้า อัปเกรดแล้วขนมปังทำความเสียหายเพิ่ม',
+  watergun: 'วาฬเงยหน้าฉีดน้ำใส่ศัตรูที่บินข้ามกำแพง วางใกล้บ้านเป็ดหรือคลัง แล้วให้ป้อมข้าง ๆ ช่วยรับมือทหารเดินเท้า อัปเกรดแล้วน้ำแต่ละนัดแรงขึ้น',
+  chili: 'มังกรพริกยิงรัวใส่ศัตรูได้ทั้งบนพื้นและบนฟ้า ระยะยิงสั้น เหมาะกับจุดที่ศัตรูต้องผ่านใกล้ ๆ อัปเกรดแล้วพริกแต่ละลูกทำความเสียหายเพิ่ม',
+  flamecrew: 'เป็ดพ่นไฟกวาดเป็นรูปพัด โดนทหารภาคพื้นดินหลายตัวที่ยืนชิดกัน วางใกล้ทางแคบให้ศัตรูเข้ามารวมกลุ่ม อัปเกรดแล้วเปลวไฟแรงขึ้น',
+  wall: 'ต่อกำแพงให้เป็นแนวรอบบ้านหรือคลัง ทหารเดินเท้าต้องอ้อมหรือตีให้แตก ระหว่างนั้นป้อมเราก็ยิงได้ อัปเกรดกำแพงให้ทนขึ้น แต่หน่วยบินยังข้ามได้'
+};
+function closeBuildingBrief() {
+  popClose();
+  var opener = $('panel').querySelector('.building-help');
+  if (opener) opener.focus();
+}
+function showBuildingBrief(b) {
+  if (POP_OPEN) return;
+  var dialog = h('dialog', 'building-brief'), layout = h('div', 'brief-layout');
+  var speech = h('div', 'brief-speech'), heading = h('h2'), message = h('p');
+  var def = B[b.k], level = b.lv ? 'เลเวล ' + b.lv : 'กำลังสร้าง';
+  heading.id = 'building-brief-title'; heading.textContent = def.name + ' · ' + level;
+  dialog.setAttribute('aria-labelledby', heading.id);
+  speech.appendChild(h('small', 'brief-speaker', 'ผู้พันเป็ด'));
+  speech.appendChild(heading); message.textContent = BUILDING_BRIEF[b.k]; speech.appendChild(message);
+  if (b.k === 'camp' && b.lv > 0) {
+    var places = campSpace(b.lv);
+    speech.appendChild(h('p', 'brief-stat', 'ค่ายนี้มีพื้นที่ทหาร ' + places + ' ช่อง'));
+  }
+  var ok = h('button', 'btn green', 'เข้าใจแล้ว'); ok.onclick = closeBuildingBrief;
+  speech.appendChild(ok); layout.appendChild(colonelPortrait()); layout.appendChild(speech);
+  dialog.appendChild(layout); document.body.appendChild(dialog); POP_OPEN = dialog;
+  dialog.oncancel = function (event) { event.preventDefault(); closeBuildingBrief(); };
+  tutHide(); dialog.showModal(); ok.focus();
+}
 function selectBuilding(b, keepGroup) {
   if (!keepGroup || b !== selected) group = null; if (moving && b !== selected) moving = null;
   var fresh = b !== selected; selected = b; var p = $('panel');
@@ -2585,12 +2632,16 @@ function selectBuilding(b, keepGroup) {
   }
   p.innerHTML = ''; if (!b) { p.classList.remove('open'); return; } var d = B[b.k];
   var lvTxt = b.lv ? 'เลเวล ' + b.lv : 'กำลังสร้าง';
-  p.appendChild(h('div', 'p-title', '<b>' + d.name + '</b><small>' + lvTxt + '</small>'));
+  var title = h('div', 'p-title', '<b>' + d.name + '</b><small>' + lvTxt + '</small>');
+  var help = h('button', 'building-help', '<span aria-hidden="true">!</span>');
+  help.setAttribute('aria-label', 'ผู้พันเป็ดอธิบาย' + d.name);
+  help.setAttribute('aria-haspopup', 'dialog'); help.onclick = function () { showBuildingBrief(b); };
+  title.appendChild(help); p.appendChild(title);
   var info = [];
   if (d.kind === 'make') info.push(icon(d.make) + ' ' + fmt(rate(b) * (b.boost > now() && !b.up ? BOOST_FACTOR : 1)) + '/ชม.');
   if (d.kind === 'store') info.push('จุ ' + icon(d.store) + ' ' + fmt(d.cap * Math.pow(1.7, b.lv - 1)));
   if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + ' · ระยะ ' + d.range + (d.air && d.ground ? ' · ยิงพื้น+อากาศ' : d.air ? ' · ยิงอากาศ' : ''));
-  if (d.kind === 'camp') info.push('จุทหาร ' + Math.round(B.camp.space * (1 + .25 * (b.lv - 1))));
+  if (d.kind === 'camp') info.push('จุทหาร ' + campSpace(b.lv));
   info.push('♥ ' + fmt(bHp(b.k, Math.max(1, b.lv))));
   p.appendChild(h('div', 'p-info', info.join(' · ')));
   var row = h('div', 'p-row');
@@ -3724,7 +3775,7 @@ function boot() {
   $('btn-ok').onclick = confirmPlace; $('btn-no').onclick = cancelPlace;
   $('btn-end').onclick = function () { if (R && !R.over) endRaid(); };
   $('btn-sound').onclick = soundMenu;
-  window.duckBack = function () { if (!D.name) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
+  window.duckBack = function () { if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if (!D.name) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
   window.duckPause = flushRaidProgress;
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushRaidProgress(); });
   sheetPrime(['h_colonel']);   // other heroes load when needed for a raid
