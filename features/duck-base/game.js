@@ -21,6 +21,7 @@ function fit() {
   var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(2, window.devicePixelRatio || 1);
   view.w = r.width; view.h = r.height;
   canvas.width = Math.round(r.width * view.dpr); canvas.height = Math.round(r.height * view.dpr);
+  if (homeCameraFrame) { homeCameraFrame = null; canvas.style.transform = ''; }
   dirty = true;
 }
 window.addEventListener('resize', fit);
@@ -82,7 +83,7 @@ canvas.addEventListener('pointermove', function (e) {
   var dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
   if (Math.abs(dx) + Math.abs(dy) > 8) gesture.moved = true;
   if (gesture.moved && gesture.hold && input.drag) { var r2 = rect(); input.drag(toWorld(e.clientX - r2.left, e.clientY - r2.top)); return; }
-  if (gesture.moved) { cam.x = gesture.cx + dx; cam.y = gesture.cy + dy; dirty = true; }
+  if (gesture.moved) { cam.x = gesture.cx + dx; cam.y = gesture.cy + dy; gesture.lastPan = performance.now(); dirty = true; }
 });
 function endPointer(e) {
   if (!pointers.has(e.pointerId)) return;
@@ -1153,27 +1154,35 @@ function endRaid() {
 // A padded ground bitmap follows the camera. During a pinch, sample the visible
 // rectangle directly, then repaint at the final resolution once the fingers lift.
 var groundCache = { terrain: document.createElement('canvas') };
-function drawGround() {
+function drawGround(terrainScale) {
   var cache = groundCache, image = cache.terrain, margin = Math.min(128, Math.ceil(view.h / 4));
+  // Keep enough terrain at native zoom for the wider camera snapshot. The
+  // same bitmap then covers the first drag frame and the sharp release frame.
+  var home = screen === 'home';
+  var mx = home ? Math.ceil(view.w * (HOME_PAN_PADDING - 1) / 2) + margin : margin;
+  var my = home ? Math.ceil(view.h * (HOME_PAN_PADDING - 1) / 2) + margin : margin;
+  var scale = terrainScale || cam.s;
   var zooming = (gesture && gesture.pinch) || performance.now() < wheelZoomUntil;
   var ratio = cam.s / cache.scale, dpr = view.dpr, theme = groundTheme();
-  var sx = view.w / 2 + cache.x + margin - (view.w / 2 + cam.x) / ratio;
-  var sy = view.h / 2 + cache.y + margin - (view.h / 2 + cam.y) / ratio;
-  var repaint = cache.w !== view.w || cache.h !== view.h || cache.dpr !== dpr || cache.theme !== theme ||
-    (!zooming && ratio !== 1) || ratio > 2 || sx < 0 || sy < 0 ||
-    sx + view.w / ratio > cache.w + 2 * margin || sy + view.h / ratio > cache.h + 2 * margin;
+  var sx = view.w / 2 + cache.x + mx - (view.w / 2 + cam.x) / ratio;
+  var sy = view.h / 2 + cache.y + my - (view.h / 2 + cam.y) / ratio;
+  var repaint = cache.w !== view.w || cache.h !== view.h || cache.mx !== mx || cache.my !== my ||
+    cache.dpr !== dpr || cache.theme !== theme || (!zooming && scale !== cache.scale) ||
+    ratio > 2 || sx < 0 || sy < 0 || sx + view.w / ratio > cache.w + 2 * mx ||
+    sy + view.h / ratio > cache.h + 2 * my;
   var raid = screen === 'raid' && R && !R.over && R.pick ? R : null;
   var flash = !!(raid && raid.redFlash && now() - raid.redFlash < 700);
   var overlayChanged = raid && (repaint || raid !== cache.raid || flash !== cache.flash || raid.groundRevision !== cache.revision);
   if (repaint || overlayChanged) {
-    var w = view.w, h = view.h, x = cam.x, y = cam.y, scale = cam.s;
+    var w = view.w, h = view.h, x = cam.x, y = cam.y, sceneScale = cam.s;
     if (repaint) {
-      cache.w = w; cache.h = h; cache.x = x; cache.y = y;
+      ratio = sceneScale / scale;
+      cache.w = w; cache.h = h; cache.mx = mx; cache.my = my; cache.x = x / ratio; cache.y = y / ratio;
       cache.scale = scale; cache.dpr = dpr; cache.theme = theme;
-      ratio = 1; sx = sy = margin;
+      sx = mx + w / 2 * (1 - 1 / ratio); sy = my + h / 2 * (1 - 1 / ratio);
     }
     try {
-      view.w = w + 2 * margin; view.h = h + 2 * margin;
+      view.w = w + 2 * mx; view.h = h + 2 * my;
       cam.x = cache.x; cam.y = cache.y; cam.s = cache.scale;
       if (repaint) {
         var pw = Math.ceil(view.w * dpr), ph = Math.ceil(view.h * dpr);
@@ -1191,7 +1200,7 @@ function drawGround() {
         c.setTransform(dpr,0,0,dpr,0,0); paintDeployZone(c,raid,flash);
         cache.revision = raid.groundRevision; cache.flash = flash;
       }
-    } finally { view.w = w; view.h = h; cam.x = x; cam.y = y; cam.s = scale; }
+    } finally { view.w = w; view.h = h; cam.x = x; cam.y = y; cam.s = sceneScale; }
   }
   cache.raid = raid;
   if (!raid) cache.overlay = null;
@@ -3553,20 +3562,20 @@ input.release = function () { stream = null; if (screen === 'home' && moving && 
 
 // Reuse a padded scene while the player moves the home camera. Render a fresh
 // snapshot when the view approaches its edge, and full detail on release.
-var homeCameraFrame = null;
+var HOME_PAN_PADDING = 1.35, homeCameraFrame = null;
 function drawHomeCamera(t, dt) {
   var image = homeCameraFrame, ratio = image && cam.s / image.scale;
   var dx = image && cam.x - ratio * image.x, dy = image && cam.y - ratio * image.y;
-  var refreshMs = gesture && gesture.pinch ? 300 : 120;
-  if (!image || image.w !== view.w || image.h !== view.h || t - image.time >= refreshMs ||
-      ratio > 1.85 || Math.abs(dx) > (ratio - 1) * view.w / 2 ||
+  var panning = gesture && !gesture.pinch;
+  if (!image || image.w !== view.w || image.h !== view.h || (!panning && t - image.time >= 300) ||
+      (panning && image.nativeScale !== cam.s) || ratio > 1.85 || Math.abs(dx) > (ratio - 1) * view.w / 2 ||
       Math.abs(dy) > (ratio - 1) * view.h / 2) {
-    ratio = 1.25; dx = dy = 0;
+    ratio = panning ? HOME_PAN_PADDING : 1.25; dx = dy = 0;
     var x = cam.x, y = cam.y, scale = cam.s;
-    image = homeCameraFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, time:t, w:view.w, h:view.h};
+    image = homeCameraFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, nativeScale:scale, time:t, w:view.w, h:view.h};
     try {
       cam.x = image.x; cam.y = image.y; cam.s = image.scale;
-      draw(dt);
+      draw(dt, panning ? scale : image.scale);
     } finally { cam.x = x; cam.y = y; cam.s = scale; }
   }
   canvas.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + ratio + ')';
@@ -3598,7 +3607,7 @@ function frame(t) {
     advanceRaid(dt); raidHud();
     if (stream && now() > stream.next && R.army[R.pick] > 0) { stream.next = now() + 110; dropTroop(stream.x + (Math.random() - .5) * .4, stream.y + (Math.random() - .5) * .4); }
   }
-  var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold));
+  var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold && t - gesture.lastPan < 120));
   var homeCameraMoving = screen === 'home' && (cameraGesture || t < wheelZoomUntil) &&
     !moving && !placing && !SHAKE.on && !SHAKE.a;
   if (homeCameraMoving) drawHomeCamera(t, dt);
@@ -3618,9 +3627,9 @@ function rangeRing(b) {
   if (d.minRange) { ring(d.minRange); ctx.fillStyle = 'rgba(255,80,60,.13)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,90,70,.45)'; ctx.stroke(); }
   ctx.restore(); dirty = true;
 }
-function draw(dt) {
+function draw(dt, terrainScale) {
   FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' || (gesture && gesture.pinch) ? 'low' : 'medium';
-  drawGround();
+  drawGround(terrainScale);
   if (screen === 'raid' && R) drawFieldMarks();
   var sc = scene(), list = [];
   if (screen === 'home' && !moving) selection().forEach(function (b) { tileDiamond(b.x, b.y, B[b.k].size, 'rgba(255,255,255,.18)', 'rgba(255,255,255,.75)'); });
