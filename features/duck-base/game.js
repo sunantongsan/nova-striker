@@ -1549,7 +1549,7 @@ function drawBuilding(b, scene) {
   var d = B[b.k], s = d.size, c = { x: b.x + s / 2, y: b.y + s / 2 };
   if (d.wall) return drawWall(b, scene);
   if (b.dead) { var art = d.turret ? null : ART.buildings[d.art].rubble; if (art) sprite(art, c.x, c.y); else drawTurret(b, c, true); if (b.deadAt) smoulder(c, b); return; }
-  if (d.turret) drawTurret(b, c, false);
+  if (d.turret) drawTurret(b, c, false, scene === D && screen === 'home');
   else {
     var art = levelArt(b.lv, ART.buildings[d.art].stages), squash = wobble(b);
     sprite(art, c.x, c.y, { squash: squash, alpha: b.lv === 0 ? .55 : 1 });
@@ -1560,7 +1560,7 @@ function drawBuilding(b, scene) {
   else if (b.boost && b.boost > now()) drawBoost(b, c);
   if (b.max && b.hp < b.max * .5) smoke(c, b);
 }
-function drawTurret(b, c, dead) {
+function drawTurret(b, c, dead, atHome) {
   var tu = ART.turrets[B[b.k].turret], st = levelArt(b.lv, tu.stages), im = img(st.file); if (!ready(im)) return;
   var p = toScreen(c.x, c.y), k = cam.s / st.ppu * (st.fit || tu.fit || 1), cs = st.cell, w = wobble(b);
   var dir = ((Math.round((b.aim === undefined ? (st.restAim !== undefined ? st.restAim : st.lookout ? 0 : 2.36) : b.aim) / (Math.PI / 8)) % 16) + 16) % 16, rec = b.fire ? Math.max(0, 1 - (now() - b.fire) / 220) : 0;
@@ -1597,8 +1597,82 @@ function drawTurret(b, c, dead) {
     var age = b.fire ? (R && screen === 'raid' ? R.now || now() : now()) - b.fire : Infinity;
     var kick = clamp(1 - age / 190, 0, 1) * cam.s * .085;
     cell(dir, -ax * kick, -ay * kick);
+    if (atHome && !b.up && b.lv > 0 && !(producerMotionPreference && producerMotionPreference.matches) &&
+        p.x > -cam.s && p.x < view.w + cam.s && p.y > -cam.s && p.y < view.h + 2.4 * cam.s) {
+      // Each building has its own clock offset. All marks disappear with this draw call.
+      var time = last * .001 + (b.id || 0) * 1.37;
+      ctx.scale(cam.s, cam.s);
+      if (b.k === 'watergun') {
+        ctx.translate(-.08 * ax * H, -.08 * ay * H - (1.40 + .025 * (stageOf(b.lv) - 1)) * ZUP);
+        drawWhaleSpout(time, b.lv);
+      } else drawPepperStove(time, b.lv);
+    }
   } else cell(dir, -ax * rec * 4, -ay * rec * 4);
   ctx.restore();
+}
+// A brief blow from the whale's back: two curving jets break into falling beads.
+function drawWhaleSpout(time, lv) {
+  var t = time % 5.6;
+  if (t >= 1.65) return;
+  var height = .48 + lv * .014, strength = Math.sin(Math.PI * Math.min(1, t / .92));
+  ctx.lineCap = 'round';
+  if (t < .92) {
+    for (var side = -1; side <= 1; side += 2) {
+      var endX = side * (.22 + .16 * t) * strength, endY = -height * strength * (side < 0 ? .88 : 1);
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(side * .012, endY * .53, endX * .68, endY * 1.27, endX, endY);
+      ctx.strokeStyle = '#32b9e5'; ctx.lineWidth = .068; ctx.stroke();
+      ctx.strokeStyle = '#d1ffff'; ctx.lineWidth = .026; ctx.stroke();
+    }
+  }
+  var drops = 4 + Math.floor((lv - 1) / 5);
+  for (var i = 0; i < drops; i++) {
+    var u = (t - .29 - i * .074) / .88;
+    if (u <= 0 || u >= 1) continue;
+    var sign = i % 2 ? 1 : -1;
+    var x = sign * (.08 + (.19 + .028 * i) * u);
+    var y = -height * .50 - height * 2.4 * u * (1 - u) + .26 * u * u;
+    var size = .042 * Math.sin(Math.PI * u);
+    ctx.beginPath(); ctx.ellipse(x, y, size, size * 1.42, sign * (.65 - u), 0, 2 * Math.PI);
+    ctx.fillStyle = '#69ddf4'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x - size * .22, y - size * .32, size * .49, 0, 2 * Math.PI);
+    ctx.fillStyle = '#edffff'; ctx.fill();
+  }
+}
+
+// Firelight on the front stove window, a wisp over the lip and occasional sparks.
+function drawPepperStove(time, lv) {
+  var heat = .5 + .5 * Math.sin(time * 3.2 + .45 * Math.sin(time * 5));
+  var glow = .055 + .027 * heat;
+  ctx.fillStyle = 'rgba(255,122,34,.38)';
+  ctx.beginPath(); ctx.ellipse(0, .44, glow * 1.7, glow * .9, 0, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#ffdc75';
+  ctx.beginPath(); ctx.ellipse(0, .44, glow * .82, glow * .45, 0, 0, 2 * Math.PI); ctx.fill();
+  var flame = .09 + heat * .11, lean = .028 * Math.sin(time * 4);
+  ctx.fillStyle = '#ff973e'; ctx.beginPath(); ctx.moveTo(-glow, .43);
+  ctx.quadraticCurveTo(-glow * .8, .40, lean, .43 - flame);
+  ctx.quadraticCurveTo(glow * 1.4, .38, glow, .43);
+  ctx.quadraticCurveTo(.012, .49, -glow, .43); ctx.fill();
+  ctx.fillStyle = '#fff0a2'; ctx.beginPath(); ctx.moveTo(-.031, .435);
+  ctx.quadraticCurveTo(-.024, .417, lean * .5, .44 - flame * .56);
+  ctx.quadraticCurveTo(.069, .46, -.031, .435); ctx.fill();
+  var phase = (time % 3.8) / 2.2;
+  if (phase < 1) {
+    var x = -.80 - .16 * phase + .075 * Math.sin(phase * 6), y = -.16 - phase * .76;
+    ctx.save(); ctx.globalAlpha *= .62 * Math.sin(Math.PI * phase);
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#fff2d2'; ctx.lineWidth = .032 + phase * .014;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x - .12, y - .11, x + .13, y - .19, x + .025, y - .31); ctx.stroke(); ctx.restore();
+  }
+  var sparks = lv >= 9 ? 3 : 2;
+  for (var i = 0; i < sparks; i++) {
+    var u = ((time + i * .42) % 3.1) / 1.18;
+    if (u >= 1) continue;
+    var px = .54 + .15 * Math.sin(u * 3 + i) + .11 * u, py = .16 - u * (.67 + i * .085);
+    var r = .039 * Math.sin(u * Math.PI);
+    ctx.fillStyle = i % 2 ? '#ffb549' : '#ffde77';
+    ctx.beginPath(); ctx.ellipse(px, py, r, r * 1.6, .30, 0, 2 * Math.PI); ctx.fill();
+  }
 }
 // The telescope catches a little light at rest, then flashes on the frame it fires.
 function lookoutGlint(x, y, radius) {
