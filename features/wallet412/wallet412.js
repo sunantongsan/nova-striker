@@ -67,7 +67,7 @@ function compactWallet412(){
  if(chips.children.length)content.appendChild(chips);
  if(!root.DuckHost){
  // check-in: title, one row of days, two buttons side by side, one note
- daily.classList.add('daily412');var title=daily.querySelector('.daily-title340 p');if(title)title.textContent=mt251('5 NOVA · ดูวิดีโอ x3 · วันที่ 7 รับ 15 / 45','5 NOVA · video x3 · day 7: 15 / 45');
+ daily.classList.add('daily412');var title=daily.querySelector('.daily-title340 p');if(title)title.textContent=mt251('10 NOVA · ดูวิดีโอ x3 · วันที่ 7 รับ 100 / 300','10 NOVA · video x3 · day 7: 100 / 300');
  var btns=Array.prototype.filter.call(daily.children,function(n){return n.tagName==='BUTTON';});if(btns.length){var row=el412('div','pair412');btns.forEach(function(b){b.classList.remove('wide');row.appendChild(b);});daily.appendChild(row);}
  var notes=Array.prototype.filter.call(daily.children,function(n){return n.tagName==='SMALL';});if(notes.length){var note=el412('small','note412',notes.map(function(n){return n.textContent;}).join(' · '));notes.forEach(function(n){n.remove();});daily.appendChild(note);}
  content.appendChild(daily);

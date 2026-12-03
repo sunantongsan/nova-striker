@@ -97,7 +97,7 @@
     button.disabled = true;
     var message = entry.message || rewardFailure254('unavailable',mt251('กำลังเตรียมวิดีโอ…','Preparing video…'));
     if (o.kind === 'checkin') {
-     var amount = checkinState233.video395 || (checkinState233.streak % 7 === 6 ? 45 : 15);
+     var amount = checkinState233.video395 || (dailyCheckinAmount(checkinState233.streak % 7 + 1) * 3);
      message = 'x3 = ' + amount + ' NOVA · ' + message;
     }
     if (button.textContent !== message) button.textContent = message;
