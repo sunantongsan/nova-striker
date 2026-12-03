@@ -104,6 +104,9 @@ function endPointer(e) {
   if (e.type !== 'pointercancel' && !(stream && stream.active) && gesture && !gesture.moved && now() - gesture.t < 450 && input.tap) {
     var r = rect(); input.tap(toWorld(e.clientX - r.left, e.clientY - r.top), { x: e.clientX - r.left, y: e.clientY - r.top });
   }
+  if (gesture && gesture.hold && gesture.moved && e.type === 'pointerup' && placing && placing.k === 'wall') {
+    var endRect = rect(); input.drag(toWorld(e.clientX - endRect.left, e.clientY - endRect.top));
+  }
   if (gesture && gesture.hold && input.release) input.release();
   if (pointers.size === 0) gesture = null;
 }
@@ -1747,6 +1750,7 @@ var homeWallIndex = null;
 function buildWallSet(list) {
   var home = screen === 'home' && list === D.buildings;
   if (home && homeWallIndex && homeWallIndex.list === list) { WALLSET = homeWallIndex; return; }
+  if (screen === 'home' && placing && placing.k === 'wall' && WALLSET && WALLSET.list === list) return;
   var raid = screen === 'raid' && R && list === R.buildings;
   if (raid && WALLSET && WALLSET.list === list && WALLSET.revision === R.groundRevision) return;
   var set = new Set();
@@ -2681,19 +2685,29 @@ function selectBuilding(b, keepGroup) {
   info.push('♥ ' + fmt(bHp(b.k, Math.max(1, b.lv))));
   p.appendChild(h('div', 'p-info', info.join(' · ')));
   var row = h('div', 'p-row');
+  if (b.k === 'wall' && count('wall') < maxCount('wall', hqLv())) {
+    var extend = h('button', 'btn green', duckText('วางกำแพงต่อ'));
+    extend.onclick = function () { startWallLine(b); }; row.appendChild(extend);
+  }
   if (b.up) {
     var sv = h('button', 'btn video', duckText('▶ ดูวิดีโอ ลด 30 นาที')); sv.onclick = function () { speedWithVideo(function () { if (!b.up) return false; b.up.until = Math.max(now(), b.up.until - VIDEO_CUT); homeTick(); return true; }, function () { selectBuilding(b); hud(); }); }; row.appendChild(sv);
     var f = h('button', 'btn gold', duckText('เสร็จทันที ') + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { duckConfirm(duckText('สร้าง') + B[b.k].name + duckText('ให้เสร็จทันที'), coinsFor(b.up.until - now()), function () { if (finishNow(b)) { selectBuilding(b); hud(); } }); }; row.appendChild(f);
-  } else if (b.lv < bMaxLv(b.k, hqLv())) {
+  } else if ((!group || group.length < 2) && b.lv < bMaxLv(b.k, hqLv())) {
     var c = bCost(b.k, b.lv + 1), u = h('button', 'btn green', duckText('อัปเกรด ') + costTag(d.res, c) + (d.time ? '<small>⏱ ' + clock(bTime(b.k, b.lv + 1) * 1000) + '</small>' : ''));
     u.onclick = function () { if (upgradeBuilding(b)) { selectBuilding(b); hud(); } }; row.appendChild(u);
-  } else row.appendChild(h('span', 'note', b.k === 'hq' ? duckText('เลเวลสูงสุด') : duckText('อัปเกรดบ้านเป็ดเพื่อปลดล็อกเลเวลถัดไป')));
+  } else if (b.k !== 'wall') row.appendChild(h('span', 'note', b.k === 'hq' ? duckText('เลเวลสูงสุด') : duckText('อัปเกรดบ้านเป็ดเพื่อปลดล็อกเลเวลถัดไป')));
   if (b.k === 'wall') {
     if (group && group.length > 1) {
       var lv0 = Math.min.apply(null, group.map(function (w) { return w.lv; })), n0 = group.filter(function (w) { return w.lv === lv0; }).length;
-      var ur = h('button', 'btn green', duckText('อัปเกรดทั้งแถว (') + n0 + ') ' + costTag(d.res, bCost('wall', lv0 + 1) * n0)); ur.onclick = upgradeRow; row.appendChild(ur);
+      var ur = h('button', 'btn green', duckText('อัปเกรดทั้งแถว (') + n0 + ') ' + costTag(d.res, bCost('wall', lv0 + 1) * n0)); ur.disabled = lv0 >= bMaxLv('wall', hqLv()); ur.onclick = upgradeRow; row.appendChild(ur);
       var rr = h('button', 'btn', duckText('⟳ หมุนแถว')); rr.onclick = rotateRow; row.appendChild(rr);
-    } else { var sr = h('button', 'btn', duckText('▦ เลือกทั้งแถว')); sr.onclick = selectRow; row.appendChild(sr); }
+    }
+    var runs = [wallRow(b, 1, 0), wallRow(b, 0, 1)];
+    runs.forEach(function (run, axis) {
+      if (run.length < 2 || (group && group[0] === run[0] && group[1] === run[1])) return;
+      var sr = h('button', 'btn', (axis ? '↙ ' : '↘ ') + duckText('เลือกทั้งแถว') + ' ×' + run.length);
+      sr.onclick = function () { selectRow(run); }; row.appendChild(sr);
+    });
   }
   if (d.kind === 'make' && b.lv > 0 && !b.up) {
     var on = b.boost && b.boost > now(), row2 = h('div', 'p-row boost'), r = d.make, fc = fillCoins(r);
@@ -2738,21 +2752,23 @@ function buildMenu() {
   });
 }
 function startPlacing(k) {
+  if (k === 'wall') { startWallLine(null); return; }
   var c = toWorld(view.w / 2, view.h / 2), s = B[k].size; placing = { k: k, x: Math.round(c.x - s / 2), y: Math.round(c.y - s / 2) };
   selectBuilding(null); setMode('place');
 }
 function setMode(m) {
   syncHomeBanner();
   var bar = $('confirm'); bar.hidden = m !== 'place';
-  $('confirm-text').textContent = m === 'place' ? (B[placing.k].wall && placing.last ? duckText('วางกำแพงต่อ? ') + count('wall') + '/' + maxCount('wall', hqLv()) : duckText('ลากเพื่อเลือกที่วาง ') + B[placing.k].name) : '';
+  var wall = m === 'place' && placing.k === 'wall';
+  bar.classList.toggle('wall-line', wall);
+  $('btn-ok').disabled = false;
+  if (wall) updateWallLine(placing.x, placing.y);
+  else $('confirm-text').textContent = m === 'place' ? duckText('ลากเพื่อเลือกที่วาง ') + B[placing.k].name : '';
   dirty = true;
 }
 function confirmPlace() {
+  if (placing && placing.k === 'wall') { confirmWallLine(); return; }
   if (placing) { var b = placeBuilding(placing.k, placing.x, placing.y); if (!b) return;
-    if (B[placing.k].wall && count('wall') < maxCount('wall', hqLv())) {   // offer the next wall on the next tile of the line
-      var dir = placing.last ? [Math.sign(b.x - placing.last.x) || 0, Math.sign(b.y - placing.last.y) || 0] : (placing.dir || [1, 0]);
-      if (!dir[0] && !dir[1] || dir[0] && dir[1]) dir = placing.dir || [1, 0];
-      var nx = nextWallSpot(b.x, b.y, dir); placing.last = { x: b.x, y: b.y }; placing.dir = nx.dir; placing.x = nx.x; placing.y = nx.y; setMode('place'); hud(); return; }
     placing = null; selectBuilding(b); }
   setMode(null); hud();
 }
@@ -3036,7 +3052,7 @@ document.addEventListener('click', function (e) { if (e.target.closest && e.targ
 //  * tap a building to select it, then drag it; it drops where you let go if the spot is free,
 //    otherwise it waits there in red until you drag it somewhere free (tap elsewhere = put it back)
 //  * walls: "select row" grabs the whole straight run, which then drags, rotates and upgrades together
-//  * building walls: after each wall the next one is offered on the next tile along the same line
+//  * building walls: drag a straight run and continue from its end
 var group = null;   // buildings selected together (a wall row); null = just `selected`
 function selection() { return group && group.length ? group : selected ? [selected] : []; }
 function footprintFreeFor(k, x, y, ignore) {
@@ -3072,12 +3088,21 @@ function cancelMove() { moving = null; dirty = true; }
 function reopenPanel() { if (selected) selectBuilding(selected, true); }
 // ---------- wall rows ----------
 function wallAt(x, y) { return D.buildings.find(function (b) { return b.k === 'wall' && b.x === x && b.y === y; }); }
-function wallRow(w) {
-  function run(dx, dy) { var out = [w], x = w.x + dx, y = w.y + dy, b; while ((b = wallAt(x, y))) { out.push(b); x += dx; y += dy; } x = w.x - dx; y = w.y - dy; while ((b = wallAt(x, y))) { out.unshift(b); x -= dx; y -= dy; } return out; }
-  var a = run(1, 0), b = run(0, 1), pick = a.length > b.length ? a : b.length > a.length ? b : (group && group[0] && group[0].x === group[group.length - 1].x ? a : b);
-  return pick;
+function wallRow(w, dx, dy) {
+  var row = [w], step, sign;
+  for (sign = -1; sign <= 1; sign += 2) {
+    for (step = sign; ; step += sign) {
+      var next = wallAt(w.x + dx * step, w.y + dy * step);
+      if (!next) break;
+      if (sign < 0) row.unshift(next); else row.push(next);
+    }
+  }
+  return row;
 }
-function selectRow() { if (!selected || selected.k !== 'wall') return; group = wallRow(selected); toast(duckText('เลือกกำแพง ') + group.length + duckText(' ก้อน · ลากเพื่อย้ายทั้งแถว')); selectBuilding(selected, true); keepClearOfPanel(selected); dirty = true; }
+function selectRow(run) {
+  group = run; selectBuilding(selected, true); keepClearOfPanel(selected); dirty = true;
+  toast(duckText('เลือกกำแพง ') + run.length + duckText(' ก้อน · ลากเพื่อย้ายทั้งแถว'));
+}
 function rotateRow() { // turn the row 90° round the wall you tapped
   if (!group || group.length < 2) return; var p = selected;
   moving = { items: group.map(function (b) { var rx = b.x - p.x, ry = b.y - p.y; return { b: b, x: p.x - ry, y: p.y + rx, ox: b.x, oy: b.y }; }) };
@@ -3089,11 +3114,60 @@ function upgradeRow() {
   var cost = bCost('wall', lv + 1) * ws.length; if (!pay(B.wall.res, cost)) return;
   ws.forEach(function (b) { b.lv = lv + 1; b.pop = now(); }); baseChanged(); writeSave(); sfx('done'); toast(duckText('อัปเกรดกำแพง ') + ws.length + duckText(' ก้อนเป็นเลเวล ') + (lv + 1)); selectBuilding(selected, true); hud();
 }
-// ---------- placing walls one after another along a line ----------
-function nextWallSpot(x, y, dir) {
-  var tries = [dir, [dir[1], dir[0]], [-dir[1], -dir[0]], [-dir[0], -dir[1]]];
-  for (var i = 0; i < tries.length; i++) { var nx = x + tries[i][0], ny = y + tries[i][1]; if (footprintFree('wall', nx, ny)) return { x: nx, y: ny, dir: tries[i] }; }
-  return { x: x + dir[0], y: y + dir[1], dir: dir };
+// A stroke previews one straight run. A built wall anchors the next run or corner.
+function startWallLine(anchor) {
+  var c = anchor || toWorld(view.w / 2, view.h / 2);
+  placing = {k:'wall', x:Math.floor(c.x), y:Math.floor(c.y), anchor:anchor, origin:null};
+  selectBuilding(null); setMode('place');
+}
+function wallPlan(x, y) {
+  var start = placing.anchor || placing.origin || {x:x, y:y};
+  var dx = x - start.x, dy = y - start.y;
+  if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
+  var steps = Math.abs(dx || dy), price = bCost('wall', 1);
+  var room = maxCount('wall', hqLv()) - count('wall'), cells = [], stop = null, reason = '';
+  for (var i = placing.anchor ? 1 : 0; i <= steps; i++) {
+    var tile = {x:start.x + i * Math.sign(dx), y:start.y + i * Math.sign(dy)};
+    // Follow the selected existing row to its end without buying its tiles again.
+    if (placing.anchor && !cells.length && wallAt(tile.x, tile.y)) continue;
+    if (!footprintFree('wall', tile.x, tile.y)) reason = duckText('วางตรงนี้ไม่ได้');
+    else if (cells.length >= room) reason = duckText('สร้างครบแล้ว');
+    else if (!canPay(B.wall.res, price * (cells.length + 1))) reason = RES[B.wall.res].name + duckText('ไม่พอ');
+    if (reason) { stop = tile; break; }
+    cells.push(tile);
+  }
+  return {cells:cells, stop:stop, reason:reason, cost:cells.length * price};
+}
+function updateWallLine(x, y) {
+  var p = placing, origin = p.origin, funds = Math.floor(D.res[B.wall.res] / bCost('wall', 1));
+  if (p.plan && p.x === x && p.y === y && p.plan.origin === origin && p.plan.funds === funds && p.plan.revision === layoutRevision) return;
+  var plan = wallPlan(x, y);
+  plan.origin = origin; plan.funds = funds; plan.revision = layoutRevision;
+  p.x = x; p.y = y; p.plan = plan;
+  plan.ghosts = plan.cells.map(function (cell) { return {k:'wall', lv:1, x:cell.x, y:cell.y, preview:true}; });
+  plan.scene = {buildings:D.buildings.concat(plan.ghosts)};
+  var text = plan.reason || duckText(p.anchor ? 'แตะหรือลากเพื่อกำหนดปลายแถว' : 'ลากจากต้นแถวไปปลายแถว');
+  $('confirm-text').innerHTML = '<small>' + text + '</small><b>' + B.wall.name + ' ×' + plan.cells.length + ' · ' + costTag(B.wall.res, plan.cost) + '</b>';
+  $('btn-ok').disabled = !plan.cells.length; dirty = true;
+}
+function confirmWallLine() {
+  var p = placing, plan = wallPlan(p.x, p.y);
+  if (!plan.cells.length || plan.cells.length !== p.plan.cells.length) { updateWallLine(p.x, p.y); return; }
+  var firstId = D.next, previousCount = D.buildings.length, balance = D.res[B.wall.res];
+  if (!pay(B.wall.res, plan.cost)) return;
+  var tail, stamp = now();
+  plan.cells.forEach(function (cell) {
+    tail = {id:D.next++, k:'wall', x:cell.x, y:cell.y, lv:1, pop:stamp};
+    D.buildings.push(tail);
+  });
+  if (!writeSave()) {
+    D.buildings.length = previousCount; D.next = firstId; D.res[B.wall.res] = balance;
+    toast(duckText('พื้นที่บันทึกไม่พอ')); return;
+  }
+  baseChanged(); buzz('medium'); sfx('wall');
+  if (count('wall') < maxCount('wall', hqLv()) && canPay(B.wall.res, bCost('wall', 1))) startWallLine(tail);
+  else { cancelPlace(); selectBuilding(tail); }
+  hud();
 }
 
 // ---- src/066-tutorial.js ----
@@ -3580,6 +3654,10 @@ function buildingAt(w, list) {
 }
 input.tap = function (w) {
   if (screen === 'home') {
+    if (placing && placing.k === 'wall') {
+      if (!placing.anchor && (!placing.origin || !footprintFree('wall', placing.origin.x, placing.origin.y))) placing.origin = {x:Math.floor(w.x), y:Math.floor(w.y)};
+      updateWallLine(Math.floor(w.x), Math.floor(w.y)); return;
+    }
     if (placing) { var s = B[placing.k].size; placing.x = Math.round(w.x - s / 2); placing.y = Math.round(w.y - s / 2); placing.last = null; dirty = true; return; }
     if (moving) { cancelMove(); }   // tapping away from a red, unplaced move puts the buildings back
     if (COLONEL && Math.hypot(w.x - COLONEL.x, w.y - COLONEL.y) < 1.3) { // tap the colonel: he salutes and says something
@@ -3588,6 +3666,9 @@ input.tap = function (w) {
   } else if (screen === 'raid' && R && !R.over) { dropTroop(w.x, w.y); }
 };
 input.press = function (w) {
+  if (screen === 'home' && placing && placing.k === 'wall') {
+    placing.pressTile = {x:Math.floor(w.x), y:Math.floor(w.y)}; return true;
+  }
   if (screen === 'home' && placing) { var o = placing, s = B[placing.k].size; return w.x >= o.x - .5 && w.x <= o.x + s + .5 && w.y >= o.y - .5 && w.y <= o.y + s + .5; }
   if (screen === 'home' && (selected || moving)) return startDrag(w);
   if (screen === 'raid' && R && !R.over && R.pick && canDeploy(w.x,w.y)) { stream = { x: w.x, y: w.y, next: now() + 350 }; return true; }
@@ -3595,6 +3676,12 @@ input.press = function (w) {
 };
 var stream = null;
 input.drag = function (w) {
+  if (screen === 'home' && placing && placing.k === 'wall') {
+    var x = Math.floor(w.x), y = Math.floor(w.y);
+    if (!placing.anchor && placing.pressTile) { placing.origin = placing.pressTile; placing.pressTile = null; }
+    updateWallLine(x, y);
+    return;
+  }
   if (screen === 'home' && placing) { var o = placing, s = B[placing.k].size; o.x = Math.round(w.x - s / 2); o.y = Math.round(w.y - s / 2); o.last = null; dirty = true; }
   if (screen === 'home' && moving && moving.from) dragTo(w);
   if (stream) { stream.x = w.x; stream.y = w.y; }
@@ -3632,6 +3719,7 @@ function frame(t) {
     if (t >= nextHudTick) {
       nextHudTick = t + 1000;
       hud();
+      if (placing && placing.k === 'wall') updateWallLine(placing.x, placing.y);
       var armyHeading = $('sheet').querySelector('.army-head');
       if (armyHeading) armyMenu();
       if (selected && !moving) {
@@ -3689,10 +3777,16 @@ function draw(dt, terrainScale) {
     rings.forEach(function (b) { if (B[b.k].kind === 'defense') rangeRing(b); }); }
   var mvOk = moving ? moveOk(moving) : true;
   if (screen === 'home' && moving) moving.items.forEach(function (i) { tileDiamond(i.x, i.y, B[i.b.k].size, mvOk ? 'rgba(120,255,140,.35)' : 'rgba(255,80,80,.4)', mvOk ? '#5fe07a' : '#ff5a5a'); });
-  if (screen === 'home' && placing) { var pok = footprintFree(placing.k, placing.x, placing.y);
+  if (screen === 'home' && placing && placing.k === 'wall') {
+    placing.plan.cells.forEach(function (cell) { tileDiamond(cell.x, cell.y, 1, 'rgba(120,255,140,.4)', '#5fe07a'); });
+    var stop = placing.plan.stop;
+    if (stop) tileDiamond(stop.x, stop.y, 1, 'rgba(255,80,80,.42)', '#ff5a5a');
+    if (placing.anchor) tileDiamond(placing.anchor.x, placing.anchor.y, 1, 'rgba(255,226,100,.4)', '#ffcc39');
+  } else if (screen === 'home' && placing) { var pok = footprintFree(placing.k, placing.x, placing.y);
     tileDiamond(placing.x, placing.y, B[placing.k].size, pok ? 'rgba(120,255,140,.35)' : 'rgba(255,80,80,.35)', pok ? '#5fe07a' : '#ff5a5a'); }
   var movingSet = moving && screen === 'home' ? moving.items.map(function (i) { return i.b; }) : [], ghosts = moving && screen === 'home' ? moving.items.map(function (i) { return Object.assign({}, i.b, { x: i.x, y: i.y }); }) : [];
   if (moving && screen === 'home') sc = { buildings: D.buildings.filter(function (b) { return movingSet.indexOf(b) < 0; }).concat(ghosts) };   // walls join up with where the moved walls are now
+  if (screen === 'home' && placing && placing.k === 'wall') sc = placing.plan.scene;
   buildWallSet(sc.buildings);
   // rubble lies flat on the ground: drawn first and faded, so ducks walk over it instead of under it
   var renderTime = now();
@@ -3709,8 +3803,12 @@ function draw(dt, terrainScale) {
     // Includes turret attachments, adjacent wall links, and placement wobble.
     var margin = (B[b.k].turret ? 12 : B[b.k].wall ? 3 : 9) * cam.s;
     if (pos.x < -margin || pos.y < -margin || pos.x > view.w + margin || pos.y > view.h + margin) return;
-    list.push({ d: b.x + b.y + s, f: function () { drawBuilding(b, sc); } }); });
-  if (placing && screen === 'home') { var gb = { id: -1, k: placing.k, x: placing.x, y: placing.y, lv: 1, aim: 2.36 }; list.push({ d: placing.x + placing.y + B[placing.k].size, f: function () { ctx.globalAlpha = .8; drawBuilding(gb, { buildings: D.buildings.concat([gb]) }); ctx.globalAlpha = 1; } }); }
+    list.push({ d: b.x + b.y + s, f: function () {
+      if (b.preview) ctx.globalAlpha = .74;
+      drawBuilding(b, sc);
+      if (b.preview) ctx.globalAlpha = 1;
+    } }); });
+  if (placing && placing.k !== 'wall' && screen === 'home') { var gb = { id: -1, k: placing.k, x: placing.x, y: placing.y, lv: 1, aim: 2.36 }; list.push({ d: placing.x + placing.y + B[placing.k].size, f: function () { ctx.globalAlpha = .8; drawBuilding(gb, { buildings: D.buildings.concat([gb]) }); ctx.globalAlpha = 1; } }); }
   ghosts.forEach(function (g) { list.push({ d: g.x + g.y + B[g.k].size, f: function () { ctx.globalAlpha = mvOk ? .9 : .7; drawBuilding(g, sc); ctx.globalAlpha = 1; } }); });
   if (screen === 'home' && COLONEL && ART.troops.royal_colonel) list.push({ d: COLONEL.x + COLONEL.y + .2, f: function () { drawTroop(COLONEL); } });
   if (screen === 'raid' && R) {

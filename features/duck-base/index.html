@@ -92,6 +92,11 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 .levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
 .lvl{background:#fff;border:2px solid #f0e2c2;border-radius:14px;padding:6px;display:flex;flex-direction:column;align-items:center;box-shadow:0 3px 0 #e2cfa6}.lvl.off{opacity:.45}.lvl b{font-size:20px}
 #confirm{position:fixed;top:calc(56px + var(--safe-t));left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);border-radius:18px;padding:6px 8px 6px 14px;display:flex;gap:8px;align-items:center;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+#confirm.wall-line{width:max-content;max-width:94vw;z-index:6}
+#confirm.wall-line small,#confirm.wall-line b{display:block}
+#confirm.wall-line .btn{min-height:44px;flex-shrink:0}
+#confirm.wall-line .btn:disabled{opacity:.5}
+body:has(#confirm.wall-line:not([hidden])) :is(#home-ui .dock,#btn-attack){visibility:hidden}
 #confirm .btn{padding:6px 14px}
 #raid-top{position:fixed;top:calc(8px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.9);border-radius:18px;padding:4px 16px;border:2px solid #fff;font-size:15px}
 .stars{color:#ffbf1f;font-size:24px;letter-spacing:2px;text-shadow:0 2px 0 #b97a00}.stars em,.result-stars em{color:#d9d2c2;font-style:normal;text-shadow:none}
@@ -321,7 +326,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 .duck-language-field .duck-language-confirm{margin:0}
 .duck-language-choices [aria-pressed="true"]{background:#d8f3ce;color:#204d28;border-color:#579c57}
 .duck-home-tools button:active {transform:translateY(2px)}
-body:has(#confirm:not([hidden]),#sheet.open,#panel.open) .duck-home-tools,
+body:has(#confirm:not([hidden]),#sheet.open,#panel.open) :is(.duck-home-tools,.duck-link-offer),
 body:has(#home-ui[hidden],#confirm:not([hidden])) #duck-wallet-shortcut {display:none}
 body:has(.battle-report,.raid-choices) #battle-shade[hidden]{display:block!important;position:fixed;inset:0;background:#193d455c;touch-action:none}
 body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visibility:hidden}

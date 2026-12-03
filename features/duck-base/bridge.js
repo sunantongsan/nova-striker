@@ -18,6 +18,8 @@ window.DuckAds = {
   const variants = ['en', 'id', 'es-419', 'pt-BR', 'hi', 'zh-Hans', 'zh-Hant', 'ja', 'ar'];
   const names = {th:'ไทย', en:'English', id:'Bahasa Indonesia', hi:'हिन्दी', 'es-419':'Español (Latinoamérica)', 'pt-BR':'Português (Brasil)', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ja:'日本語', ar:'العربية'};
   const messages = {
+    "แตะหรือลากเพื่อกำหนดปลายแถว": ["Tap or drag to set the end", "Ketuk atau seret untuk memilih ujung", "Toca o arrastra para elegir el final", "Toque ou arraste para escolher o fim", "अंत चुनने के लिए टैप करें या खींचें", "点击或拖动选择终点", "點選或拖曳以選擇終點", "タップまたはドラッグで終点を選択", "انقر أو اسحب لتحديد النهاية"],
+    "ลากจากต้นแถวไปปลายแถว": ["Drag from start to end", "Seret dari awal ke ujung", "Arrastra del inicio al final", "Arraste do início ao fim", "शुरुआत से अंत तक खींचें", "从起点拖到终点", "從起點拖到終點", "始点から終点までドラッグ", "اسحب من البداية إلى النهاية"],
     "ชม": ["h", "j", "h", "h", "घं", "小时", "小時", "時間", "س"],
     "น": ["m", "mnt", "min", "min", "मि", "分", "分", "分", "د"],
     "ว": ["s", "dtk", "s", "s", "से", "秒", "秒", "秒", "ث"],
