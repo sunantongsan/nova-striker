@@ -39,13 +39,13 @@
     54,
     55
   ],
-  "contentVersion": 270,
-  "label": "0.4.14-wallet-menus",
+  "contentVersion": 271,
+  "label": "0.4.15-duck-account",
   "maxBytes": 67108864,
   "titan342": true,
   "duckBase": {
     "nativeVersion": 53,
-    "contentVersion": 40,
+    "contentVersion": 41,
     "compatibleNativeVersions": [
       54,
       55

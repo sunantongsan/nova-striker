@@ -55,9 +55,10 @@
   const previousEvent = window.novaCloudEvent;
   window.novaCloudEvent = function (event, message) {
     const result = message && message.data;
-    if (event === 'signed_out' || event === 'signed_in') {
-      confirmed = null;
-      renderBalance();
+    if (event === 'signed_in' || event === 'signed_out') {
+      // Return directly to the Duck base before the legacy onboarding handlers run.
+      DuckHost.backToDucks();
+      return;
     }
     if (event === 'war' && result && Number.isSafeInteger(result.test_gems) && result.test_gems >= 0 &&
         result.owner && result.owner === JSON.parse(NovaCloud.accountInfo()).id) {
@@ -99,6 +100,7 @@
       const total = parent.duckAvailable();
       if (Number.isSafeInteger(total)) confirmed = total.toLocaleString('en-US');
     }
+    document.documentElement.classList.add('duck-over-base');
     actions[entry]();
     // Pack prices and purchases share the native cloud worker. Leave it free for billing.
     if (entry !== 'shop' && window.NovaCloud && NovaCloud.hasAccount() && NovaCloud.warAvailable() && NovaCloud.warRequest)
