@@ -21,26 +21,28 @@ var canvas = $('world'), ctx = canvas.getContext('2d');
 var cam = { x: 0, y: 0, s: 40 };                         // s = screen px per world unit (one tile edge)
 var view = { w: 800, h: 400, dpr: 1 };
 var crowdedRaid = false;
-var homePixelRatio = 2, slowHomeFrames = 0, fastHomeFrames = 0;
-function tuneHomeResolution(frameMs) {
-  if (screen !== 'home' || D.buildings.length < 64) {
-    slowHomeFrames = fastHomeFrames = 0;
-    if (homePixelRatio !== 2) { homePixelRatio = 2; fit(); }
+var scenePixelRatio = 2, slowSceneFrames = 0, fastSceneFrames = 0;
+function tuneSceneResolution(frameMs) {
+  if (screen !== 'raid' && (screen !== 'home' || D.buildings.length < 64)) {
+    slowSceneFrames = fastSceneFrames = 0;
+    if (scenePixelRatio !== 2) { scenePixelRatio = 2; fit(); }
     return;
   }
   if (document.hidden || frameMs <= 0 || frameMs > 250 || (window.devicePixelRatio || 1) <= 1) return;
-  slowHomeFrames = frameMs > 25 ? slowHomeFrames+1 : Math.max(0,slowHomeFrames-1);
-  fastHomeFrames = frameMs < 19 ? fastHomeFrames+1 : 0;
-  if (slowHomeFrames >= 8 && homePixelRatio > 1) {
-    homePixelRatio = Math.max(1, homePixelRatio-.5); slowHomeFrames = fastHomeFrames = 0; fit();
-  } else if (fastHomeFrames >= 1800 && homePixelRatio < 2) {
-    homePixelRatio += .5; slowHomeFrames = fastHomeFrames = 0; fit();
+  slowSceneFrames = frameMs > 25 ? slowSceneFrames+1 : Math.max(0,slowSceneFrames-1);
+  fastSceneFrames = frameMs < 19 ? fastSceneFrames+1 : 0;
+  if (slowSceneFrames >= 8 && scenePixelRatio > 1) {
+    scenePixelRatio = Math.max(1, scenePixelRatio-.5); slowSceneFrames = fastSceneFrames = 0; fit();
+  } else if (fastSceneFrames >= 1800 && scenePixelRatio < 2) {
+    scenePixelRatio += .5; slowSceneFrames = fastSceneFrames = 0; fit();
   }
 }
 function fit() {
-  var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(crowdedRaid ? 1 : screen === 'home' ? homePixelRatio : 2, window.devicePixelRatio || 1);
+  var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(crowdedRaid ? 1 : scenePixelRatio, window.devicePixelRatio || 1);
   view.w = r.width; view.h = r.height;
-  canvas.width = Math.round(r.width * view.dpr); canvas.height = Math.round(r.height * view.dpr);
+  var width = Math.round(r.width * view.dpr), height = Math.round(r.height * view.dpr);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   if (cameraFrame) { cameraFrame = null; canvas.style.transform = ''; }
   dirty = true;
 }
@@ -1197,9 +1199,9 @@ function drawGround(terrainScale) {
   var cache = groundCache, image = cache.terrain, margin = Math.min(128, Math.ceil(view.h / 4));
   // Keep enough terrain at native zoom for the wider camera snapshot. The
   // same bitmap then covers the first drag frame and the sharp release frame.
-  var home = screen === 'home';
-  var mx = home ? Math.ceil(view.w * (HOME_PAN_PADDING - 1) / 2) + margin : margin;
-  var my = home ? Math.ceil(view.h * (HOME_PAN_PADDING - 1) / 2) + margin : margin;
+  var padding = screen === 'home' ? HOME_PAN_PADDING : RAID_PAN_PADDING;
+  var mx = Math.ceil(view.w * (padding - 1) / 2) + margin;
+  var my = Math.ceil(view.h * (padding - 1) / 2) + margin;
   var scale = terrainScale || cam.s;
   var zooming = (gesture && gesture.pinch) || performance.now() < wheelZoomUntil;
   var ratio = cam.s / cache.scale, dpr = view.dpr, theme = groundTheme();
@@ -1248,7 +1250,16 @@ function drawGround(terrainScale) {
 function paintDeployZone(c, raid, flash) {
   var red = flash ? 'rgba(255,60,60,.24)' : 'rgba(255,80,80,.12)', enc = enclosed();
   c.beginPath();
-  for (var y = 0; y < MAP; y++) for (var x = 0; x < MAP; x++) if (enc[y * MAP + x]) { var a = toScreen(x, y), b = toScreen(x + 1, y), d = toScreen(x + 1, y + 1), e = toScreen(x, y + 1); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.lineTo(e.x, e.y); c.closePath(); }
+  // Contiguous tiles form one parallelogram in the isometric projection.
+  for (var y = 0; y < MAP; y++) {
+    for (var x = 0; x < MAP;) {
+      if (!enc[y * MAP + x]) { x++; continue; }
+      var start = x++;
+      while (x < MAP && enc[y * MAP + x]) x++;
+      var a = toScreen(start, y), b = toScreen(x, y), d = toScreen(x, y + 1), e = toScreen(start, y + 1);
+      c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.lineTo(e.x, e.y); c.closePath();
+    }
+  }
   c.fillStyle = red; c.fill();
   raid.buildings.forEach(function (b) {
     if (!b.dead && b.k !== 'wall' && !enc[(b.y - 1) * MAP + b.x - 1])
@@ -3646,6 +3657,7 @@ function basePreview(layout, w, h) {
   var scale = Math.min(w * .9 / Math.max(1, maxX - minX), h * .72 / Math.max(1, maxY - minY));
   var pcam = { s: scale, x: -(minX + maxX) / 2 * scale, y: -(minY + maxY) / 2 * scale + h * .1 }, pview = { w: w, h: h, dpr: dpr };
   function paint() {
+    if (tries && !cv.isConnected) return;
     var c2 = cv.getContext('2d'), keep = [ctx, cam, view], missing = false;
     ctx = c2; cam = pcam; view = pview;
     try {
@@ -3796,17 +3808,17 @@ input.release = function () { stream = null; if (screen === 'home' && moving && 
 
 // The compositor moves the padded view between scene draws. Crowded battles
 // refresh the action regularly while simulation and deployment run every frame.
-var HOME_PAN_PADDING = 1.35, cameraFrame = null;
+var HOME_PAN_PADDING = 1.35, RAID_PAN_PADDING = 1.30, cameraFrame = null;
 function drawMovingCamera(t, dt, raid) {
   var image = cameraFrame, ratio = image && cam.s / image.scale;
   var dx = image && cam.x - ratio * image.x, dy = image && cam.y - ratio * image.y;
   var panning = gesture && !gesture.pinch;
   if (raid && image && image.raid === raid) dt += image.pendingDt;
   if (!image || image.raid !== raid || (!raid && image.wallPlan !== (placing && placing.plan)) || image.w !== view.w || image.h !== view.h ||
-      (raid ? t - image.time >= 40 : !panning && t - image.time >= 300) ||
+      (raid ? t - image.time >= (raid.deployed ? 50 : 110) : !panning && t - image.time >= 300) ||
       (panning && image.nativeScale !== cam.s) || ratio > 1.85 || Math.abs(dx) > (ratio - 1) * view.w / 2 ||
       Math.abs(dy) > (ratio - 1) * view.h / 2) {
-    ratio = raid ? 1.16 : panning ? HOME_PAN_PADDING : 1.25; dx = dy = 0;
+    ratio = raid ? RAID_PAN_PADDING : panning ? HOME_PAN_PADDING : 1.25; dx = dy = 0;
     var x = cam.x, y = cam.y, scale = cam.s;
     image = cameraFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, nativeScale:scale, wallPlan:placing && placing.plan, time:t, w:view.w, h:view.h, raid:raid, pendingDt:0};
     try {
@@ -3819,7 +3831,7 @@ function drawMovingCamera(t, dt, raid) {
 function frame(t) {
   if (window.duckViewingPanel) { last=t; requestAnimationFrame(frame); return; }
   updatePinch();
-  tuneHomeResolution(t-last);
+  tuneSceneResolution(t-last);
   var dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
   if (screen === 'home') { colonelTick(dt);
     if (t >= nextEconomyTick) { homeTick(); nextEconomyTick = t + 200; }
@@ -3852,7 +3864,7 @@ function frame(t) {
   var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold && t - gesture.lastPan < 120));
   var homeCameraMoving = screen === 'home' && (cameraGesture || t < wheelZoomUntil) &&
     !moving && (!placing || placing.k === 'wall') && !SHAKE.on && !SHAKE.a;
-  var raidCameraMoving = crowdedRaid && (cameraGesture || t < wheelZoomUntil);
+  var raidCameraMoving = screen === 'raid' && R && !R.over && (cameraGesture || t < wheelZoomUntil);
   if (homeCameraMoving || raidCameraMoving) drawMovingCamera(t, dt, raidCameraMoving ? R : null);
   else {
     if (cameraFrame) {
@@ -3862,7 +3874,7 @@ function frame(t) {
     draw(dt);
   }
   if (t >= nextTutorialTick) { nextTutorialTick = t + 100; tutTick(); popTick(); }
-  if (!crowdedRaid && !homeCameraMoving && !(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
+  if (!crowdedRaid && !homeCameraMoving && !raidCameraMoving && !(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
   requestAnimationFrame(frame);
 }
 function rangeRing(b) {
@@ -3915,7 +3927,8 @@ function draw(dt, terrainScale) {
     // Includes turret attachments, adjacent wall links, and placement wobble.
     var margin = (B[b.k].turret ? 12 : B[b.k].wall ? 3 : 9) * cam.s;
     if (pos.x < -margin || pos.y < -margin || pos.x > view.w + margin || pos.y > view.h + margin) return;
-    if (b.k === 'wall' && screen === 'home' && !b.preview && !b.movingPreview && renderTime-(b.pop || 0) >= 700) {
+    if (b.k === 'wall' && !b.preview && !b.movingPreview &&
+        renderTime-(b.pop || 0) >= 700 && renderTime-(b.hitAt || 0) >= 250) {
       list.push({d:b.x+b.y+1, wall:b}); return;
     }
     list.push({ d: b.x + b.y + s, f: function () {
