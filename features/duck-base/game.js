@@ -2761,6 +2761,7 @@ function setMode(m) {
   var bar = $('confirm'); bar.hidden = m !== 'place';
   var wall = m === 'place' && placing.k === 'wall';
   bar.classList.toggle('wall-line', wall);
+  $('btn-new-wall-row').hidden = !(wall && placing.anchor);
   $('btn-ok').disabled = false;
   if (wall) updateWallLine(placing.x, placing.y);
   else $('confirm-text').textContent = m === 'place' ? duckText('ลากเพื่อเลือกที่วาง ') + B[placing.k].name : '';
@@ -3146,7 +3147,7 @@ function updateWallLine(x, y) {
   p.x = x; p.y = y; p.plan = plan;
   plan.ghosts = plan.cells.map(function (cell) { return {k:'wall', lv:1, x:cell.x, y:cell.y, preview:true}; });
   plan.scene = {buildings:D.buildings.concat(plan.ghosts)};
-  var text = plan.reason || duckText(p.anchor ? 'แตะหรือลากเพื่อกำหนดปลายแถว' : 'ลากจากต้นแถวไปปลายแถว');
+  var text = plan.reason || duckText(p.anchor ? 'ลากพื้นเพื่อเลื่อนจอ แตะปลายทางเพื่อต่อกำแพง' : 'ลากจากต้นแถวไปปลายแถว');
   $('confirm-text').innerHTML = '<small>' + text + '</small><b>' + B.wall.name + ' ×' + plan.cells.length + ' · ' + costTag(B.wall.res, plan.cost) + '</b>';
   $('btn-ok').disabled = !plan.cells.length; dirty = true;
 }
@@ -3667,7 +3668,12 @@ input.tap = function (w) {
 };
 input.press = function (w) {
   if (screen === 'home' && placing && placing.k === 'wall') {
-    placing.pressTile = {x:Math.floor(w.x), y:Math.floor(w.y)}; return true;
+    var tile = {x:Math.floor(w.x), y:Math.floor(w.y)};
+    if (!placing.anchor) { placing.pressTile = tile; return true; }
+    // After building, open ground pans. Only the anchor and preview tip drag the line.
+    var cells = placing.plan.cells, tip = cells[cells.length - 1];
+    return (tile.x === placing.anchor.x && tile.y === placing.anchor.y) ||
+      !!(tip && tile.x === tip.x && tile.y === tip.y);
   }
   if (screen === 'home' && placing) { var o = placing, s = B[placing.k].size; return w.x >= o.x - .5 && w.x <= o.x + s + .5 && w.y >= o.y - .5 && w.y <= o.y + s + .5; }
   if (screen === 'home' && (selected || moving)) return startDrag(w);
@@ -3940,6 +3946,7 @@ function boot() {
   D = migrateSave(loadSave() || newGame()); if (TEST && !D.testCoins) { D.res.coin = Math.max(D.res.coin, 1000000); D.testCoins = 1; }   // test builds: 1M duck coins for trying upgrades
   fit(); centerCamera(0, hqCenter()); homeTick(); hud();
   $('btn-build').onclick = buildMenu; $('btn-army').onclick = armyMenu; $('btn-attack').onclick = attackMenu;
+  $('btn-new-wall-row').onclick = function () { if (placing && placing.k === 'wall') startWallLine(null); };
   $('btn-ok').onclick = confirmPlace; $('btn-no').onclick = cancelPlace;
   $('btn-end').onclick = function () { if (R && !R.over) endRaid(); };
   $('btn-sound').onclick = soundMenu;

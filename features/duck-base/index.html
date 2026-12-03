@@ -95,6 +95,7 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 #confirm.wall-line{width:max-content;max-width:94vw;z-index:6}
 #confirm.wall-line small,#confirm.wall-line b{display:block}
 #confirm.wall-line .btn{min-height:44px;flex-shrink:0}
+#confirm.wall-line #btn-new-wall-row{padding-inline:8px}
 #confirm.wall-line .btn:disabled{opacity:.5}
 body:has(#confirm.wall-line:not([hidden])) :is(#home-ui .dock,#btn-attack){visibility:hidden}
 #confirm .btn{padding:6px 14px}
@@ -234,7 +235,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
   <button id="btn-attack">⚔ บุก!</button>
 </div>
 <div id="raid-ui" hidden><div id="raid-top"></div><div id="troops"></div><button id="btn-end">จบการบุก</button></div>
-<div id="confirm" hidden><span id="confirm-text"></span><button class="btn green" id="btn-ok">✓ วาง</button><button class="btn" id="btn-no">✕</button></div>
+<div id="confirm" hidden><span id="confirm-text"></span><button class="btn" id="btn-new-wall-row" hidden>เริ่มแถวใหม่</button><button class="btn green" id="btn-ok">✓ วาง</button><button class="btn" id="btn-no">✕</button></div>
 <div id="panel"></div>
 <div id="battle-shade" hidden></div>
 <div id="sheet"></div>
