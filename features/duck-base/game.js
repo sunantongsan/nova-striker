@@ -21,8 +21,24 @@ var canvas = $('world'), ctx = canvas.getContext('2d');
 var cam = { x: 0, y: 0, s: 40 };                         // s = screen px per world unit (one tile edge)
 var view = { w: 800, h: 400, dpr: 1 };
 var crowdedRaid = false;
+var homePixelRatio = 2, slowHomeFrames = 0, fastHomeFrames = 0;
+function tuneHomeResolution(frameMs) {
+  if (screen !== 'home' || D.buildings.length < 64) {
+    slowHomeFrames = fastHomeFrames = 0;
+    if (homePixelRatio !== 2) { homePixelRatio = 2; fit(); }
+    return;
+  }
+  if (document.hidden || frameMs <= 0 || frameMs > 250 || (window.devicePixelRatio || 1) <= 1) return;
+  slowHomeFrames = frameMs > 25 ? slowHomeFrames+1 : Math.max(0,slowHomeFrames-1);
+  fastHomeFrames = frameMs < 19 ? fastHomeFrames+1 : 0;
+  if (slowHomeFrames >= 8 && homePixelRatio > 1) {
+    homePixelRatio = Math.max(1, homePixelRatio-.5); slowHomeFrames = fastHomeFrames = 0; fit();
+  } else if (fastHomeFrames >= 1800 && homePixelRatio < 2) {
+    homePixelRatio += .5; slowHomeFrames = fastHomeFrames = 0; fit();
+  }
+}
 function fit() {
-  var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(crowdedRaid ? 1 : 2, window.devicePixelRatio || 1);
+  var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(crowdedRaid ? 1 : screen === 'home' ? homePixelRatio : 2, window.devicePixelRatio || 1);
   view.w = r.width; view.h = r.height;
   canvas.width = Math.round(r.width * view.dpr); canvas.height = Math.round(r.height * view.dpr);
   if (cameraFrame) { cameraFrame = null; canvas.style.transform = ''; }
@@ -561,6 +577,7 @@ function coinsFor(ms) { return Math.max(1, Math.ceil(ms / 60000)); }   // 1 duck
 
 function footprintFree(k, x, y, ignoreId) {
   var s = B[k].size; if (x < 1 || y < 1 || x + s > MAP - 1 || y + s > MAP - 1) return false;
+  if (k === 'wall') { var tile = homeFootprints()[y*MAP+x]; return !tile || tile.id === ignoreId; }
   return !D.buildings.some(function (b) { if (b.id === ignoreId) return false; var t = B[b.k].size; return x < b.x + t && b.x < x + s && y < b.y + t && b.y < y + s; });
 }
 function placeBuilding(k, x, y) {
@@ -674,7 +691,10 @@ function colonelTick(dt) {
     if (c.visit) { c.face = Math.atan2(c.visit.y - c.y, c.visit.x - c.x); // arrived: look at the building, salute a defense (and sometimes the rest)
       var def = B[c.visit.k].kind === 'defense'; if (def ? Math.random() < .8 : Math.random() < .25) { c.atk = now(); c.salutes = 1; if (def && Math.random() < .3) sfx('colonel'); }
       c.visit = null; c.wait = 1.8 + Math.random() * 2.5; dirty = true; return; }
-    colonelPlan(c); if (!c.path) c.wait = 1; return;
+    colonelPlan(c);
+    // A ring of walls can make the selected destination unreachable after a previous walk.
+    if (!c.path || !c.path.length) c.wait = 1;
+    return;
   }
   var wp = c.path[0], dx = wp.x - c.x, dy = wp.y - c.y, d = Math.hypot(dx, dy), st = HEROES.colonel.speed * dt;
   if (d < .08) { c.path.shift(); return; }
@@ -713,7 +733,17 @@ function onFootprint(x, y) {
   return !!b && x > b.x && y > b.y;
 }
 function openSpot(x, y) { for (var r = 1; r < 8; r++) for (var i = 0; i < 16; i++) { var a = i / 16 * 6.283, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (px > 1 && py > 1 && px < MAP - 1 && py < MAP - 1 && !insideBuilding(px, py)) return { x: px, y: py }; } return null; }
-function insideBuilding(x, y) { return D.buildings.some(function (b) { var s = B[b.k].size; return x > b.x - .45 && y > b.y - .45 && x < b.x + s + .45 && y < b.y + s + .45; }); }
+function insideBuilding(x, y) {
+  var tiles = homeFootprints();
+  for (var cy = Math.floor(y-.45); cy <= Math.floor(y+.45); cy++) {
+    for (var cx = Math.floor(x-.45); cx <= Math.floor(x+.45); cx++) {
+      if (cx < 0 || cy < 0 || cx >= MAP || cy >= MAP) continue;
+      var b = tiles[cy*MAP + cx];
+      if (b && x > b.x-.45 && y > b.y-.45 && x < b.x+B[b.k].size+.45 && y < b.y+B[b.k].size+.45) return true;
+    }
+  }
+  return false;
+}
 var COLONEL_LINES = [duckText('ทหารเป็ด! เตรียมพร้อม!'), duckText('แมวจะไม่ได้แตะไข่ของเราแม้แต่ฟองเดียว'), duckText('อัปเกรดฐานให้แข็งแรงไว้นะ'), duckText('ก๊าบ! ผู้พันตรวจแถว'), duckText('น้ำผึ้งพร้อม น้ำผักพร้อม บุกได้!')];
 
 // ---- src/04-battle.js ----
@@ -1750,7 +1780,7 @@ var homeWallIndex = null;
 function buildWallSet(list) {
   var home = screen === 'home' && list === D.buildings;
   if (home && homeWallIndex && homeWallIndex.list === list) { WALLSET = homeWallIndex; return; }
-  if (screen === 'home' && placing && placing.k === 'wall' && WALLSET && WALLSET.list === list) return;
+  if (screen === 'home' && (placing || moving) && WALLSET && WALLSET.list === list) return;
   var raid = screen === 'raid' && R && list === R.buildings;
   if (raid && WALLSET && WALLSET.list === list && WALLSET.revision === R.groundRevision) return;
   var set = new Set();
@@ -1761,15 +1791,77 @@ function buildWallSet(list) {
   WALLSET = {list:list, set:set, revision:raid ? R.groundRevision : null};
   if (home) homeWallIndex = WALLSET;
 }
+function wallMask(b, set) {
+  var tiles = WALLSET.set, key = b.x * 1000 + b.y;
+  return (set.linky && tiles.has(key-1) ? 1 : 0) | (set.linkx && tiles.has(key-1000) ? 2 : 0);
+}
 function drawWall(b, scene) {
-  var set = WALL_ART[clamp(b.lv || 1, 1, MAX_LV)]; if (!set) return;
-  var list = scene.buildings, set2 = WALLSET && WALLSET.list === list ? WALLSET.set : null,
-      has = set2 ? function (x, y) { return set2.has(x * 1000 + y); } : function (x, y) { return list.some(function (o) { return o.k === 'wall' && !o.dead && o.x === x && o.y === y; }); };
   if (b.dead) return;
-  var cx = b.x + .5, cy = b.y + .5, w = wobble(b), f = {}, fw = { squash: w };
-  if (has(b.x, b.y - 1) && set.linky) { sprite(set.linky, cx, cy - .5, f); sprite(set.linky, cx, cy, f); }
-  if (has(b.x - 1, b.y) && set.linkx) { sprite(set.linkx, cx - .5, cy, f); sprite(set.linkx, cx - 1, cy, f); }
-  if (set.post) sprite(set.post, cx, cy, fw);
+  var level = clamp(b.lv || 1, 1, MAX_LV), set = WALL_ART[level]; if (!set) return;
+  var list = scene.buildings;
+  if (!WALLSET || WALLSET.list !== list) buildWallSet(list);
+  var mask = wallMask(b, set), cx = b.x + .5, cy = b.y + .5;
+  var t = now(), animated = t - (b.pop || 0) < 700 || t - (b.hitAt || 0) < 250;
+  if (mask & 1) { sprite(set.linky, cx, cy - .5); sprite(set.linky, cx, cy); }
+  if (mask & 2) { sprite(set.linkx, cx - .5, cy); sprite(set.linkx, cx - 1, cy); }
+  if (set.post) sprite(set.post, cx, cy, animated ? {squash:wobble(b)} : null);
+}
+// Bake consecutive settled walls in painter order. A building, a character or a
+// preview splits the strip so it can always pass in front of or behind a wall.
+var wallStrips = new Map(), wallStripPixels = 0, wallStripBudget = 0, wallStripFrame = 0;
+function wallShape(wall) {
+  var lv = clamp(wall.lv || 1, 1, MAX_LV);
+  return ((wall.x*MAP + wall.y)*(MAX_LV+1) + lv)*4 + wallMask(wall, WALL_ART[lv]);
+}
+function paintWallStrip(list, start, end, scene) {
+  var first = list[start].wall, scale = Math.min(160, Math.ceil(cam.s * view.dpr));
+  var cached = wallStrips.get(first.id), matches = cached && cached.shapes.length === end-start &&
+    scale >= cached.scale*.8 && scale <= cached.scale*1.2;
+  for (var i = start; matches && i < end; i++) matches = cached.shapes[i-start] === wallShape(list[i].wall);
+  if (!matches) {
+    if (!wallStripBudget) return false;
+    var shapes = [];
+    var ax = first.x+.5, ay = first.y+.5, left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (var k = start; k < end; k++) {
+      var wall = list[k].wall, set = WALL_ART[clamp(wall.lv || 1, 1, MAX_LV)], shape = wallShape(wall), links = shape % 4;
+      shapes.push(shape);
+      if (!ready(img(set.post.file)) || ((links & 1) && !ready(img(set.linky.file))) ||
+          ((links & 2) && !ready(img(set.linkx.file)))) return false;
+      var dx = wall.x-first.x, dy = wall.y-first.y;
+      var x = (dx-dy)*H*scale, y = (dx+dy)*H*ISO*scale;
+      // Includes both incoming half-tile links and the tallest pillar.
+      left = Math.min(left,x-2*scale); right = Math.max(right,x+2*scale);
+      top = Math.min(top,y-2*scale); bottom = Math.max(bottom,y+scale);
+    }
+    left = Math.floor(left); top = Math.floor(top);
+    var width = Math.ceil(right)-left, height = Math.ceil(bottom)-top, pixels = width*height;
+    var oldPixels = cached ? cached.image.width*cached.image.height : 0;
+    var limit = 3*1024*1024;
+    if (pixels > limit || width > 4096 || height > 4096) return false;
+    if (wallStripPixels-oldPixels+pixels > limit) {
+      wallStrips.forEach(function (entry, id) {
+        if (entry !== cached && entry.frame < wallStripFrame-1) {
+          wallStripPixels -= entry.image.width*entry.image.height; wallStrips.delete(id);
+        }
+      });
+      if (wallStripPixels-oldPixels+pixels > limit) return false;
+    }
+    var image = document.createElement('canvas'); image.width = width; image.height = height;
+    var main = ctx, camera = cam;
+    try {
+      ctx = image.getContext('2d'); ctx.imageSmoothingQuality = 'medium';
+      cam = {s:scale, x:-left-view.w/2-(ax-ay)*H*scale, y:-top-view.h/2-(ax+ay)*H*ISO*scale};
+      for (var n=start; n<end; n++) drawWall(list[n].wall, scene);
+    } finally { ctx=main; cam=camera; }
+    wallStripBudget--; wallStripPixels += pixels-oldPixels;
+    cached = {shapes:shapes,
+      image:image, left:left, top:top, scale:scale};
+    wallStrips.set(first.id,cached);
+  }
+  cached.frame = wallStripFrame;
+  var pos = toScreen(first.x+.5,first.y+.5), ratio = cam.s/cached.scale;
+  ctx.drawImage(cached.image,pos.x+cached.left*ratio,pos.y+cached.top*ratio,cached.image.width*ratio,cached.image.height*ratio);
+  return true;
 }
 function drawScaffold(b, c) {
   var p = toScreen(c.x, c.y), left = b.up.until - now(), tot = b.up.until - b.up.start, k = clamp(1 - left / tot, 0, 1);
@@ -3056,15 +3148,17 @@ document.addEventListener('click', function (e) { if (e.target.closest && e.targ
 //  * building walls: drag a straight run and continue from its end
 var group = null;   // buildings selected together (a wall row); null = just `selected`
 function selection() { return group && group.length ? group : selected ? [selected] : []; }
-function footprintFreeFor(k, x, y, ignore) {
-  var s = B[k].size; if (x < 1 || y < 1 || x + s > MAP - 1 || y + s > MAP - 1) return false;
-  return !D.buildings.some(function (b) { if (ignore.indexOf(b) >= 0) return false; var t = B[b.k].size; return x < b.x + t && b.x < x + s && y < b.y + t && b.y < y + s; });
-}
 function moveOk(m) {
-  var items = m.items.map(function (i) { return i.b; });
-  return m.items.every(function (i, n) {
-    if (!footprintFreeFor(i.b.k, i.x, i.y, items)) return false;
-    return m.items.every(function (j, q) { if (q === n) return true; var s = B[i.b.k].size, t = B[j.b.k].size; return !(i.x < j.x + t && j.x < i.x + s && i.y < j.y + t && j.y < i.y + s); });
+  var tiles = homeFootprints(), selectedItems = new Set(m.items.map(function (i) { return i.b; })), used = new Set();
+  return m.items.every(function (i) {
+    var s = B[i.b.k].size;
+    if (i.x < 1 || i.y < 1 || i.x+s > MAP-1 || i.y+s > MAP-1) return false;
+    for (var y = i.y; y < i.y+s; y++) for (var x = i.x; x < i.x+s; x++) {
+      var key = y*MAP+x;
+      if (used.has(key) || (tiles[key] && !selectedItems.has(tiles[key]))) return false;
+      used.add(key);
+    }
+    return true;
   });
 }
 function startDrag(w) { // press on a selected building: pick up the whole selection
@@ -3077,6 +3171,8 @@ function startDrag(w) { // press on a selected building: pick up the whole selec
 }
 function dragTo(w) {
   if (!moving || !moving.from) return; var dx = Math.round(w.x - moving.from.x), dy = Math.round(w.y - moving.from.y);
+  if (moving.items[0].x === moving.base[0].x + dx && moving.items[0].y === moving.base[0].y + dy) return;
+  moving.valid = undefined;
   moving.items.forEach(function (i, n) { i.x = moving.base[n].x + dx; i.y = moving.base[n].y + dy; }); dirty = true;
 }
 function dropDrag() {
@@ -3088,7 +3184,11 @@ function dropDrag() {
 function cancelMove() { moving = null; dirty = true; }
 function reopenPanel() { if (selected) selectBuilding(selected, true); }
 // ---------- wall rows ----------
-function wallAt(x, y) { return D.buildings.find(function (b) { return b.k === 'wall' && b.x === x && b.y === y; }); }
+function wallAt(x, y) {
+  if (x < 0 || y < 0 || x >= MAP || y >= MAP) return;
+  var b = homeFootprints()[y * MAP + x];
+  if (b && b.k === 'wall') return b;
+}
 function wallRow(w, dx, dy) {
   var row = [w], step, sign;
   for (sign = -1; sign <= 1; sign += 2) {
@@ -3702,13 +3802,13 @@ function drawMovingCamera(t, dt, raid) {
   var dx = image && cam.x - ratio * image.x, dy = image && cam.y - ratio * image.y;
   var panning = gesture && !gesture.pinch;
   if (raid && image && image.raid === raid) dt += image.pendingDt;
-  if (!image || image.raid !== raid || image.w !== view.w || image.h !== view.h ||
+  if (!image || image.raid !== raid || (!raid && image.wallPlan !== (placing && placing.plan)) || image.w !== view.w || image.h !== view.h ||
       (raid ? t - image.time >= 40 : !panning && t - image.time >= 300) ||
       (panning && image.nativeScale !== cam.s) || ratio > 1.85 || Math.abs(dx) > (ratio - 1) * view.w / 2 ||
       Math.abs(dy) > (ratio - 1) * view.h / 2) {
     ratio = raid ? 1.16 : panning ? HOME_PAN_PADDING : 1.25; dx = dy = 0;
     var x = cam.x, y = cam.y, scale = cam.s;
-    image = cameraFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, nativeScale:scale, time:t, w:view.w, h:view.h, raid:raid, pendingDt:0};
+    image = cameraFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, nativeScale:scale, wallPlan:placing && placing.plan, time:t, w:view.w, h:view.h, raid:raid, pendingDt:0};
     try {
       cam.x = image.x; cam.y = image.y; cam.s = image.scale;
       draw(dt, panning ? scale : image.scale);
@@ -3719,6 +3819,7 @@ function drawMovingCamera(t, dt, raid) {
 function frame(t) {
   if (window.duckViewingPanel) { last=t; requestAnimationFrame(frame); return; }
   updatePinch();
+  tuneHomeResolution(t-last);
   var dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
   if (screen === 'home') { colonelTick(dt);
     if (t >= nextEconomyTick) { homeTick(); nextEconomyTick = t + 200; }
@@ -3750,7 +3851,7 @@ function frame(t) {
   if (crowded !== crowdedRaid) { crowdedRaid = crowded; fit(); }
   var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold && t - gesture.lastPan < 120));
   var homeCameraMoving = screen === 'home' && (cameraGesture || t < wheelZoomUntil) &&
-    !moving && !placing && !SHAKE.on && !SHAKE.a;
+    !moving && (!placing || placing.k === 'wall') && !SHAKE.on && !SHAKE.a;
   var raidCameraMoving = crowdedRaid && (cameraGesture || t < wheelZoomUntil);
   if (homeCameraMoving || raidCameraMoving) drawMovingCamera(t, dt, raidCameraMoving ? R : null);
   else {
@@ -3781,7 +3882,13 @@ function draw(dt, terrainScale) {
   // a defense that is tapped, being placed or moved shows how far it reaches: faint ring on the grass (and the mortar's blind spot)
   if (screen === 'home') { var rings = []; if (placing) rings.push(placing); if (moving) moving.items.forEach(function (i) { rings.push({ k: i.b.k, x: i.x, y: i.y }); }); else if (selected) rings.push(selected);
     rings.forEach(function (b) { if (B[b.k].kind === 'defense') rangeRing(b); }); }
-  var mvOk = moving ? moveOk(moving) : true;
+  if (moving && (moving.valid === undefined || moving.revision !== layoutRevision)) {
+    moving.valid = moveOk(moving); moving.revision = layoutRevision;
+    var originals = new Set(moving.items.map(function (i) { return i.b; }));
+    var ghosts = moving.items.map(function (i) { return Object.assign({}, i.b, {x:i.x, y:i.y, movingPreview:true}); });
+    moving.scene = {buildings:D.buildings.filter(function (b) { return !originals.has(b); }).concat(ghosts)};
+  }
+  var mvOk = !moving || moving.valid;
   if (screen === 'home' && moving) moving.items.forEach(function (i) { tileDiamond(i.x, i.y, B[i.b.k].size, mvOk ? 'rgba(120,255,140,.35)' : 'rgba(255,80,80,.4)', mvOk ? '#5fe07a' : '#ff5a5a'); });
   if (screen === 'home' && placing && placing.k === 'wall') {
     placing.plan.cells.forEach(function (cell) { tileDiamond(cell.x, cell.y, 1, 'rgba(120,255,140,.4)', '#5fe07a'); });
@@ -3790,8 +3897,7 @@ function draw(dt, terrainScale) {
     if (placing.anchor) tileDiamond(placing.anchor.x, placing.anchor.y, 1, 'rgba(255,226,100,.4)', '#ffcc39');
   } else if (screen === 'home' && placing) { var pok = footprintFree(placing.k, placing.x, placing.y);
     tileDiamond(placing.x, placing.y, B[placing.k].size, pok ? 'rgba(120,255,140,.35)' : 'rgba(255,80,80,.35)', pok ? '#5fe07a' : '#ff5a5a'); }
-  var movingSet = moving && screen === 'home' ? moving.items.map(function (i) { return i.b; }) : [], ghosts = moving && screen === 'home' ? moving.items.map(function (i) { return Object.assign({}, i.b, { x: i.x, y: i.y }); }) : [];
-  if (moving && screen === 'home') sc = { buildings: D.buildings.filter(function (b) { return movingSet.indexOf(b) < 0; }).concat(ghosts) };   // walls join up with where the moved walls are now
+  if (moving && screen === 'home') sc = moving.scene;
   if (screen === 'home' && placing && placing.k === 'wall') sc = placing.plan.scene;
   buildWallSet(sc.buildings);
   // rubble lies flat on the ground: drawn first and faded, so ducks walk over it instead of under it
@@ -3804,18 +3910,21 @@ function draw(dt, terrainScale) {
       list.push({ d: b.x + b.y + B[b.k].size, f: function () { drawFallingBuilding(b, elapsed); } });
     }
   });
-  sc.buildings.forEach(function (b) { if (b.dead || movingSet.indexOf(b) >= 0) return; var s = B[b.k].size;
+  sc.buildings.forEach(function (b) { if (b.dead) return; var s = B[b.k].size;
     var pos = toScreen(b.x + s/2, b.y + s/2);
     // Includes turret attachments, adjacent wall links, and placement wobble.
     var margin = (B[b.k].turret ? 12 : B[b.k].wall ? 3 : 9) * cam.s;
     if (pos.x < -margin || pos.y < -margin || pos.x > view.w + margin || pos.y > view.h + margin) return;
+    if (b.k === 'wall' && screen === 'home' && !b.preview && !b.movingPreview && renderTime-(b.pop || 0) >= 700) {
+      list.push({d:b.x+b.y+1, wall:b}); return;
+    }
     list.push({ d: b.x + b.y + s, f: function () {
       if (b.preview) ctx.globalAlpha = .74;
+      if (b.movingPreview) ctx.globalAlpha = mvOk ? .9 : .7;
       drawBuilding(b, sc);
-      if (b.preview) ctx.globalAlpha = 1;
+      if (b.preview || b.movingPreview) ctx.globalAlpha = 1;
     } }); });
   if (placing && placing.k !== 'wall' && screen === 'home') { var gb = { id: -1, k: placing.k, x: placing.x, y: placing.y, lv: 1, aim: 2.36 }; list.push({ d: placing.x + placing.y + B[placing.k].size, f: function () { ctx.globalAlpha = .8; drawBuilding(gb, { buildings: D.buildings.concat([gb]) }); ctx.globalAlpha = 1; } }); }
-  ghosts.forEach(function (g) { list.push({ d: g.x + g.y + B[g.k].size, f: function () { ctx.globalAlpha = mvOk ? .9 : .7; drawBuilding(g, sc); ctx.globalAlpha = 1; } }); });
   if (screen === 'home' && COLONEL && ART.troops.royal_colonel) list.push({ d: COLONEL.x + COLONEL.y + .2, f: function () { drawTroop(COLONEL); } });
   if (screen === 'raid' && R) {
     var margin = cam.s * 2;
@@ -3825,7 +3934,17 @@ function draw(dt, terrainScale) {
       list.push({ d: t.x + t.y + .2 + (t.side === 'duck' && U[t.kind].air ? 6 : 0), troop:t, pos:p });
     });
   }
-  list.sort(function (a, b) { return a.d - b.d; }).forEach(function (o) { if (o.troop) drawTroop(o.troop,o.pos); else o.f(); });
+  list.sort(function (a,b) { return a.d-b.d; });
+  wallStripBudget = 2; wallStripFrame++;
+  for (var i=0; i<list.length;) {
+    var item = list[i++];
+    if (!item.wall) { if (item.troop) drawTroop(item.troop,item.pos); else item.f(); continue; }
+    var start = i-1, band = Math.floor(item.d/4);
+    while (i < list.length && list[i].wall && Math.floor(list[i].d/4) === band) i++;
+    if (i-start < 3 || !paintWallStrip(list,start,i,sc)) {
+      for (var wi=start; wi<i; wi++) drawWall(list[wi].wall,sc);
+    }
+  }
   drawSmoke(dt || 0);
   if (screen === 'raid' && R) {
     R.buildings.forEach(function (b) { if (!b.dead && b.hp < b.max && b.k !== 'wall') { var c = center(b); hpBar(c.x, c.y, B[b.k].size * 1.3, b.hp / b.max, '#7be36a'); } });
