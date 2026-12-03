@@ -9,7 +9,7 @@ var unitSheets392={
  2:{file:'mech',height:46,perTile:8},6:{file:'shield',height:48,perTile:7},10:{file:'heavy',height:52,perTile:7}
 };
 Object.keys(unitSheets392).forEach(function(k){var s=unitSheets392[k],m=unitMeta392[s.file];if(!m){delete unitSheets392[k];return;}s.rows=m.rows;s.counts=m.counts;});
-Object.keys(unitSheets392).forEach(function(k){var s=unitSheets392[k];s.img=new Image();s.img.onload=function(){drawNeeded=true;};s.img.src='assets/units392-'+s.file+'.webp';});
+Object.keys(unitSheets392).forEach(function(k){var s=unitSheets392[k];s.img=new Image();s.img.onload=function(){drawNeeded=true;};if(!root.NovaDuckServicesOnly)s.img.src='assets/units392-'+s.file+'.webp';});
 function sheetFor392(kind){var s=unitSheets392[kind];return s&&s.img.complete&&s.img.naturalWidth?s:null;}
 // Screen-space facing from movement (preferred) or aim.
 function facing392(t){

@@ -54,9 +54,11 @@ function integrate(source){
 // Keep large, stable renderer/model data in the stable HTML shell. Small code-only
 // patches then replace game.js without downloading the model bundle again.
 function payload(source){const out=integrate(source);if(Buffer.byteLength(out)>16*1024*1024)throw Error('Native per-file limit exceeded');return out;}
-function documentPayload(html){
+function documentPayload(html, {duckServicesOnly = false} = {}){
  const servicesShell=fs.readFileSync(path.join(root,'features/duck-services/shell.html'),'utf8');
  html=html.replace('</title>',()=>'</title>'+servicesShell);
+ // Duck account, shop and reward panels do not render the Nova battlefield.
+ if (duckServicesOnly) return html.replace('</title>', '</title><script>window.NovaDuckServicesOnly=true;</script>');
  const packed=JSON.parse(fs.readFileSync(path.join(dir,'hq-payload.generated.json'),'utf8'));
  const vendor=fs.readFileSync(path.join(dir,'renderer.generated.js'),'utf8');
  const bundle='window.NovaHQModel352='+JSON.stringify(packed)+';\n'+vendor;

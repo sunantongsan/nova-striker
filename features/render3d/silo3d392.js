@@ -1,6 +1,6 @@
 // 392: pre-rendered 3D hidden missile silo (Clash-style). 20 levels -> 5 tiers (4 levels each).
 // Per tier: 8 pop-up frames, 16 aim directions (launcher raised), 1 wreck. Atlas by render.cjs.
-var silo3dArt392=new Image();silo3dArt392.onload=function(){drawNeeded=true;};silo3dArt392.src='assets/silo3d392.webp';
+var silo3dArt392=new Image();silo3dArt392.onload=function(){drawNeeded=true;};if(!root.NovaDuckServicesOnly)silo3dArt392.src='assets/silo3d392.webp';
 function silo3dTier392(b){return Math.max(0,Math.min(silo3dMeta392.tiers.length-1,Math.floor(((b.lv||1)-1)/4)));}
 function silo3dK392(){return tile*1.75/silo3dMeta392.tiers[0].width;}
 function silo3dBase392(p){return p.y+tile*zoom*2.25*.12;}

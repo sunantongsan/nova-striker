@@ -1,6 +1,6 @@
 // 392: black-and-red military shock mortar (energy cannon), pre-rendered 3D, 5 tiers x 16 directions.
 // The shell is a dark round with a red-hot core; on landing it splits into a cluster of bomblets.
-var cannon3dArt392=new Image();cannon3dArt392.onload=function(){drawNeeded=true;};cannon3dArt392.src='assets/cannon3d392.webp';
+var cannon3dArt392=new Image();cannon3dArt392.onload=function(){drawNeeded=true;};if(!root.NovaDuckServicesOnly)cannon3dArt392.src='assets/cannon3d392.webp';
 function cannon3dTier392(b){return Math.max(0,Math.min(cannon3dMeta392.tiers.length-1,Math.floor(((b.lv||1)-1)/4)));}
 function cannon3dK392(){return tile*1.4/cannon3dMeta392.tiers[0].width;}
 function cannon3dBase392(){return tile*2.25*.12;}
