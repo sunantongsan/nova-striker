@@ -18,6 +18,7 @@ window.DuckAds = {
   const variants = ['en', 'id', 'es-419', 'pt-BR', 'hi', 'zh-Hans', 'zh-Hant', 'ja', 'ar'];
   const names = {th:'ไทย', en:'English', id:'Bahasa Indonesia', hi:'हिन्दी', 'es-419':'Español (Latinoamérica)', 'pt-BR':'Português (Brasil)', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ja:'日本語', ar:'العربية'};
   const messages = {
+    "▶ ดูวิดีโอ ฝึก ×3": ["▶ Watch ad · train ×3", "▶ Tonton iklan · latihan ×3", "▶ Ver video · entrenar ×3", "▶ Ver vídeo · treino ×3", "▶ वीडियो देखें · प्रशिक्षण ×3", "▶ 看视频 · 训练 ×3", "▶ 看影片 · 訓練 ×3", "▶ 動画で訓練速度 ×3", "▶ شاهد إعلاناً · تدريب ×3"],
     "ฟิตเนสเป็ด": ["Duck Gym", "Gym Bebek", "Gimnasio Pato", "Academia dos Patos", "बत्तख जिम", "鸭鸭健身房", "鴨鴨健身房", "アヒルジム", "نادي البط"],
     "ฝึกความแข็งแกร่ง": ["Strength training", "Latihan kekuatan", "Entrenar fuerza", "Treinar força", "शक्ति प्रशिक्षण", "力量训练", "力量訓練", "筋力トレーニング", "تدريب القوة"],
     "ช่องฝึก": ["Training slots", "Slot latihan", "Cupos de entrenamiento", "Vagas de treino", "प्रशिक्षण स्लॉट", "训练位", "訓練位", "訓練枠", "خانات التدريب"],

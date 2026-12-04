@@ -217,7 +217,7 @@
     if (pending) {
       // Keep only the local contribution to the unfinished purchase reserved.
       // A different action can use newly earned coins without retrying the wallet.
-      const sameTarget = purpose === pending.purpose && (purpose === 'training' ||
+      const sameTarget = purpose === pending.purpose && ((purpose === 'training' && target.gym === pending.target.gym && target.key === pending.target.key) ||
         (purpose === 'hero' && target.key === pending.target.key) ||
         (purpose === 'fill' && target.resource === pending.target.resource) ||
         (purpose === 'building' && target.id === pending.target.id));
@@ -273,6 +273,9 @@
     } else if (p.purpose === 'building') {
       const b = D.buildings.find(b => b.id === target.id);
       if (b && b.up && b.up.until === target.until && b.up.until > now()) finishNow(b);
+    } else if (p.purpose === 'training' && target.gym !== undefined) {
+      const job = fitnessJob(target.key);
+      if (job && job.gym === target.gym && job.rank === target.rank && job.until === target.until) finishFitnessNow(job);
     } else if (p.purpose === 'training' && D.queue.length &&
         D.queue[D.queue.length-1].until === target.until && target.until > now()) {
       finishTraining();
