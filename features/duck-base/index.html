@@ -89,6 +89,11 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 .thumb{width:86px;height:70px;background:center bottom/contain no-repeat}.wallthumb{font-size:40px;display:flex;align-items:center;justify-content:center}
 .portrait{display:block;width:64px;height:64px;background:center/contain no-repeat}
 .army-head{margin-bottom:8px}
+[data-rank="1"]{--aura-row:0%}[data-rank="2"]{--aura-row:25%}[data-rank="3"]{--aura-row:50%}[data-rank="4"]{--aura-row:75%}[data-rank="5"]{--aura-row:100%}
+[data-rank]:not([data-rank="0"]) .portrait{position:relative}
+[data-rank]:not([data-rank="0"]) .portrait::after{content:"";position:absolute;inset:0;pointer-events:none;background:url(assets/fitness-aura.webp) 0 var(--aura-row)/800% 500% no-repeat;animation:fitness-aura .88s steps(8,jump-none) infinite}
+@keyframes fitness-aura{to{background-position-x:100%}}
+@media(prefers-reduced-motion:reduce){[data-rank] .portrait::after{animation:none}}
 .card.fitness-busy{color:var(--ink);background:#e4f6ef;border-color:#75bcab}.card.fitness-busy small{opacity:.95}
 .card.fitness-busy .btn{font-size:12px;min-height:32px;padding:5px 8px;width:100%}.fitness-finish b{font-size:inherit}
 .levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
