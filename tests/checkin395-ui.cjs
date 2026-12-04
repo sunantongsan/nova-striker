@@ -85,3 +85,30 @@ console.log('PASS checkin395 UI: free 10 button, x3 video offer, one choice per 
  assert.equal(g.requests.at(-1).p.checkin395,'free');
  console.log('PASS day four: normal claim recovers after background work with no video available');
 }
+
+// A verified AdMob receipt can arrive before the daily calendar has refreshed.
+{
+ const a = boot({novaRTSIntro:'1'}), grants = [];
+ a.s.duckCheckinReward = (data, amount) => grants.push([data.test_gems, amount]);
+ a.s.NovaAds = {rewardVerified(){}, acknowledgeReward(){}};
+ function reply(data) {
+  const req = a.requests.at(-1);
+  a.s.novaCloudEvent('war', {action:req.a, request_id:req.id, data});
+ }
+ a.s.Game.openDaily340();
+ reply({...ck(), admob230:true});
+ a.s.Game.checkin();
+ const receipt = {id:a.requests.at(-1).p.request_id, kind:'checkin', day:'2026-11-14',
+  amount:30, expires_at:new Date(Date.now()+60000).toISOString(), claimed:false, verified:false};
+ reply({...ck(), admob230:true, ad_reward:receipt});
+ a.s.novaRewardEarned('native-completion');
+ assert.match(a.el('modal').innerHTML,/role="status"/);
+ reply({...ck(), admob230:true, ad_reward:receipt});
+ assert.equal(grants.length,0);
+ const retry = [...a.timers.values()].findLast(t => t.ms === 4000);
+ retry.f();
+ const paid = {owner, test_gems:530, ad_reward:{...receipt, claimed:true, verified:true, granted:30}};
+ reply(paid);
+ reply(paid);
+ assert.deepEqual(grants,[[530,30]]);
+}

@@ -1437,6 +1437,13 @@ Game.rewardStatus230=function(){var p=E.d.pendingAd230;if(!p)return;var r=p.rece
  open('<h2>▶ Ads</h2><p role="status">'+escapeHTML(expired?tr('รายการโฆษณาหมดอายุแล้ว'):p.status236==='unavailable'&&!p.error239?rewardFailure254('unavailable',tr(error)):tr(error||'กำลังเตรียมโฆษณา'))+'</p>'+(!warBusy&&(error||expired)?'<button class="wide green" onclick="'+(expired?'Game.restartAd236()':'Game.retryAd239()')+'">'+tr(expired?'เริ่มโฆษณาใหม่':'ลองอีกครั้ง')+'</button>':'')+'<button class="wide" onclick="Game.close()">'+tr('กลับฐาน')+'</button>');
 };
 Game.restartAd236=function(){var p=E.d.pendingAd230,r=p&&p.receipt;if(warBusy||!r||r.verified||r.claimed||p.completed234||Date.parse(r.expires_at)>Date.now())return;restartAd236={kind:p.kind,job:p.job};Game.checkAd230('cancel');};
+// Keep the Duck service frame mounted while its receipt is in flight.
+function showCheckinWait(p, earned) {
+ if (!root.duckCheckinReward || p.kind !== 'checkin') { close(); return; }
+ var message = earned ? mt251('ดูครบแล้ว กำลังยืนยันเหรียญ…','Video complete. Confirming your DUCK…')
+                      : mt251('กำลังเปิดวิดีโอ…','Opening video…');
+ open('<p role="status">'+message+'</p>');
+}
 var rewardLoadTimer230=null;
 Game.showAd230=function(){
  var p=E.d.pendingAd230,r=p&&p.receipt;
@@ -1445,7 +1452,7 @@ Game.showAd230=function(){
  Object.defineProperty(p,'showRequested',{value:true,writable:true,configurable:true,enumerable:false});
  p.status236='opening';
  if(!E.save()){p.showRequested=false;return;}
- close();
+ showCheckinWait(p,false);
  try{root.NovaAds.rewardVerified(p.owner,p.request_id);}
  catch(e){root.novaRewardStatus('unavailable');}
 };
@@ -1473,7 +1480,7 @@ var rewardNativeStatus230=root.novaRewardStatus;root.novaRewardStatus=function(s
  if(status==='load_failed236')toast(tr('โหลดระบบโฆษณาไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วกดลองอีกครั้ง'));else rewardNativeStatus230(status);
 };
 var legacyReward230=root.novaRewardEarned;
-root.novaRewardEarned=function(id){if(!root.NovaAds||!root.NovaAds.rewardVerified){legacyReward230(id);return;}if(E.d.pendingAd230){clearTimeout(rewardLoadTimer230);E.d.pendingAd230.showRequested=false;E.d.pendingAd230.completed234=true;if(!E.save())return;close();scheduleReward241();Game.checkAd230('claim');toast(tr('ดูครบแล้ว กำลังรอการยืนยันรางวัล'));}if(root.NovaAds.acknowledgeReward)root.NovaAds.acknowledgeReward(id);};
+root.novaRewardEarned=function(id){if(!root.NovaAds||!root.NovaAds.rewardVerified){legacyReward230(id);return;}if(E.d.pendingAd230){clearTimeout(rewardLoadTimer230);E.d.pendingAd230.showRequested=false;E.d.pendingAd230.completed234=true;if(!E.save())return;showCheckinWait(E.d.pendingAd230,true);scheduleReward241();Game.checkAd230('claim');toast(tr('ดูครบแล้ว กำลังรอการยืนยันรางวัล'));}if(root.NovaAds.acknowledgeReward)root.NovaAds.acknowledgeReward(id);};
 var rewardEvent230=warEvent;warEvent=function(event,message){
  if(message.request_id&&message.request_id!==warActive)return;
  var req=lastWarRequest&&lastWarRequest.payload;
@@ -1486,7 +1493,7 @@ var rewardEvent230=warEvent;warEvent=function(event,message){
    testWallet=d;checkinState233=d.checkin233;
    if(r.claimed&&r.granted>0){var map234=E.d.checkinCredits233||{},last234=map234[d.owner];if(!last234||last234<r.day){var before234=JSON.stringify(E.d);E.d.gems+=r.granted;E.d.checkinCredits233=Object.assign({},map234);E.d.checkinCredits233[d.owner]=r.day;if(!E.save()){E.d=JSON.parse(before234);return;}}}
   }else{warState=d;syncCrystal(d);}if(E.saveFailed){toast(tr('บันทึกไม่ได้ กรุณาตรวจรายการเดิม'));return;}
-  if(r.claimed||r.cancelled){clearTimeout(rewardTimer241);rewardTimer241=null;delete E.d.pendingAd230;if(!E.save()){E.d.pendingAd230=p;return;}toast(r.cancelled?tr('ยกเลิกรายการแล้ว'):tr('รับรางวัลแล้ว ')+r.granted+(r.kind==='speed'?tr(' วินาที'):''));if(!p.completed234)close();hud();var restart236=restartAd236;restartAd236=null;if(r.cancelled&&restart236){if(restart236.kind==='checkin')Game.checkin();else{autoResource236=true;Game.prepareAd230(restart236.kind,restart236.job);}}return;}
+  if(r.claimed||r.cancelled){clearTimeout(rewardTimer241);rewardTimer241=null;delete E.d.pendingAd230;if(!E.save()){E.d.pendingAd230=p;return;}if(root.duckCheckinReward && r.kind==='checkin' && r.claimed && !r.cancelled && r.granted>0)root.duckCheckinReward(d,r.granted);toast(r.cancelled?tr('ยกเลิกรายการแล้ว'):tr('รับรางวัลแล้ว ')+r.granted+(r.kind==='speed'?tr(' วินาที'):''));if(!p.completed234)close();hud();var restart236=restartAd236;restartAd236=null;if(r.cancelled&&restart236){if(restart236.kind==='checkin')Game.checkin();else{autoResource236=true;Game.prepareAd230(restart236.kind,restart236.job);}}return;}
   if(restartAd236&&r.verified)restartAd236=null;p.receipt=r;E.save();Game.rewardStatus230();if((autoCheckin234&&r.kind==='checkin')||autoResource236){autoCheckin234=false;autoResource236=false;if(!r.verified&&!p.completed234&&Date.parse(r.expires_at)<=Date.now())Game.restartAd236();else Game.showAd230();}return;
  }
  rewardEvent230(event,message);
@@ -1666,7 +1673,7 @@ var testEvent248=testEvent;testEvent=function(action,d){
  testEvent248(action,d);
  if(!p||!d||d.owner!==p.owner)return;
  if(r&&req&&req.checkin_test248){
-  if(r.claimed){if(r.id!==p.request_id)return;delete E.d.pendingTestCheckin248;if(!E.save()){E.d.pendingTestCheckin248=p;return;}testShowing248=false;treasury();hud();toast(r.granted>0?tr('รับเช็กอินวันนี้แล้ว'):tr('ตรวจรายการเช็กอินเรียบร้อยแล้ว'));return;}
+  if(r.claimed){if(r.id!==p.request_id)return;delete E.d.pendingTestCheckin248;if(!E.save()){E.d.pendingTestCheckin248=p;return;}testShowing248=false;treasury();hud();if(root.duckCheckinReward && r.granted>0)root.duckCheckinReward(d,r.granted);toast(r.granted>0?tr('รับเช็กอินวันนี้แล้ว'):tr('ตรวจรายการเช็กอินเรียบร้อยแล้ว'));return;}
   if(req.checkin_test248==='prepare'){
    p.request_id=r.id;p.expires_at=r.expires_at;p.purpose=r.purpose||p.purpose||'session';if(r.purpose==='wallet')p.amount=r.amount;if(!E.save())return;
    if(p.completed248){claimTest248();return;}
@@ -2946,7 +2953,7 @@ var warEvent395=warEvent;warEvent=function(event,message){
  warEvent395(event,message);
  if(event!=='war'||!message||!message.data)return;
  var extra=credit395(message.data),gained=E.d.gems-gems;
- if(free&&gained>0){dailyView340=false;dailySuccess395(gained);hud();}
+ if(free&&gained>0){if(root.duckCheckinReward && message.data.free395 && message.data.checkin233?.claimed)root.duckCheckinReward(message.data,message.data.checkin233.reward);dailyView340=false;dailySuccess395(gained);hud();}
  else if(extra>0){dailyView340=false;dailySuccess395(extra);hud();}
 };
 

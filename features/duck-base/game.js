@@ -4016,7 +4016,9 @@ function duckConfirm(what, price, go) {
   });
 }
 function duckGain(n, why, auto) { if (n > 0) DUCK_GAINS.push({ n: n, why: why, auto: !!auto }); }
-window.duckCheckinDone = function (n) { duckGain(n, duckText('เช็กอินรายวันสำเร็จ'), true); };
+window.duckCheckinDone = function (n) {
+  DUCK_GAINS.unshift({ n: n, why: duckText('เช็กอินรายวันสำเร็จ'), auto: true });
+};
 function showGain() {
   var g = DUCK_GAINS.shift(); sfx('coin');
   var back = popCard('pop-gain', function (card) {
@@ -4069,6 +4071,10 @@ function checkUnlocks() {
   return true;
 }
 function popTick() { // one card at a time, only on a quiet home screen and never over the tutorial
+  if (DUCK_GAINS[0] && DUCK_GAINS[0].auto) {
+    if (!POP_OPEN && !window.duckViewingPanel && !document.hidden && document.hasFocus()) showGain();
+    return;
+  }
   if (POP_OPEN || SCOUT_EL || !D || !D.name || screen !== 'home' || sheetOpen() || placing || moving) return;
   if (typeof D.tut === 'number') return;
   if (DUCK_GAINS.length) { showGain(); return; }

@@ -68,24 +68,38 @@
       renderBalance();
     }
     if (message && message.request_id === balanceRequest) return;
-    const handled = previousEvent.apply(this, arguments);
-    // Check-in: once the claim (free or video x3) is confirmed, go straight back to the base,
-    // where a short congratulation shows the DUCK received. No result windows to tap through.
-    const c = result && result.checkin233;
-    if (claimTapped && event === 'war' && c && c.claimed && Number(c.reward) > 0 && !celebrated) {
-      celebrated = true;
-      const reward = Number(c.reward);
-      setTimeout(() => {
-        if (typeof parent.duckCheckinDone === 'function') parent.duckCheckinDone(reward);
-        DuckHost.backToDucks();
-      }, 350);
+    if (message && message.request_id === rewardBalanceRequest) {
+      finishReward();
+      return;
     }
-    return handled;
+    return previousEvent.apply(this, arguments);
   };
-  let claimTapped = false, celebrated = false;
-  document.addEventListener('click', event => {
-    if (event.target.closest('button[onclick*="checkinFree395"],button[onclick="Game.checkin()"]')) claimTapped = true;
-  }, true);
+
+  const rewardBalanceRequest = balanceRequest + '-reward';
+  let reward = null, returned = false, rewardTimer;
+  function finishReward() {
+    if (!reward || returned) return;
+    returned = true;
+    clearTimeout(rewardTimer);
+    if (reward.owner === JSON.parse(NovaCloud.accountInfo()).id) {
+      parent.duckCheckinDone(reward.amount);
+    }
+    DuckHost.backToDucks();
+  }
+  // Called only after the claim handler has matched and saved its receipt.
+  window.duckCheckinReward = function (result, amount) {
+    if (reward || !Number.isSafeInteger(amount) || amount <= 0 ||
+        !result.owner || result.owner !== JSON.parse(NovaCloud.accountInfo()).id) return;
+    reward = {owner:result.owner, amount};
+    if (Number.isSafeInteger(result.test_gems)) {
+      finishReward();
+      return;
+    }
+    // Some receipts only carry the grant. Read the account total before returning.
+    rewardTimer = setTimeout(finishReward, 4000);
+    try { NovaCloud.warRequest('test_status', '{}', rewardBalanceRequest); }
+    catch (_) { finishReward(); }
+  };
   // The shared account and checkout panels currently ship in Thai and English.
   if (window.NovaI18n) window.NovaI18n.setLanguage(parent.document.documentElement.lang === 'th' ? 'th' : 'en');
   const actions = {
