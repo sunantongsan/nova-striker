@@ -108,8 +108,8 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 #confirm.wall-line .btn:disabled{opacity:.5}
 body:has(#confirm.wall-line:not([hidden])) :is(#home-ui .dock,#btn-attack){visibility:hidden}
 #confirm .btn{padding:6px 14px}
-#raid-top{position:fixed;top:calc(8px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.9);border-radius:18px;padding:4px 16px;border:2px solid #fff;font-size:15px}
-.stars{color:#ffbf1f;font-size:24px;letter-spacing:2px;text-shadow:0 2px 0 #b97a00}.stars em,.result-stars em{color:#d9d2c2;font-style:normal;text-shadow:none}
+#raid-top{pointer-events:none;position:fixed;top:calc(8px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.9);border-radius:18px;padding:4px 16px;border:2px solid #fff;font-size:15px}
+.stars{white-space:nowrap;color:#ffbf1f;font-size:24px;letter-spacing:2px;text-shadow:0 2px 0 #b97a00}.stars em,.result-stars em{color:#d9d2c2;font-style:normal;text-shadow:none}
 #troops .tcard.hero{border-color:#ffcc2e;background:linear-gradient(#fff6d0,#ffe08a)}#troops .tcard.hero.skill{animation:skillpulse .8s ease-in-out infinite alternate;border-color:#ff7a1a}
 #troops .tcard.hero.on{border-color:#ff9a00;box-shadow:0 4px 0 #d08a00,0 0 0 3px #ffd34a}#troops .tcard .crown{position:absolute;top:-6px;left:-4px;font-size:16px}@keyframes skillpulse{from{transform:scale(1)}to{transform:scale(1.08);box-shadow:0 0 12px #ff9a2a}}
 .p-heroes{display:flex;gap:6px;margin:4px 0}.p-heroes .hcell{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;background:rgba(255,240,200,.6);border-radius:10px;padding:4px;font-size:11px;gap:2px}
@@ -119,6 +119,10 @@ body:has(#confirm.wall-line:not([hidden])) :is(#home-ui .dock,#btn-attack){visib
 .tcard.on{border-color:#ffc531;box-shadow:0 4px 0 #d08a00,0 0 0 3px #ffe38a}.tcard.off{opacity:.45}
 .tcard .cnt{position:absolute;top:2px;right:6px;font-weight:800;font-size:13px}.tcard small{font-size:11px;white-space:nowrap;overflow:hidden;max-width:100%}
 .tcard .portrait{width:52px;height:52px}
+#raid-hand{position:fixed;right:calc(10px + var(--safe-rb));bottom:calc(69px + var(--safe-b));min-width:48px;min-height:44px;border:2px solid white;border-radius:14px;background:#fff5d9;box-shadow:0 2px 0 #ac9059;font:bold 22px system-ui;color:#184638}
+#raid-hand[aria-pressed="true"]{background:#baf3d3;border-color:#25775b}#raid-hand small{font-size:14px}
+#raid-selection{position:fixed;pointer-events:none;border:1.5px solid #8bffc2;box-shadow:0 0 0 1px #27624b;background:#52d99830;box-sizing:border-box}
+.battle-stars[data-max="5"] span:nth-child(2){font-size:28px;margin-bottom:0}.battle-stars[data-max="5"] span{font-size:28px}.battle-stars[data-max="5"] span:nth-child(3){font-size:36px}
 #btn-end{position:fixed;right:calc(14px + var(--safe-r));bottom:calc(14px + var(--safe-b));background:linear-gradient(#ff8a7a,#e2453a);color:#fff;font-weight:800;border-radius:16px;padding:12px 18px;border:3px solid #fff;box-shadow:0 4px 0 #9d2a22}
 .result-stars{text-align:center;font-size:64px;color:#ffbf1f;text-shadow:0 4px 0 #b97a00}.result{text-align:center;font-size:18px}
 .sheet-body:has(.result-stars){text-align:center}
@@ -243,7 +247,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
   </div>
   <button id="btn-attack">⚔ บุก!</button>
 </div>
-<div id="raid-ui" hidden><div id="raid-top"></div><div id="troops"></div><button id="btn-end">จบการบุก</button></div>
+<div id="raid-ui" hidden><div id="raid-top"></div><div id="troops"></div><button id="raid-hand" hidden aria-pressed="false"><span aria-hidden="true">✋</span><small></small></button><div id="raid-selection" hidden></div><button id="btn-end">จบการบุก</button></div>
 <div id="confirm" hidden><span id="confirm-text"></span><button class="btn" id="btn-new-wall-row" hidden>เริ่มแถวใหม่</button><button class="btn green" id="btn-ok">✓ วาง</button><button class="btn" id="btn-no">✕</button></div>
 <div id="panel"></div>
 <div id="battle-shade" hidden></div>
