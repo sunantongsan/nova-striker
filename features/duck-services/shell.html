@@ -144,4 +144,11 @@ html.duck-over-base #app #modal#modal[data-nova360] {background:transparent!impo
 html.duck-services body:has(#duck-services-menu[open]) #modal {visibility:hidden}
 html.duck-services body:has(#duck-services-menu[open]) #duck-services-back {visibility:hidden}
 html.duck-services:not(.duck-over-base) body:not(:has(#duck-account-nav)):not(:has(#modal[style*="flex"])) #duck-services-back {visibility:hidden}
+/* Service frames expose only the current account/reward dialog. */
+html.duck-over-base body > :not(#app):not(#duck-services-back),
+html.duck-over-base #app#app#app > :not(#modal):not(#toast),
+html.duck-over-base #modal button[onclick="Game.renameBase274()"],
+html.duck-over-base #modal button[onclick="Game.cloudLoad()"],
+html.duck-over-base #modal .novaContent360:has(button[onclick="Game.cloudLogin()"]) > p:last-of-type {display:none!important}
+html.duck-over-base body:not(:has(#modal[style*="flex"])) #duck-services-back {display:block;visibility:visible}
 </style>

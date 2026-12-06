@@ -87,14 +87,30 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 .card.off{opacity:.55}.card b{font-size:14px;text-align:center}.card small{opacity:.7;font-size:11px;text-align:center}
 .card .n{position:absolute;left:8px;top:6px;background:var(--ink);color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
 .thumb{width:86px;height:70px;background:center bottom/contain no-repeat}.wallthumb{font-size:40px;display:flex;align-items:center;justify-content:center}
-.portrait{display:block;width:64px;height:64px;background:center/contain no-repeat}
+.portrait{display:block;width:64px;height:64px;background:var(--troop-portrait,none) center/contain no-repeat}
 .army-head{margin-bottom:8px}
+[data-rank="1"]{--aura-row:0%}[data-rank="2"]{--aura-row:25%}[data-rank="3"]{--aura-row:50%}[data-rank="4"]{--aura-row:75%}[data-rank="5"]{--aura-row:100%}
+[data-rank]:not([data-rank="0"]) .portrait{position:relative}
+[data-rank]:not([data-rank="0"]):not([data-rank="5"]) .portrait::after{content:"";position:absolute;inset:0;pointer-events:none;background:url(assets/fitness-aura.webp) 0 var(--aura-row)/800% 500% no-repeat;animation:fitness-aura .88s steps(8,jump-none) infinite}
+[data-rank="5"] .portrait{background-image:var(--troop-portrait),url(assets/fitness-wings.webp);background-size:contain,800% 100%;background-position:center,0 center;animation:fitness-wings 1.24s steps(8,jump-none) infinite}
+@keyframes fitness-wings{to{background-position:center,100% center}}
+@keyframes fitness-aura{to{background-position-x:100%}}
+@media(prefers-reduced-motion:reduce){[data-rank="5"] .portrait,[data-rank]:not([data-rank="0"]):not([data-rank="5"]) .portrait::after{animation:none}}
+.card.fitness-busy{color:var(--ink);background:#e4f6ef;border-color:#75bcab}.card.fitness-busy small{opacity:.95}
+.card.fitness-busy .btn{font-size:12px;min-height:32px;padding:5px 8px;width:100%}.fitness-finish b{font-size:inherit}
 .levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
 .lvl{background:#fff;border:2px solid #f0e2c2;border-radius:14px;padding:6px;display:flex;flex-direction:column;align-items:center;box-shadow:0 3px 0 #e2cfa6}.lvl.off{opacity:.45}.lvl b{font-size:20px}
 #confirm{position:fixed;top:calc(56px + var(--safe-t));left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);border-radius:18px;padding:6px 8px 6px 14px;display:flex;gap:8px;align-items:center;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+#confirm.wall-line{width:max-content;max-width:94vw;z-index:6}
+#confirm.wall-line small,#confirm.wall-line b{display:block}
+#confirm.wall-line .btn{min-height:44px;flex-shrink:0}
+#confirm.wall-line #btn-new-wall-row{padding-inline:8px}
+#confirm .btn:disabled{opacity:.5}
+body:has(#confirm.wall-line:not([hidden])) :is(#home-ui .dock,#btn-attack){visibility:hidden}
+.reward-wait{border:0;border-radius:18px;color:#243e3a;background:#fffbec;text-align:center;padding:14px 26px}.reward-wait::backdrop{background:#17382f55}
 #confirm .btn{padding:6px 14px}
-#raid-top{position:fixed;top:calc(8px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.9);border-radius:18px;padding:4px 16px;border:2px solid #fff;font-size:15px}
-.stars{color:#ffbf1f;font-size:24px;letter-spacing:2px;text-shadow:0 2px 0 #b97a00}.stars em,.result-stars em{color:#d9d2c2;font-style:normal;text-shadow:none}
+#raid-top{pointer-events:none;position:fixed;top:calc(8px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.9);border-radius:18px;padding:4px 16px;border:2px solid #fff;font-size:15px}
+.stars{white-space:nowrap;color:#ffbf1f;font-size:24px;letter-spacing:2px;text-shadow:0 2px 0 #b97a00}.stars em,.result-stars em{color:#d9d2c2;font-style:normal;text-shadow:none}
 #troops .tcard.hero{border-color:#ffcc2e;background:linear-gradient(#fff6d0,#ffe08a)}#troops .tcard.hero.skill{animation:skillpulse .8s ease-in-out infinite alternate;border-color:#ff7a1a}
 #troops .tcard.hero.on{border-color:#ff9a00;box-shadow:0 4px 0 #d08a00,0 0 0 3px #ffd34a}#troops .tcard .crown{position:absolute;top:-6px;left:-4px;font-size:16px}@keyframes skillpulse{from{transform:scale(1)}to{transform:scale(1.08);box-shadow:0 0 12px #ff9a2a}}
 .p-heroes{display:flex;gap:6px;margin:4px 0}.p-heroes .hcell{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;background:rgba(255,240,200,.6);border-radius:10px;padding:4px;font-size:11px;gap:2px}
@@ -104,6 +120,10 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 .tcard.on{border-color:#ffc531;box-shadow:0 4px 0 #d08a00,0 0 0 3px #ffe38a}.tcard.off{opacity:.45}
 .tcard .cnt{position:absolute;top:2px;right:6px;font-weight:800;font-size:13px}.tcard small{font-size:11px;white-space:nowrap;overflow:hidden;max-width:100%}
 .tcard .portrait{width:52px;height:52px}
+#raid-hand{position:fixed;right:calc(10px + var(--safe-rb));bottom:calc(69px + var(--safe-b));min-width:48px;min-height:44px;border:2px solid white;border-radius:14px;background:#fff5d9;box-shadow:0 2px 0 #ac9059;font:bold 22px system-ui;color:#184638}
+#raid-hand[aria-pressed="true"]{background:#baf3d3;border-color:#25775b}#raid-hand small{font-size:14px}
+#raid-selection{position:fixed;pointer-events:none;border:1.5px solid #8bffc2;box-shadow:0 0 0 1px #27624b;background:#52d99830;box-sizing:border-box}
+.battle-stars[data-max="5"] span:nth-child(2){font-size:28px;margin-bottom:0}.battle-stars[data-max="5"] span{font-size:28px}.battle-stars[data-max="5"] span:nth-child(3){font-size:36px}
 #btn-end{position:fixed;right:calc(14px + var(--safe-r));bottom:calc(14px + var(--safe-b));background:linear-gradient(#ff8a7a,#e2453a);color:#fff;font-weight:800;border-radius:16px;padding:12px 18px;border:3px solid #fff;box-shadow:0 4px 0 #9d2a22}
 .result-stars{text-align:center;font-size:64px;color:#ffbf1f;text-shadow:0 4px 0 #b97a00}.result{text-align:center;font-size:18px}
 .sheet-body:has(.result-stars){text-align:center}
@@ -113,6 +133,7 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 #btn-sound{pointer-events:auto;width:34px;height:36px;border-radius:12px;border-width:2px;font-size:19px;box-shadow:0 2px 0 #bd934d,0 2px 5px #44300f48}
 .sound-row{justify-content:center;gap:14px;padding:20px 0}.sound-row .btn{font-size:18px;padding:12px 20px}
 #toast{position:fixed;top:30%;left:50%;transform:translate(-50%,-10px);background:rgba(40,50,70,.9);color:#fff;padding:10px 18px;border-radius:16px;font-size:16px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+#toast.above-scene{top:calc(5px + var(--safe-t))}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 .p-fork{background-image:url(assets/p_fork.webp)}.p-sling{background-image:url(assets/p_sling.webp)}.p-giant{background-image:url(assets/p_giant.webp)}.p-digger{background-image:url(assets/p_digger.webp)}
 .p-pot{background-image:url(assets/p_pot.webp)}.p-nurse{background-image:url(assets/p_nurse.webp)}.p-chef{background-image:url(assets/p_chef.webp)}.p-pig{background-image:url(assets/p_pig.webp)}.p-dog{background-image:url(assets/p_dog.webp)}.p-balloon{background-image:url(assets/p_balloon.webp)}.p-plane{background-image:url(assets/p_plane.webp)}
@@ -228,8 +249,8 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
   </div>
   <button id="btn-attack">⚔ บุก!</button>
 </div>
-<div id="raid-ui" hidden><div id="raid-top"></div><div id="troops"></div><button id="btn-end">จบการบุก</button></div>
-<div id="confirm" hidden><span id="confirm-text"></span><button class="btn green" id="btn-ok">✓ วาง</button><button class="btn" id="btn-no">✕</button></div>
+<div id="raid-ui" hidden><div id="raid-top"></div><div id="troops"></div><button id="raid-hand" hidden aria-pressed="false"><span aria-hidden="true">✋</span><small></small></button><div id="raid-selection" hidden></div><button id="btn-end">จบการบุก</button></div>
+<div id="confirm" hidden><span id="confirm-text"></span><button class="btn" id="btn-new-wall-row" hidden>เริ่มแถวใหม่</button><button class="btn green" id="btn-ok">✓ วาง</button><button class="btn" id="btn-no">✕</button></div>
 <div id="panel"></div>
 <div id="battle-shade" hidden></div>
 <div id="sheet"></div>
@@ -274,6 +295,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 .duck-player-actions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-bottom:10px;border-bottom:1px solid #ddcba5}
 .duck-player-actions .btn {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:74px;margin:0;padding:5px 3px;border:1px solid #dcc28b;border-radius:13px;background:linear-gradient(#fffdf5,#f9ebc9);box-shadow:0 2px #cfb37c;color:#354f42;font-size:14px}
 .duck-player-actions img {width:36px;height:36px;object-fit:contain;filter:drop-shadow(0 1px 1px #8a6b3933)}
+.duck-link-offer{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto;white-space:nowrap;z-index:12}
 #duck-service-layer:not([hidden]) {position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:#293c395c}
 #duck-service-layer iframe {position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
 #duck-service-wait {position:relative;display:grid;gap:10px;justify-items:center;max-width:80vw;border:1px solid #d3b378;border-radius:16px;padding:15px 24px;background:#fff9e9;color:#344e43;box-shadow:0 3px #af9061}
@@ -320,7 +342,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 .duck-language-field .duck-language-confirm{margin:0}
 .duck-language-choices [aria-pressed="true"]{background:#d8f3ce;color:#204d28;border-color:#579c57}
 .duck-home-tools button:active {transform:translateY(2px)}
-body:has(#confirm:not([hidden]),#sheet.open,#panel.open) .duck-home-tools,
+body:has(#confirm:not([hidden]),#sheet.open,#panel.open) :is(.duck-home-tools,.duck-link-offer),
 body:has(#home-ui[hidden],#confirm:not([hidden])) #duck-wallet-shortcut {display:none}
 body:has(.battle-report,.raid-choices) #battle-shade[hidden]{display:block!important;position:fixed;inset:0;background:#193d455c;touch-action:none}
 body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visibility:hidden}
@@ -455,6 +477,37 @@ if (document.documentElement.classList.contains('language-reentry')) {
     if (progress.value === progress.max) document.removeEventListener('load', onScriptLoaded, true);
   }, true);
 }
+</script>
+<script>
+// Complete a guest-to-account handoff before game.js reads its owner-specific save.
+// The journal binds interrupted transfers to their original account.
+(function () {
+  const prefix = 'duckwar.save.v1.', guest = prefix + 'guest';
+  const journal = 'duck.pendingBaseLink';
+  try {
+    const owner = window.NovaCloud && JSON.parse(NovaCloud.accountInfo()).id;
+    let target = localStorage.getItem(journal);
+    if (!target && owner && localStorage.getItem('duck.linkingGuest') === '1') {
+      target = owner;
+      localStorage.setItem(journal, target);
+    }
+    if (!target) return;
+    const raw = localStorage.getItem(guest), destination = prefix + target;
+    const previous = localStorage.getItem(destination);
+    if (raw && (!previous || previous === raw)) {
+      const saved = JSON.parse(raw);
+      if (saved.v === 1 && saved.res && Array.isArray(saved.buildings)) {
+        const ticket = localStorage.getItem(guest + '.raid-device');
+        if (ticket) localStorage.setItem(destination + '.raid-device', ticket);
+        localStorage.setItem(destination, raw);
+        localStorage.removeItem(guest + '.raid-device');
+        localStorage.removeItem(guest);
+      }
+    }
+    localStorage.removeItem('duck.linkingGuest');
+    localStorage.removeItem(journal);
+  } catch (error) { console.warn('Duck base transfer deferred', error.name); }
+})();
 </script>
 <script data-base-script src="bridge.js"></script><script data-base-script src="game.js"></script>
 <script data-base-script src="transition.js"></script>

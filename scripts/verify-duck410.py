@@ -24,7 +24,7 @@ with ZipFile(sys.argv[1]) as archive:
     assert b'bridge.js' in archive.read(prefix + 'index.html')
     assert b'duck-services' in archive.read('base/assets/index.html')
     meta = json.loads(archive.read('base/assets/patch-bundled.json'))
-    assert meta['nativeVersion'] == 55 and meta['contentVersion'] == 270
+    assert meta['nativeVersion'] == 56 and meta['contentVersion'] == 274
     assert b'duck-player-actions' in archive.read(prefix + 'index.html')
     assert b'duckPlayerSettings' in archive.read(prefix + 'game.js')
     assert b'Game.openDaily340()' in archive.read(prefix + 'services.js')
@@ -33,7 +33,9 @@ with ZipFile(sys.argv[1]) as archive:
     assert base['nativeVersion'] == meta['nativeVersion'] and base['channel'] == 'duck'
     for f in base['files']:
         assert hashlib.sha256(archive.read(prefix + f['path'])).hexdigest() == f['sha256']
-    assert base['contentVersion'] == 37
+    assert base['contentVersion'] == 53
+    assert meta['id'] == '96b28b2b5c1c47cccfc3cac13e0f87c3397e7acb402120cd13bf05a7b06ad39d', 'Bundled test differs from the release baseline'
+    assert base['id'] == 'a63f0a28bdc53ed7a963a8e0bc050df931313a878dbc58eeedc5853ea5316ab9', 'Bundled duck differs from the release baseline'
     assert archive.read(prefix+'assets/welcome.webp') == (root/'features/duck-base/assets/welcome.webp').read_bytes()
     for script in ['index.html','game.js','transition.js','services.js','bridge.js']:
         assert b'Duck War' not in archive.read(prefix+script),script
@@ -42,4 +44,4 @@ with ZipFile(sys.argv[1]) as archive:
     for suffix in ['9131827435','9387691342','3978484391']:
         assert ('ca-app-pub-4585492700643566/'+suffix).encode() in dex
     assert b'ca-app-pub-4585492700643566~3184363195' in archive.read('base/manifest/AndroidManifest.xml')
-print('Verified Nova Duck 0.4.17,',len(assets),'original images, 15 HQ levels, live ads and wallet')
+print('Verified Nova Duck 0.4.18,',len(assets),'original images, 15 HQ levels, live ads and wallet')
