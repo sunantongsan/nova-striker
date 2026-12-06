@@ -6,6 +6,8 @@ window.DuckAds = {
     window.NovaAds.bannerLayoutAllowed(allowed && !document.documentElement.classList.contains('language-reentry') && !window.duckViewingPanel && !document.hidden);
   },
   battle: active => window.NovaAds.duckBattle(active),
+  rewardCached: () => typeof window.NovaAds?.rewardCached === 'function'
+    ? window.NovaAds.rewardCached() : typeof window.NovaAds?.showDuckRewarded === 'function',
   showRewarded: () => window.NovaAds.showDuckRewarded(),
   levelComplete: () => window.NovaAds.levelComplete(),
   privacyRequired: () => window.NovaAds.privacyRequired(),

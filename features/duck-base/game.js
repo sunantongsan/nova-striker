@@ -731,42 +731,39 @@ function boostWithVideo(b, done) {
   if (videosLeft() <= 0) { toast(duckText('ดูวิดีโอครบ ') + VIDEO_PER_DAY + duckText(' ครั้งแล้ววันนี้')); return; }
   showRewardedVideo(function (ok) { if (!ok) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; } D.vids = (D.vids || 0) + 1; applyBoost(b); if (done) done(); });
 }
-// Native callbacks complete only the current request. A second tap keeps its original reward target.
+// Android preloads one video. Reading the cache never requests or shows an ad.
+function canPlayRewardedVideo() {
+  if (document.hidden || navigator.onLine === false || window.duckAdResult) return false;
+  if (!window.DuckAds || !window.DuckAds.showRewarded) return TEST;
+  return !window.DuckAds.rewardCached || window.DuckAds.rewardCached();
+}
+function videoButton(label, extraClass) {
+  var button = h('button', 'btn video' + (extraClass ? ' ' + extraClass : ''), label);
+  button.disabled = !canPlayRewardedVideo();
+  return button;
+}
+function refreshVideoButtons() {
+  var buttons = document.querySelectorAll('button.btn.video');
+  if (!buttons.length) return;
+  var disabled = !canPlayRewardedVideo();
+  for (var button of buttons) {
+    if (button.disabled !== disabled) button.disabled = disabled;
+  }
+}
 function showRewardedVideo(cb) {
-  if (navigator.onLine === false) { toast(duckText('ต่ออินเทอร์เน็ตเพื่อดูวิดีโอ')); return; }
+  if (!canPlayRewardedVideo()) return;
   if (window.DuckAds && window.DuckAds.showRewarded) {
-    if (window.duckAdResult) return;
-    var deadline = Date.now() + 12000, timer, waiting;
-    function clearWait() {
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', cancelHidden);
-      if (waiting) { waiting.close(); waiting.remove(); waiting = null; }
-    }
-    function cancelHidden() { if (document.hidden && waiting) cancel(); }
-    function cancel() { clearWait(); window.duckAdResult = null; }
-    function request() {
-      clearWait();
-      if (document.hidden || navigator.onLine === false || Date.now() >= deadline) {
-        cancel(); toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง')); return;
-      }
-      window.DuckAds.showRewarded();
-    }
-    window.duckAdResult = function (status) {
-      if (status === 'unavailable' && !document.hidden && Date.now() + 1800 < deadline) {
-        waiting = h('dialog', 'reward-wait');
-        waiting.appendChild(h('p','',duckText('กำลังโหลดวิดีโอ…')));
-        var stop = h('button','btn',duckText('ยกเลิก'));
-        stop.onclick = cancel; waiting.oncancel = function (e) { e.preventDefault(); cancel(); };
-        waiting.appendChild(stop); document.body.appendChild(waiting); waiting.showModal();
-        document.addEventListener('visibilitychange', cancelHidden);
-        timer = setTimeout(request, 1800);
-        return;
-      }
-      cancel();
+    function finish(status) {
+      if (window.duckAdResult !== finish) return;
+      window.duckAdResult = null;
+      refreshVideoButtons();
       if (status === 'unavailable') { toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง')); return; }
       cb(status === 'earned' || status === true);
-    };
-    request();
+    }
+    window.duckAdResult = finish;
+    refreshVideoButtons();
+    try { window.DuckAds.showRewarded(); }
+    catch (error) { finish('unavailable'); }
     return;
   }
   if (!TEST) { toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง')); return; }
@@ -2959,7 +2956,7 @@ function selectBuilding(b, keepGroup) {
   if (b.up && b.k === 'slingshot' && !b.lv && (D.tut === 2 || D.tut === 3)) {
     row.appendChild(h('small', 'note', duckText('กำลังสร้าง')));
   } else if (b.up) {
-    var sv = h('button', 'btn video', duckText('▶ ดูวิดีโอ ลด 30 นาที')); sv.onclick = function () { speedWithVideo(function () { if (!b.up) return false; b.up.until = Math.max(now(), b.up.until - VIDEO_CUT); homeTick(); return true; }, function () { selectBuilding(b); hud(); }); }; row.appendChild(sv);
+    var sv = videoButton(duckText('▶ ดูวิดีโอ ลด 30 นาที')); sv.onclick = function () { speedWithVideo(function () { if (!b.up) return false; b.up.until = Math.max(now(), b.up.until - VIDEO_CUT); homeTick(); return true; }, function () { selectBuilding(b); hud(); }); }; row.appendChild(sv);
     var f = h('button', 'btn gold', duckText('เสร็จทันที ') + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { duckConfirm(duckText('สร้าง') + B[b.k].name + duckText('ให้เสร็จทันที'), coinsFor(b.up.until - now()), function () { if (finishNow(b)) { selectBuilding(b); hud(); } }); }; row.appendChild(f);
   } else if ((!group || group.length < 2) && b.lv < bMaxLv(b.k, hqLv())) {
     var c = bCost(b.k, b.lv + 1), u = h('button', 'btn green', duckText('อัปเกรด ') + costTag(d.res, c) + (d.time ? '<small>⏱ ' + clock(bTime(b.k, b.lv + 1) * 1000) + '</small>' : ''));
@@ -2980,7 +2977,7 @@ function selectBuilding(b, keepGroup) {
   }
   if (d.kind === 'make' && b.lv > 0 && !b.up) {
     var on = b.boost && b.boost > now(), row2 = h('div', 'p-row boost'), r = d.make, fc = fillCoins(r);
-    var bv = h('button', 'btn video', on ? duckText('▶ ต่อเวลา ×') + BOOST_FACTOR + duckText(' อีก 1 ชม. <small>⚡ ') + clock(b.boost - now()) + duckText(' · เหลือ ') + videosLeft() + '</small>' : duckText('▶ ดูวิดีโอ ผลิต ×') + BOOST_FACTOR + duckText(' 1 ชม. <small>เหลือ ') + videosLeft() + '</small>');
+    var bv = videoButton(on ? duckText('▶ ต่อเวลา ×') + BOOST_FACTOR + duckText(' อีก 1 ชม. <small>⚡ ') + clock(b.boost - now()) + duckText(' · เหลือ ') + videosLeft() + '</small>' : duckText('▶ ดูวิดีโอ ผลิต ×') + BOOST_FACTOR + duckText(' 1 ชม. <small>เหลือ ') + videosLeft() + '</small>');
     bv.onclick = function () { boostWithVideo(b, function () { selectBuilding(b); }); }; row2.appendChild(bv);
     var bc = h('button', 'btn gold' + (fc ? '' : ' off'), fc ? duckText('เติม') + RES[r].name + duckText('เต็มทันที ') + costTag('coin', fc) : duckText('คลังเต็มแล้ว'));
     bc.onclick = function () { if (!fc) { fillWithCoins(r); return; } duckConfirm(duckText('เติม') + RES[r].name + duckText('เต็มคลังทันที'), fillCoins(r), function () { if (fillWithCoins(r)) { selectBuilding(b); hud(); } }); }; row2.appendChild(bc);
@@ -2990,7 +2987,7 @@ function selectBuilding(b, keepGroup) {
     HERO_KEYS.forEach(function (k) { var u = U[k], open = b.lv > 0 && hqLv() >= u.hq, rest = heroRest(k), cell = h('div', 'hcell' + (open ? '' : ' off'));
       cell.innerHTML = '<span class="portrait" style="' + heroThumb(k) + '"></span><b>' + (u.crown ? '👑 ' : '🎖 ') + u.name + '</b><small>' +
         (!open ? duckText('ปลดล็อกบ้านเป็ดเลเวล ') + u.hq : rest ? duckText('💫 พักฟื้น ') + clock(rest) : 'Lv' + b.lv + ' · ♥' + fmt(uHp(k, b.lv)) + ' · ⚔' + fmt(uDmg(k, b.lv))) + '</small><small class="sk">⚡ ' + u.skill + ': ' + u.skillTxt + '</small>';
-      if (open && rest) { var hv = h('button', 'btn video', duckText('▶ วิดีโอ ลด 30 นาที')); hv.onclick = function () { speedWithVideo(function () { if (!heroRest(k)) return false; D.heroRest[k] = Math.max(now(), D.heroRest[k] - VIDEO_CUT); return true; }, function () { selectBuilding(b, true); hud(); }); }; cell.appendChild(hv); }
+      if (open && rest) { var hv = videoButton(duckText('▶ วิดีโอ ลด 30 นาที')); hv.onclick = function () { speedWithVideo(function () { if (!heroRest(k)) return false; D.heroRest[k] = Math.max(now(), D.heroRest[k] - VIDEO_CUT); return true; }, function () { selectBuilding(b, true); hud(); }); }; cell.appendChild(hv); }
       if (open && rest) { var wk = h('button', 'btn gold', duckText('ปลุกทันที ') + costTag('coin', coinsFor(rest))); wk.onclick = function () { duckConfirm(duckText('ปลุก') + U[k].name + duckText('ทันที'), coinsFor(heroRest(k)), function () { if (heroWake(k)) { selectBuilding(b, true); hud(); } }); }; cell.appendChild(wk); }
       hl.appendChild(cell); });
     p.appendChild(hl); }
@@ -3106,7 +3103,7 @@ function fitnessActions(b, job, card) {
     hud();
   }
   if (!job.boosted) {
-    var video = h('button', 'btn video', duckText('▶ ดูวิดีโอ ฝึก ×3'));
+    var video = videoButton(duckText('▶ ดูวิดีโอ ฝึก ×3'));
     video.onclick = function () {
       showRewardedVideo(function (earned) {
         if (!earned) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; }
@@ -3164,7 +3161,7 @@ function armyMenu() {
     var heading = h('div','army-head','<b></b><small></small>');
     heading.dataset.level = level; body.appendChild(heading);
     var finish = h('button','btn gold army-finish',duckText('ฝึกเสร็จทันที <span class="cost">') + icon('coin') + '<b></b></span>');
-    var fv = h('button','btn video army-video',duckText('▶ ดูวิดีโอ ลดเวลาฝึก 30 นาที'));
+    var fv = videoButton(duckText('▶ ดูวิดีโอ ลดเวลาฝึก 30 นาที'), 'army-video');
     fv.onclick = function () { speedWithVideo(function () { if (!D.queue.length) return false; D.queue.forEach(function (q) { q.until = Math.max(now(), q.until - VIDEO_CUT); }); homeTick(); return true; }, function () { if (sheetIs(duckText('กองทัพเป็ด'))) refreshArmyMenu(body); hud(); }); };
     var trainingRaid = h('button','btn green training-raid',duckText('พาเป็ดไปบุก'));
     trainingRaid.onclick = enterTrainingRaid;
@@ -4272,6 +4269,7 @@ function frame(t) {
     if (t >= nextHudTick) {
       nextHudTick = t + 1000;
       hud();
+      refreshVideoButtons();
       if (placing && placing.k === 'wall') updateWallLine(placing.x, placing.y);
       var fitnessHead = $('sheet').querySelector('[data-fitness]');
       if (fitnessHead) {
