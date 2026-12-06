@@ -674,16 +674,29 @@ function train(k) {
   D.queue.push({ k: k, until: start + recruitSeconds(k) * 1000 }); writeSave(); sfx('train'); buzz('light'); return true;
 }
 function fitnessRank(k) { return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
-function recruitCost(k) { return Math.ceil(U[k].cost * (100 + 35 * fitnessRank(k)) / 100); }
-function recruitSeconds(k) { return Math.ceil(U[k].time * (100 + 20 * fitnessRank(k)) / 100); }
-var GYM_SYRUP = [350, 750, 1500, 2800, 4800];
-function fitnessCost(k) {
-  var u = U[k], tier = GYM_SYRUP[fitnessRank(k)];
-  if (tier === undefined) return 0;
-  var weight = 100 + 12 * (u.space - 1) + 8 * ((u.unlock || 1) - 1);
-  return 10 * Math.round(tier * weight / 1000);
+// Index by completed rank for recruitment, or by the target rank for a gym job.
+var FITNESS_TIERS = [
+  {cost:1,  seconds:1,   syrup:0,    minutes:0},
+  {cost:4,  seconds:2,   syrup:350,  minutes:5},
+  {cost:6,  seconds:2.5, syrup:900,  minutes:15},
+  {cost:8,  seconds:3,   syrup:2000, minutes:30},
+  {cost:10, seconds:3.5, syrup:4000, minutes:60},
+  {cost:12, seconds:4,   syrup:7000, minutes:120}
+];
+function recruitCost(k) { return U[k].cost * FITNESS_TIERS[fitnessRank(k)].cost; }
+function recruitSeconds(k) { return Math.ceil(U[k].time * FITNESS_TIERS[fitnessRank(k)].seconds); }
+function gymWeight(k) {
+  var u = U[k];
+  return 100 + 12 * (u.space - 1) + 8 * ((u.unlock || 1) - 1);
 }
-function fitnessDuration(k) { return 3 * U[k].time * 1000; }
+function fitnessCost(k) {
+  var next = FITNESS_TIERS[fitnessRank(k) + 1];
+  return next ? 10 * Math.round(next.syrup * gymWeight(k) / 1000) : 0;
+}
+function fitnessDuration(k) {
+  var next = FITNESS_TIERS[fitnessRank(k) + 1];
+  return next ? Math.ceil(next.minutes * gymWeight(k) / 100) * 60000 : 0;
+}
 function fitnessJob(k) { return (D.fitnessJobs || []).find(function (job) { return job.k === k; }); }
 function fitnessBusy(b) { return (D.fitnessJobs || []).filter(function (job) { return job.gym === b.id; }).length; }
 function startFitness(b, k) {
@@ -708,10 +721,11 @@ function finishFitness(t) {
   }
   if (completed.length) { writeSave(); sfx('done'); toast('✓ ' + completed.join(' · ')); dirty = true; }
 }
+function fitnessVideoSaving(remaining) { return remaining - Math.ceil(remaining / 3); }
 function boostFitness(job) {
   var time = now();
   if (fitnessJob(job.k) !== job || job.until <= time || job.boosted) return false;
-  job.until = time + Math.ceil((job.until - time) / 3);
+  job.until -= fitnessVideoSaving(job.until - time);
   job.boosted = true;
   writeSave(); dirty = true; return true;
 }
@@ -3297,7 +3311,7 @@ function fitnessActions(b, job, card) {
     hud();
   }
   if (!job.boosted) {
-    var video = videoButton(duckText('▶ ดูวิดีโอ ฝึก ×3'));
+    var video = videoButton(duckText('▶ ดูวิดีโอ ฝึก ×3') + ' · −<span class="gym-saving">' + clock(fitnessVideoSaving(job.until - now())) + '</span>');
     video.onclick = function () {
       showRewardedVideo(function (earned) {
         if (!earned) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; }
@@ -4598,6 +4612,8 @@ function frame(t) {
           var card = $('sheet').querySelector('[data-kind="' + job.k + '"]');
           if (!card) return;
           hudText(card.querySelector('.fitness-status'), fitnessTimer(job));
+          var saving = card.querySelector('.gym-saving');
+          if (saving) hudText(saving, clock(fitnessVideoSaving(Math.max(0, job.until - now()))));
           var price = card.querySelector('.fitness-finish b');
           if (price) hudText(price, coinsFor(job.until - now()) + ' DUCK');
         });
