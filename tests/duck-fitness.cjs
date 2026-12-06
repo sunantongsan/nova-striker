@@ -75,5 +75,31 @@ assert.equal(ctx.recruitSeconds('fork'),20);
 assert.equal(ctx.recruitCost('fork'),300);
 console.log('Red syrup tiers, per-rank recruitment cost/time and existing queue passed.');
 
-assert.equal(ctx.fitnessVideoSaving(300000),200000);
+assert.equal(ctx.tripleSpeedSaving(300000),200000);
 assert.equal(ctx.fitnessDuration('fork'),0);
+
+// Delayed ad receipts affect only the work selected when playback began.
+vm.runInNewContext(source.slice(source.indexOf('function boostConstruction('),source.indexOf('function speedWithVideo(')),ctx);
+const upgrade={until:time+9000}, building={up:upgrade};
+assert.ok(ctx.boostConstruction(building,upgrade));
+assert.equal(upgrade.until,time+3000);
+assert.equal(ctx.boostConstruction(building,upgrade),false);
+building.up={until:time+6000};
+assert.equal(ctx.boostConstruction(building,upgrade),false);
+
+const queue=[9000,21000,27000].map(ms=>({k:'fork',until:time+ms}));
+saved.queue=queue;
+const firstTwo=new Set(queue.slice(0,2));
+assert.ok(ctx.boostTrainingQueue(firstTwo));
+assert.deepEqual(queue.map(q=>q.until-time),[3000,7000,13000]);
+assert.equal(ctx.boostTrainingQueue(firstTwo),false);
+assert.ok(ctx.boostTrainingQueue(new Set(queue)));
+assert.deepEqual(queue.map(q=>q.until-time),[3000,7000,9000]);
+saved.heroRest={h_king:time+12000};
+assert.ok(ctx.boostHeroRest('h_king',time+12000));
+assert.equal(saved.heroRest.h_king,time+4000);
+assert.equal(ctx.boostHeroRest('h_king',time+4000),false);
+saved.heroRest.h_king=time+20000;
+assert.equal(ctx.boostHeroRest('h_king',time+12000),false);
+assert.ok(ctx.boostHeroRest('h_king',time+20000));
+console.log('Triple-speed deadlines, queued durations and stale ad receipts passed.');
