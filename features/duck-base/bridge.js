@@ -6,6 +6,8 @@ window.DuckAds = {
     window.NovaAds.bannerLayoutAllowed(allowed && !document.documentElement.classList.contains('language-reentry') && !window.duckViewingPanel && !document.hidden);
   },
   battle: active => window.NovaAds.duckBattle(active),
+  rewardCached: () => typeof window.NovaAds?.rewardCached === 'function'
+    ? window.NovaAds.rewardCached() : typeof window.NovaAds?.showDuckRewarded === 'function',
   showRewarded: () => window.NovaAds.showDuckRewarded(),
   levelComplete: () => window.NovaAds.levelComplete(),
   privacyRequired: () => window.NovaAds.privacyRequired(),
@@ -18,6 +20,12 @@ window.DuckAds = {
   const variants = ['en', 'id', 'es-419', 'pt-BR', 'hi', 'zh-Hans', 'zh-Hant', 'ja', 'ar'];
   const names = {th:'ไทย', en:'English', id:'Bahasa Indonesia', hi:'हिन्दी', 'es-419':'Español (Latinoamérica)', 'pt-BR':'Português (Brasil)', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ja:'日本語', ar:'العربية'};
   const messages = {
+    "แตะเก็บ":["Tap to collect","Ketuk untuk mengambil","Toca para recoger","Toque para coletar","इकट्ठा करने के लिए टैप करें","点击收取","點擊收取","タップして回収","اضغط للجمع"],
+    "รับปกติ":["Claim","Ambil","Recibir","Receber","प्राप्त करें","普通领取","普通領取","通常受取","استلم"],
+    "ดูโฆษณา ×3":["Watch ad ×3","Tonton iklan ×3","Ver anuncio ×3","Ver anúncio ×3","विज्ञापन देखें ×3","看广告 ×3","看廣告 ×3","広告を見る ×3","شاهد إعلانًا ×3"],
+    "ดูวิดีโอรับทุกอย่าง ×3":["Watch for all rewards ×3","Tonton untuk semua hadiah ×3","Ver para triplicar todo","Assista para triplicar tudo","वीडियो देखें · सभी इनाम ×3","看视频领取全部奖励 ×3","看影片領取全部獎勵 ×3","動画で全報酬が3倍","شاهد لتحصل على كل المكافآت ×3"],
+    "กำลังยืนยันโบนัส · กลับฐานได้เลย":["Verifying bonus · You can return to base","Memverifikasi bonus · Boleh kembali","Verificando el bono · Puedes volver","Verificando bônus · Pode voltar","बोनस की पुष्टि जारी · बेस लौट सकते हैं","正在确认奖励，可返回基地","正在確認獎勵，可返回基地","ボーナス確認中・基地に戻れます","جارٍ التحقق من المكافأة · يمكنك العودة"],
+    "รับรางวัล ×3 แล้ว":["Triple reward received","Hadiah ×3 diterima","Recompensa triple recibida","Recompensa tripla recebida","तिगुना इनाम मिला","已领取三倍奖励","已領取三倍獎勵","3倍の報酬を受け取りました","تم استلام المكافأة الثلاثية"],
     "แตะช่องหญ้าว่างเพื่อย้ายป้อม": ["Tap empty grass to move the tower", "Ketuk rumput kosong untuk memindahkan menara", "Toca el césped libre para mover la torre", "Toque na grama livre para mover a torre", "मीनार हटाने के लिए खाली घास पर टैप करें", "点空草地移动防御塔", "點空草地移動防禦塔", "空いている草地をタップして移動", "اضغط على العشب الخالي لنقل البرج"],
     "กด ✓ วาง เพื่อสร้างป้อมตรงนี้": ["Tap ✓ Place to build here", "Ketuk ✓ untuk membangun di sini", "Toca ✓ para construir aquí", "Toque em ✓ para construir aqui", "यहाँ बनाने के लिए ✓ दबाएँ", "点 ✓ 在此建造", "點 ✓ 在此建造", "✓ をタップしてここに建設", "اضغط على ✓ للبناء هنا"],
     "ดูป้อมป้องกันฐานจากแมว!": ["Watch your tower defend the base!", "Lihat menaramu melindungi markas!", "¡Mira cómo tu torre defiende la base!", "Veja sua torre defender a base!", "अपनी मीनार को अड्डे की रक्षा करते देखें!", "看防御塔守卫基地！", "看防禦塔守衛基地！", "砦が基地を守るぞ！", "شاهد برجك يدافع عن القاعدة!"],

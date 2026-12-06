@@ -239,12 +239,17 @@ final class GameAds {
             bannerAllowed = allowed;
             activity.setBannerLayoutAllowed(allowed);
             if (allowed) {
-                if (banner != null && foreground) banner.resume();
-                loadBanner();
+                resumeBanner();
             } else {
                 adHandler.removeCallbacks(bannerRetry);
                 if (banner != null) banner.pause();
             } });
+    }
+    private void resumeBanner() {
+        if (!foreground || !bannerAllowed) return;
+        if (banner == null) { loadBanner(); return; }
+        banner.resume();
+        if (bannerLoaded && enabled() && consent.canRequestAds()) activity.showBanner(banner);
     }
     private AdView banner;
     private boolean bannerLoaded;
@@ -365,7 +370,7 @@ final class GameAds {
         });
     }
     private void done() { if (!destroyed) activity.adFinished(); }
-    void resume() { foreground=true; preloadReward(); if(banner!=null && bannerAllowed) { banner.resume(); if(bannerLoaded && enabled() && consent.canRequestAds()) activity.showBanner(banner); } else loadBanner(); }
+    void resume() { foreground=true; preloadReward(); resumeBanner(); }
     void pause() { if (waitingReward != null) rewardStatus("closed"); waitingReward=null; foreground=false; adHandler.removeCallbacks(rewardRetry); adHandler.removeCallbacks(bannerRetry); if(banner!=null) banner.pause(); activity.showBanner(null); }
     void destroy() { destroyed=true; adHandler.removeCallbacksAndMessages(null); generation++; ready=null; rewardCacheExpiresAt=0; rewardReady=null; clearBanner(); }
 }

@@ -1,8 +1,8 @@
-name: Nova Duck 0.4.18 Play update
+name: Nova Duck 0.4.19 Play update
 on:
   workflow_dispatch:
   push:
-    branches: [release/nova-duck-56]
+    branches: [release/nova-duck-57]
 permissions: {contents: write}
 jobs:
   bundle:
@@ -46,9 +46,9 @@ jobs:
           key="$RUNNER_TEMP/nova-upload"
           trap 'rm -f "$key"' EXIT
           printf %s "$KEYSTORE_B64" | base64 --decode > "$key"
-          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Nova-Duck-0.4.18-56.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
-          jarsigner -verify Nova-Duck-0.4.18-56.aab
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Nova-Duck-0.4.19-57.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify Nova-Duck-0.4.19-57.aab
       - name: Publish signed build for Play Console
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create nova-duck418-play-56 Nova-Duck-0.4.18-56.aab --target "$GITHUB_SHA" --prerelease --title 'Nova Duck 0.4.18 (56)' --notes 'Verified update for com.sunantongsan.novastriker.'
+        run: gh release create nova-duck419-play-57 Nova-Duck-0.4.19-57.aab --target "$GITHUB_SHA" --prerelease --title 'Nova Duck 0.4.19 (57)' --notes 'Verified update for com.sunantongsan.novastriker.'

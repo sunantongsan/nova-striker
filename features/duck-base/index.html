@@ -128,6 +128,7 @@ body:has(#confirm.wall-line:not([hidden])) :is(#home-ui .dock,#btn-attack){visib
 .result-stars{text-align:center;font-size:64px;color:#ffbf1f;text-shadow:0 4px 0 #b97a00}.result{text-align:center;font-size:18px}
 .sheet-body:has(.result-stars){text-align:center}
 .p-row.boost{margin-top:5px;padding-top:5px;border-top:2px dashed #ecd9a8}
+.btn.video:disabled{opacity:.5;cursor:default}
 .btn.video{background:linear-gradient(#b9a0ff,#7b5cf0);color:#fff;border-color:#fff;box-shadow:0 3px 0 #4b33a8}
 .adfake{position:fixed;inset:0;background:rgba(10,10,20,.92);color:#fff;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:18px}.adfake b{font-size:56px}
 #btn-sound{pointer-events:auto;width:34px;height:36px;border-radius:12px;border-width:2px;font-size:19px;box-shadow:0 2px 0 #bd934d,0 2px 5px #44300f48}
@@ -231,8 +232,9 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 <body>
 <div id="language-loading" role="status" aria-live="polite"><div class="load-status"><span>กำลังโหลดแพตช์ฐาน</span><progress max="3" aria-hidden="true"></progress><button id="language-load-retry" type="button" class="btn" hidden>ลองอีกครั้ง</button></div></div>
 <canvas id="world"></canvas>
+<div id="tank-markers"></div>
 <div id="status-cluster">
-  <div id="res"><div class="stat-row" id="stores"></div><div class="duck-stat-line"><div class="stat-row" id="base-stats"></div><button type="button" id="duck-wallet-shortcut" data-home-service="wallet" aria-label="กระเป๋า DUCK">DUCK <b>กระเป๋า</b></button></div></div>
+  <div id="res"><div class="stat-row" id="stores"></div><div class="duck-stat-line"><div class="stat-row" id="base-stats"></div><button type="button" id="duck-wallet-shortcut" data-home-service="wallet" aria-label="กระเป๋า DUCK"><i class="ic ic-coin" aria-hidden="true"></i><b>กระเป๋า</b></button></div></div>
   <button id="btn-sound" class="round" aria-label="ตั้งค่า">⚙️</button>
 </div>
 <div id="corner-space" aria-hidden="true"></div>
@@ -355,7 +357,11 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
 #sheet:has(.battle-report) .sheet-head{position:absolute;right:7px;top:7px;z-index:2;padding:0;background:none}
 #sheet:has(.battle-report) .sheet-head b{display:none}
 #sheet:has(.battle-report) .x{width:34px;height:34px;font-size:16px}
-#sheet .battle-report{padding:0;text-align:center;overscroll-behavior:contain}
+#sheet .battle-report{display:flex;flex:0 1 auto;flex-direction:column;min-height:0;overflow:hidden;padding:0;text-align:center}
+.battle-details{min-height:0;overflow:auto;overscroll-behavior:contain}
+.battle-actions{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:5px 12px 10px;background:#fff1cd}
+.battle-actions .battle-return{min-width:0;min-height:44px;margin:0;padding:5px 7px;line-height:1.15}
+.battle-actions .battle-return:only-child{justify-self:center;min-width:min(142px,100%)}
 .battle-banner{position:relative;height:clamp(106px,34vh,170px);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
   background:linear-gradient(0deg,#456b80,#a9d8df);isolation:isolate;border-bottom:4px solid #edbe67}
 .battle-banner.victory{background:linear-gradient(0deg,#283e5c99,transparent 70%),url(assets/victory-flock.webp) center 42%/cover}
@@ -363,6 +369,7 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
 .battle-stars{display:flex;align-items:flex-end;gap:3px;line-height:1;filter:drop-shadow(0 2px 0 #805721);z-index:1}
 .battle-stars span{font:900 34px/1 system-ui;color:#c5c7b9;-webkit-text-stroke:1px #6e715f}
 .battle-stars span:nth-child(2){font-size:44px;margin-bottom:4px}
+.battle-stars .banked{color:#d8b477;-webkit-text-stroke:1px #8d7045}
 .battle-stars .earned{color:#ffdc47;-webkit-text-stroke:1.4px #b17819;text-shadow:0 -2px #fff0a1,0 2px #ee9f20}
 .victory .earned{animation:medal-pop .34s backwards}
 .victory .earned:nth-child(2){animation-delay:.12s}.victory .earned:nth-child(3){animation-delay:.24s}
@@ -373,16 +380,37 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
 .battle-ribbon::before,.battle-ribbon::after{content:"";position:absolute;width:23px;height:80%;top:24%;background:#1d6698;z-index:-1}
 .battle-ribbon::before{right:100%;clip-path:polygon(0 0,100% 5%,100% 100%,0 100%,24% 55%)}
 .battle-ribbon::after{left:100%;clip-path:polygon(0 5%,100% 0,76% 55%,100% 100%,0 100%)}
-.battle-summary{padding:14px 12px 12px;background:linear-gradient(#fff8e4,#fff1cd)}
+.battle-summary{padding:12px 8px 0;background:linear-gradient(#fff8e4,#fff1cd)}
 .battle-summary h2{margin:0;font-size:clamp(16px,3vw,21px);color:#504126}
 .battle-score{margin:0;color:#575a46;font-size:13px;font-weight:700}
-.battle-loot{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin:7px auto}
-.battle-resource{display:inline-flex;align-items:center;gap:3px;min-width:64px;justify-content:center;padding:3px 7px;background:#fffdf4;border:1px solid #e2c88f;border-radius:10px}
-.battle-resource .ic{width:23px;height:23px;margin:0}
+.battle-loot{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:5px auto}
+.battle-resource{display:inline-flex;align-items:center;gap:2px;justify-content:center;padding:3px 5px;background:#fffdf4;border:1px solid #e2c88f;border-radius:10px}
+.battle-resource .ic{width:30px;height:30px;margin:0}
 .battle-resource span{display:grid;line-height:1.16;text-align:left}
 .battle-resource small{font-size:10px;color:#655e4a}.battle-resource b{font-size:15px;color:#34422d;font-variant-numeric:tabular-nums}
 .battle-summary .note{margin:4px 0 7px;font-size:12px;color:#59513a;opacity:1}
 .battle-return{min-width:142px;min-height:38px;justify-content:center;font-weight:850}
+#tank-markers{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.tank-marker{position:absolute;top:-25px;left:-25px;width:50px;height:50px;pointer-events:auto;background:transparent;padding:0;display:grid;place-items:center}
+.tank-marker::before{content:"";position:absolute;bottom:1px;width:9px;height:6px;clip-path:polygon(0 0,100% 0,50% 100%);background:#fff6be}
+.tank-marker .ic{display:block;width:37px;height:37px;margin:0;filter:drop-shadow(0 1px 1px #fff7c5) drop-shadow(0 3px 2px #4935149c);animation:tank-bob 1.7s ease-in-out infinite alternate}
+@keyframes tank-bob{to{transform:translateY(-4px)}}
+.resource-flight{position:fixed;z-index:91;width:38px;height:38px;pointer-events:none}
+.resource-flight img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #61452288)}
+.resource-flight img:nth-last-child(3){transform:translate(-13px,5px) scale(.62) rotate(-17deg)}
+.resource-flight img:nth-last-child(2){transform:translate(12px,5px) scale(.75) rotate(13deg)}
+.ic-medal{background-image:url(assets/ic_medal.webp)}
+.pop-gain .picture-gain{min-width:0;background:transparent;border:0;box-shadow:none}
+.pop-gain .picture-gain .pop-big{display:grid;justify-items:center;color:white;text-shadow:0 2px 2px #694119}
+.pop-gain .picture-gain .pop-big .ic{width:72px;height:72px;margin:0}
+@media(prefers-reduced-motion:reduce){.tank-marker .ic{animation:none}}
+.arrival-counter[data-arrival-count]{position:relative;color:transparent!important}
+.arrival-counter[data-arrival-count]::after{position:absolute;inset:0;content:attr(data-arrival-count);color:#51402a;white-space:nowrap}
+body.flight-hud #status-cluster #duck-wallet-shortcut{display:inline-flex}
+body.flight-hud:has(.battle-report) #status-cluster,body.flight-hud:has(.pop-gain) #status-cluster{visibility:visible;z-index:42}
+body.flight-hud #res[hidden]{display:grid!important}
+body.flight-hud #status-cluster button{pointer-events:none}
+body.flight-hud #btn-sound{visibility:hidden}
 .battle-sparks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .battle-sparks i{position:absolute;left:18%;top:40%;width:64px;height:64px;border-radius:50%;opacity:0;
   background:repeating-conic-gradient(from 7deg,transparent 0 23deg,#fff1aa 24deg 26deg,transparent 28deg 30deg);
