@@ -3524,18 +3524,19 @@ function showResult() {
     raid.playedResult = true;
     sfx(result.stars ? 'win' : 'lose');
   }
-  battleReport(raid, result, false);
+  battleReport(raid, result);
 }
 
-function battleReport(raid, result, pending) {
-  var victory = !pending && result.stars > 0;
-  var title = pending ? duckText('กำลังยืนยันผล') : victory ? duckText('กองทัพเป็ดชนะแล้ว!') : duckText('ถอยทัพกลับฐาน');
+function battleReport(raid, result) {
+  if (result.showAtHome) { delete result.showAtHome; writeSave(); }
+  var victory = result.stars > 0;
+  var title = victory ? duckText('กองทัพเป็ดชนะแล้ว!') : duckText('ถอยทัพกลับฐาน');
   openSheet(title, function (body) {
     body.classList.add('battle-report');
     if (result.raidId) body.dataset.raidId=result.raidId;
     var details=h('div','battle-details');
     body.appendChild(details);
-    var hero = h('div', 'battle-banner ' + (pending ? 'verifying' : victory ? 'victory' : 'retreat'));
+    var hero = h('div', 'battle-banner ' + (victory ? 'victory' : 'retreat'));
     if (victory) {
       var sparks = h('div', 'battle-sparks', '<i></i><i></i><i></i>');
       sparks.setAttribute('aria-hidden', 'true');
@@ -3562,7 +3563,7 @@ function battleReport(raid, result, pending) {
       stars.appendChild(star);
     }
     hero.appendChild(stars);
-    hero.appendChild(h('strong', 'battle-ribbon', pending ? duckText('ผลการบุก') : victory ? 'VICTORY!' : duckText('จบการบุก')));
+    hero.appendChild(h('strong', 'battle-ribbon', victory ? 'VICTORY!' : duckText('จบการบุก')));
     details.appendChild(hero);
     var summary = h('div', 'battle-summary');
     summary.appendChild(h('h2', '', title));
@@ -3570,7 +3571,7 @@ function battleReport(raid, result, pending) {
     var loot = h('div', 'battle-loot');
     var multiplier=result.bonusGranted ? 3 : 1;
     ['honey','veggie','syrup','coin','medal'].forEach(function (key) {
-      if (key==='medal' && (pending || !raid.online)) return;
+      if (key==='medal' && !raid.online) return;
       var base=key==='medal'?result.medalsEarned:key==='coin'?result.coins:result.got[key];
       var amount=Math.floor((base || 0)*multiplier);
       if (!amount && (key==='syrup' || key==='coin')) return;
@@ -3580,16 +3581,15 @@ function battleReport(raid, result, pending) {
       loot.appendChild(item);
     });
     summary.appendChild(loot);
-    if (pending) raidLine(summary, duckText('ผลเบื้องต้น · กลับฐานได้เลย รางวัลจะเข้าหลังยืนยัน'));
-    else if (result.expired) raidLine(summary,duckText(' · หมดเวลาส่งผลการบุก'));
-    var offer = !pending && raid.online && result.videoTicket;
+    if (result.expired) raidLine(summary,duckText(' · หมดเวลาส่งผลการบุก'));
+    var offer = raid.online && result.videoTicket;
     var back = h('button', 'btn green battle-return', offer && !result.bonusGranted && !result.videoStarted ? duckText('รับปกติ') : duckText('กลับฐาน'));
     back.onclick = function () {
       if (R !== raid && screen !== 'home') return;
       if (offer) { result.offerClosed=true; writeSave(); }
       var showAd = !!D.hasReturnedFromRaid;
       goHome();
-      if (showAd && !raid.online && !pending && window.DuckAds && window.DuckAds.levelComplete) window.DuckAds.levelComplete();
+      if (showAd && !raid.online && window.DuckAds && window.DuckAds.levelComplete) window.DuckAds.levelComplete();
     };
     var actions=h('div','battle-actions');
     actions.appendChild(back);
@@ -4068,7 +4068,7 @@ var raidVideoTimer, raidVideoRetry=0;
 function redrawRaidOffer(result) {
   if (screen==='raid' && R && R.result===result) showResult();
   else if (screen==='home' && $('sheet').querySelector('.battle-report') && D.lastPlayerResult===result)
-    battleReport({online:{commandVersion:1}},result,false);
+    battleReport({online:{commandVersion:1}},result);
 }
 function leaveRewardedRaid(id) {
   var report=$('sheet').querySelector('.battle-report');
@@ -4149,12 +4149,13 @@ function settlePending() {
     }
     adjustResources(award.got, 1); D.res.coin += award.coins;
     // The result already shows this grant. Only legacy results need the separate coin card.
-    if (!award.videoTicket) duckGain(award.coins, duckText('รางวัลบุกฐานผู้เล่น · ') + award.stars + duckText(' ดาว'));
+    if (!award.videoTicket && !pending.projected) duckGain(award.coins, duckText('รางวัลบุกฐานผู้เล่น · ') + award.stars + duckText(' ดาว'));
     if (typeof award.medals === 'number') D.medals = award.medals;
     award.raidId = pending.id;
+    if (screen === 'home' && pending.projected) award.showAtHome = true;
     D.lastPlayerResult = award; delete D.playerAttack; writeSave(); hud();
     if (screen === 'raid' && R && R.over && R.online) { R.result=award; showResult(); }
-    if (screen === 'home') toast(duckText('ยืนยันผลบุกแล้ว · ')+award.stars+duckText(' ดาว · เหรียญกล้าหาญผ่านศึก +')+(award.medalsEarned || 0)+' · DUCK +'+award.coins);
+    if (screen === 'home' && !award.showAtHome) toast(duckText('ยืนยันผลบุกแล้ว · ')+award.stars+duckText(' ดาว · เหรียญกล้าหาญผ่านศึก +')+(award.medalsEarned || 0)+' · DUCK +'+award.coins);
     return award;
   });
 }
@@ -4275,7 +4276,7 @@ function attackMenu() {
     body.classList.add('raid-choices');
     var previous=D.lastPlayerResult;
     if(previous && previous.offerUntil>Date.now() && previous.videoTicket && !previous.offerClosed && !previous.bonusGranted)
-      raidButton(body,duckText('ผลการบุก'),function () { battleReport({online:{commandVersion:1}},previous,false); });
+      raidButton(body,duckText('ผลการบุก'),function () { battleReport({online:{commandVersion:1}},previous); });
     var cats = raidButton(body, duckText('<b>บุกฐานแมว</b><small>เล่นด่านออฟไลน์</small>'), catMenu, 'raid-choice cat-choice');
     cats.id = 'cat-mode';
     raidButton(body, duckText('<b>บุกผู้เล่น</b><small>ค้นหาฐานคู่ต่อสู้</small>'), function () { raidSeen=[]; findBase(); }, 'raid-choice player-choice');
@@ -4410,7 +4411,8 @@ function finishPlayerRaid() {
   var current=R, projectedStars=R.stars || 0;
   D.playerAttack={id:D.playerAttack.id,events:R.events,ticks:R.tick,
     projected:{stars:projectedStars,pct:R.pct||0,taken:R.taken}}; writeSave();
-  battleReport(current, { stars: projectedStars, pct: current.pct || 0, got: current.taken }, true);
+  // A quick verdict opens the reward choices directly. During a slow sync the player can use the base.
+  setTimeout(function () { if (R === current && !current.result) goHome(); }, 2500);
   raidQueue(settlePending).catch(function () {
     if(R===current) toast(duckText('บันทึกผลไว้ในเครื่องแล้ว จะส่งอีกครั้งเมื่อเชื่อมต่อได้'));
   });
@@ -4764,6 +4766,12 @@ function popTick() { // one card at a time, only on a quiet home screen and neve
     return;
   }
   if (POP_OPEN || SCOUT_EL || !D || !D.name || screen !== 'home' || sheetOpen() || placing || moving) return;
+  var report = D.lastPlayerResult;
+  if (report && report.showAtHome && !window.duckViewingPanel && !document.hidden) {
+    sfx(report.stars ? 'win' : 'lose');
+    battleReport({online:{commandVersion:1}},report);
+    return;
+  }
   if (typeof D.tut === 'number') return;
   if (DUCK_GAINS.length) { showGain(); return; }
   checkUnlocks();
