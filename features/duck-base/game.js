@@ -38,6 +38,7 @@ function tuneSceneResolution(frameMs) {
   }
 }
 function fit() {
+  if (screen === 'raid' && R && R.finalFrameDrawn) return; // Resizing the bitmap would erase the held frame.
   var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(crowdedRaid ? 1 : scenePixelRatio, window.devicePixelRatio || 1);
   view.w = r.width; view.h = r.height;
   var width = Math.round(r.width * view.dpr), height = Math.round(r.height * view.dpr);
@@ -3525,6 +3526,9 @@ function showResult() {
     sfx(result.stars ? 'win' : 'lose');
   }
   battleReport(raid, result);
+  if (raid.online && !resultButtonTimer && $('sheet').querySelector('.battle-actions .video')) {
+    resultButtonTimer = setInterval(refreshVideoButtons, 1000);
+  }
 }
 
 function battleReport(raid, result) {
@@ -3602,7 +3606,17 @@ function battleReport(raid, result) {
     body.appendChild(actions);
   });
 }
-function goHome() { queueRaidVideos(1000); if (R && R.over && !D.hasReturnedFromRaid) { D.hasReturnedFromRaid = true; writeSave(); } cancelCommandBox(); adsBattle(false); clearFx(); screen = 'home'; closeSheet(); R = null; SMOKE = []; centerCamera(0, hqCenter()); hud(); dirty = true; }
+function goHome() {
+  queueRaidVideos(1000);
+  if (R && R.over && !D.hasReturnedFromRaid) { D.hasReturnedFromRaid = true; writeSave(); }
+  var held = R && R.finalFrameDrawn;
+  cancelCommandBox(); adsBattle(false); clearFx(); screen = 'home'; closeSheet(); R = null; SMOKE = [];
+  clearInterval(resultButtonTimer); resultButtonTimer = null;
+  $('raid-ui').inert = false; canvas.inert = false;
+  if (held) fit();
+  centerCamera(0, hqCenter()); hud(); dirty = true;
+  if (raidFramePaused) { raidFramePaused = false; last = performance.now(); requestAnimationFrame(frame); }
+}
 
 // ---------- game menu (⚙ top right): sound, map look, and "อื่นๆ" -> credits, about ----------
 function soundMenu() {
@@ -4133,6 +4147,21 @@ function queueRaidVideos(delay) {
     });
   },delay);
 }
+function requestRaidVerdict(id) {
+  raidQueue(function () {
+    if (D.playerAttack && D.playerAttack.id === id) return settlePending();
+  }).catch(function () {
+    if (!D.playerAttack || D.playerAttack.id !== id || screen !== 'raid' || !R || !R.over) return;
+    if (!R.verdictDelayed) { R.verdictDelayed = true; toast(duckText('บันทึกผลไว้ในเครื่องแล้ว จะส่งอีกครั้งเมื่อเชื่อมต่อได้')); }
+    scheduleRaidVerdict(id, 5000);
+  });
+}
+function scheduleRaidVerdict(id, delay) {
+  clearTimeout(verdictTimer);
+  verdictTimer = setTimeout(function () {
+    if (!document.hidden && navigator.onLine !== false && !(screen === 'raid' && R && !R.over)) requestRaidVerdict(id);
+  }, delay);
+}
 function settlePending() {
   var pending = D.playerAttack;
   if (!pending) return Promise.resolve();
@@ -4140,11 +4169,7 @@ function settlePending() {
     if (!D.playerAttack || D.playerAttack.id !== pending.id) return;
     if (award.pending) {
       if (!pending.queued) { pending.queued=true; writeSave(); }
-      clearTimeout(verdictTimer);
-      verdictTimer=setTimeout(function () {
-        if (D.playerAttack && !document.hidden && !(screen==='raid' && R && !R.over))
-          raidQueue(settlePending).catch(function () {});
-      },2500);
+      scheduleRaidVerdict(pending.id, 2500);
       return;
     }
     adjustResources(award.got, 1); D.res.coin += award.coins;
@@ -4207,6 +4232,7 @@ function bootRaids() {
   function networkChanged() {
     clearInterval(heartbeat); clearTimeout(raidTimer);
     if (navigator.onLine !== false && !document.hidden) {
+      if (screen === 'raid' && R && R.over && D.playerAttack) scheduleRaidVerdict(D.playerAttack.id, 0);
       queueRaidVideos(1500); deferBaseSync(); heartbeat = setInterval(scheduleBase, 60000);
     }
   }
@@ -4408,18 +4434,16 @@ function finishPlayerRaid() {
   clearTimeout(raidSaveTimer); raidSaveTimer=null;
   D.army=Object.assign({},R.army);
   adsBattle(false);
-  var current=R, projectedStars=R.stars || 0;
+  interruptGesture(); canvas.inert = true; $('raid-ui').inert = true;
+  var projectedStars=R.stars || 0;
   D.playerAttack={id:D.playerAttack.id,events:R.events,ticks:R.tick,
     projected:{stars:projectedStars,pct:R.pct||0,taken:R.taken}}; writeSave();
-  // A quick verdict opens the reward choices directly. During a slow sync the player can use the base.
-  setTimeout(function () { if (R === current && !current.result) goHome(); }, 2500);
-  raidQueue(settlePending).catch(function () {
-    if(R===current) toast(duckText('บันทึกผลไว้ในเครื่องแล้ว จะส่งอีกครั้งเมื่อเชื่อมต่อได้'));
-  });
+  requestRaidVerdict(D.playerAttack.id);
 }
 
 // ---- src/07-main.js ----
 // Nova Duck — start-up, the main loop, and what taps do on each screen.
+var raidFramePaused = false, resultButtonTimer = null;
 var nextTutorialTick = 0;
 var last = 0, nextEconomyTick = 0, nextHudTick = 0, nextBaseSave = 0, lastPanelKey = null;
 function scene() { return screen === 'raid' ? R : D; }
@@ -4493,6 +4517,7 @@ function drawMovingCamera(t, dt, raid) {
   canvas.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + ratio + ')';
 }
 function frame(t) {
+  if (screen === 'raid' && R && R.finalFrameDrawn) { raidFramePaused = true; return; }
   // A transient drawing failure must not cancel every subsequent frame.
   requestAnimationFrame(frame);
   if (window.duckViewingPanel) { last=t; return; }
@@ -4534,7 +4559,8 @@ function frame(t) {
     if (t >= nextBaseSave) { nextBaseSave=t+15000; writeSave(); }
   }
   if (screen === 'raid' && R) {
-    advanceRaid(dt); raidHud();
+    if (!R.over) advanceRaid(dt);
+    raidHud();
     if (stream && !R.over && now() > stream.next && R.army[R.pick] > 0) { stream.active = true; stream.next = now() + 110; dropTroop(stream.x + (Math.random() - .5) * .4, stream.y + (Math.random() - .5) * .4); }
   }
   var fighters = screen === 'raid' && R && !R.over ? (R.ducks ? R.ducks.length + R.cats.length : R.troops.length) : 0;
@@ -4553,6 +4579,10 @@ function frame(t) {
       cameraFrame = null; canvas.style.transform = '';
     }
     draw(dt);
+    if (screen === 'raid' && R.online && R.over) {
+      R.finalFrameDrawn = true;
+      return;
+    }
   }
   if (t >= nextTutorialTick) { nextTutorialTick = t + 100; tutTick(); popTick(); }
   if (!crowdedRaid && !homeCameraMoving && !raidCameraMoving && !(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
@@ -4785,7 +4815,7 @@ function boot() {
   $('raid-hand').onclick = toggleRaidHand;
   $('btn-end').onclick = function () { if (R && !R.over) endRaid(); };
   $('btn-sound').onclick = soundMenu;
-  window.duckBack = function () { if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if (!D.name) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
+  window.duckBack = function () { if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if (!D.name) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (screen === 'raid' && R && R.over && !R.result) goHome(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
   window.duckPause = flushRaidProgress;
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushRaidProgress(); });
   sheetPrime(['h_colonel']);   // other heroes load when needed for a raid
