@@ -3358,16 +3358,15 @@ function confirmPlace() {
 function cancelPlace() { placing = null; moving = null; setMode(null); }
 
 // ---------- army ----------
-function hourVideoLabel() { return duckText('▶ เร่งเฉพาะจุด ×3 · สูงสุด 1 ชม.'); }
+function hourVideoLabel() { return duckText('▶ เร่งเวลา ×3 1 ชม.'); }
 function boostCountdown(end) { return '⚡ ×3 · <span data-speed-end="' + end + '">' + clock(end-now()) + '</span>'; }
 function refreshArmyMenu(body) {
   var queue = D.queue, last = queue.length && queue[queue.length - 1];
   hudText(body.querySelector('.army-head b'), duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace());
-  hudText(body.querySelector('.army-head small'), last ? (queue[0].boosted ? '⚡ ×3' : '') + duckText(' · กำลังฝึก ') + queue.length + duckText(' ตัว (เสร็จใน ') + clock(last.until-now()) + ')' : '');
+  hudText(body.querySelector('.army-head small'), last ? (queue[0].boosted ? '⚡ ×3' : '') + duckText(' · กำลังฝึก ') + U[queue[0].k].name + ' · ' + queue.length + duckText(' ตัว (เสร็จใน ') + clock(last.until-now()) + ')' : '');
   var boost = body.querySelector('.army-boost');
   var end = jobBoostEnd(queue[0]);
   if (boost) hudText(boost, end > now() ? '⚡ ×3 · ' + clock(end-now()) : '');
-  if (last) hudText(body.querySelector('.army-video'), hourVideoLabel() + ' · ' + U[queue[0].k].name);
   var finish = body.querySelector('.army-finish');
   var guiding = D.tut === 4 || D.tut === 5;
   body.querySelector('.training-raid').hidden = D.tut !== 5;
@@ -3410,7 +3409,7 @@ function fitnessActions(b, job, card) {
     hud();
   }
   if (jobBoostEnd(job) <= now()) {
-    var video = videoButton(hourVideoLabel() + ' · −<span class="gym-saving">' + clock(tripleSpeedSaving(job.until - now(), BOOST_MS)) + '</span>');
+    var video = videoButton(hourVideoLabel());
     video.onclick = function () { speedWithVideo(function () { return fitnessJob(job.k) === job && job.gym === b.id && boostJob(job); }, refresh); };
     card.appendChild(video);
   }
@@ -4708,8 +4707,6 @@ function frame(t) {
           var card = $('sheet').querySelector('[data-kind="' + job.k + '"]');
           if (!card) return;
           hudText(card.querySelector('.fitness-status'), fitnessTimer(job));
-          var saving = card.querySelector('.gym-saving');
-          if (saving) hudText(saving, clock(tripleSpeedSaving(job.until - now(), BOOST_MS)));
           var price = card.querySelector('.fitness-finish b');
           if (price) hudText(price, coinsFor(job.until - now()) + ' DUCK');
         });
