@@ -667,12 +667,22 @@ function finishNow(b) {
 function train(k) {
   var u = U[k]; if ((u.unlock || 1) > barracksLv()) { toast(duckText('อัปเกรดลานฝึกเป็ดก่อน')); return; }
   if (armyUsed(true) + u.space > armySpace()) { toast(duckText('ค่ายพักเต็ม')); return; }
-  if (!pay(u.res, u.cost)) return;
-  var start = D.queue.length ? D.queue[D.queue.length - 1].until : now();
-  D.queue.push({ k: k, until: start + u.time * 1000 }); writeSave(); sfx('train'); buzz('light'); return true;
+  var time = now();
+  finishFitness(time);
+  if (!pay(u.res, recruitCost(k))) return;
+  var start = D.queue.length ? Math.max(time, D.queue[D.queue.length - 1].until) : time;
+  D.queue.push({ k: k, until: start + recruitSeconds(k) * 1000 }); writeSave(); sfx('train'); buzz('light'); return true;
 }
 function fitnessRank(k) { return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
-function fitnessCost(k) { return 3 * U[k].cost; }
+function recruitCost(k) { return Math.ceil(U[k].cost * (100 + 35 * fitnessRank(k)) / 100); }
+function recruitSeconds(k) { return Math.ceil(U[k].time * (100 + 20 * fitnessRank(k)) / 100); }
+var GYM_SYRUP = [350, 750, 1500, 2800, 4800];
+function fitnessCost(k) {
+  var u = U[k], tier = GYM_SYRUP[fitnessRank(k)];
+  if (tier === undefined) return 0;
+  var weight = 100 + 12 * (u.space - 1) + 8 * ((u.unlock || 1) - 1);
+  return 10 * Math.round(tier * weight / 1000);
+}
 function fitnessDuration(k) { return 3 * U[k].time * 1000; }
 function fitnessJob(k) { return (D.fitnessJobs || []).find(function (job) { return job.k === k; }); }
 function fitnessBusy(b) { return (D.fitnessJobs || []).filter(function (job) { return job.gym === b.id; }).length; }
@@ -680,7 +690,7 @@ function startFitness(b, k) {
   var u = U[k], rank = fitnessRank(k) + 1;
   if (b.k !== 'fitness' || !D.buildings.includes(b) || b.up || rank > b.lv || !u || u.hidden ||
       (u.unlock || 1) > barracksLv() || fitnessJob(k) || fitnessBusy(b) >= b.lv) return false;
-  if (!pay(u.res, fitnessCost(k))) return false;
+  if (!pay('syrup', fitnessCost(k))) return false;
   if (!D.fitnessJobs) D.fitnessJobs = [];
   D.fitnessJobs.push({gym:b.id, k:k, rank:rank, until:now() + fitnessDuration(k)});
   writeSave(); sfx('train'); return true;
@@ -2238,11 +2248,11 @@ function drawVeteranWings(t, p, time) {
   if (t.dead || t.under) return;
   var wings = img('fitness-wings.webp');
   if (!ready(wings)) return;
-  var size = U[t.kind].h * cam.s * (crowdedRaid ? 1.14 : 1.34);
+  var size = U[t.kind].h * cam.s * (crowdedRaid ? .91 : 1.04);
   var y = p.y - airAlt(t) * ZUP * cam.s;
   var frame = (Math.floor(time / 155) + (t.born | 0)) & 7;
   ctx.globalAlpha = t.invis > time ? .25 : crowdedRaid ? .62 : .86;
-  ctx.drawImage(wings, frame * 96, 0, 96, 96, p.x - size / 2, y - size * .85, size, size);
+  ctx.drawImage(wings, frame * 96, 0, 96, 96, p.x - size / 2, y - U[t.kind].h * cam.s * .29 - size * .50, size, size);
   ctx.globalAlpha = 1;
 }
 function drawTroop(t, projected) {
@@ -3261,8 +3271,14 @@ function refreshArmyMenu(body) {
     var k = card.dataset.k, cost = card.querySelector('.cost');
     hudText(card.querySelector('.n'), String(D.army[k] || 0));
     var rank = String(fitnessRank(k));
-    if (card.dataset.rank !== rank) card.dataset.rank = rank;
-    if (cost) cost.classList.toggle('short', D.res[U[k].res] < U[k].cost);
+    if (card.dataset.rank !== rank) {
+      card.dataset.rank = rank;
+      if (cost) {
+        hudText(cost.querySelector('.recruit-price'), fmt(recruitCost(k)));
+        hudText(card.querySelector('.recruit-seconds'), String(recruitSeconds(k)));
+      }
+    }
+    if (cost) cost.classList.toggle('short', D.res[U[k].res] < recruitCost(k));
   });
 }
 function fitnessStat(base, rank, limit) {
@@ -3321,7 +3337,7 @@ function fitnessMenu(b) {
       var reason = job ? fitnessTimer(job) :
         b.up ? duckText('กำลังสร้าง') : rank >= 5 ? duckText('เลเวลสูงสุด') :
         rank >= b.lv ? duckText('อัปเกรดฟิตเนสก่อน') : fitnessBusy(b) >= b.lv ? duckText('ช่องฝึกเต็ม') :
-        costTag(u.res, cost) + ' · ⏱ ' + clock(fitnessDuration(k));
+        costTag('syrup', cost) + ' · ⏱ ' + clock(fitnessDuration(k));
       card.innerHTML = '<span class="n">Lv ' + rank + '</span><span class="portrait" style="--troop-portrait:url(assets/p_' +
         u.art + '.webp)"></span><b>' + u.name + '</b><small>' + (u.heal ? '✚ ' : '⚔ ') +
         fitnessStat(power, rank, b.lv) + ' · ♥ ' + fitnessStat(u.hp, rank, b.lv) + '</small><small class="fitness-status">' + reason + '</small>';
@@ -3353,7 +3369,7 @@ function armyMenu() {
       var u = U[k], locked = (u.unlock || 1) > level, card = h('button', 'card troop' + (locked ? ' off' : ''));
       card.dataset.k = k;
       card.innerHTML = '<span class="n">' + (D.army[k] || 0) + '</span><span class="portrait" style="--troop-portrait:url(assets/p_' + u.art + '.webp)"></span><b>' + u.name + '</b>' +
-        (locked ? duckText('<small>ลานฝึกเลเวล ') + u.unlock + '</small>' : costTag(u.res, u.cost) + '<small>🏠' + u.space + ' · ⏱' + u.time + duckText('ว.</small>'));
+        (locked ? duckText('<small>ลานฝึกเลเวล ') + u.unlock + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + ' · ⏱<span class="recruit-seconds"></span>' + duckText('ว.</small>'));
       card.onclick = function () { if (locked) { toast(duckText('อัปเกรดลานฝึกเป็ดเป็นเลเวล ') + u.unlock); return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
       grid.appendChild(card);
     });
