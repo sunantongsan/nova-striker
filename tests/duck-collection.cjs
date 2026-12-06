@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('features/duck-base/game.js','utf8');
-const collection = source.slice(source.indexOf('function tankCapacity('),source.indexOf('function canPay('));
+const collection = source.slice(source.indexOf('function producerBoostUntil('),source.indexOf('function canPay('));
 const hour=3600000;
 let time=0, saved, writable=true;
 const pump={k:'pump',lv:1,boost:hour}, juice={k:'juice',lv:0,up:{to:1,until:hour}};

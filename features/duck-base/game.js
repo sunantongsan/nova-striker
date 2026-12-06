@@ -592,6 +592,7 @@ function count(k) { return D.buildings.filter(function (b) { return b.k === k; }
 
 // Advance the base to the current time (also after the app was closed).
 // Each producer holds eight hours of normal output. Only a collection moves it to the shared store.
+function producerBoostUntil(b) { return Math.max(b.boost || 0, D.speedUntil || 0); }
 function tankCapacity(b) { return Math.ceil(rate(b) * 8); }
 function collectProducer(b, manual) {
   var kind=B[b.k].make;
@@ -619,7 +620,7 @@ function homeTick() {
     }
     if (!B[b.k].make || !b.lv) return;
     if (b.up) { updateTankMarker(b); return; }
-    var elapsed=Math.max(0,t-from), boosted=Math.max(0,Math.min(t,b.boost || 0)-from);
+    var elapsed=Math.max(0,t-from), boosted=Math.max(0,Math.min(t,producerBoostUntil(b))-from);
     b.stock=Math.min(tankCapacity(b),(b.stock || 0)+rate(b)*(elapsed+(BOOST_FACTOR-1)*boosted)/3600000);
     updateTankMarker(b);
   });
@@ -645,7 +646,10 @@ function placeBuilding(k, x, y) {
   if (d.time > 0 && busyBuilders() >= D.builders) { toast(duckText('เป็ดช่างไม่ว่าง')); return false; }
   if (!pay(d.res, bCost(k, 1))) return false;
   var b = { id: D.next++, k: k, x: x, y: y, lv: d.time > 0 ? 0 : 1 };
-  if (d.time > 0) b.up = { to: 1, until: now() + bTime(k, 1) * 1000, start: now() };
+  if (d.time > 0) {
+    var start = now();
+    b.up = {to:1, until:workDeadline(start, bTime(k, 1) * 1000, D.speedUntil), start:start};
+  }
   b.pop = now(); D.buildings.push(b); baseChanged(); writeSave(); buzz('medium'); return b;
 }
 function upgradeBuilding(b) {
@@ -656,7 +660,10 @@ function upgradeBuilding(b) {
   if (d.time > 0 && busyBuilders() >= D.builders) { toast(duckText('เป็ดช่างไม่ว่าง')); return false; }
   if (!pay(d.res, bCost(b.k, to))) return false;
   var t = bTime(b.k, to);
-  if (t > 0) b.up = { to: to, until: now() + t * 1000, start: now() }; else { b.lv = to; b.pop = now(); }
+  if (t > 0) {
+    var start = now();
+    b.up = {to:to, until:workDeadline(start, t * 1000, D.speedUntil), start:start};
+  } else { b.lv = to; b.pop = now(); }
   baseChanged(); writeSave(); sfx('build'); buzz('medium'); return true;
 }
 function finishNow(b) {
@@ -664,6 +671,7 @@ function finishNow(b) {
   if (window.duckFundAction && !window.duckFundAction('building', c, {id:b.id,until:b.up.until})) return;
   if (!pay('coin', c)) return; b.up.until = now(); homeTick(); writeSave(); return true;
 }
+var BOOST_FACTOR = 3, BOOST_MS = 3600000;
 function train(k) {
   var u = U[k]; if ((u.unlock || 1) > barracksLv()) { toast(duckText('อัปเกรดลานฝึกเป็ดก่อน')); return; }
   if (armyUsed(true) + u.space > armySpace()) { toast(duckText('ค่ายพักเต็ม')); return; }
@@ -671,7 +679,7 @@ function train(k) {
   finishFitness(time);
   if (!pay(u.res, recruitCost(k))) return;
   var start = D.queue.length ? Math.max(time, D.queue[D.queue.length - 1].until) : time;
-  D.queue.push({ k: k, until: start + recruitSeconds(k) * 1000 }); writeSave(); sfx('train'); buzz('light'); return true;
+  D.queue.push({ k: k, until: workDeadline(start, recruitSeconds(k) * 1000, D.speedUntil) }); writeSave(); sfx('train'); buzz('light'); return true;
 }
 function fitnessRank(k) { return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
 // Index by completed rank for recruitment, or by the target rank for a gym job.
@@ -705,7 +713,7 @@ function startFitness(b, k) {
       (u.unlock || 1) > barracksLv() || fitnessJob(k) || fitnessBusy(b) >= b.lv) return false;
   if (!pay('syrup', fitnessCost(k))) return false;
   if (!D.fitnessJobs) D.fitnessJobs = [];
-  D.fitnessJobs.push({gym:b.id, k:k, rank:rank, until:now() + fitnessDuration(k)});
+  D.fitnessJobs.push({gym:b.id, k:k, rank:rank, until:workDeadline(now(), fitnessDuration(k), D.speedUntil)});
   writeSave(); sfx('train'); return true;
 }
 function finishFitness(t) {
@@ -721,13 +729,13 @@ function finishFitness(t) {
   }
   if (completed.length) { writeSave(); sfx('done'); toast('✓ ' + completed.join(' · ')); dirty = true; }
 }
-function tripleSpeedSaving(remaining) { return remaining - Math.ceil(remaining / 3); }
-function boostFitness(job) {
-  var time = now();
-  if (fitnessJob(job.k) !== job || job.until <= time || job.boosted) return false;
-  job.until -= tripleSpeedSaving(job.until - time);
-  job.boosted = true;
-  writeSave(); dirty = true; return true;
+function tripleSpeedSaving(remaining, windowMs) {
+  var work = Math.max(0, remaining);
+  return Math.min(work - Math.ceil(work / BOOST_FACTOR), (BOOST_FACTOR - 1) * Math.max(0, windowMs));
+}
+// Calculate the ETA once; work beyond the window runs at normal speed, even offline.
+function workDeadline(start, duration, boostUntil) {
+  return start + duration - tripleSpeedSaving(duration, (boostUntil || 0) - start);
 }
 function finishFitnessNow(job) {
   var time = now();
@@ -746,8 +754,7 @@ function finishTraining() {
 function moveBuilding(b, x, y) { if (!footprintFree(b.k, x, y, b.id)) return false; b.x = x; b.y = y; baseChanged(); writeSave(); return true; }
 
 // ---------- speed-ups for resources ----------
-// a rewarded video triples one maker's output for an hour; duck coins fill that resource's storage right away
-var BOOST_FACTOR = 3, BOOST_MS = 3600000, VIDEO_PER_DAY = 5;
+// Duck coins fill one resource immediately. Rewarded time boosts share one expiry across the base.
 function totalRate(r) { var t = 0; D.buildings.forEach(function (b) { var d = B[b.k]; if (d.kind === 'make' && d.make === r && b.lv > 0 && !b.up) t += rate(b); }); return t; }
 function fillMissing(r) { return Math.max(0, Math.floor(capacity(r) - D.res[r])); }
 function fillCoins(r) { // priced like any other speed-up: 1 duck coin per minute the makers would need
@@ -763,54 +770,38 @@ function fillWithCoins(r) {
   D.buildings.forEach(function (b) { var d = B[b.k]; if ((d.kind === 'store' && d.store === r) || (d.kind === 'make' && d.make === r)) b.pop = now(); });
   writeSave(); dirty = true; return true;
 }
-function videosLeft() { var day = new Date().toDateString(); if (D.vidDay !== day) { D.vidDay = day; D.vids = 0; } return VIDEO_PER_DAY - (D.vids || 0); }
-function applyBoost(b) {
-  homeTick(); // Credit elapsed time using the previous expiry before extending it.
-  b.pop = now();
-  b.boost = Math.max(b.pop, b.boost || 0) + BOOST_MS;
-  sfx('boost'); buzz('success');
-  toast('⚡ ' + B[b.k].name + duckText(' ผลิต ×') + BOOST_FACTOR + duckText(' เพิ่มเวลา 1 ชั่วโมง'));
-  writeSave(); dirty = true;
-}
-function boostConstruction(b, job) {
+function activateBaseBoost() {
   var time = now();
-  if (b.up !== job || !job || job.until <= time || job.boosted) return false;
-  job.until -= tripleSpeedSaving(job.until - time);
-  job.boosted = true;
-  return true;
-}
-function boostTrainingQueue(targets) {
-  var previous = now(), saved = 0;
+  if (D.speedUntil > time) return false;
+  homeTick(); // Settle production at its previous rate before opening the new window.
+  D.speedUntil = time + BOOST_MS;
+  function shorten(job) {
+    if (job && !job.boosted && job.until > time) job.until = workDeadline(time, job.until - time, D.speedUntil);
+  }
+  D.buildings.forEach(function (b) { shorten(b.up); });
+  (D.fitnessJobs || []).forEach(shorten);
+  Object.keys(D.heroRest || {}).forEach(function (k) {
+    var end = D.heroRest[k];
+    if (end > time && (D.heroBoost || {})[k] !== end) D.heroRest[k] = workDeadline(time, end - time, D.speedUntil);
+  });
+  var previous = time, start = time;
   for (var job of D.queue) {
     var end = job.until;
-    var duration = Math.max(0, end - previous);
-    if (duration && targets.has(job) && !job.boosted) {
-      saved += tripleSpeedSaving(duration);
-      job.boosted = true;
-    }
-    job.until -= saved;
+    if (end <= time) continue;
+    job.until = workDeadline(start, Math.max(0, end - previous), job.boosted ? 0 : D.speedUntil);
     previous = Math.max(previous, end);
+    start = job.until;
   }
-  return saved > 0;
-}
-function boostHeroRest(k, expected) {
-  var time = now();
-  if (expected <= time || D.heroRest[k] !== expected || (D.heroBoost || {})[k] === expected) return false;
-  if (!D.heroBoost) D.heroBoost = {};
-  D.heroRest[k] -= tripleSpeedSaving(expected - time);
-  D.heroBoost[k] = D.heroRest[k];
+  writeSave(); dirty = true;
   return true;
 }
-function speedWithVideo(apply, done) {
-  showRewardedVideo(function (ok) {
-    if (!ok) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; }
-    if (!apply()) { toast(duckText('เสร็จไปแล้ว')); return; }
-    writeSave(); dirty = true; sfx('boost'); buzz('success'); toast('⚡ ×3'); if (done) done();
+function speedWithVideo(done) {
+  if (D.speedUntil > now()) return;
+  showRewardedVideo(function (earned) {
+    if (!earned) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; }
+    if (activateBaseBoost()) { sfx('boost'); buzz('success'); toast('⚡ ×3 · 1' + duckText('ชม. ')); }
+    if (done) done();
   });
-}
-function boostWithVideo(b, done) {
-  if (videosLeft() <= 0) { toast(duckText('ดูวิดีโอครบ ') + VIDEO_PER_DAY + duckText(' ครั้งแล้ววันนี้')); return; }
-  showRewardedVideo(function (ok) { if (!ok) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; } D.vids = (D.vids || 0) + 1; applyBoost(b); if (done) done(); });
 }
 // Android preloads one video. Reading the cache never requests or shows an ad.
 function canPlayRewardedVideo() {
@@ -1154,7 +1145,7 @@ function damage(target, amount, from) {
       if (target.k !== 'wall') target.fallStarted = now();
       sfx(target.k === 'wall' ? 'wall' : 'crash'); var c2 = center(target); R.fx.push({ t: 'boom', x: c2.x, y: c2.y, life: .9, max: .9, size: B[target.k].size }); if (target.k !== 'wall') crashFx(c2.x, c2.y, B[target.k].size, target.k === 'hq'); else burst(c2.x, c2.y, .4, 6, 'dot', ['#b98552', '#e2c08a'], 2.4, 2.4, .5, 3.5); buzz(target.k === 'hq' ? 'heavy' : 'medium');
       if (target.loot) ['honey', 'veggie', 'syrup'].forEach(function (r) { R.taken[r] += target.loot[r] || 0; target.loot[r] = 0; }); }
-    else { if (target.side === 'duck' && U[target.kind].hero) { D.heroRest = D.heroRest || {}; D.heroRest[target.kind] = now() + heroRestMs(target.lv || 1); toast('💫 ' + U[target.kind].name + duckText(' หมดแรง ต้องพักฟื้นก่อนบุกครั้งหน้า')); if (typeof raidBar === 'function') raidBar(); }
+    else { if (target.side === 'duck' && U[target.kind].hero) { D.heroRest = D.heroRest || {}; D.heroRest[target.kind] = workDeadline(now(), heroRestMs(target.lv || 1), D.speedUntil); toast('💫 ' + U[target.kind].name + duckText(' หมดแรง ต้องพักฟื้นก่อนบุกครั้งหน้า')); if (typeof raidBar === 'function') raidBar(); }
       if (target.side === 'duck' && U[target.kind].split) spawnAround(target, U[target.kind].split, 6, 1.0);
       sfx(target.side === 'cat' ? 'meow' : 'duckdie'); R.fx.push({ t: 'puff', x: target.x, y: target.y, life: 1.2, max: 1.2 }); }
   }
@@ -1799,7 +1790,7 @@ function drawProducerMotion(b, c, art, squash) {
       pos.y + 80 * scale < 0 || pos.y - 175 * scale > view.h || !ready(img(art.file))) return;
   var atlas = b.k === 'syrupstove' ? null : img('producer-motion.webp');
   if (atlas && !ready(atlas)) return;
-  var boosted = b.boost > now(), speed = boosted ? BOOST_FACTOR : 1;
+  var speed = producerBoostUntil(b) > now() ? BOOST_FACTOR : 1;
   var time = last * .001 * speed + b.x * .31 + b.y * .47;
   ctx.save();
   ctx.translate(pos.x, pos.y); ctx.scale(scale * squash[0], scale * squash[1]);
@@ -1825,7 +1816,7 @@ function drawProducerMotion(b, c, art, squash) {
     var crank = Math.floor(time * 9) % 12;
     ctx.drawImage(atlas, crank * 80, 0, 80, 80, 31 - 32, -25 - 32, 64, 64);
     // Juice bubbles well up from the lip of the receiving cup and pop.
-    for (var i = 0; i < (boosted ? 4 : 2); i++) {
+    for (var i = 0; i < 2; i++) {
       var rise = (time * .68 + i * .37) % 1;
       var size = (2.4 + i % 2) * Math.sin(Math.PI * rise);
       var x = -36 + (i % 2 ? 1 : -1) * (2 + 7 * rise);
@@ -2144,7 +2135,7 @@ function paintWallStrip(list, start, end, scene) {
   return true;
 }
 function drawScaffold(b, c) {
-  if (b.up.boosted) return;
+  if (b.up.boosted || D.speedUntil > now()) return;
   var p = toScreen(c.x, c.y), left = b.up.until - now(), tot = b.up.until - b.up.start, k = clamp(1 - left / tot, 0, 1);
   var w = 60, x = p.x - w / 2, y = p.y - cam.s * 2.2;
   ctx.fillStyle = 'rgba(20,40,60,.75)'; roundRect(x - 4, y - 18, w + 8, 26, 8); ctx.fill();
@@ -2942,11 +2933,11 @@ var resourcePills = {}, statMedals, statBuilders;
 // The clock face is static. CSS rotates its hand, independent of simulation speed.
 var boostClocks = new Map(), clockCamX, clockCamY, clockScale, clockWidth, clockHeight;
 function buildingBoost(b, time) {
-  if (b.up && b.up.boosted && b.up.until > time) return 'build';
-  if (!b.up && b.boost > time) return 'producer';
-  if (b.k === 'barracks' && D.queue[0] && D.queue[0].boosted && D.queue[0].until > time) return 'army';
-  if (b.k === 'fitness' && (D.fitnessJobs || []).some(function (j) { return j.gym === b.id && j.boosted && j.until > time; })) return 'gym';
-  if (b.k === 'herohall' && D.heroBoost && HERO_KEYS.some(function (k) { return D.heroBoost[k] > time && D.heroBoost[k] === (D.heroRest || {})[k]; })) return 'hero';
+  if (b.up && (D.speedUntil > time || b.up.boosted) && b.up.until > time) return 'build';
+  if (B[b.k].make && !b.up && producerBoostUntil(b) > time && (b.stock || 0) < tankCapacity(b)) return 'producer';
+  if (b.k === 'barracks' && (D.speedUntil > time || (D.queue[0] && D.queue[0].boosted && D.queue[0].until > time))) return 'army';
+  if (b.k === 'fitness' && (D.speedUntil > time || (D.fitnessJobs || []).some(function (j) { return j.gym === b.id && j.boosted && j.until > time; }))) return 'gym';
+  if (b.k === 'herohall' && (D.speedUntil > time || HERO_KEYS.some(function (k) { return (D.heroBoost || {})[k] > time && D.heroBoost[k] === (D.heroRest || {})[k]; }))) return 'hero';
   return '';
 }
 function syncBoostClocks() {
@@ -3192,9 +3183,11 @@ function selectBuilding(b, keepGroup) {
   help.setAttribute('aria-haspopup', 'dialog'); help.onclick = function () { showBuildingBrief(b); };
   title.appendChild(help); p.appendChild(title);
   var info = [];
+  var boostEnd = d.make ? producerBoostUntil(b) : D.speedUntil;
+  if (boostEnd > now()) info.push(boostCountdown(boostEnd));
   if (b.up) info.push((b.up.boosted ? '⚡ ×3 · ' : '') + '⏱ <span class="build-left">' + clock(b.up.until-now()) + '</span>');
   if (d.kind === 'make' && b.lv) info.push(icon(d.make) + ' ' + fmt(b.stock || 0) + '/' + fmt(tankCapacity(b)));
-  if (d.kind === 'make') info.push(icon(d.make) + ' ' + fmt(rate(b) * (b.boost > now() && !b.up ? BOOST_FACTOR : 1)) + duckText('/ชม.'));
+  if (d.kind === 'make') info.push(icon(d.make) + ' ' + fmt(rate(b) * (producerBoostUntil(b) > now() && !b.up ? BOOST_FACTOR : 1)) + duckText('/ชม.'));
   if (d.kind === 'store') info.push(duckText('จุ ') + icon(d.store) + ' ' + fmt(d.cap * Math.pow(1.7, b.lv - 1)));
   if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + duckText(' · ระยะ ') + d.range + (d.air && d.ground ? duckText(' · ยิงพื้น+อากาศ') : d.air ? duckText(' · ยิงอากาศ') : ''));
   if (d.kind === 'camp') info.push(duckText('จุทหาร ') + campSpace(b.lv));
@@ -3208,14 +3201,14 @@ function selectBuilding(b, keepGroup) {
   if (b.up && b.k === 'slingshot' && !b.lv && (D.tut === 2 || D.tut === 3)) {
     row.appendChild(h('small', 'note', duckText('กำลังสร้าง')));
   } else if (b.up) {
-    if (!b.up.boosted) {
-      var sv = videoButton(duckText('▶ ดูวิดีโอ เร่ง ×3')), job = b.up;
-      sv.onclick = function () { speedWithVideo(function () { return boostConstruction(b, job); }, function () { selectBuilding(b); hud(); }); };
+    if (!b.up.boosted && !(D.speedUntil > now())) {
+      var sv = videoButton(hourVideoLabel());
+      sv.onclick = function () { speedWithVideo(function () { selectBuilding(b); hud(); }); };
       row.appendChild(sv);
     }
     var f = h('button', 'btn gold', duckText('เสร็จทันที ') + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { duckConfirm(duckText('สร้าง') + B[b.k].name + duckText('ให้เสร็จทันที'), coinsFor(b.up.until - now()), function () { if (finishNow(b)) { selectBuilding(b); hud(); } }); }; row.appendChild(f);
   } else if ((!group || group.length < 2) && b.lv < bMaxLv(b.k, hqLv())) {
-    var c = bCost(b.k, b.lv + 1), u = h('button', 'btn green', duckText('อัปเกรด ') + costTag(d.res, c) + (d.time ? '<small>⏱ ' + clock(bTime(b.k, b.lv + 1) * 1000) + '</small>' : ''));
+    var c = bCost(b.k, b.lv + 1), u = h('button', 'btn green', duckText('อัปเกรด ') + costTag(d.res, c) + (d.time ? '<small>⏱ ' + clock(workDeadline(now(), bTime(b.k, b.lv + 1) * 1000, D.speedUntil) - now()) + '</small>' : ''));
     u.onclick = function () { if (upgradeBuilding(b)) { selectBuilding(b); hud(); } }; row.appendChild(u);
   } else if (b.k !== 'wall') row.appendChild(h('span', 'note', b.k === 'hq' || (b.k === 'fitness' && b.lv === 5) ? duckText('เลเวลสูงสุด') : duckText('อัปเกรดบ้านเป็ดเพื่อปลดล็อกเลเวลถัดไป')));
   if (b.k === 'wall') {
@@ -3232,9 +3225,11 @@ function selectBuilding(b, keepGroup) {
     });
   }
   if (d.kind === 'make' && b.lv > 0 && !b.up) {
-    var on = b.boost && b.boost > now(), row2 = h('div', 'p-row boost'), r = d.make, fc = fillCoins(r);
-    var bv = videoButton(on ? duckText('▶ ต่อเวลา ×') + BOOST_FACTOR + duckText(' อีก 1 ชม. <small>⚡ ') + '<span class="producer-left">' + clock(b.boost - now()) + '</span>' + duckText(' · เหลือ ') + videosLeft() + '</small>' : duckText('▶ ดูวิดีโอ ผลิต ×') + BOOST_FACTOR + duckText(' 1 ชม. <small>เหลือ ') + videosLeft() + '</small>');
-    bv.onclick = function () { boostWithVideo(b, function () { selectBuilding(b); }); }; row2.appendChild(bv);
+    var row2 = h('div', 'p-row boost'), r = d.make, fc = fillCoins(r);
+    if (!(D.speedUntil > now())) {
+      var bv = videoButton(hourVideoLabel());
+      bv.onclick = function () { speedWithVideo(function () { selectBuilding(b); hud(); }); }; row2.appendChild(bv);
+    }
     var bc = h('button', 'btn gold' + (fc ? '' : ' off'), fc ? duckText('เติม') + RES[r].name + duckText('เต็มทันที ') + costTag('coin', fc) : duckText('คลังเต็มแล้ว'));
     bc.onclick = function () { if (!fc) { fillWithCoins(r); return; } duckConfirm(duckText('เติม') + RES[r].name + duckText('เต็มคลังทันที'), fillCoins(r), function () { if (fillWithCoins(r)) { selectBuilding(b); hud(); } }); }; row2.appendChild(bc);
     p.appendChild(row2);
@@ -3243,9 +3238,9 @@ function selectBuilding(b, keepGroup) {
     HERO_KEYS.forEach(function (k) { var u = U[k], open = b.lv > 0 && hqLv() >= u.hq, rest = heroRest(k), cell = h('div', 'hcell' + (open ? '' : ' off'));
       cell.innerHTML = '<span class="portrait" style="' + heroThumb(k) + '"></span><b>' + (u.crown ? '👑 ' : '🎖 ') + u.name + '</b><small>' +
         (!open ? duckText('ปลดล็อกบ้านเป็ดเลเวล ') + u.hq : rest ? ((D.heroBoost || {})[k] === D.heroRest[k] ? '⚡ ×3 · ' : '') + duckText('💫 พักฟื้น ') + clock(rest) : 'Lv' + b.lv + ' · ♥' + fmt(uHp(k, b.lv)) + ' · ⚔' + fmt(uDmg(k, b.lv))) + '</small><small class="sk">⚡ ' + u.skill + ': ' + u.skillTxt + '</small>';
-      if (open && rest && (D.heroBoost || {})[k] !== D.heroRest[k]) {
-        var hv = videoButton(duckText('▶ ดูวิดีโอ เร่ง ×3')), deadline = D.heroRest[k];
-        hv.onclick = function () { speedWithVideo(function () { return boostHeroRest(k, deadline); }, function () { selectBuilding(b, true); hud(); }); };
+      if (open && rest && !(D.speedUntil > now()) && (D.heroBoost || {})[k] !== D.heroRest[k]) {
+        var hv = videoButton(hourVideoLabel());
+        hv.onclick = function () { speedWithVideo(function () { selectBuilding(b, true); hud(); }); };
         cell.appendChild(hv);
       }
       if (open && rest) { var wk = h('button', 'btn gold', duckText('ปลุกทันที ') + costTag('coin', coinsFor(rest))); wk.onclick = function () { duckConfirm(duckText('ปลุก') + U[k].name + duckText('ทันที'), coinsFor(heroRest(k)), function () { if (heroWake(k)) { selectBuilding(b, true); hud(); } }); }; cell.appendChild(wk); }
@@ -3325,14 +3320,18 @@ function confirmPlace() {
 function cancelPlace() { placing = null; moving = null; setMode(null); }
 
 // ---------- army ----------
+function hourVideoLabel() { return duckText('▶ เร่งทั้งฐาน ×3 · 1 ชม.'); }
+function boostCountdown(end) { return '⚡ ×3 · <span data-speed-end="' + end + '">' + clock(end-now()) + '</span>'; }
 function refreshArmyMenu(body) {
   var queue = D.queue, last = queue.length && queue[queue.length - 1];
   hudText(body.querySelector('.army-head b'), duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace());
   hudText(body.querySelector('.army-head small'), last ? (queue[0].boosted ? '⚡ ×3' : '') + duckText(' · กำลังฝึก ') + queue.length + duckText(' ตัว (เสร็จใน ') + clock(last.until-now()) + ')' : '');
+  var boost = body.querySelector('.army-boost');
+  if (boost) hudText(boost, D.speedUntil > now() ? '⚡ ×3 · ' + clock(D.speedUntil-now()) : '');
   var finish = body.querySelector('.army-finish');
   var guiding = D.tut === 4 || D.tut === 5;
   body.querySelector('.training-raid').hidden = D.tut !== 5;
-  finish.hidden = !last || guiding; var fvid = body.querySelector('.army-video'); if (fvid) fvid.hidden = !last || last.boosted || guiding;
+  finish.hidden = !last || guiding; var fvid = body.querySelector('.army-video'); if (fvid) fvid.hidden = !last || last.boosted || D.speedUntil > now() || guiding;
   if (last) {
     var price = coinsFor(last.until-now());
     hudText(finish.querySelector('b'), fmt(price) + ' DUCK');
@@ -3347,10 +3346,13 @@ function refreshArmyMenu(body) {
       card.dataset.rank = rank;
       if (cost) {
         hudText(cost.querySelector('.recruit-price'), fmt(recruitCost(k)));
-        hudText(card.querySelector('.recruit-seconds'), String(recruitSeconds(k)));
       }
     }
-    if (cost) cost.classList.toggle('short', D.res[U[k].res] < recruitCost(k));
+    if (cost) {
+      var start = Math.max(now(), last ? last.until : 0);
+      hudText(card.querySelector('.recruit-seconds'), String(Math.ceil((workDeadline(start, recruitSeconds(k)*1000, D.speedUntil) - start)/1000)));
+      cost.classList.toggle('short', D.res[U[k].res] < recruitCost(k));
+    }
   });
 }
 function fitnessStat(base, rank, limit) {
@@ -3358,7 +3360,7 @@ function fitnessStat(base, rank, limit) {
   return rank < limit ? current + ' → ' + base * (rank + 2) : String(current);
 }
 function gymSheetState(b) {
-  return [b.lv, !!b.up, barracksLv(), (D.fitnessJobs || []).length].join('|');
+  return [b.lv, !!b.up, barracksLv(), (D.fitnessJobs || []).length, D.speedUntil > now()].join('|');
 }
 function fitnessTimer(job) {
   return (job.boosted ? '⚡ ×3 · ' : '') + '⏱ ' + clock(Math.max(0, job.until - now()));
@@ -3368,16 +3370,9 @@ function fitnessActions(b, job, card) {
     if (sheetIs(B.fitness.name) && Number($('sheet').querySelector('[data-fitness]')?.dataset.fitness) === b.id) fitnessMenu(b);
     hud();
   }
-  if (!job.boosted) {
-    var video = videoButton(duckText('▶ ดูวิดีโอ ฝึก ×3') + ' · −<span class="gym-saving">' + clock(tripleSpeedSaving(job.until - now())) + '</span>');
-    video.onclick = function () {
-      showRewardedVideo(function (earned) {
-        if (!earned) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; }
-        if (boostFitness(job)) { sfx('boost'); buzz('success'); }
-        else toast(duckText('เสร็จไปแล้ว'));
-        refresh();
-      });
-    };
+  if (!job.boosted && !(D.speedUntil > now())) {
+    var video = videoButton(hourVideoLabel() + ' · −<span class="gym-saving">' + clock(tripleSpeedSaving(job.until - now(), BOOST_MS)) + '</span>');
+    video.onclick = function () { speedWithVideo(refresh); };
     card.appendChild(video);
   }
   var finish = h('button', 'btn gold fitness-finish', duckText('เสร็จทันที ') + '<b></b>');
@@ -3395,6 +3390,7 @@ function fitnessMenu(b) {
     var head = h('div', 'army-head'); head.dataset.fitness = b.id; head.dataset.state = gymSheetState(b);
     head.appendChild(h('b', '', duckText('ช่องฝึก') + ' ' + fitnessBusy(b) + '/' + b.lv));
     head.appendChild(h('small', '', ' · ⚔ ♥ ×2 → ×6'));
+    if (D.speedUntil > now()) head.appendChild(h('small', '', ' · ' + boostCountdown(D.speedUntil)));
     body.appendChild(head);
     var grid = h('div', 'cards'), yard = barracksLv();
     Object.keys(U).forEach(function (k) {
@@ -3409,7 +3405,7 @@ function fitnessMenu(b) {
       var reason = job ? fitnessTimer(job) :
         b.up ? duckText('กำลังสร้าง') : rank >= 5 ? duckText('เลเวลสูงสุด') :
         rank >= b.lv ? duckText('อัปเกรดฟิตเนสก่อน') : fitnessBusy(b) >= b.lv ? duckText('ช่องฝึกเต็ม') :
-        costTag('syrup', cost) + ' · ⏱ ' + clock(fitnessDuration(k));
+        costTag('syrup', cost) + ' · ⏱ ' + clock(workDeadline(now(), fitnessDuration(k), D.speedUntil) - now());
       card.innerHTML = '<span class="n">Lv ' + rank + '</span><span class="portrait" style="--troop-portrait:url(assets/p_' +
         u.art + '.webp)"></span><b>' + u.name + '</b><small>' + (u.heal ? '✚ ' : '⚔ ') +
         fitnessStat(power, rank, b.lv) + ' · ♥ ' + fitnessStat(u.hp, rank, b.lv) + '</small><small class="fitness-status">' + reason + '</small>';
@@ -3424,13 +3420,12 @@ function armyMenu() {
   var existing = $('sheet').querySelector('.army-head'), level = barracksLv();
   if (existing && existing.dataset.level === String(level)) { refreshArmyMenu(existing.parentNode); return; }
   openSheet(duckText('กองทัพเป็ด'), function (body) {
-    var heading = h('div','army-head','<b></b><small></small>');
+    var heading = h('div','army-head','<b></b><small></small> <small class="army-boost"></small>');
     heading.dataset.level = level; body.appendChild(heading);
     var finish = h('button','btn gold army-finish',duckText('ฝึกเสร็จทันที <span class="cost">') + icon('coin') + '<b></b></span>');
-    var fv = videoButton(duckText('▶ ดูวิดีโอ ฝึก ×3'), 'army-video');
+    var fv = videoButton(hourVideoLabel(), 'army-video');
     fv.onclick = function () {
-      var targets = new Set(D.queue);
-      speedWithVideo(function () { return boostTrainingQueue(targets); }, function () { if (sheetIs(duckText('กองทัพเป็ด'))) refreshArmyMenu(body); hud(); });
+      speedWithVideo(function () { if (sheetIs(duckText('กองทัพเป็ด'))) refreshArmyMenu(body); hud(); });
     };
     var trainingRaid = h('button','btn green training-raid',duckText('พาเป็ดไปบุก'));
     trainingRaid.onclick = enterTrainingRaid;
@@ -4066,8 +4061,8 @@ var TUT_STEPS = [
 ];
 // one-time tips once the tutorial is over (each shown on the home screen when it first applies)
 var TIPS = [
-  { id: 'boost', any: true, when: function () { return selected && B[selected.k].kind === 'make' && selected.lv > 0 && !selected.up; }, at: function () { return tutQ('#panel .btn.video'); },
-    say: duckText('ดูวิดีโอสั้นๆ ให้อาคารนี้ผลิตเร็ว ×') + BOOST_FACTOR + duckText(' ได้ 1 ชั่วโมง หรือใช้DUCKเติมให้เต็มคลังทันทีก็ได้นะทหาร') }
+  { id: 'boost', any: true, when: function () { return selected && B[selected.k].kind === 'make' && selected.lv > 0 && !selected.up && !(D.speedUntil > now()); }, at: function () { return tutQ('#panel .btn.video'); },
+    say: hourVideoLabel() }
 ];
 
 function tutStart() { // new players get the tutorial; a base that is already past it only keeps future tips
@@ -4675,22 +4670,23 @@ function frame(t) {
           if (!card) return;
           hudText(card.querySelector('.fitness-status'), fitnessTimer(job));
           var saving = card.querySelector('.gym-saving');
-          if (saving) hudText(saving, clock(tripleSpeedSaving(Math.max(0, job.until - now()))));
+          if (saving) hudText(saving, clock(tripleSpeedSaving(job.until - now(), BOOST_MS)));
           var price = card.querySelector('.fitness-finish b');
           if (price) hudText(price, coinsFor(job.until - now()) + ' DUCK');
         });
       }
+      if (fitnessHead || selected) document.querySelectorAll('[data-speed-end]').forEach(function (node) {
+        hudText(node, clock(Math.max(0, Number(node.dataset.speedEnd)-now())));
+      });
       var armyHeading = $('sheet').querySelector('.army-head:not([data-fitness])');
       if (armyHeading) armyMenu();
       if (selected && !moving) {
         var left = $('panel').querySelector('.build-left');
         if (left && selected.up) hudText(left, clock(selected.up.until-now()));
-        var producerLeft = $('panel').querySelector('.producer-left');
-        if (producerLeft && selected.boost > now()) hudText(producerLeft, clock(selected.boost-now()));
         var b = selected, def = B[b.k], funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
         // Refresh a selected panel only when its price, timer, level or availability changes.
-        var key = [b.id,b.lv,hqLv(),b.up && coinsFor(b.up.until-now()),b.boost > now(),
-          def.make && Math.floor(b.stock || 0),def.make && fillCoins(def.make),def.make && videosLeft(),D.res[def.res] >= bCost(b.k,b.lv+1),funds,
+        var key = [b.id,b.lv,hqLv(),b.up && coinsFor(b.up.until-now()),b.boost > now(),D.speedUntil > now(),
+          def.make && Math.floor(b.stock || 0),def.make && fillCoins(def.make),D.res[def.res] >= bCost(b.k,b.lv+1),funds,
           def.kind==='hero' && HERO_KEYS.map(function(k){return Math.ceil(heroRest(k)/1000);}).join(','),
           group && group.length, b.k==='wall' && Math.floor(D.res[def.res])].join('|');
         if (!panelTouches.size && key !== lastPanelKey) { lastPanelKey=key; selectBuilding(b,true); }
