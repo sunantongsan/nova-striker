@@ -157,7 +157,7 @@ function rect() { return cameraFrame ? {left:0,top:0} : canvas.getBoundingClient
 
 // ---------- haptics, toast ----------
 function buzz(kind) { try { if (window.DuckHaptics) window.DuckHaptics.tap(kind || 'light'); } catch (e) {} }
-function toast(text) { var t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 2200); }
+function toast(text, aboveScene) { var t = $('toast'); t.classList.toggle('above-scene', !!aboveScene); t.textContent = text; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 2200); }
 function fmt(n) { n = Math.floor(n); return n >= 999500 ? (Math.max(1, n / 1e6)).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? (n / 1e3).toFixed(n >= 99950 ? 0 : 1).replace(/\.0$/, '') + 'K' : n.toLocaleString(); }
 function clock(ms) { var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + duckText('ชม. ') + m + duckText('น.') : m ? m + duckText('น. ') + (s % 60) + duckText('ว.') : s + duckText('ว.'); }
 
@@ -736,12 +736,37 @@ function showRewardedVideo(cb) {
   if (navigator.onLine === false) { toast(duckText('ต่ออินเทอร์เน็ตเพื่อดูวิดีโอ')); return; }
   if (window.DuckAds && window.DuckAds.showRewarded) {
     if (window.duckAdResult) return;
+    var deadline = Date.now() + 12000, timer, waiting;
+    function clearWait() {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', cancelHidden);
+      if (waiting) { waiting.close(); waiting.remove(); waiting = null; }
+    }
+    function cancelHidden() { if (document.hidden && waiting) cancel(); }
+    function cancel() { clearWait(); window.duckAdResult = null; }
+    function request() {
+      clearWait();
+      if (document.hidden || navigator.onLine === false || Date.now() >= deadline) {
+        cancel(); toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง')); return;
+      }
+      window.DuckAds.showRewarded();
+    }
     window.duckAdResult = function (status) {
-      window.duckAdResult = null;
+      if (status === 'unavailable' && !document.hidden && Date.now() + 1800 < deadline) {
+        waiting = h('dialog', 'reward-wait');
+        waiting.appendChild(h('p','',duckText('กำลังโหลดวิดีโอ…')));
+        var stop = h('button','btn',duckText('ยกเลิก'));
+        stop.onclick = cancel; waiting.oncancel = function (e) { e.preventDefault(); cancel(); };
+        waiting.appendChild(stop); document.body.appendChild(waiting); waiting.showModal();
+        document.addEventListener('visibilitychange', cancelHidden);
+        timer = setTimeout(request, 1800);
+        return;
+      }
+      cancel();
       if (status === 'unavailable') { toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง')); return; }
       cb(status === 'earned' || status === true);
     };
-    window.DuckAds.showRewarded();
+    request();
     return;
   }
   if (!TEST) { toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง')); return; }
@@ -2931,7 +2956,9 @@ function selectBuilding(b, keepGroup) {
     var extend = h('button', 'btn green', duckText('วางกำแพงต่อ'));
     extend.onclick = function () { startWallLine(b); }; row.appendChild(extend);
   }
-  if (b.up) {
+  if (b.up && b.k === 'slingshot' && !b.lv && (D.tut === 2 || D.tut === 3)) {
+    row.appendChild(h('small', 'note', duckText('กำลังสร้าง')));
+  } else if (b.up) {
     var sv = h('button', 'btn video', duckText('▶ ดูวิดีโอ ลด 30 นาที')); sv.onclick = function () { speedWithVideo(function () { if (!b.up) return false; b.up.until = Math.max(now(), b.up.until - VIDEO_CUT); homeTick(); return true; }, function () { selectBuilding(b); hud(); }); }; row.appendChild(sv);
     var f = h('button', 'btn gold', duckText('เสร็จทันที ') + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { duckConfirm(duckText('สร้าง') + B[b.k].name + duckText('ให้เสร็จทันที'), coinsFor(b.up.until - now()), function () { if (finishNow(b)) { selectBuilding(b); hud(); } }); }; row.appendChild(f);
   } else if ((!group || group.length < 2) && b.lv < bMaxLv(b.k, hqLv())) {
@@ -2985,7 +3012,7 @@ function buildMenu() {
   openSheet(duckText('สร้างและพัฒนาฐาน'), function (body) {
     var grid = h('div', 'cards');
     Object.keys(B).forEach(function (k) {
-      var d = B[k]; if (k === 'hq') return;
+      var d = B[k]; if (k === 'hq' || (D.tut === 2 && k !== 'slingshot')) return;
       var have = count(k), max = maxCount(k, hqLv()), card = h('button', 'card' + (have >= max ? ' off' : ''));
       card.dataset.k = k;
       var art = d.turret ? ART.turrets[d.turret].stages[0] : d.wall ? null : ART.buildings[d.art].stages[0];
@@ -3000,7 +3027,25 @@ function buildMenu() {
 function startPlacing(k) {
   if (k === 'wall') { startWallLine(null); return; }
   var c = toWorld(view.w / 2, view.h / 2), s = B[k].size; placing = { k: k, x: Math.round(c.x - s / 2), y: Math.round(c.y - s / 2) };
+  if (D.tut === 2 && k === 'slingshot') {
+    img(ART.troops[CATS.cat_spatula.art].file);
+    var spot = nearestBuildSpot(k, c);
+    if (spot) { placing.x = spot.x; placing.y = spot.y; }
+  }
   selectBuilding(null); setMode('place');
+}
+function nearestBuildSpot(k, origin) {
+  var best = null, distance = Infinity, half = B[k].size / 2;
+  for (var y = 1; y + half * 2 <= MAP - 1; y++) {
+    for (var x = 1; x + half * 2 <= MAP - 1; x++) {
+      var d = (x + half - origin.x) ** 2 + (y + half - origin.y) ** 2;
+      if (d < distance && footprintFree(k, x, y)) { best = {x:x, y:y}; distance = d; }
+    }
+  }
+  return best;
+}
+function refreshPlaceButton() {
+  $('btn-ok').disabled = !footprintFree(placing.k, placing.x, placing.y);
 }
 function setMode(m) {
   syncHomeBanner();
@@ -3010,7 +3055,8 @@ function setMode(m) {
   $('btn-new-wall-row').hidden = !(wall && placing.anchor);
   $('btn-ok').disabled = false;
   if (wall) updateWallLine(placing.x, placing.y);
-  else $('confirm-text').textContent = m === 'place' ? duckText('ลากเพื่อเลือกที่วาง ') + B[placing.k].name : '';
+  else if (placing && m === 'place') refreshPlaceButton();
+  if (!wall) $('confirm-text').textContent = m === 'place' ? duckText('ลากเพื่อเลือกที่วาง ') + B[placing.k].name : '';
   dirty = true;
 }
 function confirmPlace() {
@@ -3027,7 +3073,9 @@ function refreshArmyMenu(body) {
   hudText(body.querySelector('.army-head b'), duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace());
   hudText(body.querySelector('.army-head small'), last ? duckText(' · กำลังฝึก ') + queue.length + duckText(' ตัว (เสร็จใน ') + clock(last.until-now()) + ')' : '');
   var finish = body.querySelector('.army-finish');
-  finish.hidden = !last; var fvid = body.querySelector('.army-video'); if (fvid) fvid.hidden = !last;
+  var guiding = D.tut === 4 || D.tut === 5;
+  body.querySelector('.training-raid').hidden = D.tut !== 5;
+  finish.hidden = !last || guiding; var fvid = body.querySelector('.army-video'); if (fvid) fvid.hidden = !last || guiding;
   if (last) {
     var price = coinsFor(last.until-now());
     hudText(finish.querySelector('b'), fmt(price) + ' DUCK');
@@ -3118,6 +3166,9 @@ function armyMenu() {
     var finish = h('button','btn gold army-finish',duckText('ฝึกเสร็จทันที <span class="cost">') + icon('coin') + '<b></b></span>');
     var fv = h('button','btn video army-video',duckText('▶ ดูวิดีโอ ลดเวลาฝึก 30 นาที'));
     fv.onclick = function () { speedWithVideo(function () { if (!D.queue.length) return false; D.queue.forEach(function (q) { q.until = Math.max(now(), q.until - VIDEO_CUT); }); homeTick(); return true; }, function () { if (sheetIs(duckText('กองทัพเป็ด'))) refreshArmyMenu(body); hud(); }); };
+    var trainingRaid = h('button','btn green training-raid',duckText('พาเป็ดไปบุก'));
+    trainingRaid.onclick = enterTrainingRaid;
+    body.appendChild(trainingRaid);
     body.appendChild(fv);
     finish.onclick = function () { if (!D.queue.length) return; duckConfirm(duckText('ฝึกทหารให้เสร็จทันที'), coinsFor(D.queue[D.queue.length - 1].until - now()), function () { if (finishTraining()) { if (sheetIs(duckText('กองทัพเป็ด'))) refreshArmyMenu(body); hud(); } }); };
     body.appendChild(finish);
@@ -3136,6 +3187,10 @@ function armyMenu() {
 }
 
 // ---------- attack ----------
+function enterTrainingRaid() {
+  if (!armyUsed()) { catMenu(); return; }
+  closeSheet(); enterRaid(1);
+}
 function catMenu() {
   if (!armyUsed() && !HERO_KEYS.some(function (k) { return heroOpen(k) && !heroRest(k); })) { toast(duckText('ยังไม่มีทหาร ไปฝึกที่ลานฝึกเป็ดก่อน')); armyMenu(); return; }
   openSheet(duckText('บุกฐานแมว'), function (body) {
@@ -3389,14 +3444,15 @@ function battleReport(raid, result, pending) {
     var back = h('button', 'btn green battle-return', duckText('กลับฐาน'));
     back.onclick = function () {
       if (R !== raid) return;
+      var showAd = !!D.hasReturnedFromRaid;
       goHome();
-      if (!pending && window.DuckAds && window.DuckAds.levelComplete) window.DuckAds.levelComplete();
+      if (showAd && !pending && window.DuckAds && window.DuckAds.levelComplete) window.DuckAds.levelComplete();
     };
     summary.appendChild(back);
     body.appendChild(summary);
   });
 }
-function goHome() { cancelCommandBox(); adsBattle(false); clearFx(); screen = 'home'; closeSheet(); R = null; SMOKE = []; centerCamera(0, hqCenter()); hud(); dirty = true; }
+function goHome() { if (R && R.over && !D.hasReturnedFromRaid) { D.hasReturnedFromRaid = true; writeSave(); } cancelCommandBox(); adsBattle(false); clearFx(); screen = 'home'; closeSheet(); R = null; SMOKE = []; centerCamera(0, hqCenter()); hud(); dirty = true; }
 
 // ---------- game menu (⚙ top right): sound, map look, and "อื่นๆ" -> credits, about ----------
 function soundMenu() {
@@ -3619,46 +3675,93 @@ function bRect(b) { // a building on the canvas, as a screen box the finger can 
   if (!b) return null; var s = B[b.k].size, c = toScreen(b.x + s / 2, b.y + s / 2), r = rect(), w = s * cam.s * 1.25;
   return { left: r.left + c.x - w / 2, top: r.top + c.y - w * .75, width: w, height: w * .9 };
 }
+function tutorialGrass() {
+  if (!R || R.over) return null;
+  // Search visible grass at finger height, away from the battle HUD and troop bar.
+  for (var row = 0; row < 4; row++) {
+    for (var col = 0; col < 8; col++) {
+      var x = view.w * (.72 - .075*col), y = view.h * (.59 - .07*row), w = toWorld(x,y);
+      if (canDeploy(w.x,w.y)) return {left:x-14, top:y-14, width:28, height:28};
+    }
+  }
+  return null;
+}
 function tutBase(key, fn) { if (TUT_BASE[key] === undefined) TUT_BASE[key] = fn(); return TUT_BASE[key]; }
 function topUp(r, n) { if (D.res[r] < n) D.res[r] = n; }   // the tutorial never stalls on a short purse
 function forkCount() { return (D.army.fork || 0) + D.queue.filter(function (q) { return q.k === 'fork'; }).length; }
-function newSling() { return D.buildings.find(function (b) { return b.id === TUT_BASE.slingId; }); }
+function newSling() { return D.buildings.find(function (b) { return b.id === D.tutorialSlingId; }); }
+function startSlingDemo(b) {
+  selectBuilding(null);
+  toast(duckText('ดูป้อมป้องกันฐานจากแมว!'), true);
+  var c = center(b), home = hqCenter(), dx = c.x - home.x, dy = c.y - home.y;
+  var angle = Math.atan2(dy, dx), target = c;
+  for (var i = 0; i < 12; i++) {
+    var a = angle + i * Math.PI / 6, x = c.x + Math.cos(a) * 4, y = c.y + Math.sin(a) * 4;
+    if (x >= 1 && y >= 1 && x < MAP-1 && y < MAP-1 && !onFootprint(x, y)) { target = {x:x, y:y}; break; }
+  }
+  centerCamera(cam.s, {x:(c.x + target.x)/2, y:(c.y + target.y)/2});
+  TUT_BASE.demo = {start:now(), from:c, tower:b, cat:{kind:'cat_spatula', side:'cat', x:target.x, y:target.y,
+    face:Math.atan2(c.y-target.y,c.x-target.x), hp:120, max:120}};
+}
+function drawSlingDemo(list, time) {
+  var demo = TUT_BASE.demo;
+  if (screen !== 'home' || D.tut !== 3 || !demo) return;
+  var age = time - demo.start, cat = demo.cat, from = demo.from;
+  if (age < 0 || age >= 3000) return;
+  if (age >= 850 && !demo.fired) {
+    demo.fired = true; demo.tower.fire = time; demo.tower.aim = Math.atan2(cat.y-from.y,cat.x-from.x); sfx('tap');
+  }
+  if (age >= 1450 && !cat.dead) { cat.dead = true; cat.deadAt = time; }
+  list.push({d:cat.x+cat.y+.2, f:function () { drawTroop(cat); }});
+  if (age >= 850 && age < 1450) {
+    var q = (age-850)/600;
+    list.push({d:Infinity, f:function () { drawShot({kind:'pebble', x:from.x+(cat.x-from.x)*q,
+      y:from.y+(cat.y-from.y)*q, z:1.2-q+.9*Math.sin(Math.PI*q), t:q, dur:1}); }});
+  }
+}
 function closeOr(el) { return sheetOpen() ? tutQ('#sheet .x') : el; }
 
 // home: only on the base screen with nothing else open (e.g. waits for the first-start map picker)
 var TUT_STEPS = [
-  { home: true, say: duckText('ว่าไงทหาร! ข้าคือผู้พันเป็ด ผู้บังคับบัญชาฐานนี้ ต่อจากนี้ข้าจะพาเจ้าฝึกเองนะทหาร!'), ok: duckText('รับทราบครับผู้พัน!') },
-  { home: true, say: duckText('นี่คือบ้านเป็ด หัวใจของฐานเรา ยิ่งอัปเกรดสูง ยิ่งสร้างอะไรใหม่ๆ ได้เยอะนะทหาร'), ok: duckText('ต่อไป'), at: function () { return bRect(hqB()); } },
+  // Preserve saved step numbers from the original two introduction screens.
+  { skip: function () { return true; } },
+  { skip: function () { return true; } },
   { skip: function () { return count('slingshot') >= maxCount('slingshot', hqLv()); },
     enter: function () { TUT_BASE.sling = count('slingshot'); topUp(B.slingshot.res, bCost('slingshot', 1)); },
     say: function () {
-      if (placing) return placing.k === 'slingshot' ? duckText('ลากไปวางตรงไหนก็ได้ที่ชอบ แล้วกด ✓ วาง นะทหาร!') : duckText('กด ✕ ยกเลิกอันนี้ก่อน แล้วไปสร้างหนังสติ๊กยักษ์นะทหาร');
+      if (placing) return placing.k === 'slingshot' ? ($('btn-ok').disabled ? duckText('แตะช่องหญ้าว่างเพื่อย้ายป้อม') : duckText('กด ✓ วาง เพื่อสร้างป้อมตรงนี้')) : duckText('กด ✕ ยกเลิกอันนี้ก่อน แล้วไปสร้างหนังสติ๊กยักษ์นะทหาร');
       if (sheetIs(BUILD_TITLE)) return duckText('เลือก "หนังสติ๊กยักษ์" นะทหาร!');
       return duckText('พวกแมวจ้องจะมาขโมยน้ำผึ้งเราอยู่! กด 🔨 สร้าง แล้วสร้างหนังสติ๊กยักษ์เพิ่มอีกอันนะทหาร');
     },
-    at: function () { return placing ? $(placing.k === 'slingshot' ? 'btn-ok' : 'btn-no') : sheetIs(BUILD_TITLE) ? tutQ('#sheet .card[data-k="slingshot"]') : closeOr($('btn-build')); },
+    at: function () { return placing ? ($('btn-ok').disabled && placing.k === 'slingshot' ? null : $(placing.k === 'slingshot' ? 'btn-ok' : 'btn-no')) : sheetIs(BUILD_TITLE) ? tutQ('#sheet .card[data-k="slingshot"]') : closeOr($('btn-build')); },
     done: function () {
       if (count('slingshot') <= tutBase('sling', function () { return count('slingshot'); })) return false;
-      TUT_BASE.slingId = Math.max.apply(null, D.buildings.filter(function (b) { return b.k === 'slingshot'; }).map(function (b) { return b.id; })); return true;
+      D.tutorialSlingId = Math.max.apply(null, D.buildings.filter(function (b) { return b.k === 'slingshot'; }).map(function (b) { return b.id; })); return true;
     } },
-  { skip: function () { var b = newSling(); return !b || b.lv > 0; },
-    say: duckText('เป็ดช่างกำลังสร้างอยู่ รอแป๊บเดียว! ถ้ารีบ แตะที่อาคารแล้วกด "เสร็จทันที" ใช้DUCKได้นะทหาร'),
-    at: function () { return POP_OPEN ? POP_OPEN.querySelector('.btn.green') : selected && selected === newSling() ? tutQ('#panel .btn.gold') : bRect(newSling()); },
-    done: function () { var b = newSling(); return !b || b.lv > 0; } },
+  { say: function () { return newSling() && newSling().lv ? duckText('ดูป้อมป้องกันฐานจากแมว!') : duckText('กำลังสร้าง'); },
+    at: function () { return bRect(newSling()); },
+    done: function () {
+      var b = newSling();
+      if (!b) return true;
+      if (!b.lv) return false;
+      if (!TUT_BASE.demo) startSlingDemo(b);
+      return now() - TUT_BASE.demo.start > 3000;
+    } },
   { skip: function () { return armyUsed(true) + U.fork.space > armySpace(); },
     enter: function () { TUT_BASE.forks = forkCount(); topUp(U.fork.res, U.fork.cost * 5); },
     say: function () { return sheetIs(ARMY_TITLE) ? duckText('แตะ "เป็ดส้อม" เพื่อฝึกทหารเพิ่ม แตะหลายทีได้หลายตัวนะทหาร!') : duckText('หนังสติ๊กพร้อมแล้ว! ต่อไปฝึกทหาร กด 🪖 กองทัพ นะทหาร'); },
     at: function () { return sheetIs(ARMY_TITLE) ? tutQ('#sheet .card[data-k="fork"]') : closeOr($('btn-army')); },
     done: function () { return forkCount() > tutBase('forks', forkCount); } },
-  { say: function () { return sheetIs(duckText('เลือกโหมดบุก')) ? duckText('แตะ บุกฐานแมว นะทหาร!') : sheetIs(ATTACK_TITLE) ? duckText('เลือกด่าน ') + D.raid + duckText(' นะทหาร!') : sheetOpen() ? duckText('ปิดหน้าต่างก่อน แล้วกด ⚔ บุก! นะทหาร') : duckText('ทหารพร้อมรบแล้ว! กด ⚔ บุก! ไปถล่มฐานแมวกันนะทหาร!'); },
-    at: function () { return sheetIs(duckText('เลือกโหมดบุก')) ? tutQ('#cat-mode') : sheetIs(ATTACK_TITLE) ? tutQ('#sheet .lvl[data-n="' + D.raid + '"]') : closeOr($('btn-attack')); },
+  { enter: function () { var body = sheetIs(ARMY_TITLE) && $('sheet').querySelector('.sheet-body'); if (body) refreshArmyMenu(body); },
+    say: function () { return sheetIs(ARMY_TITLE) ? duckText('พาเป็ดไปบุก') : duckText('ทหารพร้อมรบแล้ว! กด ⚔ บุก! ไปถล่มฐานแมวกันนะทหาร!'); },
+    at: function () { return sheetIs(ARMY_TITLE) ? tutQ('.training-raid') : closeOr($('btn-attack')); },
     done: function () { return screen === 'raid'; } },
   { skip: function () { return screen !== 'raid'; },
     say: duckText('แตะพื้นหญ้ารอบฐานแมวเพื่อปล่อยเป็ดลงสนาม! แตะค้างไว้จะปล่อยรัวๆ เลยนะทหาร'),
-    at: function () { return $('troops'); },
+    at: tutorialGrass,
     done: function () { return screen !== 'raid' || !!(R && R.troops.some(function (t) { return t.side === 'duck'; })); } },
   { hidden: true, done: function () { return screen === 'home'; } },   // let them fight in peace until they are back home
-  { home: true, say: duckText('เก่งมากทหาร! น้ำผึ้งกับน้ำผักที่ปล้นมาจากแมว เอาไปอัปเกรดฐานกัน ลองแตะบ้านเป็ดดูนะทหาร'),
+  { home: true, say: duckText('กลับถึงฐานแล้ว แตะบ้านเป็ดเพื่อดูการอัปเกรด'),
     at: function () { return bRect(hqB()); }, done: function () { return selected && selected.k === 'hq'; } },
   { say: duckText('กด "อัปเกรด" ได้เลยถ้าน้ำผึ้งพอ ถ้ายังไม่พอ ไปบุกแมวเพิ่ม หรือรอโรงสกัดน้ำผึ้งรวงทองผลิตนะทหาร'), ok: duckText('รับทราบ!'),
     at: function () { return selected && selected.k === 'hq' ? tutQ('#panel .btn.green') || $('panel') : bRect(hqB()); } },
@@ -3679,8 +3782,9 @@ function tutStart() { // new players get the tutorial; a base that is already pa
   writeSave();
 }
 function tutReplay() { D.tut = 0; TUT_BASE = {}; TIP = null; TUT_SHOWN = -1; writeSave(); closeSheet(); }
-function tutAdvance() { D.tut = typeof D.tut === 'number' ? D.tut + 1 : 'done'; if (D.tut >= TUT_STEPS.length) D.tut = 'done'; TUT_SHOWN = -1; writeSave(); }
-function tutSkip() { D.tut = 'done'; TUT_SHOWN = -1; writeSave(); tutHide(); }
+function tutorialFinished() { if (D.tut === 'done') window.dispatchEvent(new Event('duck-tutorial-finished')); }
+function tutAdvance() { D.tut = typeof D.tut === 'number' ? D.tut + 1 : 'done'; if (D.tut >= TUT_STEPS.length) D.tut = 'done'; TUT_SHOWN = -1; writeSave(); tutorialFinished(); }
+function tutSkip() { D.tut = 'done'; TUT_SHOWN = -1; writeSave(); tutHide(); tutorialFinished(); }
 function tipDone() { if (TIP) D.tips[TIP.id] = 1; TIP = null; TUT_SHOWN = -1; writeSave(); tutHide(); }
 
 function tutUi() {
@@ -3738,9 +3842,9 @@ function tutTick() {
   if (POP_OPEN) { tutHide(); return; }   // a confirm / unlock card is up: the colonel waits
   var st = tutStep();
   if (st) {
-    if (st.hidden || st.home && (screen !== 'home' || sheetOpen() || placing)) { tutHide(); return; }
+    if (st.hidden || (D.tut === 3 && TUT_BASE.demo) || st.home && (screen !== 'home' || sheetOpen() || placing)) { tutHide(); return; }
     var fresh = TUT_KEY === '';
-    tutShow(typeof st.say === 'function' ? st.say() : st.say, st.ok, tutAdvance, D.tut === 0);
+    tutShow(typeof st.say === 'function' ? st.say() : st.say, st.ok, tutAdvance, D.tut === 2);
     if (fresh && st.home) sfx('colonel');
     tutPoint(st.at ? st.at() : null); return;
   }
@@ -3941,6 +4045,7 @@ function defenseMenu() {
   });
 }
 function attackMenu() {
+  if (D.tut === 5) { enterTrainingRaid(); return; }
   preloadRaidArmy(D.army, []);
   openSheet(duckText('เลือกโหมดบุก'),function (body) {
     body.classList.add('raid-choices');
@@ -4097,7 +4202,7 @@ input.tap = function (w, point) {
       if (!placing.anchor && (!placing.origin || !footprintFree('wall', placing.origin.x, placing.origin.y))) placing.origin = {x:Math.floor(w.x), y:Math.floor(w.y)};
       updateWallLine(Math.floor(w.x), Math.floor(w.y)); return;
     }
-    if (placing) { var s = B[placing.k].size; placing.x = Math.round(w.x - s / 2); placing.y = Math.round(w.y - s / 2); placing.last = null; dirty = true; return; }
+    if (placing) { var s = B[placing.k].size; placing.x = Math.round(w.x - s / 2); placing.y = Math.round(w.y - s / 2); placing.last = null; refreshPlaceButton(); dirty = true; return; }
     if (moving) { cancelMove(); }   // tapping away from a red, unplaced move puts the buildings back
     if (COLONEL && Math.hypot(w.x - COLONEL.x, w.y - COLONEL.y) < 1.3) { // tap the colonel: he salutes and says something
       COLONEL.atk = now(); COLONEL.salutes = 1; COLONEL.wait = 2; COLONEL.face = Math.PI / 4; sfx('colonel'); buzz('light'); toast(duckText('🎖 ผู้พันเป็ด: ') + COLONEL_LINES[Math.floor(Math.random() * COLONEL_LINES.length)]); return; }
@@ -4127,7 +4232,7 @@ input.drag = function (w) {
     updateWallLine(x, y);
     return;
   }
-  if (screen === 'home' && placing) { var o = placing, s = B[placing.k].size; o.x = Math.round(w.x - s / 2); o.y = Math.round(w.y - s / 2); o.last = null; dirty = true; }
+  if (screen === 'home' && placing) { var o = placing, s = B[placing.k].size; o.x = Math.round(w.x - s / 2); o.y = Math.round(w.y - s / 2); o.last = null; refreshPlaceButton(); dirty = true; }
   if (screen === 'home' && moving && moving.from) dragTo(w);
   if (stream) { stream.x = w.x; stream.y = w.y; }
 };
@@ -4262,6 +4367,7 @@ function draw(dt, terrainScale) {
       list.push({ d: b.x + b.y + B[b.k].size, f: function () { drawFallingBuilding(b, elapsed); } });
     }
   });
+  drawSlingDemo(list, renderTime);
   sc.buildings.forEach(function (b) { if (b.dead) return; var s = B[b.k].size;
     var pos = toScreen(b.x + s/2, b.y + s/2);
     // Includes turret attachments, adjacent wall links, and placement wobble.
@@ -4312,7 +4418,7 @@ function draw(dt, terrainScale) {
 }
 function startNamedBase() {
   tutStart();
-  if (D.ground === undefined) groundPicker(true);
+  if (D.ground === undefined) { D.ground = 0; writeSave(); }
   bootRaids();
 }
 function askBaseName() {

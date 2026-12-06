@@ -162,9 +162,7 @@
       duckText('น้ำผึ้ง') + ' ' + Math.floor(D.res.honey).toLocaleString() + ' · ' +
       duckText('น้ำผัก') + ' ' + Math.floor(D.res.veggie).toLocaleString();
     form.prepend(starter);
-    if (baseOwner === 'guest') {
-      const hint = h('small','',linkLabel()); form.append(hint);
-    }
+
   }
   if (baseOwner === 'guest' && !D.linkOfferSeen) {
     const offer = () => {
@@ -177,7 +175,8 @@
       card.firstChild.addEventListener('click',() => card.remove());
       $('home-ui').append(card);
     };
-    if (D.name) offer(); else $('base-name-form').addEventListener('submit',offer);
+    if (D.name && D.tut === 'done') offer();
+    else window.addEventListener('duck-tutorial-finished',offer,{once:true});
   }
 
   // Earned and previously held DUCK are spent first. Only the unpaid part is debited
