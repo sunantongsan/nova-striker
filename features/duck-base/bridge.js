@@ -20,6 +20,7 @@ window.DuckAds = {
   const variants = ['en', 'id', 'es-419', 'pt-BR', 'hi', 'zh-Hans', 'zh-Hant', 'ja', 'ar'];
   const names = {th:'ไทย', en:'English', id:'Bahasa Indonesia', hi:'हिन्दी', 'es-419':'Español (Latinoamérica)', 'pt-BR':'Português (Brasil)', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ja:'日本語', ar:'العربية'};
   const messages = {
+    "แตะเก็บ":["Tap to collect","Ketuk untuk mengambil","Toca para recoger","Toque para coletar","इकट्ठा करने के लिए टैप करें","点击收取","點擊收取","タップして回収","اضغط للجمع"],
     "รับปกติ":["Claim standard reward","Ambil hadiah biasa","Recibir recompensa normal","Receber recompensa normal","सामान्य इनाम लें","领取普通奖励","領取普通獎勵","通常報酬を受け取る","استلم المكافأة العادية"],
     "ดูวิดีโอรับทุกอย่าง ×3":["Watch for all rewards ×3","Tonton untuk semua hadiah ×3","Ver para triplicar todo","Assista para triplicar tudo","वीडियो देखें · सभी इनाम ×3","看视频领取全部奖励 ×3","看影片領取全部獎勵 ×3","動画で全報酬が3倍","شاهد لتحصل على كل المكافآت ×3"],
     "กำลังยืนยันโบนัส · กลับฐานได้เลย":["Verifying bonus · You can return to base","Memverifikasi bonus · Boleh kembali","Verificando el bono · Puedes volver","Verificando bônus · Pode voltar","बोनस की पुष्टि जारी · बेस लौट सकते हैं","正在确认奖励，可返回基地","正在確認獎勵，可返回基地","ボーナス確認中・基地に戻れます","جارٍ التحقق من المكافأة · يمكنك العودة"],

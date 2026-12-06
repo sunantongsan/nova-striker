@@ -232,6 +232,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 <body>
 <div id="language-loading" role="status" aria-live="polite"><div class="load-status"><span>กำลังโหลดแพตช์ฐาน</span><progress max="3" aria-hidden="true"></progress><button id="language-load-retry" type="button" class="btn" hidden>ลองอีกครั้ง</button></div></div>
 <canvas id="world"></canvas>
+<div id="tank-markers"></div>
 <div id="status-cluster">
   <div id="res"><div class="stat-row" id="stores"></div><div class="duck-stat-line"><div class="stat-row" id="base-stats"></div><button type="button" id="duck-wallet-shortcut" data-home-service="wallet" aria-label="กระเป๋า DUCK">DUCK <b>กระเป๋า</b></button></div></div>
   <button id="btn-sound" class="round" aria-label="ตั้งค่า">⚙️</button>
@@ -384,6 +385,19 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
 .battle-resource small{font-size:10px;color:#655e4a}.battle-resource b{font-size:15px;color:#34422d;font-variant-numeric:tabular-nums}
 .battle-summary .note{margin:4px 0 7px;font-size:12px;color:#59513a;opacity:1}
 .battle-return{min-width:142px;min-height:38px;justify-content:center;font-weight:850}
+#tank-markers{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.tank-marker{position:absolute;top:-22px;left:-22px;width:44px;height:44px;pointer-events:auto;background:transparent;padding:4px;display:grid;place-items:center}
+.tank-marker::before{content:"";position:absolute;bottom:4px;width:12px;height:12px;transform:rotate(45deg);background:#ffedbc;border:2px solid #a97632}
+.tank-marker .ic{position:relative;display:block;width:34px;height:31px;margin:0;border:2px solid #ad8039;border-radius:11px;background-color:#fff4cf;background-size:23px;box-shadow:inset 0 2px #fff,0 2px 3px #57411944}
+.resource-flight{position:fixed;z-index:91;pointer-events:none;display:inline-flex;align-items:center;gap:2px;color:#624320;background:#fff7d7;border:2px solid #e9ac43;padding:2px 6px 2px 3px;border-radius:16px;font:850 14px/1 system-ui;white-space:nowrap;box-shadow:0 2px 4px #603f3144}
+.resource-flight .ic{width:22px;height:22px;margin:0}
+.arrival-counter[data-arrival-count]{position:relative;color:transparent!important}
+.arrival-counter[data-arrival-count]::after{position:absolute;inset:0;content:attr(data-arrival-count);color:#51402a;white-space:nowrap}
+body.flight-hud #status-cluster #duck-wallet-shortcut{display:inline-flex}
+body.flight-hud:has(.battle-report) #status-cluster,body.flight-hud:has(.pop-gain) #status-cluster{visibility:visible;z-index:42}
+body.flight-hud #res[hidden]{display:grid!important}
+body.flight-hud #status-cluster button{pointer-events:none}
+body.flight-hud #btn-sound{visibility:hidden}
 .battle-sparks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .battle-sparks i{position:absolute;left:18%;top:40%;width:64px;height:64px;border-radius:50%;opacity:0;
   background:repeating-conic-gradient(from 7deg,transparent 0 23deg,#fff1aa 24deg 26deg,transparent 28deg 30deg);

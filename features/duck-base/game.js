@@ -583,17 +583,38 @@ function busyBuilders() { return D.buildings.filter(function (b) { return b.up; 
 function count(k) { return D.buildings.filter(function (b) { return b.k === k; }).length; }
 
 // Advance the base to the current time (also after the app was closed).
-var producerLimits = {};
+// Each producer holds eight hours of normal output. Only a collection moves it to the shared store.
+function tankCapacity(b) { return Math.ceil(rate(b) * 8); }
+function collectProducer(b, manual) {
+  var kind=B[b.k].make;
+  if (!kind || !(b.stock>=1)) return false;
+  var amount=Math.min(Math.floor(b.stock),capacity(kind)-D.res[kind]);
+  if (amount<=0) { if(manual) toast(duckText('คลังเต็มแล้ว')); return false; }
+  var oldStock=b.stock, oldTotal=D.res[kind];
+  b.stock-=amount; D.res[kind]+=amount;
+  if (!writeSave()) { b.stock=oldStock; D.res[kind]=oldTotal; if(manual) toast(duckText('พื้นที่บันทึกไม่พอ')); return false; }
+  updateTankMarker(b); b.pop=now(); dirty=true; hud();
+  var amountByKind={}; amountByKind[kind]=Math.floor(D.res[kind])-Math.floor(oldTotal);
+  flyResources(amountByKind,tankPosition(b));
+  if (manual) { sfx('coin'); buzz('light'); }
+  return true;
+}
 function homeTick() {
-  var t0 = D.t, t = now(), dt = Math.max(0, Math.min(t - t0, 30 * 864e5)) / 3600000; D.t = t;
-  ['honey', 'veggie', 'syrup'].forEach(function (r) {
-    var add = 0; D.buildings.forEach(function (b) { var d = B[b.k]; if (d.kind === 'make' && d.make === r && b.lv > 0 && !b.up) {
-      var boosted = b.boost ? Math.max(0, Math.min(t, b.boost) - Math.max(t0, t - dt * 3600000)) / 3600000 : 0;   // hours within the active boost
-      add += rate(b) * (dt + (BOOST_FACTOR - 1) * boosted); } });
-    producerLimits[r] = capacity(r);
-    D.res[r] = Math.min(producerLimits[r], D.res[r] + add);
+  var t=now(), start=Math.max(D.t,t-30*864e5);
+  D.t=Math.max(D.t,t);
+  D.buildings.forEach(function (b) {
+    var from=start;
+    if (b.up && b.up.until<=t) {
+      from=Math.max(from,b.up.until);
+      b.lv=b.up.to; delete b.up; baseChanged(); b.pop=t;
+      toast(B[b.k].name + duckText(' เลเวล ') + b.lv + duckText(' เสร็จแล้ว!')); sfx('done'); buzz('success'); dirty=true;
+    }
+    if (!B[b.k].make || !b.lv) return;
+    if (b.up) { updateTankMarker(b); return; }
+    var elapsed=Math.max(0,t-from), boosted=Math.max(0,Math.min(t,b.boost || 0)-from);
+    b.stock=Math.min(tankCapacity(b),(b.stock || 0)+rate(b)*(elapsed+(BOOST_FACTOR-1)*boosted)/3600000);
+    updateTankMarker(b);
   });
-  D.buildings.forEach(function (b) { if (b.up && b.up.until <= t) { b.lv = b.up.to; delete b.up; baseChanged(); b.pop = now(); toast(B[b.k].name + duckText(' เลเวล ') + b.lv + duckText(' เสร็จแล้ว!')); sfx('done'); buzz('success'); dirty = true; } });
   finishFitness(t);
   while (D.queue.length && D.queue[0].until <= t) {
     var q = D.queue.shift(); D.army[q.k] = (D.army[q.k] || 0) + 1; dirty = true; sfx('quack');
@@ -620,6 +641,7 @@ function placeBuilding(k, x, y) {
   b.pop = now(); D.buildings.push(b); baseChanged(); writeSave(); buzz('medium'); return b;
 }
 function upgradeBuilding(b) {
+  if (B[b.k].make) homeTick();
   var to = b.lv + 1, d = B[b.k];
   if (b.up) return false;
   if (to > bMaxLv(b.k, hqLv())) { toast(b.k === 'hq' ? duckText('เลเวลสูงสุดแล้ว') : duckText('อัปเกรดบ้านเป็ดก่อน')); return false; }
@@ -778,11 +800,15 @@ function colonelTick(dt) {
   var hc = { x: hq.x + 1.5, y: hq.y + 1.5 };
   if (!COLONEL) COLONEL = { side: 'hero', kind: 'colonel', x: hc.x + 2.8, y: hc.y + .4, face: 2.36, hp: 1, max: 1, wait: 1 };
   var c = COLONEL; c.moving = false;
+  if (c.revision!==layoutRevision) { c.revision=layoutRevision; c.path=null; c.visit=null; }
   if (onFootprint(c.x, c.y)) { var sp = openSpot(c.x, c.y); if (sp) { c.x = sp.x; c.y = sp.y; c.path = null; } }   // a building was put on top of him
   if (c.salutes > 0 && now() - c.atk > 560) { c.salutes--; c.atk = now(); }   // a proper salute: two snaps
   if (c.wait > 0) { c.wait -= dt; return; }
   if (!c.path || !c.path.length) {
     if (c.visit) { c.face = Math.atan2(c.visit.y - c.y, c.visit.x - c.x); // arrived: look at the building, salute a defense (and sometimes the rest)
+      var visited=c.visit.building;
+      if (visited && Math.abs(c.x-(visited.x+B[visited.k].size/2))<=B[visited.k].size/2+1 &&
+          Math.abs(c.y-(visited.y+B[visited.k].size/2))<=B[visited.k].size/2+1) collectProducer(visited,false);
       var def = B[c.visit.k].kind === 'defense'; if (def ? Math.random() < .8 : Math.random() < .25) { c.atk = now(); c.salutes = 1; if (def && Math.random() < .3) sfx('colonel'); }
       c.visit = null; c.wait = 1.8 + Math.random() * 2.5; dirty = true; return; }
     colonelPlan(c);
@@ -800,15 +826,33 @@ function colonelPlan(c) {
   var w = list.map(function (b) { return B[b.k].kind === 'defense' ? 3 : 1; }), tot = w.reduce(function (a, b) { return a + b; }, 0), r = Math.random() * tot, pick = list[0];
   for (var i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) { pick = list[i]; break; } }
   var blocked = homeFootprints();
-  var s = B[pick.k].size, goals = {};
-  for (var gx = pick.x - 1; gx <= pick.x + s; gx++) for (var gy = pick.y - 1; gy <= pick.y + s; gy++) if (gx >= 1 && gy >= 1 && gx < MAP - 1 && gy < MAP - 1 && !blocked[gy * MAP + gx]) goals[gy * MAP + gx] = 1;
+  var goals={}, priority=1, room={};
+  function addGoal(building,rank) {
+    var size=B[building.k].size;
+    for (var x=building.x-1;x<=building.x+size;x++) for(var y=building.y-1;y<=building.y+size;y++) {
+      var key=y*MAP+x;
+      if(x<1 || y<1 || x>=MAP-1 || y>=MAP-1 || blocked[key] || goals[key] && goals[key].rank>=rank) continue;
+      goals[key]={building:building,rank:rank};
+    }
+    priority=Math.max(priority,rank);
+  }
+  addGoal(pick,1);
+  D.buildings.forEach(function(b) {
+    var r=B[b.k].make;
+    if(!r || !(b.stock>=1)) return;
+    if(room[r]===undefined) room[r]=capacity(r)-D.res[r];
+    if(room[r]>0) addGoal(b,2+Math.min(1,b.stock/tankCapacity(b)));
+  });
   var sx = clamp(Math.floor(c.x), 0, MAP - 1), sy = clamp(Math.floor(c.y), 0, MAP - 1), start = sy * MAP + sx, prev = new Int32Array(MAP * MAP).fill(-2), q = [start], end = -1; prev[start] = -1;
-  for (var head = 0; head < q.length && end < 0; head++) { var cur = q[head]; if (goals[cur]) { end = cur; break; } var cx = cur % MAP, cy = (cur / MAP) | 0;
+  for (var head = 0; head < q.length; head++) { var cur = q[head]; if (goals[cur] && (end<0 || goals[cur].rank>goals[end].rank)) {
+      end=cur; if(goals[cur].rank===priority) break;
+    } var cx = cur % MAP, cy = (cur / MAP) | 0;
     [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (dd) { var nx = cx + dd[0], ny = cy + dd[1]; if (nx < 1 || ny < 1 || nx >= MAP - 1 || ny >= MAP - 1) return; var n = ny * MAP + nx; if (prev[n] !== -2 || blocked[n]) return; prev[n] = cur; q.push(n); }); }
   if (end < 0) { c.last = pick; return; }
+  pick=goals[end].building; var s=B[pick.k].size;
   var path = []; for (var p = end; p >= 0 && p !== start; p = prev[p]) path.unshift({ x: p % MAP + .5 + (Math.random() - .5) * .3, y: ((p / MAP) | 0) + .5 + (Math.random() - .5) * .3 });
   for (var k = path.length - 2; k > 0; k--) { var A = path[k - 1], Bp = path[k + 1]; if (Math.abs(A.x - Bp.x) < .6 || Math.abs(A.y - Bp.y) < .6) path.splice(k, 1); }   // drop the middle of straight runs
-  c.path = path; c.last = pick; c.visit = { k: pick.k, x: pick.x + s / 2, y: pick.y + s / 2 };
+  c.path = path; c.last = pick; c.visit = { building:pick,k: pick.k, x: pick.x + s / 2, y: pick.y + s / 2 };
 }
 var homeTiles = null;
 function homeFootprints() {
@@ -1739,7 +1783,7 @@ function drawBuilding(b, scene) {
     var art = levelArt(b.lv, ART.buildings[d.art].stages), squash = wobble(b);
     sprite(art, c.x, c.y, { squash: squash, alpha: b.lv === 0 ? .55 : 1 });
     if (scene === D && (b.k === 'honeypump' || b.k === 'veggieblender' || b.k === 'syrupstove') &&
-        b.lv > 0 && !b.up && D.res[d.make] < producerLimits[d.make]) drawProducerMotion(b, c, art, squash);
+        b.lv > 0 && !b.up && (b.stock || 0) < tankCapacity(b)) drawProducerMotion(b, c, art, squash);
   }
   if (b.up) drawScaffold(b, c);
   else if (b.boost && b.boost > now()) drawBoost(b, c);
@@ -2829,6 +2873,89 @@ function openSheet(title, body) {
 
 // ---------- HUD ----------
 var resourcePills = {}, statMedals, statBuilders;
+var fullTanks=new Map();
+function tankPosition(b) {
+  var middle=center(b), p=toScreen(middle.x,middle.y);
+  p.y-=cam.s*1.7+12;
+  return p;
+}
+function updateTankMarker(b) {
+  var button=fullTanks.get(b);
+  if (!(b.stock>=tankCapacity(b))) {
+    if(button) { button.remove(); fullTanks.delete(b); }
+    return;
+  }
+  if (button) return;
+  var kind=B[b.k].make;
+  button=h('button','tank-marker',icon(kind));
+  button.type='button';
+  button.setAttribute('aria-label',duckText('แตะเก็บ')+' '+RES[kind].name+' '+fmt(b.stock));
+  button.onclick=function () { if(screen==='home' && !placing && !moving) collectProducer(b,true); };
+  $('tank-markers').appendChild(button); fullTanks.set(b,button);
+}
+function positionTankMarkers() {
+  var layer=$('tank-markers'), hide=screen!=='home' || !!(placing || moving);
+  if (layer.hidden!==hide) layer.hidden=hide;
+  if (hide) return;
+  fullTanks.forEach(function(button,b) {
+    var p=tankPosition(b), xy='translate('+Math.round(p.x)+'px, '+Math.round(p.y)+'px)';
+    if(button.style.transform!==xy) button.style.transform=xy;
+  });
+}
+function nodeCenter(node) {
+  if(!node) return null;
+  var rect=node.getBoundingClientRect();
+  return rect.width && rect.height ? {x:rect.left+rect.width/2,y:rect.top+rect.height/2} : null;
+}
+// Feedback follows a committed grant. Animations cannot credit inventory or delay another interaction.
+var flightHudTimer;
+function flyResources(awards,origin) {
+  if (document.hidden) return;
+  var report=document.querySelector('.battle-report'), wallet=$('duck-wallet-shortcut');
+  var source=origin || nodeCenter(report && report.querySelector('.battle-ribbon')) || {x:view.w/2,y:view.h/2};
+  if (report || document.querySelector('.pop-gain')) {
+    document.body.classList.add('flight-hud'); clearTimeout(flightHudTimer);
+    flightHudTimer=setTimeout(function(){ document.body.classList.remove('flight-hud'); },1500);
+  }
+  var order=0, quiet=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  Object.keys(awards).forEach(function(kind) {
+    var amount=Math.floor(awards[kind]);
+    if(amount<=0) return;
+    var target=kind==='coin'?wallet:kind==='medal'?statMedals.parentNode:resourcePills[kind] && resourcePills[kind].node;
+    var dest=nodeCenter(target);
+    if(!dest || typeof target.animate!=='function') return;
+    var label=h('span','resource-flight',(kind==='medal'?'🎖️':icon(kind))+'<b>+'+fmt(amount)+'</b>');
+    var counter=target.querySelector('b');
+    function updateCounter() {
+      var value=kind==='medal'?D.medals:kind==='coin'?(window.duckAvailable?window.duckAvailable():D.res.coin):D.res[kind];
+      if (!counter.pendingArrival || !Number.isFinite(value)) { counter.removeAttribute('data-arrival-count'); return; }
+      var displayed=Math.max(0,Math.floor(value-counter.pendingArrival));
+      counter.dataset.arrivalCount=kind==='coin'?displayed.toLocaleString('en-US'):fmt(displayed);
+    }
+    counter.classList.add('arrival-counter');
+    counter.pendingArrival=(counter.pendingArrival || 0)+amount;
+    updateCounter();
+    label.setAttribute('aria-hidden','true');
+    var sx=quiet?dest.x:clamp(source.x,24,view.w-24), sy=quiet?dest.y+18:clamp(source.y,22,view.h-22);
+    var dx=dest.x-sx,dy=dest.y-sy, delay=order++*85;
+    label.style.left=sx+'px'; label.style.top=sy+'px'; document.body.appendChild(label);
+    var anim=label.animate([
+      {transform:'translate(-50%,-50%) scale(.72)',opacity:0},
+      {transform:'translate(-50%,calc(-50% - 9px)) scale(1.05)',opacity:1,offset:.18},
+      {transform:'translate(calc(-50% + '+(dx*.43)+'px),calc(-50% + '+(dy*.43-(quiet?0:26))+'px))',opacity:1,offset:.62},
+      {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.68)',opacity:.1}
+    ],{duration:quiet?180:800,delay:delay,fill:'both',easing:'ease-in-out'});
+    function land() {
+      label.remove();
+      counter.pendingArrival-=amount; updateCounter();
+    }
+    anim.oncancel=land;
+    anim.onfinish=function(){
+      land();
+      target.animate([{boxShadow:'0 0 0 3px #ffd46a'},{boxShadow:'0 0 0 0 transparent'}],{duration:260});
+    };
+  });
+}
 function hudText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
@@ -2942,6 +3069,7 @@ function selectBuilding(b, keepGroup) {
   help.setAttribute('aria-haspopup', 'dialog'); help.onclick = function () { showBuildingBrief(b); };
   title.appendChild(help); p.appendChild(title);
   var info = [];
+  if (d.kind === 'make' && b.lv) info.push(icon(d.make) + ' ' + fmt(b.stock || 0) + '/' + fmt(tankCapacity(b)));
   if (d.kind === 'make') info.push(icon(d.make) + ' ' + fmt(rate(b) * (b.boost > now() && !b.up ? BOOST_FACTOR : 1)) + duckText('/ชม.'));
   if (d.kind === 'store') info.push(duckText('จุ ') + icon(d.store) + ' ' + fmt(d.cap * Math.pow(1.7, b.lv - 1)));
   if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + duckText(' · ระยะ ') + d.range + (d.air && d.ground ? duckText(' · ยิงพื้น+อากาศ') : d.air ? duckText(' · ยิงอากาศ') : ''));
@@ -3961,11 +4089,16 @@ function queueRaidVideos(delay) {
           if(Date.now()>claim.until+7*86400000) { delete D.raidVideoClaims[id]; writeSave(); }
           continue;
         }
+        var earned={coin:response.coins*2,medal:response.coins*2};
+        ['honey','veggie','syrup'].forEach(function(k){
+          earned[k]=Math.floor(Math.min(capacity(k),D.res[k]+2*response.got[k]))-Math.floor(D.res[k]);
+        });
         adjustResources(response.got,2); D.res.coin+=2*response.coins; D.medals=response.medals;
         delete D.raidVideoClaims[id];
         var result=D.lastPlayerResult;
         if (result && result.raidId===id) result.bonusGranted=true;
         writeSave(); hud(); if(result) redrawRaidOffer(result);
+        flyResources(earned);
         toast(duckText('รับรางวัล ×3 แล้ว'));
       }
     }).catch(function () {}).finally(function () {
@@ -4274,7 +4407,9 @@ input.tap = function (w, point) {
     if (moving) { cancelMove(); }   // tapping away from a red, unplaced move puts the buildings back
     if (COLONEL && Math.hypot(w.x - COLONEL.x, w.y - COLONEL.y) < 1.3) { // tap the colonel: he salutes and says something
       COLONEL.atk = now(); COLONEL.salutes = 1; COLONEL.wait = 2; COLONEL.face = Math.PI / 4; sfx('colonel'); buzz('light'); toast(duckText('🎖 ผู้พันเป็ด: ') + COLONEL_LINES[Math.floor(Math.random() * COLONEL_LINES.length)]); return; }
-    var b = buildingAt(w, D.buildings); selectBuilding(b); if (b) { b.pop = now() - 450; sfx('tap'); buzz('light'); } dirty = true;
+    var b = buildingAt(w, D.buildings);
+    if (b && B[b.k].make) collectProducer(b,true);
+    selectBuilding(b); if (b) { b.pop = now() - 450; sfx('tap'); buzz('light'); } dirty = true;
   } else if (screen === 'raid' && R && !R.over) { if (R.manual) commandTap(w, point || toScreen(w.x,w.y)); else dropTroop(w.x, w.y); }
 };
 input.press = function (w, e) {
@@ -4361,7 +4496,7 @@ function frame(t) {
         var b = selected, def = B[b.k], funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
         // Refresh a selected panel only when its price, timer, level or availability changes.
         var key = [b.id,b.lv,hqLv(),b.up && coinsFor(b.up.until-now()),b.boost && clock(b.boost-now()),
-          def.make && fillCoins(def.make),def.make && videosLeft(),D.res[def.res] >= bCost(b.k,b.lv+1),funds,
+          def.make && Math.floor(b.stock || 0),def.make && fillCoins(def.make),def.make && videosLeft(),D.res[def.res] >= bCost(b.k,b.lv+1),funds,
           def.kind==='hero' && HERO_KEYS.map(function(k){return Math.ceil(heroRest(k)/1000);}).join(','),
           group && group.length, b.k==='wall' && Math.floor(D.res[def.res])].join('|');
         if (!panelTouches.size && key !== lastPanelKey) { lastPanelKey=key; selectBuilding(b,true); }
@@ -4377,6 +4512,7 @@ function frame(t) {
   // Two thresholds keep the canvas from resizing repeatedly when units fall or split.
   var crowded = fighters >= (crowdedRaid ? 24 : 40);
   if (crowded !== crowdedRaid) { crowdedRaid = crowded; fit(); }
+  positionTankMarkers();
   var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold && t - gesture.lastPan < 120));
   var homeCameraMoving = screen === 'home' && (cameraGesture || t < wheelZoomUntil) &&
     !moving && (!placing || placing.k === 'wall') && !SHAKE.on && !SHAKE.a;
@@ -4547,7 +4683,9 @@ function showGain() {
     card.appendChild(h('div', 'pop-big', '<span class="ic ic-coin"></span>+' + fmt(g.n)));
     card.appendChild(h('p', 'pop-what', g.why));
     function take() { if (POP_OPEN !== back) return; popClose(); sfx('coin'); buzz('success'); hud(); var c = document.querySelector('#duck-wallet-shortcut,#stores'); if (c) { c.classList.remove('pop-pulse'); void c.offsetWidth; c.classList.add('pop-pulse'); } }
-    if (g.auto) { card.appendChild(h('small', 'pop-left', duckText('ยินดีด้วยทหาร!'))); setTimeout(take, 2600); card.onclick = take; return; }   // just a congratulation, nothing to tap
+    if (g.auto) { requestAnimationFrame(function () {
+      if (back.isConnected) flyResources({coin:g.n},nodeCenter(card.querySelector('.pop-big')));
+    }); card.appendChild(h('small', 'pop-left', duckText('ยินดีด้วยทหาร!'))); setTimeout(take, 2600); card.onclick = take; return; }   // just a congratulation, nothing to tap
     var row = h('div', 'pop-btns'), ok = h('button', 'btn gold', duckText('รับ'));
     ok.onclick = take;
     row.appendChild(ok); card.appendChild(row);
