@@ -542,7 +542,7 @@ var RES = { honey: { name: duckText('น้ำผึ้ง'), color: '#ffc93a' }
 // Nova Duck — the home base: resources, building/upgrading with builder ducks, training, offline progress.
 var D = null;
 function newGame() {
-  var d = { v: 1, res: { honey: 1200, veggie: 1200, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, medals: 0, name: '' };
+  var d = { v: 1, res: { honey: 1200, veggie: 1200, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, catStars: {}, medals: 0, name: '' };
   function add(k, x, y, lv) { d.buildings.push({ id: d.next++, k: k, x: x + 8, y: y + 8, lv: lv || 1 }); }   // laid out round the middle of the 40x40 map
   add('hq', 10, 10); add('honeypump', 6, 9); add('veggieblender', 15, 10); add('honeyjar', 7, 13); add('veggiejar', 14, 14);
   add('camp', 5, 15); add('barracks', 10, 15); add('slingshot', 11, 6);
@@ -551,6 +551,13 @@ function newGame() {
 }
 function migrateSave(d) { // saves from the 24x24 map: move the base to the middle of the bigger one
   if (d.medals === undefined) d.medals = 0;
+  if (!d.catStars) {
+    d.catStars = {};
+    // Old saves counted repeat wins in one total. Each cleared stage accounts for at least one.
+    var cleared = Math.max(0, Math.min(60, (d.raid || 1) - 1));
+    var priorBest = d.stars >= cleared ? Math.min(3, d.stars - cleared + 1) : 3;
+    for (var level = 1; level <= cleared; level++) d.catStars[level] = priorBest;
+  }
   if (!d.map) { d.buildings.forEach(function (b) { b.x += 8; b.y += 8; }); d.map = MAP; }
   return d;
 }
@@ -773,14 +780,14 @@ function refreshVideoButtons() {
     if (button.disabled !== disabled) button.disabled = disabled;
   }
 }
-function showRewardedVideo(cb) {
+function showRewardedVideo(cb, unavailable) {
   if (!canPlayRewardedVideo()) return;
   if (window.DuckAds && window.DuckAds.showRewarded) {
     function finish(status) {
       if (window.duckAdResult !== finish) return;
       window.duckAdResult = null;
       refreshVideoButtons();
-      if (status === 'unavailable') { toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง')); return; }
+      if (status === 'unavailable') { if (unavailable) unavailable(); toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง')); return; }
       cb(status === 'earned' || status === true);
     }
     window.duckAdResult = finish;
@@ -1348,15 +1355,49 @@ function raidTick(dt) {
 function endRaid() {
   if (R.over) return; R.over = true; cancelCommandBox();
   if (R.online) { finishPlayerRaid(); return; }
-  var got = {}; ['honey', 'veggie', 'syrup'].forEach(function (r) { got[r] = Math.floor(R.taken[r]); D.res[r] = Math.min(capacity(r), D.res[r] + got[r]); });
-  // troops that were deployed are used up (Clash style); the rest go home
-  D.army = {}; Object.keys(R.army).forEach(function (k) { if (R.army[k] > 0) D.army[k] = R.army[k]; });
-  var coins = R.stars * (1 + Math.floor(R.level / 3)); D.res.coin += coins; duckGain(coins, duckText('รางวัลบุกฐานแมวด่าน ') + R.level + ' · ' + R.stars + duckText(' ดาว'));
-  if (R.stars > 0 && R.level >= D.raid) D.raid = R.level + 1;
-  D.stars = (D.stars || 0) + R.stars;
-  R.result = { stars: R.stars, pct: R.pct, got: got, coins: coins }; writeSave();
-  var completedRaid = R;
-  setTimeout(function () { if (R === completedRaid) showResult(); }, 650);
+  var score = R.stars || 0, previous = D.catStars[R.level] || 0;
+  var gained = Math.max(0, score - previous);
+  D.catStars[R.level] = Math.max(previous, score);
+  D.stars = (D.stars || 0) + gained;
+  if (score && R.level >= D.raid) D.raid = R.level + 1;
+  D.army = Object.assign({}, R.army);
+  var got = {};
+  ['honey','veggie','syrup'].forEach(function (key) { got[key] = Math.floor(R.taken[key]); });
+  R.result = {cat:true, stars:score, newStars:gained, pct:R.pct || 0, got:got, coins:gained, medalsEarned:gained};
+  grantCatLoot(R.result, 1);
+  writeSave();
+  interruptGesture(); tutHide(); canvas.inert = true; $('raid-ui').inert = true; adsBattle(false);
+  showResult();
+}
+
+function totalMedals() { return (D.medals || 0) + (D.catMedals || 0); }
+
+function grantCatLoot(result, multiplier) {
+  var awards = {coin:result.coins*multiplier, medal:result.medalsEarned*multiplier};
+  D.res.coin += awards.coin;
+  D.catMedals = (D.catMedals || 0) + awards.medal;
+  ['honey','veggie','syrup'].forEach(function (key) {
+    var before = D.res[key];
+    D.res[key] += Math.min(result.got[key]*multiplier, Math.max(0, capacity(key)-before));
+    awards[key] = Math.floor(D.res[key]) - Math.floor(before);
+  });
+  return awards;
+}
+
+function playCatBonus(result, actions) {
+  if (result.bonusGranted || actions.inert || !canPlayRewardedVideo()) return;
+  var owner = D;
+  actions.inert = true;
+  function unlock() { actions.inert = false; }
+  showRewardedVideo(function (earned) {
+    unlock();
+    if (!earned || owner !== D || result.bonusGranted) return;
+    result.bonusGranted = true;
+    var awards = grantCatLoot(result, 2);
+    writeSave();
+    if (R && R.result === result) goHome();
+    hud(); flyResources(awards);
+  }, unlock);
 }
 
 // ---- src/05-render.js ----
@@ -2934,7 +2975,7 @@ function flyResources(awards,origin) {
     }
     var counter=target.querySelector('b');
     function updateCounter() {
-      var value=kind==='medal'?D.medals:kind==='coin'?(window.duckAvailable?window.duckAvailable():D.res.coin):D.res[kind];
+      var value=kind==='medal'?totalMedals():kind==='coin'?(window.duckAvailable?window.duckAvailable():D.res.coin):D.res[kind];
       if (!counter.pendingArrival || !Number.isFinite(value)) { counter.removeAttribute('data-arrival-count'); return; }
       var displayed=Math.max(0,Math.floor(value-counter.pendingArrival));
       counter.dataset.arrivalCount=kind==='coin'?displayed.toLocaleString('en-US'):fmt(displayed);
@@ -2999,7 +3040,7 @@ function hud() {
     medals.onclick=medalLeaderboard; stats.appendChild(medals);
     var builders=h('div','pill','🔨 <b></b>'); statBuilders=builders.lastElementChild; stats.appendChild(builders);
   }
-  hudText(statMedals,fmt(D.medals || 0));
+  hudText(statMedals,fmt(totalMedals()));
   hudText(statBuilders,(D.builders - busyBuilders()) + '/' + D.builders);
   $('home-ui').hidden = screen !== 'home'; $('raid-ui').hidden = screen !== 'raid'; $('res').hidden = screen === 'raid';
   if (window.duckRefreshTotal) window.duckRefreshTotal();
@@ -3331,7 +3372,7 @@ function catMenu() {
     body.appendChild(h('p', 'note', duckText('เลือกด่าน ด่านต่อไปเปิดเมื่อได้อย่างน้อย 1 ดาว')));
     var grid = h('div', 'levels');
     for (var n = 1; n <= Math.min(60, D.raid + 2); n++) (function (n) {
-      var b = h('button', 'lvl' + (n > D.raid ? ' off' : ''), '<b>' + n + '</b><small>' + (n < D.raid ? '⭐' : n === D.raid ? duckText('ใหม่') : '🔒') + '</small>');
+      var b = h('button', 'lvl' + (n > D.raid ? ' off' : ''), '<b>' + n + '</b><small>' + (n < D.raid ? '★'.repeat(D.catStars[n] || 0) + '☆'.repeat(3 - (D.catStars[n] || 0)) : n === D.raid ? duckText('ใหม่') : '🔒') + '</small>');
       b.dataset.n = n; b.onclick = function () { if (n > D.raid) return; closeSheet(); enterRaid(n); }; grid.appendChild(b);
     })(n);
     body.appendChild(grid);
@@ -3526,7 +3567,7 @@ function showResult() {
     sfx(result.stars ? 'win' : 'lose');
   }
   battleReport(raid, result);
-  if (raid.online && !resultButtonTimer && $('sheet').querySelector('.battle-actions .video')) {
+  if (!resultButtonTimer && $('sheet').querySelector('.battle-actions .video')) {
     resultButtonTimer = setInterval(refreshVideoButtons, 1000);
   }
 }
@@ -3562,7 +3603,8 @@ function battleReport(raid, result) {
     stars.dataset.max = maxStars;
     stars.setAttribute('aria-label', result.stars + ' / ' + maxStars + duckText(' ดาว'));
     for (var i = 0; i < maxStars; i++) {
-      var star = h('span', i < result.stars ? 'earned' : '', '★');
+      var banked = result.cat && i < result.stars - result.newStars;
+      var star = h('span', banked ? 'banked' : i < result.stars ? 'earned' : '', '★');
       star.setAttribute('aria-hidden', 'true');
       stars.appendChild(star);
     }
@@ -3572,10 +3614,11 @@ function battleReport(raid, result) {
     var summary = h('div', 'battle-summary');
     summary.appendChild(h('h2', '', title));
     summary.appendChild(h('p', 'battle-score', duckText('ทำลายฐาน ') + Math.floor(result.pct * 100) + '%'));
+    if (result.cat) summary.lastElementChild.appendChild(h('span','cat-star-gain',' · ★ +' + result.newStars));
     var loot = h('div', 'battle-loot');
     var multiplier=result.bonusGranted ? 3 : 1;
     ['honey','veggie','syrup','coin','medal'].forEach(function (key) {
-      if (key==='medal' && !raid.online) return;
+      if (key==='medal' && !raid.online && !result.medalsEarned) return;
       var base=key==='medal'?result.medalsEarned:key==='coin'?result.coins:result.got[key];
       var amount=Math.floor((base || 0)*multiplier);
       if (!amount && (key==='syrup' || key==='coin')) return;
@@ -3586,20 +3629,19 @@ function battleReport(raid, result) {
     });
     summary.appendChild(loot);
     if (result.expired) raidLine(summary,duckText(' · หมดเวลาส่งผลการบุก'));
+    var catOffer = result.cat && (result.coins || result.got.honey || result.got.veggie || result.got.syrup);
     var offer = raid.online && result.videoTicket;
-    var back = h('button', 'btn green battle-return', offer && !result.bonusGranted && !result.videoStarted ? duckText('รับปกติ') : duckText('กลับฐาน'));
+    var back = h('button', 'btn green battle-return', (result.cat || offer && !result.bonusGranted && !result.videoStarted) ? duckText('รับปกติ') : duckText('กลับฐาน'));
     back.onclick = function () {
       if (R !== raid && screen !== 'home') return;
       if (offer) { result.offerClosed=true; writeSave(); }
-      var showAd = !!D.hasReturnedFromRaid;
       goHome();
-      if (showAd && !raid.online && window.DuckAds && window.DuckAds.levelComplete) window.DuckAds.levelComplete();
     };
     var actions=h('div','battle-actions');
     actions.appendChild(back);
-    if (offer && Date.now()<result.offerUntil && !result.offerClosed && !result.bonusGranted && !result.videoStarted) {
+    if ((catOffer || offer && Date.now()<result.offerUntil) && !result.offerClosed && !result.bonusGranted && !result.videoStarted) {
       var video=videoButton(duckText('ดูโฆษณา ×3'), 'battle-return');
-      video.onclick=function () { if (canPlayRewardedVideo()) startRaidVideo(result); };
+      video.onclick=function () { if (result.cat) playCatBonus(result, actions); else if (canPlayRewardedVideo()) startRaidVideo(result); };
       actions.appendChild(video);
     } else if (offer && result.videoStarted && !result.bonusGranted) raidLine(summary,duckText('กำลังยืนยันโบนัส · กลับฐานได้เลย'));
     details.appendChild(summary);
@@ -4579,7 +4621,7 @@ function frame(t) {
       cameraFrame = null; canvas.style.transform = '';
     }
     draw(dt);
-    if (screen === 'raid' && R.online && R.over) {
+    if (screen === 'raid' && R.over) {
       R.finalFrameDrawn = true;
       return;
     }
