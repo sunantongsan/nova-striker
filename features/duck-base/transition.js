@@ -518,7 +518,29 @@
     setTimeout(() => { retry.hidden=false; retry.onclick=()=>location.reload(); },5000);
     if (native) DuckHost.openPlayerPanel('account');
   };
+  // Route the user's tap to the verified native ad without loading the account iframe.
+  let raidAd=null;
+  window.duckPlayRaidVideo=function(ticket,done) {
+    if (raidAd || !window.DuckHost || typeof window.NovaAds?.rewardVerified!=='function') return done('unavailable');
+    raidAd={ticket,done,status:'interrupted'};
+    try { DuckHost.openPlayerPanel('checkin'); } catch (_) { raidAd=null; done('unavailable'); }
+  };
+  const raidAdEvents={
+    novaRewardStatus(status) {
+      if(!raidAd) return;
+      if(status==='loading' && NovaAds.cancelRewardLoad254) NovaAds.cancelRewardLoad254(raidAd.ticket);
+      raidAd.status=status==='closed'?'closed':'unavailable';
+      DuckHost.backToDucks();
+    },
+    novaRewardEarned(id) {
+      if(!raidAd) return;
+      // The signed AdMob callback settles the bonus even if the app exits here.
+      NovaAds.acknowledgeReward(id);
+      raidAd.status='earned'; DuckHost.backToDucks();
+    }
+  };
   window.duckBeginPanel = function (entry) {
+    if (raidAd) { window.duckViewingPanel=true; return; }
     if (languageReload) { DuckHost.backToDucks(); return; }
     if (referral) {
       window.duckViewingPanel=true; closeSheet(); layer.hidden=false; wait.hidden=true;
@@ -542,8 +564,16 @@
     wait.hidden = false;
     status.textContent = duckText('เปิดเมนูไม่สำเร็จ กรุณากลับฐานแล้วลองอีกครั้ง');
   };
-  window.duckPanelWindow = () => referral ? referralWindow : paymentOpen ? paymentWindow : panel && panel.contentWindow;
+  window.duckPanelWindow = () => raidAd ? raidAdEvents : referral ? referralWindow : paymentOpen ? paymentWindow : panel && panel.contentWindow;
   window.duckLoadPanel = function (entry, generation) {
+    if (raidAd) {
+      if(!raidAd.started) {
+        raidAd.started=true;
+        try { NovaAds.rewardVerified('cf65bf96-642f-4bf1-b5c5-92e2bf80370f',raidAd.ticket); }
+        catch (_) { raidAdEvents.novaRewardStatus('unavailable'); }
+      }
+      return;
+    }
     if (languageReload) return;
     if (referral) { DuckHost.panelLoaded(generation,true); referralRequest(); return; }
     if (paymentOpen) { sendPayment(); return; }
@@ -575,6 +605,10 @@
     layer.append(frame);
   };
   window.duckClosePanel = function () {
+    if (raidAd) {
+      const ad=raidAd; raidAd=null; window.duckViewingPanel=false;
+      ad.done(ad.status); return false;
+    }
     if (languageReload) return true;
     if (referral) {
       clearTimeout(referralTimer); referral=false; referralId='';

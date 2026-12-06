@@ -3430,26 +3430,33 @@ function battleReport(raid, result, pending) {
     summary.appendChild(h('p', 'battle-score', duckText('ทำลายฐาน ') + Math.floor(result.pct * 100) + '%'));
     var loot = h('div', 'battle-loot');
     ['honey', 'veggie', 'syrup', 'coin'].forEach(function (key) {
-      var amount = key === 'coin' ? result.coins : result.got[key];
+      var amount = (key === 'coin' ? result.coins : result.got[key]) * (result.bonusGranted ? 3 : 1);
       if (!amount && (key === 'syrup' || key === 'coin')) return;
       var item = h('span', 'battle-resource', icon(key) + '<span><small>' + RES[key].name + '</small><b>+' + fmt(Math.floor(amount || 0)) + '</b></span>');
       loot.appendChild(item);
     });
     summary.appendChild(loot);
     if (pending) raidLine(summary, duckText('ผลเบื้องต้น · กลับฐานได้เลย รางวัลจะเข้าหลังยืนยัน'));
-    else if (raid.online) raidLine(summary, duckText('🎖️ เหรียญกล้าหาญผ่านศึก +') + (result.medalsEarned || 0) + (result.expired ? duckText(' · หมดเวลาส่งผลการบุก') : ''));
-    var back = h('button', 'btn green battle-return', duckText('กลับฐาน'));
+    else if (raid.online) raidLine(summary, duckText('🎖️ เหรียญกล้าหาญผ่านศึก +') + (result.medalsEarned || 0) * (result.bonusGranted ? 3 : 1) + (result.expired ? duckText(' · หมดเวลาส่งผลการบุก') : ''));
+    var offer = !pending && raid.online && result.videoTicket;
+    var back = h('button', 'btn green battle-return', offer && !result.bonusGranted && !result.videoStarted ? duckText('รับปกติ') : duckText('กลับฐาน'));
     back.onclick = function () {
-      if (R !== raid) return;
+      if (R !== raid && screen !== 'home') return;
+      if (offer) { result.offerClosed=true; writeSave(); }
       var showAd = !!D.hasReturnedFromRaid;
       goHome();
-      if (showAd && !pending && window.DuckAds && window.DuckAds.levelComplete) window.DuckAds.levelComplete();
+      if (showAd && !raid.online && !pending && window.DuckAds && window.DuckAds.levelComplete) window.DuckAds.levelComplete();
     };
     summary.appendChild(back);
+    if (offer && Date.now()<result.offerUntil && !result.offerClosed && !result.bonusGranted && !result.videoStarted) {
+      var video=videoButton(duckText('ดูวิดีโอรับทุกอย่าง ×3') + ' · ' + (result.coins*3) + ' DUCK · 🎖 ' + (result.medalsEarned*3), 'battle-return');
+      video.onclick=function () { if (canPlayRewardedVideo()) startRaidVideo(result); };
+      summary.appendChild(video);
+    } else if (offer && result.videoStarted && !result.bonusGranted) raidLine(summary,duckText('กำลังยืนยันโบนัส · กลับฐานได้เลย'));
     body.appendChild(summary);
   });
 }
-function goHome() { if (R && R.over && !D.hasReturnedFromRaid) { D.hasReturnedFromRaid = true; writeSave(); } cancelCommandBox(); adsBattle(false); clearFx(); screen = 'home'; closeSheet(); R = null; SMOKE = []; centerCamera(0, hqCenter()); hud(); dirty = true; }
+function goHome() { queueRaidVideos(1000); if (R && R.over && !D.hasReturnedFromRaid) { D.hasReturnedFromRaid = true; writeSave(); } cancelCommandBox(); adsBattle(false); clearFx(); screen = 'home'; closeSheet(); R = null; SMOKE = []; centerCamera(0, hqCenter()); hud(); dirty = true; }
 
 // ---------- game menu (⚙ top right): sound, map look, and "อื่นๆ" -> credits, about ----------
 function soundMenu() {
@@ -3910,6 +3917,63 @@ function receiveReports() {
     if (v.reports.length === 40) return receiveReports();
   });
 }
+// Keep signed-video claims separate from an active attack so players can go home or start another raid.
+var raidVideoTimer, raidVideoRetry=0;
+function redrawRaidOffer(result) {
+  if (screen==='raid' && R && R.result===result) showResult();
+  else if (screen==='home' && $('sheet').querySelector('.battle-report') && D.lastPlayerResult===result)
+    battleReport({online:{commandVersion:1}},result,false);
+}
+function startRaidVideo(result) {
+  if (Date.now()>=result.offerUntil || result.videoStarted || result.offerClosed || !window.duckPlayRaidVideo) return;
+  var claims=D.raidVideoClaims || (D.raidVideoClaims={});
+  var earlier=claims[result.raidId];
+  claims[result.raidId]={started:Date.now(),until:result.offerUntil};
+  result.videoStarted=true;
+  if (!writeSave()) { if (earlier) claims[result.raidId]=earlier; else delete claims[result.raidId];
+    result.videoStarted=false; toast(duckText('พื้นที่บันทึกไม่พอ')); return; }
+  redrawRaidOffer(result);
+  window.duckPlayRaidVideo(result.videoTicket,function (status) {
+    if (status==='closed' || status==='unavailable') {
+      if (earlier) claims[result.raidId]=earlier; else delete claims[result.raidId];
+      result.videoStarted=false; writeSave(); redrawRaidOffer(result);
+      toast(duckText(status==='closed'?'ต้องดูวิดีโอจนจบถึงได้รางวัล':'วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง'));
+    } else {
+      if (status==='earned' && claims[result.raidId]) claims[result.raidId].earned=true;
+      writeSave(); raidVideoRetry=0; queueRaidVideos(0);
+    }
+  });
+}
+function queueRaidVideos(delay) {
+  clearTimeout(raidVideoTimer);
+  if (!Object.keys(D.raidVideoClaims || {}).length) return;
+  raidVideoTimer=setTimeout(function () {
+    if (document.hidden || screen==='raid' && R && !R.over) return;
+    raidQueue(async function () {
+      for (var id of Object.keys(D.raidVideoClaims || {})) {
+        var claim=D.raidVideoClaims[id], response=await raidCall('claimRaidBonus',{id:id});
+        if (!D.raidVideoClaims[id]) continue;
+        if (!response.granted) {
+          var latest=D.lastPlayerResult;
+          if (latest && latest.raidId===id && latest.videoStarted && !claim.earned && Date.now()>claim.started+120000 && !window.duckViewingPanel) {
+            latest.videoStarted=false; writeSave(); redrawRaidOffer(latest);
+          }
+          if(Date.now()>claim.until+7*86400000) { delete D.raidVideoClaims[id]; writeSave(); }
+          continue;
+        }
+        adjustResources(response.got,2); D.res.coin+=2*response.coins; D.medals=response.medals;
+        duckGain(2*response.coins,duckText('ดูวิดีโอรับทุกอย่าง ×3'));
+        delete D.raidVideoClaims[id];
+        var result=D.lastPlayerResult;
+        if (result && result.raidId===id) result.bonusGranted=true;
+        writeSave(); hud(); if(result) redrawRaidOffer(result);
+        toast(duckText('รับรางวัล ×3 แล้ว'));
+      }
+    }).catch(function () {}).finally(function () {
+      raidVideoRetry=Math.min(60000,(raidVideoRetry || 1500)*2); queueRaidVideos(raidVideoRetry);
+    });
+  },delay);
+}
 function settlePending() {
   var pending = D.playerAttack;
   if (!pending) return Promise.resolve();
@@ -3925,6 +3989,7 @@ function settlePending() {
       return;
     }
     adjustResources(award.got, 1); D.res.coin += award.coins; duckGain(award.coins, duckText('รางวัลบุกฐานผู้เล่น · ') + award.stars + duckText(' ดาว')); if (typeof award.medals === 'number') D.medals = award.medals;
+    award.raidId = pending.id;
     D.lastPlayerResult = award; delete D.playerAttack; writeSave(); hud();
     if (screen === 'raid' && R && R.over && R.online) { R.result=award; showResult(); }
     if (screen === 'home') toast(duckText('ยืนยันผลบุกแล้ว · ')+award.stars+duckText(' ดาว · เหรียญกล้าหาญผ่านศึก +')+(award.medalsEarned || 0)+' · DUCK +'+award.coins);
@@ -3979,7 +4044,7 @@ function bootRaids() {
   function networkChanged() {
     clearInterval(heartbeat); clearTimeout(raidTimer);
     if (navigator.onLine !== false && !document.hidden) {
-      deferBaseSync(); heartbeat = setInterval(scheduleBase, 60000);
+      queueRaidVideos(1500); deferBaseSync(); heartbeat = setInterval(scheduleBase, 60000);
     }
   }
   networkChanged();
@@ -4046,6 +4111,9 @@ function attackMenu() {
   preloadRaidArmy(D.army, []);
   openSheet(duckText('เลือกโหมดบุก'),function (body) {
     body.classList.add('raid-choices');
+    var previous=D.lastPlayerResult;
+    if(previous && previous.offerUntil>Date.now() && previous.videoTicket && !previous.offerClosed && !previous.bonusGranted)
+      raidButton(body,duckText('ผลการบุก'),function () { battleReport({online:{commandVersion:1}},previous,false); });
     var cats = raidButton(body, duckText('<b>บุกฐานแมว</b><small>เล่นด่านออฟไลน์</small>'), catMenu, 'raid-choice cat-choice');
     cats.id = 'cat-mode';
     raidButton(body, duckText('<b>บุกผู้เล่น</b><small>ค้นหาฐานคู่ต่อสู้</small>'), function () { raidSeen=[]; findBase(); }, 'raid-choice player-choice');
@@ -4153,7 +4221,7 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
@@ -4176,6 +4244,7 @@ function flushRaidProgress() {
 function finishPlayerRaid() {
   clearTimeout(raidSaveTimer); raidSaveTimer=null;
   D.army=Object.assign({},R.army);
+  adsBattle(false);
   var current=R, projectedStars=R.stars || 0;
   D.playerAttack={id:D.playerAttack.id,events:R.events,ticks:R.tick,
     projected:{stars:projectedStars,pct:R.pct||0,taken:R.taken}}; writeSave();
@@ -4264,6 +4333,7 @@ function frame(t) {
   updatePinch();
   tuneSceneResolution(t-last);
   var dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
+  if (screen === 'raid' && R && R.over && t >= nextHudTick) { nextHudTick=t+1000; refreshVideoButtons(); }
   if (screen === 'home') { colonelTick(dt);
     if (t >= nextEconomyTick) { homeTick(); nextEconomyTick = t + 200; }
     if (t >= nextHudTick) {
