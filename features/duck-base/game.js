@@ -2924,7 +2924,13 @@ function flyResources(awards,origin) {
     var target=kind==='coin'?wallet:kind==='medal'?statMedals.parentNode:resourcePills[kind] && resourcePills[kind].node;
     var dest=nodeCenter(target);
     if(!dest || typeof target.animate!=='function') return;
-    var label=h('span','resource-flight',(kind==='medal'?'🎖️':icon(kind))+'<b>+'+fmt(amount)+'</b>');
+    var sprite=h('span','resource-flight');
+    var count=quiet || amount===1 ? 1 : Math.min(3,amount);
+    for(var i=0;i<count;i++) {
+      var image=document.createElement('img');
+      image.src='assets/ic_'+kind+'.webp'; image.alt=''; image.draggable=false;
+      sprite.appendChild(image);
+    }
     var counter=target.querySelector('b');
     function updateCounter() {
       var value=kind==='medal'?D.medals:kind==='coin'?(window.duckAvailable?window.duckAvailable():D.res.coin):D.res[kind];
@@ -2935,18 +2941,19 @@ function flyResources(awards,origin) {
     counter.classList.add('arrival-counter');
     counter.pendingArrival=(counter.pendingArrival || 0)+amount;
     updateCounter();
-    label.setAttribute('aria-hidden','true');
+    sprite.setAttribute('aria-hidden','true');
     var sx=quiet?dest.x:clamp(source.x,24,view.w-24), sy=quiet?dest.y+18:clamp(source.y,22,view.h-22);
-    var dx=dest.x-sx,dy=dest.y-sy, delay=order++*85;
-    label.style.left=sx+'px'; label.style.top=sy+'px'; document.body.appendChild(label);
-    var anim=label.animate([
-      {transform:'translate(-50%,-50%) scale(.72)',opacity:0},
-      {transform:'translate(-50%,calc(-50% - 9px)) scale(1.05)',opacity:1,offset:.18},
-      {transform:'translate(calc(-50% + '+(dx*.43)+'px),calc(-50% + '+(dy*.43-(quiet?0:26))+'px))',opacity:1,offset:.62},
-      {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.68)',opacity:.1}
+    var dx=dest.x-sx, dy=dest.y-sy, lane=order++, delay=lane*85;
+    var spread=quiet?0:[0,-36,36,-62,62][lane];
+    sprite.style.left=sx+'px'; sprite.style.top=sy+'px'; document.body.appendChild(sprite);
+    var anim=sprite.animate([
+      {transform:'translate(-50%,-50%) scale(.45)',opacity:0},
+      {transform:'translate(calc(-50% + '+spread+'px),calc(-50% - '+(quiet?0:20)+'px)) scale(1)',opacity:1,offset:.21},
+      {transform:'translate(calc(-50% + '+(dx*.45+spread*.8)+'px),calc(-50% + '+(dy*.35-(quiet?0:38))+'px)) scale(.92)',opacity:1,offset:.57},
+      {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.4)',opacity:.25}
     ],{duration:quiet?180:800,delay:delay,fill:'both',easing:'ease-in-out'});
     function land() {
-      label.remove();
+      sprite.remove();
       counter.pendingArrival-=amount; updateCounter();
     }
     anim.oncancel=land;
@@ -2955,6 +2962,7 @@ function flyResources(awards,origin) {
       target.animate([{boxShadow:'0 0 0 3px #ffd46a'},{boxShadow:'0 0 0 0 transparent'}],{duration:260});
     };
   });
+  return order>0;
 }
 function hudText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -2985,7 +2993,7 @@ function hud() {
     if (pill.percent !== percent) { pill.percent = percent; pill.bar.style.width = percent + '%'; }
   });
   if (!statMedals) {
-    var medals = h('button','pill','🎖️ <b></b>'); statMedals=medals.lastElementChild;
+    var medals = h('button','pill',icon('medal')+'<b></b>'); statMedals=medals.lastElementChild;
     medals.title=duckText('เหรียญกล้าหาญผ่านศึก · ดูอันดับ'); medals.setAttribute('aria-label',medals.title);
     medals.onclick=medalLeaderboard; stats.appendChild(medals);
     var builders=h('div','pill','🔨 <b></b>'); statBuilders=builders.lastElementChild; stats.appendChild(builders);
@@ -3557,15 +3565,20 @@ function battleReport(raid, result, pending) {
     summary.appendChild(h('h2', '', title));
     summary.appendChild(h('p', 'battle-score', duckText('ทำลายฐาน ') + Math.floor(result.pct * 100) + '%'));
     var loot = h('div', 'battle-loot');
-    ['honey', 'veggie', 'syrup', 'coin'].forEach(function (key) {
-      var amount = (key === 'coin' ? result.coins : result.got[key]) * (result.bonusGranted ? 3 : 1);
-      if (!amount && (key === 'syrup' || key === 'coin')) return;
-      var item = h('span', 'battle-resource', icon(key) + '<span><small>' + RES[key].name + '</small><b>+' + fmt(Math.floor(amount || 0)) + '</b></span>');
+    var multiplier=result.bonusGranted ? 3 : 1;
+    ['honey','veggie','syrup','coin','medal'].forEach(function (key) {
+      if (key==='medal' && (pending || !raid.online)) return;
+      var base=key==='medal'?result.medalsEarned:key==='coin'?result.coins:result.got[key];
+      var amount=Math.floor((base || 0)*multiplier);
+      if (!amount && (key==='syrup' || key==='coin')) return;
+      var name=key==='medal'?duckText('เหรียญกล้าหาญผ่านศึก'):RES[key].name;
+      var item=h('span','battle-resource',icon(key)+'<b>+'+fmt(amount)+'</b>');
+      item.title=name; item.setAttribute('role','img'); item.setAttribute('aria-label',name+' +'+amount);
       loot.appendChild(item);
     });
     summary.appendChild(loot);
     if (pending) raidLine(summary, duckText('ผลเบื้องต้น · กลับฐานได้เลย รางวัลจะเข้าหลังยืนยัน'));
-    else if (raid.online) raidLine(summary, duckText('🎖️ เหรียญกล้าหาญผ่านศึก +') + (result.medalsEarned || 0) * (result.bonusGranted ? 3 : 1) + (result.expired ? duckText(' · หมดเวลาส่งผลการบุก') : ''));
+    else if (result.expired) raidLine(summary,duckText(' · หมดเวลาส่งผลการบุก'));
     var offer = !pending && raid.online && result.videoTicket;
     var back = h('button', 'btn green battle-return', offer && !result.bonusGranted && !result.videoStarted ? duckText('รับปกติ') : duckText('กลับฐาน'));
     back.onclick = function () {
@@ -3577,7 +3590,7 @@ function battleReport(raid, result, pending) {
     };
     summary.appendChild(back);
     if (offer && Date.now()<result.offerUntil && !result.offerClosed && !result.bonusGranted && !result.videoStarted) {
-      var video=videoButton(duckText('ดูวิดีโอรับทุกอย่าง ×3') + ' · ' + (result.coins*3) + ' DUCK · 🎖 ' + (result.medalsEarned*3), 'battle-return');
+      var video=videoButton(duckText('ดูวิดีโอรับทุกอย่าง ×3') + ' · ' + icon('coin') + (result.coins*3) + ' ' + icon('medal') + (result.medalsEarned*3), 'battle-return');
       video.onclick=function () { if (canPlayRewardedVideo()) startRaidVideo(result); };
       summary.appendChild(video);
     } else if (offer && result.videoStarted && !result.bonusGranted) raidLine(summary,duckText('กำลังยืนยันโบนัส · กลับฐานได้เลย'));
@@ -4098,8 +4111,7 @@ function queueRaidVideos(delay) {
         var result=D.lastPlayerResult;
         if (result && result.raidId===id) result.bonusGranted=true;
         writeSave(); hud(); if(result) redrawRaidOffer(result);
-        flyResources(earned);
-        toast(duckText('รับรางวัล ×3 แล้ว'));
+        if (!flyResources(earned)) toast(duckText('รับรางวัล ×3 แล้ว'));
       }
     }).catch(function () {}).finally(function () {
       raidVideoRetry=Math.min(60000,(raidVideoRetry || 1500)*2); queueRaidVideos(raidVideoRetry);
@@ -4679,13 +4691,15 @@ window.duckCheckinDone = function (n) {
 function showGain() {
   var g = DUCK_GAINS.shift(); sfx('coin');
   var back = popCard('pop-gain', function (card) {
-    card.appendChild(h('div', 'pop-title', duckText('ได้รับ DUCK!')));
+    if (g.auto) card.classList.add('picture-gain');
+    else card.appendChild(h('div', 'pop-title', duckText('ได้รับ DUCK!')));
     card.appendChild(h('div', 'pop-big', '<span class="ic ic-coin"></span>+' + fmt(g.n)));
-    card.appendChild(h('p', 'pop-what', g.why));
+    if (g.auto) { card.setAttribute('role','status'); card.setAttribute('aria-label',g.why+' +'+g.n+' DUCK'); }
+    else card.appendChild(h('p', 'pop-what', g.why));
     function take() { if (POP_OPEN !== back) return; popClose(); sfx('coin'); buzz('success'); hud(); var c = document.querySelector('#duck-wallet-shortcut,#stores'); if (c) { c.classList.remove('pop-pulse'); void c.offsetWidth; c.classList.add('pop-pulse'); } }
     if (g.auto) { requestAnimationFrame(function () {
       if (back.isConnected) flyResources({coin:g.n},nodeCenter(card.querySelector('.pop-big')));
-    }); card.appendChild(h('small', 'pop-left', duckText('ยินดีด้วยทหาร!'))); setTimeout(take, 2600); card.onclick = take; return; }   // just a congratulation, nothing to tap
+    }); setTimeout(take, 1500); card.onclick = take; return; }   // just a congratulation, nothing to tap
     var row = h('div', 'pop-btns'), ok = h('button', 'btn gold', duckText('รับ'));
     ok.onclick = take;
     row.appendChild(ok); card.appendChild(row);

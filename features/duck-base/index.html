@@ -234,7 +234,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 <canvas id="world"></canvas>
 <div id="tank-markers"></div>
 <div id="status-cluster">
-  <div id="res"><div class="stat-row" id="stores"></div><div class="duck-stat-line"><div class="stat-row" id="base-stats"></div><button type="button" id="duck-wallet-shortcut" data-home-service="wallet" aria-label="กระเป๋า DUCK">DUCK <b>กระเป๋า</b></button></div></div>
+  <div id="res"><div class="stat-row" id="stores"></div><div class="duck-stat-line"><div class="stat-row" id="base-stats"></div><button type="button" id="duck-wallet-shortcut" data-home-service="wallet" aria-label="กระเป๋า DUCK"><i class="ic ic-coin" aria-hidden="true"></i><b>กระเป๋า</b></button></div></div>
   <button id="btn-sound" class="round" aria-label="ตั้งค่า">⚙️</button>
 </div>
 <div id="corner-space" aria-hidden="true"></div>
@@ -380,17 +380,25 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
 .battle-score{margin:0;color:#575a46;font-size:13px;font-weight:700}
 .battle-loot{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin:7px auto}
 .battle-resource{display:inline-flex;align-items:center;gap:3px;min-width:64px;justify-content:center;padding:3px 7px;background:#fffdf4;border:1px solid #e2c88f;border-radius:10px}
-.battle-resource .ic{width:23px;height:23px;margin:0}
+.battle-resource .ic{width:30px;height:30px;margin:0}
 .battle-resource span{display:grid;line-height:1.16;text-align:left}
 .battle-resource small{font-size:10px;color:#655e4a}.battle-resource b{font-size:15px;color:#34422d;font-variant-numeric:tabular-nums}
 .battle-summary .note{margin:4px 0 7px;font-size:12px;color:#59513a;opacity:1}
 .battle-return{min-width:142px;min-height:38px;justify-content:center;font-weight:850}
 #tank-markers{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.tank-marker{position:absolute;top:-22px;left:-22px;width:44px;height:44px;pointer-events:auto;background:transparent;padding:4px;display:grid;place-items:center}
-.tank-marker::before{content:"";position:absolute;bottom:4px;width:12px;height:12px;transform:rotate(45deg);background:#ffedbc;border:2px solid #a97632}
-.tank-marker .ic{position:relative;display:block;width:34px;height:31px;margin:0;border:2px solid #ad8039;border-radius:11px;background-color:#fff4cf;background-size:23px;box-shadow:inset 0 2px #fff,0 2px 3px #57411944}
-.resource-flight{position:fixed;z-index:91;pointer-events:none;display:inline-flex;align-items:center;gap:2px;color:#624320;background:#fff7d7;border:2px solid #e9ac43;padding:2px 6px 2px 3px;border-radius:16px;font:850 14px/1 system-ui;white-space:nowrap;box-shadow:0 2px 4px #603f3144}
-.resource-flight .ic{width:22px;height:22px;margin:0}
+.tank-marker{position:absolute;top:-25px;left:-25px;width:50px;height:50px;pointer-events:auto;background:transparent;padding:0;display:grid;place-items:center}
+.tank-marker::before{content:"";position:absolute;bottom:1px;width:9px;height:6px;clip-path:polygon(0 0,100% 0,50% 100%);background:#fff6be}
+.tank-marker .ic{display:block;width:37px;height:37px;margin:0;filter:drop-shadow(0 1px 1px #fff7c5) drop-shadow(0 3px 2px #4935149c);animation:tank-bob 1.7s ease-in-out infinite alternate}
+@keyframes tank-bob{to{transform:translateY(-4px)}}
+.resource-flight{position:fixed;z-index:91;width:38px;height:38px;pointer-events:none}
+.resource-flight img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #61452288)}
+.resource-flight img:nth-last-child(3){transform:translate(-13px,5px) scale(.62) rotate(-17deg)}
+.resource-flight img:nth-last-child(2){transform:translate(12px,5px) scale(.75) rotate(13deg)}
+.ic-medal{background-image:url(assets/ic_medal.webp)}
+.pop-gain .picture-gain{min-width:0;background:transparent;border:0;box-shadow:none}
+.pop-gain .picture-gain .pop-big{display:grid;justify-items:center;color:white;text-shadow:0 2px 2px #694119}
+.pop-gain .picture-gain .pop-big .ic{width:72px;height:72px;margin:0}
+@media(prefers-reduced-motion:reduce){.tank-marker .ic{animation:none}}
 .arrival-counter[data-arrival-count]{position:relative;color:transparent!important}
 .arrival-counter[data-arrival-count]::after{position:absolute;inset:0;content:attr(data-arrival-count);color:#51402a;white-space:nowrap}
 body.flight-hud #status-cluster #duck-wallet-shortcut{display:inline-flex}
