@@ -357,7 +357,11 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
 #sheet:has(.battle-report) .sheet-head{position:absolute;right:7px;top:7px;z-index:2;padding:0;background:none}
 #sheet:has(.battle-report) .sheet-head b{display:none}
 #sheet:has(.battle-report) .x{width:34px;height:34px;font-size:16px}
-#sheet .battle-report{padding:0;text-align:center;overscroll-behavior:contain}
+#sheet .battle-report{display:flex;flex:0 1 auto;flex-direction:column;min-height:0;overflow:hidden;padding:0;text-align:center}
+.battle-details{min-height:0;overflow:auto;overscroll-behavior:contain}
+.battle-actions{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:5px 12px 10px;background:#fff1cd}
+.battle-actions .battle-return{min-width:0;min-height:44px;margin:0;padding:5px 7px;line-height:1.15}
+.battle-actions .battle-return:only-child{justify-self:center;min-width:min(142px,100%)}
 .battle-banner{position:relative;height:clamp(106px,34vh,170px);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
   background:linear-gradient(0deg,#456b80,#a9d8df);isolation:isolate;border-bottom:4px solid #edbe67}
 .battle-banner.victory{background:linear-gradient(0deg,#283e5c99,transparent 70%),url(assets/victory-flock.webp) center 42%/cover}
@@ -375,11 +379,11 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
 .battle-ribbon::before,.battle-ribbon::after{content:"";position:absolute;width:23px;height:80%;top:24%;background:#1d6698;z-index:-1}
 .battle-ribbon::before{right:100%;clip-path:polygon(0 0,100% 5%,100% 100%,0 100%,24% 55%)}
 .battle-ribbon::after{left:100%;clip-path:polygon(0 5%,100% 0,76% 55%,100% 100%,0 100%)}
-.battle-summary{padding:14px 12px 12px;background:linear-gradient(#fff8e4,#fff1cd)}
+.battle-summary{padding:12px 8px 0;background:linear-gradient(#fff8e4,#fff1cd)}
 .battle-summary h2{margin:0;font-size:clamp(16px,3vw,21px);color:#504126}
 .battle-score{margin:0;color:#575a46;font-size:13px;font-weight:700}
-.battle-loot{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin:7px auto}
-.battle-resource{display:inline-flex;align-items:center;gap:3px;min-width:64px;justify-content:center;padding:3px 7px;background:#fffdf4;border:1px solid #e2c88f;border-radius:10px}
+.battle-loot{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:5px auto}
+.battle-resource{display:inline-flex;align-items:center;gap:2px;justify-content:center;padding:3px 5px;background:#fffdf4;border:1px solid #e2c88f;border-radius:10px}
 .battle-resource .ic{width:30px;height:30px;margin:0}
 .battle-resource span{display:grid;line-height:1.16;text-align:left}
 .battle-resource small{font-size:10px;color:#655e4a}.battle-resource b{font-size:15px;color:#34422d;font-variant-numeric:tabular-nums}

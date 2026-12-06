@@ -16,3 +16,7 @@ When the owner asks to fix NOVA, complete the fix, run the relevant tests, and p
 The Android app replacing Nova uses two feeds. For native version 53, the Duck base loads from `features/duck-base/`. Edit the scripts there and increment `duckBase.contentVersion` in `patch-config.json` when publishing a base change. Include all previously published artwork overrides in `features/duck-base/assets/` alongside any new WebP files. Images without overrides come from the installed app. Keep the existing Duck save key and game origin across patches.
 
 Player-service menus use the existing service content version. Run the game tests and `node scripts/patch.cjs` before publishing. Verify the live manifests under `/patches/duck/native-53/` and `/patches/test/native-53/` against the build. Android SDK, permissions, and native bridge changes need a Play build.
+
+# Duck reward screens
+
+Keep reward choices to one tap. Use short labels and show the standard and optional video buttons side by side, fully visible on small landscape screens. After an earned video, return to gameplay automatically and credit the verified reward without a second claim or return button.
