@@ -37,7 +37,8 @@
     52,
     53,
     54,
-    55
+    55,
+    56
   ],
   "contentVersion": 274,
   "label": "0.4.15-duck-account",
@@ -48,7 +49,8 @@
     "contentVersion": 53,
     "compatibleNativeVersions": [
       54,
-      55
+      55,
+      56
     ]
   }
 }
