@@ -3962,7 +3962,6 @@ function queueRaidVideos(delay) {
           continue;
         }
         adjustResources(response.got,2); D.res.coin+=2*response.coins; D.medals=response.medals;
-        duckGain(2*response.coins,duckText('ดูวิดีโอรับทุกอย่าง ×3'));
         delete D.raidVideoClaims[id];
         var result=D.lastPlayerResult;
         if (result && result.raidId===id) result.bonusGranted=true;
@@ -3988,7 +3987,10 @@ function settlePending() {
       },2500);
       return;
     }
-    adjustResources(award.got, 1); D.res.coin += award.coins; duckGain(award.coins, duckText('รางวัลบุกฐานผู้เล่น · ') + award.stars + duckText(' ดาว')); if (typeof award.medals === 'number') D.medals = award.medals;
+    adjustResources(award.got, 1); D.res.coin += award.coins;
+    // The result already shows this grant. Only legacy results need the separate coin card.
+    if (!award.videoTicket) duckGain(award.coins, duckText('รางวัลบุกฐานผู้เล่น · ') + award.stars + duckText(' ดาว'));
+    if (typeof award.medals === 'number') D.medals = award.medals;
     award.raidId = pending.id;
     D.lastPlayerResult = award; delete D.playerAttack; writeSave(); hud();
     if (screen === 'raid' && R && R.over && R.online) { R.result=award; showResult(); }
