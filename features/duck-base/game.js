@@ -3143,6 +3143,7 @@ function hud() {
   hudText(statMedals,fmt(totalMedals()));
   hudText(statBuilders,(D.builders - busyBuilders()) + '/' + D.builders);
   $('home-ui').hidden = screen !== 'home'; $('raid-ui').hidden = screen !== 'raid'; $('res').hidden = screen === 'raid';
+  $('btn-sound').hidden = screen === 'raid';
   if (window.duckRefreshTotal) window.duckRefreshTotal();
   syncHomeBanner();
   hudText($('army-count'),armyUsed() + '/' + armySpace());
@@ -3680,7 +3681,9 @@ function raidHud() {
   var s = $('raid-top');
   var marks = R.online && R.online.commandVersion === 1 ? '★★★★★' : '★★★';
   var html = '<span class="stars">' + marks.slice(0, stars) + '<em>' + marks.slice(stars) + '</em></span><b>' + Math.floor((R.pct || 0) * 100) + '%</b>' +
-    '<span>⏱ ' + clock(R.time * 1000) + '</span><span>' + icon('honey') + fmt(R.taken.honey) + ' ' + icon('veggie') + fmt(R.taken.veggie) + (R.lootTotal.syrup ? ' ' + icon('syrup') + fmt(R.taken.syrup) : '') + '</span>';
+    '<span>⏱ ' + clock(R.time * 1000) + '</span><span class="raid-loot">' +
+    '<span>' + icon('honey') + fmt(honey) + '</span><span>' + icon('veggie') + fmt(veggie) + '</span>' +
+    (R.lootTotal.syrup ? '<span>' + icon('syrup') + fmt(syrup) + '</span>' : '') + '</span>';
   if (html !== R.hudHtml) { s.innerHTML = html; R.hudHtml = html; }
 }
 function showResult() {
