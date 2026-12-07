@@ -58,6 +58,30 @@ function centerCamera(scale) {
   var f = arguments[1] || { x: MAP / 2, y: MAP / 2 }, c = toScreen(f.x, f.y); cam.x += view.w / 2 - c.x; cam.y += view.h / 2 - c.y;
 }
 
+// Project building footprints once when opening the home view or a scout preview.
+function layoutBounds(buildings) {
+  var left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  buildings.forEach(function (b) {
+    var size = B[b.k].size;
+    var x = (b.x - b.y) * H, y = (b.x + b.y) * H * ISO;
+    left = Math.min(left, x - size * H);
+    right = Math.max(right, x + size * H);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y + 2 * size * H * ISO);
+  });
+  return {left:left, right:right, top:top, bottom:bottom};
+}
+function frameHomeBase() {
+  if (!D.buildings.length) { centerCamera(); return; }
+  var bounds = layoutBounds(D.buildings);
+  // Space for roofs above the rear tiles and the action buttons along the bottom.
+  var top = bounds.top - 2, bottom = bounds.bottom + .5;
+  var spanX = Math.max(20, bounds.right - bounds.left), spanY = Math.max(11, bottom - top);
+  cam.s = clamp(Math.min(view.w * .82 / spanX, view.h * .73 / spanY), 11, 64);
+  cam.x = -(bounds.left + bounds.right) * .5 * cam.s;
+  cam.y = -(top + bottom) * .5 * cam.s - view.h * .015;
+}
+
 // ---------- images ----------
 var IMG = {};
 function img(file) {
@@ -3301,11 +3325,25 @@ function keepClearOfPanel(b) { // if the panel would cover the selected building
 // ---------- build menu ----------
 function buildMenu() {
   openSheet(duckText('สร้างและพัฒนาฐาน'), function (body) {
-    var grid = h('div', 'cards');
+    body.classList.add('base-catalog');
+    var filters = h('div', 'build-filters'), grid = h('div', 'cards');
+    var groups = [duckText('ทรัพยากร'), duckText('กองทัพ'), duckText('ป้องกัน')];
+    function selectGroup(index) {
+      Array.from(filters.children).forEach(function (button, i) { button.setAttribute('aria-pressed', String(i === index)); });
+      Array.from(grid.children).forEach(function (card) { card.hidden = Number(card.dataset.group) !== index; });
+      grid.scrollTop = 0;
+    }
+    groups.forEach(function (name, index) {
+      var button = h('button', '', name);
+      button.onclick = function () { selectGroup(index); };
+      filters.appendChild(button);
+    });
+    body.appendChild(filters);
     Object.keys(B).forEach(function (k) {
       var d = B[k]; if (k === 'hq' || (D.tut === 2 && k !== 'slingshot')) return;
       var have = count(k), max = maxCount(k, hqLv()), card = h('button', 'card' + (have >= max ? ' off' : ''));
       card.dataset.k = k;
+      card.dataset.group = d.wall || d.turret ? 2 : d.make || d.kind === 'store' ? 0 : 1;
       var art = d.turret ? ART.turrets[d.turret].stages[0] : d.wall ? null : ART.buildings[d.art].stages[0];
       card.innerHTML = '<span class="n">' + have + '/' + max + '</span>' + (art ? '<span class="thumb" style="background-image:url(assets/' + art.file + ')' + ((art.columns === 5 || art.lookout) ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') + '"></span>' : '<span class="thumb wallthumb">🧱</span>') +
         '<b>' + d.name + '</b>' + (have >= max ? '<small>' + (d.unlock && d.unlock > hqLv() ? duckText('ปลดล็อกบ้านเป็ดเลเวล ') + d.unlock : duckText('ครบแล้ว')) + '</small>' : costTag(d.res, bCost(k, 1)));
@@ -3313,6 +3351,8 @@ function buildMenu() {
       grid.appendChild(card);
     });
     body.appendChild(grid);
+    filters.hidden = D.tut === 2;
+    selectGroup(D.tut === 2 ? 2 : 0);
   });
 }
 function startPlacing(k) {
@@ -3458,6 +3498,7 @@ function armyMenu() {
   var existing = $('sheet').querySelector('.army-head'), level = barracksLv();
   if (existing && existing.dataset.level === String(level)) { refreshArmyMenu(existing.parentNode); return; }
   openSheet(duckText('กองทัพเป็ด'), function (body) {
+    body.classList.add('army-catalog');
     var heading = h('div','army-head','<b></b><small></small> <small class="army-boost"></small>');
     heading.dataset.level = level; body.appendChild(heading);
     var finish = h('button','btn gold army-finish',duckText('ฝึกเสร็จทันที <span class="cost">') + icon('coin') + '<b></b></span>');
@@ -3468,10 +3509,12 @@ function armyMenu() {
     };
     var trainingRaid = h('button','btn green training-raid',duckText('พาเป็ดไปบุก'));
     trainingRaid.onclick = enterTrainingRaid;
-    body.appendChild(trainingRaid);
-    body.appendChild(fv);
+    var actions = h('div','training-actions');
+    body.appendChild(actions);
+    actions.appendChild(trainingRaid);
+    actions.appendChild(fv);
     finish.onclick = function () { if (!D.queue.length) return; duckConfirm(duckText('ฝึกทหารให้เสร็จทันที'), coinsFor(D.queue[D.queue.length - 1].until - now()), function () { if (finishTraining()) { if (sheetIs(duckText('กองทัพเป็ด'))) refreshArmyMenu(body); hud(); } }); };
-    body.appendChild(finish);
+    actions.appendChild(finish);
     var grid = h('div', 'cards');
     Object.keys(U).forEach(function (k) {
       if (U[k].hidden) return;
@@ -3783,7 +3826,7 @@ function goHome() {
   clearInterval(resultButtonTimer); resultButtonTimer = null;
   $('raid-ui').inert = false; canvas.inert = false;
   if (held) fit();
-  centerCamera(0, hqCenter()); hud(); dirty = true;
+  frameHomeBase(); hud(); dirty = true;
   if (raidFramePaused) { raidFramePaused = false; last = performance.now(); requestAnimationFrame(frame); }
 }
 
@@ -4504,12 +4547,9 @@ function basePreview(layout, w, h) {
   var cv = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1), tries = 0;
   cv.className = 'scout-pic'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px';
   var list = layout.filter(function (b) { return b && B[b.k]; }).map(function (b) { return { id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv, aim: 2.36 }; });
-  var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  list.forEach(function (b) { var s = B[b.k].size; [[b.x, b.y], [b.x + s, b.y], [b.x, b.y + s], [b.x + s, b.y + s]].forEach(function (p) {
-    var sx = (p[0] - p[1]) * H, sy = (p[0] + p[1]) * H * ISO; minX = Math.min(minX, sx); maxX = Math.max(maxX, sx); minY = Math.min(minY, sy); maxY = Math.max(maxY, sy); }); });
-  if (!list.length) { minX = minY = -1; maxX = maxY = 1; }
-  var scale = Math.min(w * .9 / Math.max(1, maxX - minX), h * .72 / Math.max(1, maxY - minY));
-  var pcam = { s: scale, x: -(minX + maxX) / 2 * scale, y: -(minY + maxY) / 2 * scale + h * .1 }, pview = { w: w, h: h, dpr: dpr };
+  var bounds = list.length ? layoutBounds(list) : {left:-1, right:1, top:-1, bottom:1};
+  var scale = Math.min(w * .9 / Math.max(1, bounds.right - bounds.left), h * .72 / Math.max(1, bounds.bottom - bounds.top));
+  var pcam = { s:scale, x:-(bounds.left + bounds.right) / 2 * scale, y:-(bounds.top + bounds.bottom) / 2 * scale + h * .1 }, pview = { w:w, h:h, dpr:dpr };
   function paint() {
     if (tries && !cv.isConnected) return;
     var c2 = cv.getContext('2d'), keep = [ctx, cam, view], missing = false;
@@ -4987,7 +5027,7 @@ function boot() {
   D = migrateSave(savedBase);
   if (hadGlobalBoost) writeSave();
   if (TEST && !D.testCoins) { D.res.coin = Math.max(D.res.coin, 1000000); D.testCoins = 1; }   // test builds: 1M duck coins for trying upgrades
-  fit(); centerCamera(0, hqCenter()); homeTick(); hud();
+  fit(); frameHomeBase(); homeTick(); hud();
   $('btn-build').onclick = buildMenu; $('btn-army').onclick = armyMenu; $('btn-attack').onclick = attackMenu;
   $('btn-new-wall-row').onclick = function () { if (placing && placing.k === 'wall') startWallLine(null); };
   $('btn-ok').onclick = confirmPlace; $('btn-no').onclick = cancelPlace;

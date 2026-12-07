@@ -20,6 +20,8 @@ window.DuckAds = {
   const variants = ['en', 'id', 'es-419', 'pt-BR', 'hi', 'zh-Hans', 'zh-Hant', 'ja', 'ar'];
   const names = {th:'ไทย', en:'English', id:'Bahasa Indonesia', hi:'हिन्दी', 'es-419':'Español (Latinoamérica)', 'pt-BR':'Português (Brasil)', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ja:'日本語', ar:'العربية'};
   const messages = {
+    "ทรัพยากร":["Resources","Sumber daya","Recursos","Recursos","संसाधन","资源","資源","資源","الموارد"],
+    "ป้องกัน":["Defense","Pertahanan","Defensa","Defesa","रक्षा","防御","防禦","防衛","الدفاع"],
     "แตะเก็บ":["Tap to collect","Ketuk untuk mengambil","Toca para recoger","Toque para coletar","इकट्ठा करने के लिए टैप करें","点击收取","點擊收取","タップして回収","اضغط للجمع"],
     "รับปกติ":["Claim","Ambil","Recibir","Receber","प्राप्त करें","普通领取","普通領取","通常受取","استلم"],
     "ดูโฆษณา ×3":["Watch ad ×3","Tonton iklan ×3","Ver anuncio ×3","Ver anúncio ×3","विज्ञापन देखें ×3","看广告 ×3","看廣告 ×3","広告を見る ×3","شاهد إعلانًا ×3"],
