@@ -599,6 +599,24 @@ function migrateSave(d) { // saves from the 24x24 map: move the base to the midd
     });
     delete d.speedUntil;
   }
+  if (d.recruitSerial == null) {
+    var tails = Object.create(null), previousEnd = 0, time = now();
+    d.recruitSerial = 0;
+    (d.queue || []).forEach(function (job) {
+      var oldEnd = job.until;
+      job.id = ++d.recruitSerial;
+      if (!job.workMs) {
+        var rank = (d.fitnessRanks || {})[job.k] || 0;
+        job.workMs = previousEnd > time ? oldEnd - previousEnd : Math.ceil(U[job.k].time * FITNESS_TIERS[rank].seconds) * 1000;
+      }
+      if (previousEnd > time) {
+        job.until = Math.max(time, tails[job.k] || 0) + (oldEnd - previousEnd);
+        if (job.boostUntil) job.boostUntil -= oldEnd - job.until;
+      }
+      tails[job.k] = job.until;
+      previousEnd = oldEnd;
+    });
+  }
   if (d.medals === undefined) d.medals = 0;
   if (!d.catStars) {
     d.catStars = {};
@@ -674,9 +692,14 @@ function homeTick() {
     updateTankMarker(b);
   });
   finishFitness(t);
-  while (D.queue.length && D.queue[0].until <= t) {
-    var q = D.queue.shift(); D.army[q.k] = (D.army[q.k] || 0) + 1; nextHudTick = 0; dirty = true; sfx('quack');
-    if (D.queue.length) D.queue[0].until = Math.max(D.queue[0].until, t);
+  var pending = 0;
+  for (var i = 0; i < D.queue.length; i++) {
+    var job = D.queue[i];
+    if (job.until > t) { D.queue[pending++] = job; continue; }
+    D.army[job.k] = (D.army[job.k] || 0) + 1;
+  }
+  if (pending < D.queue.length) {
+    D.queue.length = pending; nextHudTick = 0; dirty = true; sfx('quack');
   }
 }
 function canPay(r, n) { return D.res[r] >= n; }
@@ -727,9 +750,12 @@ function train(k) {
   var time = now();
   finishFitness(time);
   if (!pay(u.res, recruitCost(k))) return;
-  var start = D.queue.length ? Math.max(time, D.queue[D.queue.length - 1].until) : time;
+  var start = time;
+  for (var i = D.queue.length - 1; i >= 0; i--) {
+    if (D.queue[i].k === k) { start = Math.max(time, D.queue[i].until); break; }
+  }
   var workMs = recruitSeconds(k) * 1000;
-  D.queue.push({ k: k, workMs: workMs, until: start + workMs }); writeSave(); sfx('train'); buzz('light'); return true;
+  D.queue.push({ id: ++D.recruitSerial, k: k, workMs: workMs, until: start + workMs }); writeSave(); sfx('train'); buzz('light'); return true;
 }
 function fitnessRank(k) { return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
 // Index by completed rank for recruitment, or by the target rank for a gym job.
@@ -742,7 +768,7 @@ var FITNESS_TIERS = [
   {cost:12, seconds:4,   syrup:7000, minutes:120}
 ];
 function recruitCost(k) { return U[k].cost * FITNESS_TIERS[fitnessRank(k)].cost; }
-function recruitSeconds(k) { return Math.ceil(U[k].time * FITNESS_TIERS[fitnessRank(k)].seconds); }
+function recruitSeconds(k) { return 1.5 * Math.ceil(U[k].time * FITNESS_TIERS[fitnessRank(k)].seconds); }
 function gymWeight(k) {
   var u = U[k];
   return 100 + 12 * (u.space - 1) + 8 * ((u.unlock || 1) - 1);
@@ -796,10 +822,19 @@ function finishFitnessNow(job) {
   if (!pay('coin', price)) return false;
   job.until = time; finishFitness(time); return true;
 }
-function finishTraining() {
-  if (!D.queue.length) return; var c = coinsFor(D.queue[D.queue.length - 1].until - now());
-  if (window.duckFundAction && !window.duckFundAction('training', c, {until:D.queue[D.queue.length-1].until})) return;
-  if (!pay('coin', c)) return; D.queue.forEach(function (q) { q.until = now(); }); homeTick(); writeSave(); return true;
+function activeRecruit(k) { return D.queue.find(function (job) { return job.k === k; }); }
+function advanceRecruitLane(job, savedMs) {
+  D.queue.forEach(function (next) {
+    if (next !== job && next.k === job.k) next.until -= savedMs;
+  });
+}
+function finishTraining(job) {
+  var time = now();
+  if (!job || activeRecruit(job.k) !== job || job.until <= time) return false;
+  var remaining = job.until - time, price = coinsFor(remaining);
+  if (window.duckFundAction && !window.duckFundAction('training', price, {key:job.k, id:job.id, until:job.until})) return false;
+  if (!pay('coin', price)) return false;
+  job.until = time; advanceRecruitLane(job, remaining); homeTick(); writeSave(); return true;
 }
 function moveBuilding(b, x, y) { if (!footprintFree(b.k, x, y, b.id)) return false; b.x = x; b.y = y; baseChanged(); writeSave(); return true; }
 
@@ -831,12 +866,12 @@ function boostJob(job) {
   return true;
 }
 function boostRecruit(job, yard) {
-  if (D.queue[0] !== job || !job) return false;
+  if (!job || activeRecruit(job.k) !== job) return false;
   var original = job.until;
   if (!boostJob(job)) return false;
   job.yard = yard;
   // Successors start earlier but retain their own full training durations.
-  for (var i = 1; i < D.queue.length; i++) D.queue[i].until -= original - job.until;
+  advanceRecruitLane(job, original - job.until);
   return true;
 }
 function heroBoostEnd(k) {
@@ -3053,8 +3088,9 @@ var boostClocks = new Map(), clockCamX, clockCamY, clockScale, clockWidth, clock
 function buildingBoost(b, time) {
   if (jobBoostEnd(b.up) > time) return 'build';
   if (B[b.k].make && !b.up && producerBoostUntil(b) > time && (b.stock || 0) < tankCapacity(b)) return 'producer';
-  var head = D.queue[0];
-  if (b.k === 'barracks' && jobBoostEnd(head) > time && (head.yard === b.id || (head.yard == null && b === D.buildings.find(function (item) { return item.k === 'barracks'; })))) return 'army';
+  if (b.k === 'barracks' && D.queue.some(function (job) {
+    return jobBoostEnd(job) > time && (job.yard === b.id || (job.yard == null && b === D.buildings.find(function (item) { return item.k === 'barracks'; })));
+  })) return 'army';
   if (b.k === 'fitness' && (D.fitnessJobs || []).some(function (j) { return j.gym === b.id && jobBoostEnd(j) > time; })) return 'gym';
   if (b.k === 'herohall' && HERO_KEYS.some(function (k) { return heroBoostEnd(k) > time; })) return 'hero';
   return '';
@@ -3482,29 +3518,34 @@ function updateTrainingBar(track, job, time) {
   track.animation = track.firstElementChild.animate(frames, {duration:remaining, fill:'forwards'});
 }
 function refreshArmyMenu(body) {
-  var queue = D.queue, head = queue[0], last = queue[queue.length - 1], time = now();
-  var queued = Object.create(null), end = jobBoostEnd(head);
-  queue.forEach(function (job) { queued[job.k] = (queued[job.k] || 0) + 1; });
+  var heads = Object.create(null), queued = Object.create(null), time = now();
+  D.queue.forEach(function (job) {
+    if (!heads[job.k]) heads[job.k] = job;
+    queued[job.k] = (queued[job.k] || 0) + 1;
+  });
   hudText(body.querySelector('.army-head b'), duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace());
-  var finish = body.querySelector('.army-finish');
   var guiding = D.tut === 4 || D.tut === 5;
   body.querySelector('.training-raid').hidden = D.tut !== 5;
-  finish.hidden = !last || guiding; var fvid = body.querySelector('.army-video'); if (fvid) fvid.hidden = !last || end > now() || guiding;
-  if (last) {
-    var price = coinsFor(last.until-now());
-    hudText(finish.querySelector('b'), fmt(price) + ' DUCK');
-    var funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
-    finish.querySelector('.cost').classList.toggle('short', funds !== null && funds < price);
-  }
   body.querySelectorAll('.troop').forEach(function (card) {
-    var k = card.dataset.k, cost = card.querySelector('.cost');
-    var owned = D.army[k] || 0, pending = queued[k] || 0, active = head && head.k === k;
+    var k = card.dataset.k, cost = card.querySelector('.cost'), job = heads[k];
+    var owned = D.army[k] || 0, pending = queued[k] || 0, end = jobBoostEnd(job);
+    var tools = card.parentNode.querySelector('.recruit-tools');
+    tools.hidden = !job || guiding;
+    if (!tools.hidden) {
+      if (!tools.firstChild) addRecruitActions(body, k, tools);
+      tools.querySelector('.army-video').hidden = end > time;
+      var price = coinsFor(job.until - time), coin = tools.querySelector('.cost');
+      hudText(coin.querySelector('b'), fmt(price));
+      coin.title = fmt(price) + ' DUCK';
+      var funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
+      coin.classList.toggle('short', funds !== null && funds < price);
+    }
     var readyCount = card.querySelector('.owned-count'), queueCount = card.querySelector('.queued-count');
     readyCount.hidden = !owned; queueCount.hidden = !pending;
     hudText(readyCount, '×' + owned);
-    hudText(queueCount, (active && end > time ? '⚡' : '') + '+' + pending);
-    card.classList.toggle('training-now', !!active);
-    updateTrainingBar(card.querySelector('.training-track'), active ? head : null, time);
+    hudText(queueCount, (end > time ? '⚡' : '') + '+' + pending);
+    card.classList.toggle('training-now', !!job);
+    updateTrainingBar(card.querySelector('.training-track'), job || null, time);
     var rank = String(fitnessRank(k));
     if (card.dataset.rank !== rank) {
       card.dataset.rank = rank;
@@ -3578,6 +3619,24 @@ function fitnessMenu(b) {
     body.appendChild(grid);
   });
 }
+function addRecruitActions(body, k, tools) {
+  var video = videoButton(hourVideoLabel(), 'army-video');
+  video.onclick = function () {
+    var job = activeRecruit(k), yard = selected && selected.k === 'barracks' ? selected : D.buildings.find(function (b) { return b.k === 'barracks'; });
+    speedWithVideo(function () { return boostRecruit(job, yard && yard.id); }, function () { if (body.isConnected) refreshArmyMenu(body); hud(); });
+  };
+  var finish = h('button','btn gold army-finish',duckText('เสร็จทันที') + ' <span class="cost">' + icon('coin') + '<b></b></span>');
+  finish.onclick = function () {
+    var job = activeRecruit(k);
+    if (!job || job.until <= now()) return;
+    duckConfirm(U[k].name + ' ×1 · ' + duckText('เสร็จทันที'), coinsFor(job.until - now()), function () {
+      if (finishTraining(job)) { if (body.isConnected) refreshArmyMenu(body); hud(); }
+    });
+  };
+  video.setAttribute('aria-label', U[k].name + ' · ' + hourVideoLabel());
+  finish.title = U[k].name + ' ×1 · ' + duckText('เสร็จทันที');
+  tools.append(video,finish);
+}
 function armyMenu() {
   var existing = $('sheet').querySelector('.army-head'), level = barracksLv();
   if (existing && existing.dataset.level === String(level)) { refreshArmyMenu(existing.parentNode); return; }
@@ -3585,20 +3644,11 @@ function armyMenu() {
     body.classList.add('army-catalog');
     var heading = h('div','army-head','<b></b>');
     heading.dataset.level = level; body.appendChild(heading);
-    var finish = h('button','btn gold army-finish',duckText('ฝึกเสร็จทันที <span class="cost">') + icon('coin') + '<b></b></span>');
-    var fv = videoButton(hourVideoLabel(), 'army-video');
-    fv.onclick = function () {
-      var job = D.queue[0], yard = selected && selected.k === 'barracks' ? selected : D.buildings.find(function (b) { return b.k === 'barracks'; });
-      speedWithVideo(function () { return boostRecruit(job, yard && yard.id); }, function () { if (sheetIs(duckText('กองทัพเป็ด'))) refreshArmyMenu(body); hud(); });
-    };
     var trainingRaid = h('button','btn green training-raid',duckText('พาเป็ดไปบุก'));
     trainingRaid.onclick = enterTrainingRaid;
     var actions = h('div','training-actions');
     body.appendChild(actions);
     actions.appendChild(trainingRaid);
-    actions.appendChild(fv);
-    finish.onclick = function () { if (!D.queue.length) return; duckConfirm(duckText('ฝึกทหารให้เสร็จทันที'), coinsFor(D.queue[D.queue.length - 1].until - now()), function () { if (finishTraining()) { if (sheetIs(duckText('กองทัพเป็ด'))) refreshArmyMenu(body); hud(); } }); };
-    actions.appendChild(finish);
     var grid = h('div', 'cards');
     Object.keys(U).forEach(function (k) {
       if (U[k].hidden) return;
@@ -3609,7 +3659,8 @@ function armyMenu() {
         '<span class="training-track" title="' + duckText('กำลังฝึก') + '" hidden><i></i></span></span><b>' + u.name + '</b>' +
         (locked ? duckText('<small>ลานฝึกเลเวล ') + u.unlock + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + ' · ⏱<span class="recruit-seconds"></span>' + duckText('ว.</small>'));
       card.onclick = function () { if (locked) { toast(duckText('อัปเกรดลานฝึกเป็ดเป็นเลเวล ') + u.unlock); return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
-      grid.appendChild(card);
+      var cell = h('div','recruit-cell'), tools = h('div','recruit-tools');
+      cell.append(card,tools); grid.appendChild(cell);
     });
     body.appendChild(grid); refreshArmyMenu(body);
   });
@@ -5145,9 +5196,9 @@ function popTick() { // one card at a time, only on a quiet home screen and neve
   checkUnlocks();
 }
 function boot() {
-  var savedBase = loadSave() || newGame(), hadGlobalBoost = !!savedBase.speedUntil;
+  var savedBase = loadSave() || newGame(), saveMigrated = !!savedBase.speedUntil || savedBase.recruitSerial == null;
   D = migrateSave(savedBase);
-  if (hadGlobalBoost) writeSave();
+  if (saveMigrated) writeSave();
   if (TEST && !D.testCoins) { D.res.coin = Math.max(D.res.coin, 1000000); D.testCoins = 1; }   // test builds: 1M duck coins for trying upgrades
   fit(); frameHomeBase(); homeTick(); hud();
   $('btn-build').onclick = buildMenu; $('btn-army').onclick = armyMenu; $('btn-attack').onclick = attackMenu;

@@ -2,10 +2,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('features/duck-base/game.js', 'utf8');
-const actions = source.slice(source.indexOf('var BOOST_FACTOR ='), source.indexOf('function finishTraining()'));
+const actions = source.slice(source.indexOf('var BOOST_FACTOR ='), source.indexOf('function moveBuilding('));
 let time = 1000;
 const gym = {id:1, k:'fitness', lv:1}, other = {id:2, k:'fitness', lv:2};
-const D = {buildings:[gym, other], army:{}, queue:[], res:{veggie:10000, syrup:3000, coin:12}};
+const D = {buildings:[gym, other], army:{}, recruitSerial:0, queue:[], res:{veggie:10000, syrup:3000, coin:12}};
 const ctx = {
   D, armyUsed:()=>0, armySpace:()=>50, buzz(){}, U:{fork:{name:'Fork',res:'veggie',cost:25,space:1,time:5}, sling:{name:'Sling',res:'veggie',cost:50,space:1,time:6}, mop:{name:'Mop',res:'syrup',cost:90,space:8,time:60}}, window:{},
   now:()=>time, barracksLv:()=>3, coinsFor:ms=>Math.max(1,Math.ceil(ms/60000)),
@@ -19,7 +19,7 @@ assert.equal(D.res.syrup,349);
 D.res.syrup=3000;
 assert.ok(ctx.startFitness(gym,'fork'));
 assert.ok(ctx.train('fork'));
-assert.equal(D.queue[0].until,6000);
+assert.equal(D.queue[0].until,8500);
 assert.equal(ctx.startFitness(gym,'sling'),false);
 assert.equal(ctx.startFitness(other,'fork'),false);
 assert.ok(ctx.startFitness(other,'sling'));
@@ -54,21 +54,21 @@ ctx.finishFitness(time+20000); assert.equal(ctx.fitnessRank('mop'),0);
 console.log('Duck gym slots, saved ranks, delayed reward and single charge passed.');
 
 const saved=ctx.D, first=saved.queue[0].until;
-assert.equal(first,6000);
+assert.equal(first,8500);
 const before=saved.res.veggie;
 assert.ok(ctx.train('fork'));
 assert.equal(saved.res.veggie,before-100);
-assert.equal(saved.queue[1].until,Math.max(time,first)+10000);
+assert.equal(saved.queue[1].until,Math.max(time,first)+15000);
 const ranks=[350,900,2000,4000,7000];
 for(let r=0;r<5;r++){
   saved.fitnessRanks.fork=r;
   assert.equal(ctx.fitnessCost('fork'),ranks[r]);
   assert.equal(ctx.fitnessDuration('fork'),[5,15,30,60,120][r]*60000);
   assert.equal(ctx.recruitCost('fork'),[25,100,150,200,250][r]);
-  assert.equal(ctx.recruitSeconds('fork'),[5,10,13,15,18][r]);
+  assert.equal(ctx.recruitSeconds('fork'),[7.5,15,19.5,22.5,27][r]);
 }
 saved.fitnessRanks.fork=5;
-assert.equal(ctx.recruitSeconds('fork'),20);
+assert.equal(ctx.recruitSeconds('fork'),30);
 assert.equal(ctx.recruitCost('fork'),300);
 console.log('Red syrup tiers, per-rank recruitment cost/time and existing queue passed.');
 
@@ -99,7 +99,7 @@ assert.ok(ctx.boostRecruit(firstJob,21));
 assert.deepEqual(saved.queue.map(q=>q.until-start), [10*60000, 2*hour+10*60000, 3.5*hour+10*60000]);
 assert.equal(saved.queue[1].boostUntil,undefined);
 assert.ok(ctx.train('fork'));
-assert.equal(saved.queue.at(-1).until-saved.queue.at(-2).until,20000);
+assert.equal(saved.queue.at(-1).until-saved.queue.at(-2).until,30000);
 assert.ok(ctx.boostJob(saved.fitnessJobs[0]));
 assert.equal(saved.fitnessJobs[1].until,start+4*hour);
 assert.ok(ctx.boostRest('king',saved.heroRest.king));
@@ -123,3 +123,27 @@ assert.equal(ctx.boostJob(old.buildings[1].up),false);
 assert.equal(old.heroBoostExpiry.king,time+1000);
 assert.equal(ctx.migrateSave(old).buildings[0].boost,time);
 console.log('Selected job isolation, queue duration, rest identity, expiry, save reload and patch 66 migration passed.');
+
+const mixed={catStars:{},map:40,buildings:[],fitnessRanks:{},queue:[
+  {k:'fork',until:time+2000,workMs:5000},
+  {k:'sling',until:time+8000},
+  {k:'fork',until:time+13000}
+]};
+ctx.D=ctx.migrateSave(mixed);
+assert.deepEqual(mixed.queue.map(j=>j.until-time),[2000,6000,7000]);
+assert.deepEqual(mixed.queue.map(j=>j.workMs),[5000,6000,5000]);
+assert.deepEqual(ctx.migrateSave(mixed).queue.map(j=>j.id),[1,2,3]);
+assert.ok(ctx.boostRecruit(mixed.queue[1],22));
+assert.deepEqual(mixed.queue.map(j=>j.until-time),[2000,2000,7000]);
+mixed.army={};mixed.res={coin:5,veggie:5000};mixed.t=time;ctx.finishFitness=()=>{};
+vm.runInNewContext(source.slice(source.indexOf('function homeTick()'),source.indexOf('function canPay(')),ctx);
+ctx.window.duckFundAction=()=>true;
+const one=mixed.queue[0];
+assert.ok(ctx.finishTraining(one));assert.equal(ctx.finishTraining(one),false);
+assert.deepEqual(mixed.army,{fork:1});assert.equal(mixed.res.coin,4);
+assert.deepEqual(mixed.queue.map(j=>j.until-time),[2000,5000]);
+assert.ok(ctx.train('sling'));
+assert.equal(mixed.queue.findLast(j=>j.k==='sling').until-time,11000);
+time+=12000;ctx.homeTick();ctx.homeTick();
+assert.equal(mixed.army.fork,2);assert.equal(mixed.army.sling,2);
+console.log('Parallel training, legacy lanes, one-unit finish, boost isolation and offline collection passed.');
