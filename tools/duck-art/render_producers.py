@@ -19,11 +19,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from duck_mesh import paint, box, oval, cylinder, ring, pipe, leaf, light
 
 
-def timber_base(accent):
-    box('Chamfered stone footing',(0,0,.105),(1.92,1.84,.20),stone,.095)
+def timber_base(accent, boards, footing):
+    box('Chamfered stone footing',(0,0,.105),(1.92,1.84,.20),footing,.095)
     box('Painted plinth',(0,0,.21),(1.84,1.76,.14),accent,.065)
     for i in range(6):
-        box('Timber deck',((i-2.5)*.293,0,.30),(.289,1.70,.095),planks[i%2],.026)
+        box('Timber deck',((i-2.5)*.293,0,.30),(.289,1.70,.095),boards[i%2],.026)
 
 
 def jar(x,y,z,r,liquid):
@@ -53,7 +53,7 @@ def flower(x,y):
 
 def honey(lv):
     tier=(lv-1)//3; trim=(lv-1)%3
-    timber_base(base_accents[trim])
+    timber_base(honey_trim[trim], honey_deck, honey_stone)
     x,y=-.15,.12
     # A traditional coiled skep, enlarged at each tier, with irregular wax drips.
     for i,(r,h) in enumerate(((.54,.29),(.61,.30),(.60,.28),(.54,.25),(.44,.23),(.31,.20),(.155,.13))):
@@ -122,7 +122,7 @@ def carrot(x,y,z,scale=1,tilt=0):
 
 def press(lv):
     tier=(lv-1)//3; trim=(lv-1)%3
-    timber_base(green_base)
+    timber_base(green_base, planks, stone)
     box('Enamel press body',(-.11,.10,.68),(.98,.94,.65),press_accents[trim],.13)
     box('Cream enamel lip',(-.11,.10,.99),(1.04,1.01,.11),cream,.055)
     cylinder('Hopper collar',(-.16,.12,1.07),.43,.14,bronze)
@@ -157,7 +157,10 @@ def press(lv):
 
 
 def rubble(kind):
-    timber_base(teal if kind=='honey' else green_base)
+    if kind=='honey':
+        timber_base(honey_trim[0], honey_deck, honey_stone)
+    else:
+        timber_base(green_base, planks, stone)
     for x,y,a in ((-.42,.22,.35),(.17,.33,-.47),(.28,-.26,.28)):
         b=box('Fallen timber',(x,y,.39),(.68,.16,.10),timber)
         b.rotation_euler.z=a
@@ -194,7 +197,9 @@ planks=list(map(paint,['D69A53','E6B471']))
 greens=list(map(paint,['3A993A','78BD35','277E47']))
 honey_mats=list(map(paint,['E69B20','FABB39','F5A82C']))
 gold=paint('FFC343',.15);bronze=paint('AD692C',.40);wax=paint('FFDC64');amber=paint('AC5D18');liquid_gold=paint('F5A112',.14)
-base_accents=list(map(paint,['287674','47995C','297E9B']))
+honey_deck=list(map(paint,['40989F','58ABAE']))
+honey_stone=paint('446777')
+honey_trim=list(map(paint,['24637A','2E737E','265977']))
 press_accents=list(map(paint,['117B77','338A54','08788C']))
 permanent=set(scene.objects)
 for kind,builder in [('honey',honey),('carrot',press)]:
