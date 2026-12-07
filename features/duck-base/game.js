@@ -182,7 +182,11 @@ function rect() { return cameraFrame ? {left:0,top:0} : canvas.getBoundingClient
 
 // ---------- haptics, toast ----------
 function buzz(kind) { try { if (window.DuckHaptics) window.DuckHaptics.tap(kind || 'light'); } catch (e) {} }
-function toast(text, aboveScene) { var t = $('toast'); t.classList.toggle('above-scene', !!aboveScene); t.textContent = text; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 2200); }
+function toast(text, aboveScene) { var t = $('toast'); t.classList.remove('hero-caption'); t.classList.toggle('above-scene', !!aboveScene); t.textContent = text; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 2200); }
+function heroCaption(text) {
+  toast(text);
+  $('toast').classList.add('hero-caption');
+}
 function fmt(n) { n = Math.floor(n); return n >= 999500 ? (Math.max(1, n / 1e6)).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? (n / 1e3).toFixed(n >= 99950 ? 0 : 1).replace(/\.0$/, '') + 'K' : n.toLocaleString(); }
 function clock(ms) { var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + duckText('ชม. ') + m + duckText('น.') : m ? m + duckText('น. ') + (s % 60) + duckText('ว.') : s + duckText('ว.'); }
 
@@ -1084,7 +1088,7 @@ function battleFitnessFactor(rank, legacyGain) {
 function deploy(x, y) {
   var k = R.pick; if (!k || R.over) return false;
   var hero = R.heroes[k]; if (hero ? hero.state !== 'ready' : !(R.army[k] > 0)) return false;
-  if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); toast(duckText('ปล่อยทหารได้แค่นอกกำแพง และห่างอาคาร 1 ช่อง')); return false; }
+  if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); (hero ? heroCaption : toast)(duckText('ปล่อยทหารได้แค่นอกกำแพง และห่างอาคาร 1 ช่อง')); return false; }
   var lv = hero ? hero.lv : 1, rank = hero ? 0 : (R.fitness[k] || 0);
   var hp = Math.round(uHp(k, lv) * battleFitnessFactor(rank, .15));
   var t = { side: 'duck', kind: k, x: x, y: y, hp: hp, max: hp, lv: lv, fitness: rank, cool: 0.2, dir: 2, born: battleClock() };
@@ -1094,7 +1098,7 @@ function deploy(x, y) {
   t.commandId = R.nextDuck++;
   R.deployed++; R.started = true; R.troops.push(t);
   if (hero || R.fx.length < 120) R.fx.push({ t: 'puff', x: x, y: y, life: .5, max: .5, small: !hero && R.ducks && R.ducks.length > 60 });
-  if (hero) { sfx(k === 'h_colonel' ? 'colonel' : k === 'h_king' ? 'bite' : 'heal'); buzz('medium'); toast((k === 'h_colonel' ? '🎖 ' : '👑 ') + U[k].name + duckText(' ลงสนาม! แตะการ์ดอีกครั้งเพื่อใช้สกิล')); R.pick = nextPick(); return true; }
+  if (hero) { sfx(k === 'h_colonel' ? 'colonel' : k === 'h_king' ? 'bite' : 'heal'); buzz('medium'); heroCaption(U[k].name + ' · ' + duckText('แตะการ์ดใช้สกิล')); R.pick = nextPick(); return true; }
   if (!(R.army[k] > 0)) R.pick = nextPick();
   sfx('deploy'); buzz('light'); return true;
 }
@@ -1105,12 +1109,12 @@ function heroSkill(k) {
   h.used = true; t.atk = battleClock(); var until = battleClock() + 6000;
   if (k === 'h_colonel') { // whistle: every duck near him charges — faster, harder hits, a bit of health back
     alive(R.troops).forEach(function (o) { if (o.side === 'duck' && Math.hypot(o.x - t.x, o.y - t.y) < 6) { o.fast = until; o.hp = Math.min(o.max, o.hp + o.max * .2); R.fx.push({ t: 'heal', x: o.x, y: o.y, life: .6, max: .6 }); } });
-    sfx('colonel'); sfx('horn'); toast(duckText('🎖 ผู้พันเป็ด: บุกกก! ทุกหน่วยตามข้ามา!'));
+    sfx('colonel'); sfx('horn'); heroCaption(duckText('🎖 ผู้พันเป็ด: บุกกก! ทุกหน่วยตามข้ามา!'));
   } else if (k === 'h_king') { // howl: heals, rages and calls fork ducks to his side
     t.hp = Math.min(t.max, t.hp + t.max * .35); t.fast = until; spawnAround(t, 'fork', 3 + Math.floor(h.lv / 3), 1.1);
-    sfx('bite'); toast(duckText('👑 ราชาดัลเมเชียน: โฮ่งงง! ทหารเป็ดมาช่วยกัน!'));
+    sfx('bite'); heroCaption(duckText('👑 ราชาดัลเมเชียน: โฮ่งงง! ทหารเป็ดมาช่วยกัน!'));
   } else { // feather veil: unseen by turrets and cats, double damage
-    t.invis = battleClock() + 4500; t.fast = until; t.hp = Math.min(t.max, t.hp + t.max * .15); sfx('heal'); toast(duckText('👑 ราชินีนกกระยาง: ม่านขนนก!'));
+    t.invis = battleClock() + 4500; t.fast = until; t.hp = Math.min(t.max, t.hp + t.max * .15); sfx('heal'); heroCaption(duckText('👑 ราชินีนกกระยาง: ม่านขนนก!'));
   }
   R.fx.push({ t: 'boom', x: t.x, y: t.y, life: .5, max: .5, size: .8 }); buzz('heavy'); return true;
 }
@@ -1204,7 +1208,7 @@ function damage(target, amount, from) {
       if (target.k !== 'wall') target.fallStarted = now();
       sfx(target.k === 'wall' ? 'wall' : 'crash'); var c2 = center(target); R.fx.push({ t: 'boom', x: c2.x, y: c2.y, life: .9, max: .9, size: B[target.k].size }); if (target.k !== 'wall') crashFx(c2.x, c2.y, B[target.k].size, target.k === 'hq'); else burst(c2.x, c2.y, .4, 6, 'dot', ['#b98552', '#e2c08a'], 2.4, 2.4, .5, 3.5); buzz(target.k === 'hq' ? 'heavy' : 'medium');
       if (target.loot) ['honey', 'veggie', 'syrup'].forEach(function (r) { R.taken[r] += target.loot[r] || 0; target.loot[r] = 0; }); }
-    else { if (target.side === 'duck' && U[target.kind].hero) { D.heroRest = D.heroRest || {}; D.heroRest[target.kind] = now() + heroRestMs(target.lv || 1); toast('💫 ' + U[target.kind].name + duckText(' หมดแรง ต้องพักฟื้นก่อนบุกครั้งหน้า')); if (typeof raidBar === 'function') raidBar(); }
+    else { if (target.side === 'duck' && U[target.kind].hero) { D.heroRest = D.heroRest || {}; D.heroRest[target.kind] = now() + heroRestMs(target.lv || 1); heroCaption('💫 ' + U[target.kind].name + duckText(' หมดแรง ต้องพักฟื้นก่อนบุกครั้งหน้า')); if (typeof raidBar === 'function') raidBar(); }
       if (target.side === 'duck' && U[target.kind].split) spawnAround(target, U[target.kind].split, 6, 1.0);
       sfx(target.side === 'cat' ? 'meow' : 'duckdie'); R.fx.push({ t: 'puff', x: target.x, y: target.y, life: 1.2, max: 1.2 }); }
   }
@@ -4517,7 +4521,7 @@ function attackMenu() {
       raidButton(body,duckText('ผลการบุก'),function () { battleReport({online:{commandVersion:1}},previous); });
     var cats = raidButton(body, duckText('<b>บุกฐานแมว</b><small>เล่นด่านออฟไลน์</small>'), catMenu, 'raid-choice cat-choice');
     cats.id = 'cat-mode';
-    raidButton(body, duckText('<b>บุกผู้เล่น</b><small>ค้นหาฐานคู่ต่อสู้</small>'), function () { raidSeen=[]; findBase(); }, 'raid-choice player-choice');
+    raidButton(body, duckText('<b>บุกผู้เล่น</b><small>ค้นหาฐานคู่ต่อสู้</small>'), findBase, 'raid-choice player-choice');
     raidButton(body,duckText('🛡 รายงานถูกบุก'),defenseMenu);
     raidButton(body,duckText('🎖️ อันดับผู้เล่น'),medalLeaderboard);
   });
@@ -4576,7 +4580,7 @@ function scoutClose() { SCOUT_TOKEN++; if (SCOUT_EL) { SCOUT_EL.remove(); SCOUT_
 function scoutFrame(cls) {
   if (SCOUT_EL) SCOUT_EL.remove();
   SCOUT_EL = h('div', 'scout-screen ' + cls); SCOUT_EL.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-  var home = h('button', 'btn scout-home', duckText('✕ กลับฐาน')); home.onclick = scoutClose; SCOUT_EL.appendChild(home);
+  var home = h('button', 'btn scout-home', '↩ ' + duckText('กลับฐาน')); home.onclick = scoutClose; SCOUT_EL.appendChild(home);
   document.body.appendChild(SCOUT_EL); return SCOUT_EL;
 }
 function scoutLoading(text) {
@@ -4585,8 +4589,10 @@ function scoutLoading(text) {
 function scoutShow(base) {
   var el = scoutFrame('base'), w = window.innerWidth || view.w, hh = window.innerHeight || view.h;
   el.insertBefore(basePreview(base.layout, w, hh), el.firstChild);
-  el.appendChild(h('div', 'scout-card', '<b>' + escapeText(base.name) + duckText('</b><small>🏠 บ้านเป็ดเลเวล ') + base.hq + ' · 🎖️ ' + fmt(base.medals || 0) + '<br>20% = 1 ★ = 1 DUCK</small>'));
-  el.appendChild(h('div', 'scout-loot', duckText('<small>ปล้นได้สูงสุด</small>') + ['honey', 'veggie', 'syrup'].map(function (r) { return '<span>' + icon(r) + ' ' + fmt((base.loot || {})[r] || 0) + '</span>'; }).join('')));
+  var details = h('div', 'scout-details'); el.appendChild(details);
+  var type = typeof base.isBot === 'boolean' ? '<small>' + duckText(base.isBot ? 'ฐานบอท' : 'ฐานผู้เล่น') + '</small>' : '';
+  details.appendChild(h('div', 'scout-card', type + '<b>' + escapeText(base.name) + duckText('</b><small>🏠 บ้านเป็ดเลเวล ') + base.hq + ' · 🎖️ ' + fmt(base.medals || 0) + '<br>20% = 1 ★ = 1 DUCK</small>'));
+  details.appendChild(h('div', 'scout-loot', duckText('<small>ปล้นได้สูงสุด</small>') + ['honey', 'veggie', 'syrup'].map(function (r) { return '<span>' + icon(r) + ' ' + fmt((base.loot || {})[r] || 0) + '</span>'; }).join('')));
   var next = h('button', 'btn scout-next', duckText('ค้นหาถัดไป ▶')); next.onclick = findBase; el.appendChild(next);
   var go = h('button', 'scout-go', duckText('⚔ บุก!')); go.onclick = function () { scoutClose(); beginPlayerRaid(base); }; el.appendChild(go);
 }
@@ -4601,17 +4607,20 @@ function findBase() {
   }).then(function (base) {
     if (!base || !live()) return;
     raidSeen.push(base.id);
+    if (raidSeen.length > 12) raidSeen.shift();
     if (Array.isArray(base.layout) && base.layout.length) { scoutShow(base); return; }
     scoutClose(); openSheet(duckText('บุกผู้เล่น'),function (body) {
       raidLine(body,base.name+duckText(' · บ้านเป็ดเลเวล ')+base.hq+duckText(' · 🎖️ เหรียญกล้าหาญผ่านศึก ')+fmt(base.medals || 0));
       raidLine(body,duckText('ปล้นได้สูงสุด · ')+lootText(base.loot));
       raidButton(body,duckText('⚔ เริ่มบุก'),function () { beginPlayerRaid(base); },'green');
       raidButton(body,duckText('ค้นหาฐานถัดไป'),findBase);
+      raidButton(body,duckText('กลับฐาน'),closeSheet);
     });
   }).catch(function (e) {
     if (!live()) return;
     scoutClose(); openSheet(duckText('บุกผู้เล่น'),function (body) {
       raidLine(body,onlineError(e)); raidButton(body,duckText('ค้นหาอีกครั้ง'),findBase); raidButton(body,duckText('บุกฐานแมว'),catMenu);
+      raidButton(body,duckText('กลับฐาน'),closeSheet);
     });
   });
 }
