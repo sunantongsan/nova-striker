@@ -77,7 +77,7 @@
       } else if (D.duckPurchase || b) {
         const retry = h('button','btn',duckText('ตรวจรายการเดิม'));
         retry.onclick = openPurchase; body.append(retry);
-      } else if (!D.linkBonusConfirmed) {
+      } else if (needsLinkReceipt()) {
         const claim = h('button','btn green',linkLabel());
         claim.onclick = openPurchase; body.append(claim);
       }
@@ -87,7 +87,39 @@
       }
     });
   }
+  function newYearOpen() {
+    return Date.now() < Date.parse('2027-02-01T00:00:00+07:00');
+  }
+  function needsLinkReceipt() {
+    return !D.linkBonusConfirmed || (newYearOpen() && !D.newYearGiftChecked);
+  }
+  function showGiftButton() {
+    if (baseOwner === 'guest' || !D.newYearGiftPending || $('duck-new-year-button')) return;
+    const thai = document.documentElement.lang === 'th';
+    const button = h('button','btn green duck-link-offer',thai ? '🎁 รับของขวัญปีใหม่' : '🎁 Open New Year gift');
+    button.id = 'duck-new-year-button';
+    button.type = 'button';
+    button.onclick = () => {
+      openSheet(thai ? 'ยินดีด้วย!' : 'Congratulations!', body => {
+        body.classList.add('duck-new-year-gift');
+        const art = document.createElement('img');
+        art.src = 'assets/new_year_gift_2027.webp';
+        art.alt = thai ? 'เป็ดเปิดกล่องของขวัญปีใหม่' : 'A duck opens its New Year present';
+        body.append(art, h('b','',thai ? 'ได้รับของขวัญปีใหม่ 2,027 DUCK แล้ว' : 'Your New Year gift: 2,027 DUCK!'));
+        const done = h('button','btn green',thai ? 'ขอบคุณ' : 'Thank you');
+        done.onclick = closeSheet;
+        body.append(done);
+      });
+      D.newYearGiftPending = false;
+      writeSave();
+      button.remove();
+    };
+    $('home-ui').append(button);
+  }
   function linkLabel() {
+    if (newYearOpen()) {
+      return document.documentElement.lang === 'th' ? 'เชื่อมบัญชี · บัญชีใหม่รับของขวัญ 2,027 DUCK' : 'Link account · New accounts get a 2,027 DUCK gift';
+    }
     return document.documentElement.lang === 'th' ? 'เชื่อมบัญชี รับเพิ่ม 1,000 DUCK' : 'Link account for 1,000 extra DUCK';
   }
   function addLinkButton(body) {
@@ -186,7 +218,7 @@
     if (paymentOpen) { if (budgetRequest && D.duckPurchase) waitingPurchase = true; return; }
     const b = D.duckBudget;
     if (!D.duckPurchase && (!b || (b.mode === 'active' && b.spent === b.acked))) {
-      if (baseOwner === 'guest' || D.linkBonusConfirmed || walletOwner() !== baseOwner) return;
+      if (baseOwner === 'guest' || !needsLinkReceipt() || walletOwner() !== baseOwner) return;
       linkRequest = 'duck-link-' + newId();
     }
     budgetRequest = null;
@@ -358,8 +390,16 @@
     if (event === 'war' && data && data.owner === baseOwner && walletOwner() === baseOwner &&
         data.duck_linked === true && Number.isSafeInteger(data.test_gems) && data.test_gems >= 0) {
       storeBalance(data.test_gems);
-      D.linkBonusConfirmed = true; writeSave();
-      if (data.granted) toast((document.documentElement.lang === 'th' ? 'รับโบนัสเชื่อมบัญชีแล้ว' : 'Account bonus received') + ' · 1,000 DUCK');
+      D.linkBonusConfirmed = true;
+      if (typeof data.new_year_received === 'boolean' && !D.newYearGiftChecked) {
+        D.newYearGiftChecked = true;
+        D.newYearGiftPending = data.new_year_received;
+      }
+      writeSave();
+      showGiftButton();
+      if (data.granted && data.new_year_gift === 2027) {
+        toast(document.documentElement.lang === 'th' ? 'เชื่อมบัญชี +1,000 · ของขวัญปีใหม่ +2,027 DUCK' : 'Account +1,000 · New Year gift +2,027 DUCK');
+      } else if (data.granted) toast((document.documentElement.lang === 'th' ? 'รับโบนัสเชื่อมบัญชีแล้ว' : 'Account bonus received') + ' · 1,000 DUCK');
     } else toast(duckText('ยังติดต่อกระเป๋าไม่ได้ ลองอีกครั้งเมื่อมีเน็ต'));
     DuckHost.backToDucks();
   }
@@ -639,11 +679,12 @@
     else if (!wasPayment && (D.duckPurchase || D.duckBudget && (D.duckBudget.mode !== 'active' || D.duckBudget.spent > D.duckBudget.acked))) syncLater();
     return false;
   };
+  showGiftButton();
   // Reuse the saved receipt ID if the previous session ended before its reply.
-  window.addEventListener('load', () => { if (D.duckPurchase || D.duckBudget || baseOwner !== 'guest' && !D.linkBonusConfirmed) setTimeout(openPurchase, 700); });
+  window.addEventListener('load', () => { if (D.duckPurchase || D.duckBudget || baseOwner !== 'guest' && needsLinkReceipt()) setTimeout(openPurchase, 700); });
   window.addEventListener('online', openPurchase);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && (D.duckPurchase || D.duckBudget || baseOwner !== 'guest' && !D.linkBonusConfirmed)) openPurchase();
+    if (!document.hidden && (D.duckPurchase || D.duckBudget || baseOwner !== 'guest' && needsLinkReceipt())) openPurchase();
     bannerVisible = null;
     syncHomeBanner();
   });
