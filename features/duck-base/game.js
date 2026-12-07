@@ -1111,7 +1111,7 @@ function heroSkill(k) {
     alive(R.troops).forEach(function (o) { if (o.side === 'duck' && Math.hypot(o.x - t.x, o.y - t.y) < 6) { o.fast = until; o.hp = Math.min(o.max, o.hp + o.max * .2); R.fx.push({ t: 'heal', x: o.x, y: o.y, life: .6, max: .6 }); } });
     sfx('colonel'); sfx('horn'); heroCaption(duckText('🎖 ผู้พันเป็ด: บุกกก! ทุกหน่วยตามข้ามา!'));
   } else if (k === 'h_king') { // howl: heals, rages and calls fork ducks to his side
-    t.hp = Math.min(t.max, t.hp + t.max * .35); t.fast = until; spawnAround(t, 'fork', 3 + Math.floor(h.lv / 3), 1.1);
+    t.markAttack = null; t.hp = Math.min(t.max, t.hp + t.max * .35); t.fast = until; spawnAround(t, 'fork', 3 + Math.floor(h.lv / 3), 1.1);
     sfx('bite'); heroCaption(duckText('👑 ราชาดัลเมเชียน: โฮ่งงง! ทหารเป็ดมาช่วยกัน!'));
   } else { // feather veil: unseen by turrets and cats, double damage
     t.invis = battleClock() + 4500; t.fast = until; t.hp = Math.min(t.max, t.hp + t.max * .15); sfx('heal'); heroCaption(duckText('👑 ราชินีนกกระยาง: ม่านขนนก!'));
@@ -1228,9 +1228,18 @@ function shoot(from, to, kind, dmg, splash, speed, sx, sy, sz) {
 function troopTick(t, dt) {
   if (t.dead) return;
   t.cool -= dt; t.moving = false;
-  if (t.pend && (t.pend.left -= dt) <= 0) { var pd = t.pend; t.pend = null; sfx(pd.kind === 'bite' ? 'bite' : pd.kind === 'smash' || pd.kind === 'spin' ? 'smash' : 'stab');
-    if (pd.kind === 'spin') spinHit(t, pd.dmg); else damage(pd.target, pd.dmg, t); var pc = pd.target.k ? center(pd.target) : pd.target; if (R.fx.length < 160) R.fx.push({ t: 'hit', x: (pc.x + t.x) / 2, y: (pc.y + t.y) / 2, life: .3, max: .3, kind: pd.kind });
-    meleeFx(pd.kind, (pc.x + t.x * 2) / 3, (pc.y + t.y * 2) / 3, t, BIG_HIT[t.kind] || (t.side === 'duck' && U[t.kind].hero)); }
+  if (t.pend && (t.pend.left -= dt) <= 0) {
+    var pd = t.pend; t.pend = null;
+    if (pd.kind === 'kingMark') {
+      sfx('water'); damage(pd.target, pd.dmg, t);
+    } else {
+      sfx(pd.kind === 'bite' ? 'bite' : pd.kind === 'smash' || pd.kind === 'spin' ? 'smash' : 'stab');
+      if (pd.kind === 'spin') spinHit(t, pd.dmg); else damage(pd.target, pd.dmg, t);
+      var pc = pd.target.k ? center(pd.target) : pd.target;
+      if (R.fx.length < 160) R.fx.push({ t: 'hit', x: (pc.x + t.x) / 2, y: (pc.y + t.y) / 2, life: .3, max: .3, kind: pd.kind });
+      meleeFx(pd.kind, (pc.x + t.x * 2) / 3, (pc.y + t.y * 2) / 3, t, BIG_HIT[t.kind] || (t.side === 'duck' && U[t.kind].hero));
+    }
+  }
   if (t.side === 'cat') return catTick(t, dt);
   var u = U[t.kind];
   if (t.focus && t.focus.dead) t.focus = null;
@@ -1338,7 +1347,17 @@ function attack(t, target, u) {
   if (u.hit === 'tomato') { sfx('shot'); shoot(t, target, 'tomato', dmg, u.splash, 6, t.x, t.y, -.2); return; }   // dropped from under the fan
   if (u.hit === 'cracker') { sfx('shot'); shoot(t, target, 'cracker', dmg, u.splash, 5, t.x, t.y, 1.9); return; }
   if (u.hit === 'shot' || u.hit === 'fire') { sfx(u.hit === 'fire' ? 'fire' : 'shot'); shoot(t, target, u.hit === 'fire' ? 'chili' : 'pebble', dmg, u.splash, 9, t.x, t.y, .7); return; }
-  t.pend = { target: target, dmg: dmg, left: .23, kind: u.hit }; if (t.side === 'cat') sfx('hiss');   // the blow lands when the swing does
+  var kind = u.hit;
+  if (t.kind === 'h_king') {
+    t.markAttack = null;
+    if (target.k) {
+      var size = B[target.k].size, inset = Math.min(.85, size * .35);
+      t.markAttack = { at: T, x: clamp(t.x, target.x + inset, target.x + size - inset),
+        y: clamp(t.y, target.y + inset, target.y + size - inset), dir: (Math.round(t.face / (Math.PI / 4)) + 8) % 8 };
+      kind = 'kingMark';
+    }
+  }
+  t.pend = { target: target, dmg: dmg, left: .23, kind: kind }; if (t.side === 'cat') sfx('hiss');   // the blow lands when the swing does
 }
 function catTick(t, dt) {
   var c = CATS[t.kind], foe = null, fd = 4.5, T = R.now || battleClock(), ducks = R.ducks || R.troops;
@@ -2323,6 +2342,35 @@ function drawVeteranWings(t, p, time) {
   ctx.drawImage(wings, frame * 96, 0, 96, 96, p.x - size / 2, y - U[t.kind].h * cam.s * .29 - size * .50, size, size);
   ctx.globalAlpha = 1;
 }
+// Projected belly position in each held pose, measured by the royal sprite baker.
+var KING_MARK_ORIGIN = [[78,97],[67,94],[82,97],[71,96],[65,92],[67,87],[95,92],[89,96]];
+function drawKingStream() {
+  var hero = R.heroes.h_king, t = hero && hero.unit, mark = t && t.markAttack;
+  if (!mark || t.dead || !ready(img('king-mark.webp'))) return;
+  var ms = battleClock() - mark.at;
+  if (ms < 160 || ms >= 480) return;
+  var a = ART.troops.royal_king, scale = U.h_king.h * cam.s * 1.05 / a.h;
+  var origin = KING_MARK_ORIGIN[mark.dir], p = toScreen(t.x,t.y), end = toScreen(mark.x,mark.y,.32);
+  var x = p.x + (origin[0]-a.ax)*scale, y = p.y + (origin[1]-a.ay)*scale;
+  var first = clamp((ms-405)/75,0,1), last = clamp((ms-160)/70,0,1);
+  var dx = end.x-x, dy = end.y-y, arc = Math.min(cam.s*.27, Math.hypot(dx,dy)*.42);
+  function height(q) { return y + dy*q - 4*arc*q*(1-q); }
+  ctx.save(); ctx.lineCap='round'; ctx.beginPath();
+  ctx.moveTo(x+dx*first,height(first));
+  // Restrict the parabola to the visible portion as the stream starts and stops.
+  var mid=(first+last)/2;
+  ctx.quadraticCurveTo(x+dx*mid,2*height(mid)-(height(first)+height(last))/2,x+dx*last,height(last));
+  ctx.strokeStyle='#e9a62f'; ctx.lineWidth=Math.max(1.8,cam.s*.065); ctx.stroke();
+  ctx.strokeStyle='#fff1a1'; ctx.lineWidth=Math.max(.8,cam.s*.027); ctx.stroke();
+  if (last===1) {
+    ctx.fillStyle='#ffdc6a';
+    for (var i=0;i<3;i++) {
+      var q=((ms-230)/155+i/3)%1;
+      ctx.beginPath();ctx.arc(end.x+(i-1)*cam.s*.19*q,end.y-cam.s*.24*q*(1-q)*4,Math.max(.8,cam.s*.029*(1-q)),0,Math.PI*2);ctx.fill();
+    }
+  }
+  ctx.restore();
+}
 function drawTroop(t, projected) {
   var u = t.side === 'cat' ? CATS[t.kind] : t.side === 'hero' ? HEROES[t.kind] : U[t.kind], a = ART.troops[u.art], L = ART.troopLayout; if (!a) return;
   if (t.under) return drawTunnel(t);
@@ -2376,11 +2424,17 @@ function drawTroop(t, projected) {
   if (pose && pose.under) pose.under(ctx, p.x + ox, p.y + oy + alt * ZUP * cam.s, fx, fy, atkQ, u);   // ground effects (slam ring, whirl)
   var cr = Math.cos(rot), sr = Math.sin(rot);
   ctx.setTransform(dpr * sx * cr, dpr * sx * sr, -dpr * sy * sr, dpr * sy * cr, (p.x + ox) * dpr, (p.y + oy) * dpr);
-  if (a.wrap) { var cell = dir * a.frames + col; dir = Math.floor(cell / a.wrap); col = cell % a.wrap; }
-  var cw = a.cw || L.cw, ch = a.ch || L.ch, sh = im !== compact && sheetFor(im, cw, ch, troopNeed(u, a)), row = sh && sh.rows[dir];
-  if (row) { var gi = Math.floor(col / sh.per); ctx.drawImage(row[gi], (col - gi * sh.per) * sh.cw, 0, sh.cw, sh.ch, -a.ax * k, -a.ay * k, cw * k, ch * k); }
-  else if (ready(compact)) ctx.drawImage(compact, col*90, dir*96, 90, 96, -a.ax*k, -a.ay*k, cw*k, ch*k);
-  else ctx.drawImage(im, col * cw, dir * ch, cw, ch, -a.ax * k, -a.ay * k, cw * k, ch * k);
+  var mark = !t.dead && t.markAttack, markFrame = mark ? Math.floor((n - mark.at) / 80) : -1;
+  var markSheet = markFrame >= 0 && markFrame < 8 ? img('king-mark.webp') : null;
+  if (ready(markSheet)) {
+    ctx.drawImage(markSheet, markFrame * a.cw, mark.dir * a.ch, a.cw, a.ch, -a.ax * k, -a.ay * k, a.cw * k, a.ch * k);
+  } else {
+    if (a.wrap) { var cell = dir * a.frames + col; dir = Math.floor(cell / a.wrap); col = cell % a.wrap; }
+    var cw = a.cw || L.cw, ch = a.ch || L.ch, sh = im !== compact && sheetFor(im, cw, ch, troopNeed(u, a)), row = sh && sh.rows[dir];
+    if (row) { var gi = Math.floor(col / sh.per); ctx.drawImage(row[gi], (col - gi * sh.per) * sh.cw, 0, sh.cw, sh.ch, -a.ax * k, -a.ay * k, cw * k, ch * k); }
+    else if (ready(compact)) ctx.drawImage(compact, col*90, dir*96, 90, 96, -a.ax*k, -a.ay*k, cw*k, ch*k);
+    else ctx.drawImage(im, col * cw, dir * ch, cw, ch, -a.ax * k, -a.ay * k, cw * k, ch * k);
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1;
   if (t.fitness && t.fitness < 5 && !t.dead) {
     var aura = img('fitness-aura.webp'), size = a.h * k * 1.42;
@@ -3567,6 +3621,7 @@ function preloadRaidArmy(army, extra) {
 function raidPreload() {
   var files = [], extra = Object.keys(R.heroes);
   R.troops.forEach(function (t) { extra.push(t.kind); });
+  if (R.heroes.h_king) files.push('king-mark.webp');
   preloadRaidArmy(R.army, extra);
   R.buildings.forEach(function (b) { var d = B[b.k];
     if (d.turret && ART.turrets[d.turret]) {
@@ -4932,7 +4987,7 @@ function draw(dt, terrainScale) {
       var marked = R.commandMark;
       tileDiamond(marked.x,marked.y,B[marked.k].size,'rgba(255,100,51,.2)','#ff703b');
     }
-    R.shots.forEach(drawShot); R.fx = R.fx.filter(function (f) { return drawFx(f, dt); });
+    drawKingStream(); R.shots.forEach(drawShot); R.fx = R.fx.filter(function (f) { return drawFx(f, dt); });
   }
   if (PARTS.length || WORDS.length || SHAKE.on) drawParts(dt || 0);
 }

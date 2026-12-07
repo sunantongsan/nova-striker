@@ -12,16 +12,18 @@ root = Path(__file__).resolve().parents[2]
 out = root / 'features/duck-base/assets'
 parser = argparse.ArgumentParser()
 parser.add_argument('--chromium', help='Use a local Chromium installation')
+parser.add_argument('--king-mark', action='store_true', help='Only bake the king building attack')
 args = parser.parse_args()
 entry = """<canvas id="studio"></canvas><script type="module">
 import {makeStudio} from '/tools/duck-art/royal-heroes.mjs';
 const render = makeStudio(studio);
-window.row = (kind,dir,portrait) => {
- const n=portrait?1:kind==='colonel'?53:45;
+window.row = (kind,dir,portrait,mark) => {
+ const n=mark?8:portrait?1:kind==='colonel'?53:45;
  const w=portrait?320:180, h=portrait?320:192;
  const dst=document.createElement('canvas');dst.width=n*w;dst.height=h;
  const ctx=dst.getContext('2d');ctx.imageSmoothingQuality='high';
- for(let col=0;col<n;col++){render(kind,dir,col,portrait);ctx.drawImage(studio,col*w,0,w,h);}
+ for(let col=0;col<n;col++){const source=render(kind,dir,mark?53+col:col,portrait);
+   if(mark && source)window.source=source;ctx.drawImage(studio,col*w,0,w,h);}
  return dst.toDataURL();
 };</script>"""
 def serve(route):
@@ -41,10 +43,22 @@ with sync_playwright() as p:
     page.route('**/*',serve)
     page.goto('http://localhost/')
     page.wait_for_function('typeof row === "function"')
-    def render(k,d,portrait=False):
-        data = page.evaluate('a=>row(...a)',[k,d,portrait])
+    def render(k,d,portrait=False,mark=False):
+        data = page.evaluate('a=>row(...a)',[k,d,portrait,mark])
         return Image.open(io.BytesIO(base64.b64decode(data.split(',')[1]))).convert('RGBA')
-    for k in ('colonel','king','queen'):
+    marks=Image.new('RGBA',(8*160,8*138))
+    sources=[]
+    for d in range(8):
+        row=render('king',d,mark=True)
+        sources.append(page.evaluate('window.source'))
+        for col in range(8):
+            cell=row.crop((180*col,0,180*(col+1),192))
+            left,top,right,bottom=cell.getchannel('A').getbbox()
+            assert left>=10 and top>=20 and right<=170 and bottom<=158,(d,col,cell.getbbox())
+            marks.paste(cell.crop((10,20,170,158)),(160*col,138*d))
+    marks.save(out/'king-mark.webp',quality=88,method=5)
+    print('Stream origins in atlas cells:',sources,flush=True)
+    for k in (() if args.king_mark else ('colonel','king','queen')):
         portrait=render(k,0,True)
         portrait.save(out / f'p_royal_{k}.webp',quality=92,method=5)
         n=53 if k=='colonel' else 45

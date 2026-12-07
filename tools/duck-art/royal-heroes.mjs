@@ -271,7 +271,7 @@ function build(kind){
 // Ease into each pose, overlap the recovery of the head, ears and flight feathers.
 function ease(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
 function pulse(t,a,peak,end){return ease(a,peak,t)*(1-ease(peak,end,t));}
-function pose(r,col){
+function pose(r,col,dir){
   const {body,head,jaw,arms,legs,kind}=r,king=kind==='king',queen=kind==='queen';
   const walkFrame=col>=33&&col<=40?2*(col-33)+1:col>=4&&col<12?2*(col-4):-1;
   const idleFrame=col>=41&&col<=44?2*(col-41)+1:col<4?2*col:-1;
@@ -319,6 +319,21 @@ function pose(r,col){
     r.ears.forEach((e,i)=>{e.rotation.set(.73*follow+.12*gait,0,(i?1:-1)*(.46*strike+.23*follow+.10*gait));});
     r.tail.rotation.set(-.29*follow,.34*gait+.21*breath+.62*gather-.36*follow,0);
     r.mantle.rotation.x=.44+.23*follow+.12*gait;
+    if(col>=53){
+      const q=(col-53)/7, lift=ease(0,.30,q)*(1-ease(.72,1,q));
+      const side=Math.sin(Math.PI*(1-dir)/4)<0?1:-1;
+      r.root.rotation.y-=side*Math.PI*.5*lift;
+      body.rotation.z=side*.065*lift;
+      head.rotation.y=side*.46*lift;
+      r.tail.rotation.x=-.28*lift;
+      for(const {thigh,shin,foot,s,z} of legs){
+        if(z<0 && s===side){
+          thigh.rotation.set(.23*lift,0,side*1.48*lift);
+          shin.rotation.x=.81*lift;
+          foot.rotation.x=-.39*lift;
+        }
+      }
+    }
   } else {
     // Starting pose is the feather release; the raid plays its lifting poses before firing.
     const spread=hit?1-ease(.09,.82,q):0;
@@ -354,6 +369,11 @@ export function makeStudio(canvas){
     camera.position.set(0,target+(portrait?1.8:3.35),7);camera.lookAt(0,target,0);camera.updateProjectionMatrix();
     Object.entries(rig).forEach(([key,r])=>r.root.visible=key===kind);
     const r=rig[kind];r.root.rotation.y=portrait?(kind==='queen'?.74:kind==='king'?.59:.39):Math.PI*(1-dir)/4;
-    pose(r,col);renderer.render(scene,camera);
+    pose(r,col,dir);renderer.render(scene,camera);
+    if(kind==='king' && col===56){
+      const side=Math.sin(Math.PI*(1-dir)/4)<0?1:-1;
+      const source=r.body.localToWorld(new T.Vector3(side*.29,.73,-.33)).project(camera);
+      return [Math.round(90*(1+source.x)-10),Math.round(96*(1-source.y)-20)];
+    }
   };
 }
