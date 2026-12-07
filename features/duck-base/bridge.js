@@ -20,6 +20,8 @@ window.DuckAds = {
   const variants = ['en', 'id', 'es-419', 'pt-BR', 'hi', 'zh-Hans', 'zh-Hant', 'ja', 'ar'];
   const names = {th:'ไทย', en:'English', id:'Bahasa Indonesia', hi:'हिन्दी', 'es-419':'Español (Latinoamérica)', 'pt-BR':'Português (Brasil)', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ja:'日本語', ar:'العربية'};
   const messages = {
+    "ดูผังใกล้":["Zoom in","Perbesar","Acercar","Ampliar","ज़ूम इन","放大布局","放大配置","配置を拡大","تكبير المخطط"],
+    "ดูทั้งฐาน":["Whole base","Seluruh markas","Ver toda la base","Ver a base toda","पूरा बेस","全基地","全基地","基地全体","عرض القاعدة كاملة"],
     "แตะการ์ดใช้สกิล":["Tap card for skill","Ketuk kartu untuk skill","Toca la carta para usar la habilidad","Toque na carta para usar a habilidade","कौशल के लिए कार्ड टैप करें","点卡片使用技能","點卡片使用技能","カードでスキル発動","اضغط البطاقة لتفعيل المهارة"],
     "ฐานบอท":["Bot base","Markas bot","Base de bot","Base de bot","बॉट बेस","电脑基地","電腦基地","ボット基地","قاعدة آلية"],
     "ฐานผู้เล่น":["Player base","Markas pemain","Base de jugador","Base de jogador","खिलाड़ी का बेस","玩家基地","玩家基地","プレイヤー基地","قاعدة لاعب"],

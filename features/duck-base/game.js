@@ -2971,7 +2971,7 @@ function syncHomeBanner() {
   var ads = window.DuckAds;
   if (!ads) return;
   var corner = typeof ads.cornerBanner === 'function';
-  var visible = corner && screen === 'home' && !!D.name && D.tut === 'done' && !TIP &&
+  var visible = corner && screen === 'home' && !SCOUT_EL && !!D.name && D.tut === 'done' && !TIP &&
     !placing && !moving && !$('sheet').classList.contains('open') &&
     $('status-cluster').getBoundingClientRect().right + 12 <= $('corner-space').getBoundingClientRect().left;
   if (visible === bannerVisible) return;
@@ -3902,7 +3902,7 @@ function groundPicker(first) {
       var card = h('div', 'card gp-card' + ((D.ground || 0) === i && !first ? ' on' : ''));
       var pic = groundPreview(i, 220, 124); pic.className = 'gp-pic'; card.appendChild(pic);
       card.appendChild(h('b', '', T.name)); card.appendChild(h('small', '', T.desc));
-      card.onclick = function () { D.ground = i; writeSave(); closeSheet(); dirty = true; toast(duckText('พื้นแผนที่: ') + T.name); };
+      card.onclick = function () { D.ground = i; layoutRevision++; writeSave(); closeSheet(); dirty = true; toast(duckText('พื้นแผนที่: ') + T.name); };
       grid.appendChild(card);
     });
     body.appendChild(grid);
@@ -4272,7 +4272,7 @@ function raidQueue(fn) {
   return task;
 }
 function snapshotBase() {
-  return { name: D.name, gyms: D.buildings.filter(function (b) { return b.k === 'fitness' && b.lv > 0; }).map(function (b) {
+  return { name: D.name, ground: D.ground || 0, gyms: D.buildings.filter(function (b) { return b.k === 'fitness' && b.lv > 0; }).map(function (b) {
     return {id:b.id, k:b.k, x:b.x, y:b.y, lv:b.lv};
   }), layout: D.buildings.filter(function (b) { return b.lv > 0 && b.k !== 'fitness'; }).map(function (b) {
     return { id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv };
@@ -4546,55 +4546,85 @@ function opponentTask(task,done,starting) {
   }); });
 }
 
-// A picture of an opponent's base for scouting: the real building art, fitted into a small canvas.
-function basePreview(layout, w, h) {
-  var cv = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1), tries = 0;
-  cv.className = 'scout-pic'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px';
-  var list = layout.filter(function (b) { return b && B[b.k]; }).map(function (b) { return { id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv, aim: 2.36 }; });
-  var bounds = list.length ? layoutBounds(list) : {left:-1, right:1, top:-1, bottom:1};
-  var scale = Math.min(w * .9 / Math.max(1, bounds.right - bounds.left), h * .72 / Math.max(1, bounds.bottom - bounds.top));
-  var pcam = { s:scale, x:-(bounds.left + bounds.right) / 2 * scale, y:-(bounds.top + bounds.bottom) / 2 * scale + h * .1 }, pview = { w:w, h:h, dpr:dpr };
+// Draw the complete field using the same terrain, building levels and wall links as the game.
+function basePreview(el, base, zoom) {
+  var cv = h('canvas', 'scout-pic'), area = h('div', 'scout-map-area');
+  el.prepend(cv, area);
+  var buildings = base.layout.filter(function (b) { return B[b.k]; }).slice().sort(function (a,b) {
+    return a.x+a.y+B[a.k].size - b.x-b.y-B[b.k].size;
+  });
+  var scene = {buildings:buildings}, bounds = layoutBounds(buildings), closeUp = false, frame = 0;
+  var files = new Set();
+  buildings.forEach(function (b) {
+    var def = B[b.k];
+    if (def.wall) {
+      Object.values(WALL_ART[clamp(b.lv || 1,1,MAX_LV)]).forEach(function (piece) { files.add(piece.file); });
+    } else {
+      var stages = def.turret ? ART.turrets[def.turret].stages : ART.buildings[def.art].stages;
+      files.add(levelArt(b.lv, stages).file);
+    }
+  });
   function paint() {
-    if (tries && !cv.isConnected) return;
-    var c2 = cv.getContext('2d'), keep = [ctx, cam, view], missing = false;
-    ctx = c2; cam = pcam; view = pview;
+    frame = 0;
+    if (!el.isConnected) return;
+    var w = el.clientWidth, height = el.clientHeight, room = area.getBoundingClientRect();
+    if (!room.width || !room.height) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(w*dpr); cv.height = Math.round(height*dpr);
+    var left = closeUp ? bounds.left : -MAP*H, right = closeUp ? bounds.right : MAP*H;
+    var top = closeUp ? bounds.top : 0, bottom = closeUp ? bounds.bottom : 2*MAP*H*ISO;
+    // Leave room beyond footprints for tall roofs and for walls on the map edge.
+    top -= 4; bottom += 1; left -= 2; right += 2;
+    var scale = Math.min(room.width/(right-left),room.height/(bottom-top));
+    var keep = [ctx,cam,view,WALLSET];
     try {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9fd877'); g.addColorStop(1, '#78bf55'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      var a = toScreen(0, 0), b2 = toScreen(MAP, 0), c3 = toScreen(MAP, MAP), d4 = toScreen(0, MAP);   // the base plot
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(c3.x, c3.y); ctx.lineTo(d4.x, d4.y); ctx.closePath(); ctx.fillStyle = 'rgba(70,130,40,.25)'; ctx.fill();
-      buildWallSet(list);
-      list.slice().sort(function (p, q) { return (p.x + p.y + B[p.k].size) - (q.x + q.y + B[q.k].size); }).forEach(function (o) { drawBuilding(o, { buildings: list }); });
-      missing = list.some(function (o) { var d = B[o.k]; if (d.wall) return false; var st = d.turret ? levelArt(o.lv, ART.turrets[d.turret].stages) : levelArt(o.lv, ART.buildings[d.art].stages); return !ready(img(st.file)); });
-    } catch (e) { missing = false; }
-    finally { ctx = keep[0]; cam = keep[1]; view = keep[2]; WALLSET = null; dirty = true; }
-    if (missing && tries++ < 12) setTimeout(paint, 350);   // art still downloading: paint again shortly
+      ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+      cam = {s:scale,x:room.left+room.width/2-w/2-(left+right)*scale/2,
+        y:room.top+room.height/2-height/2-(top+bottom)*scale/2};
+      view = {w:w,h:height,dpr:dpr};
+      paintGround(ctx,clamp(base.ground || 0,0,GROUNDS.length-1));
+      buildWallSet(buildings);
+      buildings.forEach(function (b) { drawBuilding(b,scene); });
+    } finally { ctx=keep[0]; cam=keep[1]; view=keep[2]; WALLSET=keep[3]; }
   }
+  function redraw() { if (el.isConnected && !frame) frame=requestAnimationFrame(paint); }
+  zoom.onclick = function () {
+    closeUp = !closeUp;
+    zoom.textContent = duckText(closeUp ? 'ดูทั้งฐาน' : 'ดูผังใกล้');
+    redraw();
+  };
+  files.forEach(function (file) {
+    var image = img(file);
+    if (ready(image)) return;
+    if (image.decode) image.decode().then(redraw,redraw);
+    else image.addEventListener('load',redraw,{once:true});
+  });
+  el.redrawPreview = redraw;
   paint();
-  return cv;
 }
-// Clash-style search: the welcome art while the server looks for a base, then the whole base on screen
-// with its loot and "next" / "attack" buttons. Old servers without the layout keep the text result.
+window.addEventListener('resize',function () { if (SCOUT_EL && SCOUT_EL.redrawPreview) SCOUT_EL.redrawPreview(); });
+
 var SCOUT_EL = null, SCOUT_TOKEN = 0;
-function scoutClose() { SCOUT_TOKEN++; if (SCOUT_EL) { SCOUT_EL.remove(); SCOUT_EL = null; } dirty = true; }
+function scoutClose() { SCOUT_TOKEN++; if (SCOUT_EL) { SCOUT_EL.remove(); SCOUT_EL = null; syncHomeBanner(); } dirty = true; }
 function scoutFrame(cls) {
   if (SCOUT_EL) SCOUT_EL.remove();
   SCOUT_EL = h('div', 'scout-screen ' + cls); SCOUT_EL.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
   var home = h('button', 'btn scout-home', '↩ ' + duckText('กลับฐาน')); home.onclick = scoutClose; SCOUT_EL.appendChild(home);
-  document.body.appendChild(SCOUT_EL); return SCOUT_EL;
+  document.body.appendChild(SCOUT_EL); syncHomeBanner(); return SCOUT_EL;
 }
 function scoutLoading(text) {
   var el = scoutFrame('loading'); el.appendChild(h('div', 'scout-wait', '<span class="scout-spin"></span>' + text));
 }
 function scoutShow(base) {
-  var el = scoutFrame('base'), w = window.innerWidth || view.w, hh = window.innerHeight || view.h;
-  el.insertBefore(basePreview(base.layout, w, hh), el.firstChild);
+  var el = scoutFrame('base');
   var details = h('div', 'scout-details'); el.appendChild(details);
   var type = typeof base.isBot === 'boolean' ? '<small>' + duckText(base.isBot ? 'ฐานบอท' : 'ฐานผู้เล่น') + '</small>' : '';
   details.appendChild(h('div', 'scout-card', type + '<b>' + escapeText(base.name) + duckText('</b><small>🏠 บ้านเป็ดเลเวล ') + base.hq + ' · 🎖️ ' + fmt(base.medals || 0) + '<br>20% = 1 ★ = 1 DUCK</small>'));
   details.appendChild(h('div', 'scout-loot', duckText('<small>ปล้นได้สูงสุด</small>') + ['honey', 'veggie', 'syrup'].map(function (r) { return '<span>' + icon(r) + ' ' + fmt((base.loot || {})[r] || 0) + '</span>'; }).join('')));
   var next = h('button', 'btn scout-next', duckText('ค้นหาถัดไป ▶')); next.onclick = findBase; el.appendChild(next);
   var go = h('button', 'scout-go', duckText('⚔ บุก!')); go.onclick = function () { scoutClose(); beginPlayerRaid(base); }; el.appendChild(go);
+  var zoom = h('button','btn scout-zoom',duckText('ดูผังใกล้')); el.appendChild(zoom);
+  basePreview(el,base,zoom);
 }
 function escapeText(t) { var d = document.createElement('div'); d.textContent = String(t || ''); return d.innerHTML; }
 function findBase() {

@@ -228,7 +228,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 /* Clash-style scouting screen */
 .scout-screen{position:fixed;inset:0;z-index:36;background:#7cc8f0}
 .scout-screen.loading{background:#91c8e5 url(assets/scout-balloon.webp) center/cover no-repeat}
-.scout-screen .scout-pic{position:absolute;inset:0;border:0;border-radius:0;box-shadow:none}
+.scout-screen .scout-pic{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
 .scout-wait{position:absolute;left:0;right:0;bottom:0;padding:22px min(26vw,130px) calc(14px + var(--safe-b));text-align:center;color:#fff;font-size:18px;font-weight:800;text-shadow:0 2px 3px #13365a;background:linear-gradient(transparent,rgba(19,54,90,.7))}
 .scout-spin{display:inline-block;width:18px;height:18px;margin-right:8px;vertical-align:-3px;border:3px solid #fff;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 .scout-home{position:absolute;bottom:calc(var(--edge,6px) + var(--safe-b));left:calc(var(--edge,6px) + var(--safe-lb));z-index:2;min-height:44px;padding:6px 12px;color:#28554c;background:#fff6d8;border:2px solid #fff9eb;border-radius:12px}
@@ -239,6 +239,18 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 .scout-loot small{font-weight:500;font-size:11px;opacity:.85}
 .scout-next{position:absolute;right:calc(var(--edge,6px) + var(--safe-r));bottom:calc(100px + var(--safe-b));font-size:16px}
 .scout-go{position:absolute;right:calc(var(--edge,6px) + var(--safe-r));bottom:calc(var(--edge,6px) + var(--safe-b));width:130px;height:84px;border-radius:26px;background:linear-gradient(#ff8a5a,#e2453a);color:#fff;font-size:26px;font-weight:900;text-shadow:0 2px 0 #9d2a22;border:3px solid #fff;box-shadow:0 5px 0 #9d2a22,0 8px 14px rgba(0,0,0,.25)}
+.scout-screen.base{--scout-left:clamp(104px,21vw,148px);--scout-right:clamp(84px,15vw,110px)}
+.scout-map-area{position:absolute;pointer-events:none;inset:calc(4px + var(--safe-t)) calc(var(--scout-right) + var(--safe-r)) calc(4px + var(--safe-b)) calc(var(--scout-left) + var(--safe-l))}
+.scout-details{max-width:calc(var(--scout-left) - 10px)}
+.scout-card{padding:4px 7px}.scout-card b{font-size:14px}.scout-card small{font-size:10px}
+.scout-details .scout-loot{font-size:13px;padding:3px 7px}
+.scout-go,.scout-next,.scout-zoom{width:calc(var(--scout-right) - 10px);padding:4px;min-height:40px;height:auto;justify-content:center;line-height:1.12;border-radius:10px}
+.scout-go{height:48px;font-size:17px}.scout-next{bottom:calc(61px + var(--safe-b));font-size:13px}
+.scout-zoom{position:absolute;right:calc(var(--edge) + var(--safe-r));bottom:calc(106px + var(--safe-b));font-size:13px}
+@media (orientation:portrait){
+  .scout-map-area{inset:calc(132px + var(--safe-t)) 5px calc(148px + var(--safe-b))}
+  .scout-details{max-width:95%;display:flex}.scout-details .scout-card{max-width:55vw}
+}
 .scout-go:active,.scout-next:active{transform:translateY(3px) scale(.97)}
 </style>
 </head>
