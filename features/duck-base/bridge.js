@@ -232,6 +232,7 @@ window.DuckAds = {
     "วางกำแพงต่อ": ["Continue wall", "Lanjutkan tembok", "Continuar muro", "Continuar muro", "दीवार जारी रखें", "继续铺设围墙", "繼續鋪設圍牆", "続けて壁を置く", "متابعة بناء السور"],
     "ลากเพื่อเลือกที่วาง": ["Drag to choose a spot", "Seret untuk memilih tempat", "Arrastra para elegir un lugar", "Arraste para escolher um local", "जगह चुनने के लिए खींचें", "拖动选择位置", "拖動選擇位置", "ドラッグして場所を選択", "اسحب لاختيار موضع"],
     "ค่ายพัก": ["Camp", "Kamp", "Campamento", "Acampamento", "शिविर", "营地", "營地", "野営地", "المعسكر"],
+    "คิวฝึก": ["Training queue", "Antrean latihan", "Cola de entrenamiento", "Fila de treino", "प्रशिक्षण कतार", "训练队列", "訓練佇列", "訓練待ち", "قائمة انتظار التدريب"],
     "กำลังฝึก": ["Training", "Sedang berlatih", "En entrenamiento", "Em treino", "प्रशिक्षण जारी", "训练中", "訓練中", "訓練中", "جارٍ التدريب"],
     "ตัว (เสร็จใน": ["troops (ready in", "pasukan (siap dalam", "tropas (listas en", "tropas (prontas em", "सैनिक (तैयार होने में", "只（完成倒计时", "只（完成倒計時", "体（完了まで", "وحدات (تجهز خلال"],
     "กองทัพเป็ด": ["Duck Army", "Pasukan Bebek", "Ejército Pato", "Exército dos Patos", "बत्तख सेना", "鸭鸭军团", "鴨鴨軍團", "アヒル部隊", "جيش البط"],

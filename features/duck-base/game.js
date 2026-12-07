@@ -675,7 +675,7 @@ function homeTick() {
   });
   finishFitness(t);
   while (D.queue.length && D.queue[0].until <= t) {
-    var q = D.queue.shift(); D.army[q.k] = (D.army[q.k] || 0) + 1; dirty = true; sfx('quack');
+    var q = D.queue.shift(); D.army[q.k] = (D.army[q.k] || 0) + 1; nextHudTick = 0; dirty = true; sfx('quack');
     if (D.queue.length) D.queue[0].until = Math.max(D.queue[0].until, t);
   }
 }
@@ -728,7 +728,8 @@ function train(k) {
   finishFitness(time);
   if (!pay(u.res, recruitCost(k))) return;
   var start = D.queue.length ? Math.max(time, D.queue[D.queue.length - 1].until) : time;
-  D.queue.push({ k: k, until: start + recruitSeconds(k) * 1000 }); writeSave(); sfx('train'); buzz('light'); return true;
+  var workMs = recruitSeconds(k) * 1000;
+  D.queue.push({ k: k, workMs: workMs, until: start + workMs }); writeSave(); sfx('train'); buzz('light'); return true;
 }
 function fitnessRank(k) { return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
 // Index by completed rank for recruitment, or by the target rank for a gym job.
@@ -3459,13 +3460,32 @@ function cancelPlace() { placing = null; moving = null; setMode(null); }
 // ---------- army ----------
 function hourVideoLabel() { return duckText('▶ เร่งเวลา ×3 1 ชม.'); }
 function boostCountdown(end) { return '⚡ ×3 · <span data-speed-end="' + end + '">' + clock(end-now()) + '</span>'; }
+function updateTrainingBar(track, job, time) {
+  track.hidden = !job;
+  if (track.job === job && (!job || track.deadline === job.until)) return;
+  if (track.animation) { track.animation.cancel(); track.animation = null; }
+  track.job = job;
+  if (!job) return;
+  track.deadline = job.until;
+  var remaining = Math.max(0, job.until - time);
+  if (!remaining) return;
+  var duration = job.workMs || recruitSeconds(job.k) * 1000;
+  var boosted = Math.max(0, jobBoostEnd(job) - time);
+  var workLeft = remaining + (BOOST_FACTOR - 1) * boosted;
+  var progress = clamp(1 - workLeft / duration, 0, 1);
+  var frames = [{transform:'scaleX(' + progress + ')'}];
+  if (boosted > 0 && boosted < remaining) {
+    var whenBoostEnds = clamp(1 - (remaining - boosted) / duration, 0, 1);
+    frames.push({offset:boosted / remaining, transform:'scaleX(' + whenBoostEnds + ')'});
+  }
+  frames.push({transform:'scaleX(1)'});
+  track.animation = track.firstElementChild.animate(frames, {duration:remaining, fill:'forwards'});
+}
 function refreshArmyMenu(body) {
-  var queue = D.queue, last = queue.length && queue[queue.length - 1];
+  var queue = D.queue, head = queue[0], last = queue[queue.length - 1], time = now();
+  var queued = Object.create(null), end = jobBoostEnd(head);
+  queue.forEach(function (job) { queued[job.k] = (queued[job.k] || 0) + 1; });
   hudText(body.querySelector('.army-head b'), duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace());
-  hudText(body.querySelector('.army-head small'), last ? (queue[0].boosted ? '⚡ ×3' : '') + duckText(' · กำลังฝึก ') + U[queue[0].k].name + ' · ' + queue.length + duckText(' ตัว (เสร็จใน ') + clock(last.until-now()) + ')' : '');
-  var boost = body.querySelector('.army-boost');
-  var end = jobBoostEnd(queue[0]);
-  if (boost) hudText(boost, end > now() ? '⚡ ×3 · ' + clock(end-now()) : '');
   var finish = body.querySelector('.army-finish');
   var guiding = D.tut === 4 || D.tut === 5;
   body.querySelector('.training-raid').hidden = D.tut !== 5;
@@ -3478,7 +3498,13 @@ function refreshArmyMenu(body) {
   }
   body.querySelectorAll('.troop').forEach(function (card) {
     var k = card.dataset.k, cost = card.querySelector('.cost');
-    hudText(card.querySelector('.n'), String(D.army[k] || 0));
+    var owned = D.army[k] || 0, pending = queued[k] || 0, active = head && head.k === k;
+    var readyCount = card.querySelector('.owned-count'), queueCount = card.querySelector('.queued-count');
+    readyCount.hidden = !owned; queueCount.hidden = !pending;
+    hudText(readyCount, '×' + owned);
+    hudText(queueCount, (active && end > time ? '⚡' : '') + '+' + pending);
+    card.classList.toggle('training-now', !!active);
+    updateTrainingBar(card.querySelector('.training-track'), active ? head : null, time);
     var rank = String(fitnessRank(k));
     if (card.dataset.rank !== rank) {
       card.dataset.rank = rank;
@@ -3557,7 +3583,7 @@ function armyMenu() {
   if (existing && existing.dataset.level === String(level)) { refreshArmyMenu(existing.parentNode); return; }
   openSheet(duckText('กองทัพเป็ด'), function (body) {
     body.classList.add('army-catalog');
-    var heading = h('div','army-head','<b></b><small></small> <small class="army-boost"></small>');
+    var heading = h('div','army-head','<b></b>');
     heading.dataset.level = level; body.appendChild(heading);
     var finish = h('button','btn gold army-finish',duckText('ฝึกเสร็จทันที <span class="cost">') + icon('coin') + '<b></b></span>');
     var fv = videoButton(hourVideoLabel(), 'army-video');
@@ -3578,7 +3604,9 @@ function armyMenu() {
       if (U[k].hidden) return;
       var u = U[k], locked = (u.unlock || 1) > level, card = h('button', 'card troop' + (locked ? ' off' : ''));
       card.dataset.k = k;
-      card.innerHTML = '<span class="n">' + (D.army[k] || 0) + '</span><span class="portrait" style="--troop-portrait:url(assets/p_' + u.art + '.webp)"></span><b>' + u.name + '</b>' +
+      card.innerHTML = '<span class="training-picture"><span class="portrait" style="--troop-portrait:url(assets/p_' + u.art + '.webp)"></span>' +
+        '<span class="owned-count" title="' + duckText('ค่ายพัก') + '" hidden></span><span class="queued-count" title="' + duckText('คิวฝึก') + '" hidden></span>' +
+        '<span class="training-track" title="' + duckText('กำลังฝึก') + '" hidden><i></i></span></span><b>' + u.name + '</b>' +
         (locked ? duckText('<small>ลานฝึกเลเวล ') + u.unlock + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + ' · ⏱<span class="recruit-seconds"></span>' + duckText('ว.</small>'));
       card.onclick = function () { if (locked) { toast(duckText('อัปเกรดลานฝึกเป็ดเป็นเลเวล ') + u.unlock); return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
       grid.appendChild(card);
