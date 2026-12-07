@@ -236,6 +236,7 @@ window.DuckAds = {
     "กำลังฝึก": ["Training", "Sedang berlatih", "En entrenamiento", "Em treino", "प्रशिक्षण जारी", "训练中", "訓練中", "訓練中", "جارٍ التدريب"],
     "ตัว (เสร็จใน": ["troops (ready in", "pasukan (siap dalam", "tropas (listas en", "tropas (prontas em", "सैनिक (तैयार होने में", "只（完成倒计时", "只（完成倒計時", "体（完了まで", "وحدات (تجهز خلال"],
     "กองทัพเป็ด": ["Duck Army", "Pasukan Bebek", "Ejército Pato", "Exército dos Patos", "बत्तख सेना", "鸭鸭军团", "鴨鴨軍團", "アヒル部隊", "جيش البط"],
+    "เสร็จทั้งกอง": ["Finish all troops", "Selesaikan semua pasukan", "Completar todas las tropas", "Concluir todas as tropas", "सभी सैनिक तैयार करें", "完成全部训练", "完成全部訓練", "全部隊の訓練を完了", "إكمال تدريب كل القوات"],
     "ฝึกเสร็จทันที": ["Finish training now", "Selesaikan latihan", "Terminar entrenamiento", "Concluir treino", "प्रशिक्षण समाप्त करें", "立即完成训练", "立即完成訓練", "訓練を今すぐ完了", "إنهاء التدريب الآن"],
     "ดูวิดีโอ ลดเวลาฝึก 30 นาที": ["Watch: skip 30 min of training", "Tonton: potong latihan 30 mnt", "Ver video: restar 30 min de entrenamiento", "Ver vídeo: reduzir 30 min de treino", "वीडियो: प्रशिक्षण से 30 मिनट घटाएँ", "看视频缩短30分钟训练", "看影片縮短30分鐘訓練", "動画で訓練を30分短縮", "شاهد فيديو واختصر التدريب 30 دقيقة"],
     "ฝึกทหารให้เสร็จทันที": ["Finish troop training now", "Selesaikan latihan pasukan sekarang", "Terminar el entrenamiento ahora", "Concluir o treino agora", "सैनिकों का प्रशिक्षण अभी पूरा करें", "立即完成部队训练", "立即完成部隊訓練", "部隊の訓練を今すぐ完了", "إنهاء تدريب الجنود الآن"],

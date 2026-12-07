@@ -491,7 +491,7 @@ body:has(#sheet.open .base-catalog,#sheet.open .army-catalog) #battle-shade[hidd
 .build-filters,.training-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 .build-filters button{padding:5px 12px;min-height:32px;border:1px solid #dbca9e;border-radius:8px;background:#f5e9cf;color:#544833;font-size:13px;font-weight:700}
 .build-filters button[aria-pressed=true]{background:#d4ece0;border-color:#488273;color:#204e42}
-.training-actions:not(:has(button:not([hidden]))){display:none}
+.training-actions:not(:has(>:not([hidden]))){display:none}
 .training-actions .btn{min-height:32px;padding:3px 8px;font-size:12px}
 .army-catalog .army-head{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:0;color:#335e53;font-size:14px}
 .army-head small{font-size:11px}
@@ -500,12 +500,8 @@ body:has(#sheet.open .base-catalog,#sheet.open .army-catalog) #battle-shade[hidd
 }
 #sheet :is(.base-catalog,.army-catalog) .card{display:grid;grid-template-rows:48px 1fr auto;justify-items:center;align-items:center;gap:2px;padding:4px 5px;background:#fffdf4;border:1px solid #dcc9a2;border-radius:10px;box-shadow:0 1px 0 #d3bd94}
 #sheet .army-catalog .troop{grid-template-rows:48px 1fr auto auto}
-.recruit-cell{display:flex;flex-direction:column;min-width:0;align-self:start}
-.recruit-cell>.troop{width:100%}
-.recruit-tools{display:grid;gap:3px;padding:3px 0 1px}
-.recruit-tools .btn{min-height:27px;justify-content:center;gap:2px;padding:2px 3px;border-radius:7px;font-size:10px;line-height:1.2}
-#sheet .recruit-tools .cost b{font-size:10px}
-.recruit-tools[hidden],.recruit-tools button[hidden]{display:none!important}
+.army-head .training-actions{margin-inline-start:auto}
+.army-boost-active{font-size:12px;font-weight:750;color:#694aa1}
 .training-picture{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:48px;border-radius:7px;background:linear-gradient(#faf7eb,#f4ecd9)}
 #sheet .army-catalog .training-now{border-color:#55a698}
 .training-now .training-picture{background:linear-gradient(#eef9ee,#d5eee2)}

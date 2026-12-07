@@ -755,7 +755,9 @@ function train(k) {
     if (D.queue[i].k === k) { start = Math.max(time, D.queue[i].until); break; }
   }
   var workMs = recruitSeconds(k) * 1000;
-  D.queue.push({ id: ++D.recruitSerial, k: k, workMs: workMs, until: start + workMs }); writeSave(); sfx('train'); buzz('light'); return true;
+  var job = {id:++D.recruitSerial, k:k, workMs:workMs, until:workDeadline(start, workMs, D.armyBoostUntil)};
+  if (D.armyBoostUntil > start) job.boostUntil = Math.min(job.until, D.armyBoostUntil);
+  D.queue.push(job); writeSave(); sfx('train'); buzz('light'); return true;
 }
 function fitnessRank(k) { return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
 // Index by completed rank for recruitment, or by the target rank for a gym job.
@@ -823,18 +825,15 @@ function finishFitnessNow(job) {
   job.until = time; finishFitness(time); return true;
 }
 function activeRecruit(k) { return D.queue.find(function (job) { return job.k === k; }); }
-function advanceRecruitLane(job, savedMs) {
-  D.queue.forEach(function (next) {
-    if (next !== job && next.k === job.k) next.until -= savedMs;
-  });
-}
+// Complete a single-unit wallet receipt issued before army-wide purchases.
 function finishTraining(job) {
   var time = now();
   if (!job || activeRecruit(job.k) !== job || job.until <= time) return false;
   var remaining = job.until - time, price = coinsFor(remaining);
   if (window.duckFundAction && !window.duckFundAction('training', price, {key:job.k, id:job.id, until:job.until})) return false;
   if (!pay('coin', price)) return false;
-  job.until = time; advanceRecruitLane(job, remaining); homeTick(); writeSave(); return true;
+  rescheduleArmy(time, function (unit) { return unit === job; });
+  homeTick(); writeSave(); return true;
 }
 function moveBuilding(b, x, y) { if (!footprintFree(b.k, x, y, b.id)) return false; b.x = x; b.y = y; baseChanged(); writeSave(); return true; }
 
@@ -865,14 +864,50 @@ function boostJob(job) {
   job.boostUntil = Math.min(job.until, t + BOOST_MS);
   return true;
 }
-function boostRecruit(job, yard) {
-  if (!job || activeRecruit(job.k) !== job) return false;
-  var original = job.until;
-  if (!boostJob(job)) return false;
-  job.yard = yard;
-  // Successors start earlier but retain their own full training durations.
-  advanceRecruitLane(job, original - job.until);
+// Jobs of one kind share a lane. Price each unit's own outstanding time once.
+function armyFinishPrice(time, throughId) {
+  var tails = Object.create(null), price = 0;
+  D.queue.forEach(function (job) {
+    if (job.id > throughId || job.until <= time) return;
+    var start = tails[job.k] || time;
+    price += coinsFor(job.until - start);
+    tails[job.k] = job.until;
+  });
+  return price;
+}
+function rescheduleArmy(time, shouldFinish) {
+  var oldTails = Object.create(null), newTails = Object.create(null);
+  D.queue.forEach(function (job) {
+    if (job.until <= time) return;
+    var oldStart = oldTails[job.k] || time, start = newTails[job.k] || time;
+    oldTails[job.k] = job.until;
+    if (shouldFinish && shouldFinish(job)) {
+      job.until = time;
+    } else if (!shouldFinish || oldStart !== start) {
+      var oldBoost = jobBoostEnd(job);
+      var work = job.until - oldStart + (BOOST_FACTOR - 1) * Math.max(0, oldBoost - oldStart);
+      var expiry = Math.max(D.armyBoostUntil || 0, oldBoost);
+      job.until = workDeadline(start, work, expiry);
+      delete job.boosted;
+      job.boostUntil = expiry > start ? Math.min(job.until, expiry) : 0;
+    }
+    newTails[job.k] = job.until;
+  });
+}
+function boostArmyTraining() {
+  var time = now();
+  if (D.armyBoostUntil > time) return false;
+  D.armyBoostUntil = time + BOOST_MS;
+  rescheduleArmy(time, null);
   return true;
+}
+function finishArmyTraining(throughId, maxPrice) {
+  var time = now(), price = armyFinishPrice(time, throughId);
+  if (!price || price > maxPrice) return false;
+  if (window.duckFundAction && !window.duckFundAction('training', price, {armyThrough:throughId})) return false;
+  if (!pay('coin', price)) return false;
+  rescheduleArmy(time, function (unit) { return unit.id <= throughId; });
+  homeTick(); writeSave(); return true;
 }
 function heroBoostEnd(k) {
   var rest = (D.heroRest || {})[k];
@@ -3088,6 +3123,7 @@ var boostClocks = new Map(), clockCamX, clockCamY, clockScale, clockWidth, clock
 function buildingBoost(b, time) {
   if (jobBoostEnd(b.up) > time) return 'build';
   if (B[b.k].make && !b.up && producerBoostUntil(b) > time && (b.stock || 0) < tankCapacity(b)) return 'producer';
+  if (b.k === 'barracks' && D.armyBoostUntil > time) return 'army';
   if (b.k === 'barracks' && D.queue.some(function (job) {
     return jobBoostEnd(job) > time && (job.yard === b.id || (job.yard == null && b === D.buildings.find(function (item) { return item.k === 'barracks'; })));
   })) return 'army';
@@ -3526,20 +3562,20 @@ function refreshArmyMenu(body) {
   hudText(body.querySelector('.army-head b'), duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace());
   var guiding = D.tut === 4 || D.tut === 5;
   body.querySelector('.training-raid').hidden = D.tut !== 5;
+  var price = armyFinishPrice(time, D.recruitSerial), boosted = D.armyBoostUntil > time;
+  body.querySelector('.army-video').hidden = guiding || !price || boosted;
+  body.querySelector('.army-boost-active').hidden = guiding || !boosted;
+  var finish = body.querySelector('.army-finish');
+  finish.hidden = guiding || !price;
+  if (price) {
+    var funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
+    var coin = finish.querySelector('.cost');
+    hudText(coin.querySelector('b'), fmt(price));
+    coin.classList.toggle('short', funds !== null && funds < price);
+  }
   body.querySelectorAll('.troop').forEach(function (card) {
     var k = card.dataset.k, cost = card.querySelector('.cost'), job = heads[k];
     var owned = D.army[k] || 0, pending = queued[k] || 0, end = jobBoostEnd(job);
-    var tools = card.parentNode.querySelector('.recruit-tools');
-    tools.hidden = !job || guiding;
-    if (!tools.hidden) {
-      if (!tools.firstChild) addRecruitActions(body, k, tools);
-      tools.querySelector('.army-video').hidden = end > time;
-      var price = coinsFor(job.until - time), coin = tools.querySelector('.cost');
-      hudText(coin.querySelector('b'), fmt(price));
-      coin.title = fmt(price) + ' DUCK';
-      var funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
-      coin.classList.toggle('short', funds !== null && funds < price);
-    }
     var readyCount = card.querySelector('.owned-count'), queueCount = card.querySelector('.queued-count');
     readyCount.hidden = !owned; queueCount.hidden = !pending;
     hudText(readyCount, '×' + owned);
@@ -3619,24 +3655,6 @@ function fitnessMenu(b) {
     body.appendChild(grid);
   });
 }
-function addRecruitActions(body, k, tools) {
-  var video = videoButton(hourVideoLabel(), 'army-video');
-  video.onclick = function () {
-    var job = activeRecruit(k), yard = selected && selected.k === 'barracks' ? selected : D.buildings.find(function (b) { return b.k === 'barracks'; });
-    speedWithVideo(function () { return boostRecruit(job, yard && yard.id); }, function () { if (body.isConnected) refreshArmyMenu(body); hud(); });
-  };
-  var finish = h('button','btn gold army-finish',duckText('เสร็จทันที') + ' <span class="cost">' + icon('coin') + '<b></b></span>');
-  finish.onclick = function () {
-    var job = activeRecruit(k);
-    if (!job || job.until <= now()) return;
-    duckConfirm(U[k].name + ' ×1 · ' + duckText('เสร็จทันที'), coinsFor(job.until - now()), function () {
-      if (finishTraining(job)) { if (body.isConnected) refreshArmyMenu(body); hud(); }
-    });
-  };
-  video.setAttribute('aria-label', U[k].name + ' · ' + hourVideoLabel());
-  finish.title = U[k].name + ' ×1 · ' + duckText('เสร็จทันที');
-  tools.append(video,finish);
-}
 function armyMenu() {
   var existing = $('sheet').querySelector('.army-head'), level = barracksLv();
   if (existing && existing.dataset.level === String(level)) { refreshArmyMenu(existing.parentNode); return; }
@@ -3647,8 +3665,22 @@ function armyMenu() {
     var trainingRaid = h('button','btn green training-raid',duckText('พาเป็ดไปบุก'));
     trainingRaid.onclick = enterTrainingRaid;
     var actions = h('div','training-actions');
-    body.appendChild(actions);
+    heading.appendChild(actions);
     actions.appendChild(trainingRaid);
+    var video = videoButton(hourVideoLabel(), 'army-video');
+    video.onclick = function () {
+      speedWithVideo(boostArmyTraining, function () { if (body.isConnected) refreshArmyMenu(body); hud(); });
+    };
+    var active = h('span','army-boost-active','⚡ ×3');
+    var finish = h('button','btn gold army-finish', duckText('เสร็จทั้งกอง') + ' <span class="cost">' + icon('coin') + '<b></b></span>');
+    finish.onclick = function () {
+      var throughId = D.recruitSerial, price = armyFinishPrice(now(), throughId);
+      if (!price) return;
+      duckConfirm(duckText('เสร็จทั้งกอง'), price, function () {
+        if (finishArmyTraining(throughId, price)) { if (body.isConnected) refreshArmyMenu(body); hud(); }
+      });
+    };
+    actions.append(video, active, finish);
     var grid = h('div', 'cards');
     Object.keys(U).forEach(function (k) {
       if (U[k].hidden) return;
@@ -3659,8 +3691,7 @@ function armyMenu() {
         '<span class="training-track" title="' + duckText('กำลังฝึก') + '" hidden><i></i></span></span><b>' + u.name + '</b>' +
         (locked ? duckText('<small>ลานฝึกเลเวล ') + u.unlock + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + ' · ⏱<span class="recruit-seconds"></span>' + duckText('ว.</small>'));
       card.onclick = function () { if (locked) { toast(duckText('อัปเกรดลานฝึกเป็ดเป็นเลเวล ') + u.unlock); return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
-      var cell = h('div','recruit-cell'), tools = h('div','recruit-tools');
-      cell.append(card,tools); grid.appendChild(cell);
+      grid.appendChild(card);
     });
     body.appendChild(grid); refreshArmyMenu(body);
   });
