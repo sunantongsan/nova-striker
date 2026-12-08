@@ -192,7 +192,7 @@
     const starter = h('p','');
     starter.textContent = (document.documentElement.lang === 'th' ? '🎁 ของเริ่มต้นในฐาน ' : '🎁 Starting supplies · ') + Math.floor(D.res.coin).toLocaleString() + ' DUCK · ' +
       duckText('น้ำผึ้ง') + ' ' + Math.floor(D.res.honey).toLocaleString() + ' · ' +
-      duckText('น้ำผัก') + ' ' + Math.floor(D.res.veggie).toLocaleString();
+      duckText('cola') + ' ' + Math.floor(D.res.veggie).toLocaleString();
     form.prepend(starter);
 
   }

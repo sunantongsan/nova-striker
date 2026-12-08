@@ -430,6 +430,15 @@ function indexLevelArt(stages, turret) {
   }
 }
 Object.keys(ART.buildings).forEach(function (key) { indexLevelArt(ART.buildings[key].stages, false); });
+// Same anchors and aspect ratios as the full-size artwork, with stronger midtone
+// edges baked at overview scale. The gutters isolate adjacent upgrade levels.
+var OVERVIEW_CELL = 108;
+var OVERVIEW_BUILDINGS = ["hq","barracks","camp","workshop","hero","lab","honeypump","veggieblender","syrupstove","honeyjar","veggiejar","syrupjar"];
+OVERVIEW_BUILDINGS.forEach(function (kind, row) {
+  ART.buildings[kind].stages.byLevel.forEach(function (art, level) {
+    if (art) { art.overviewX = 1 + (level - 1) * (OVERVIEW_CELL + 2); art.overviewY = 1 + row * (OVERVIEW_CELL + 2); }
+  });
+});
 var fitnessStages = Array.from({length:5}, function (_, i) {
   return {file:'fitness_' + (i + 1) + '.webp', ax:160, ay:209, w:320, h:320, ppu:105};
 });
@@ -481,10 +490,10 @@ function grow(base, lv, k) { return Math.round(base * Math.pow(k || 1.55, lv - 1
 var B = {
   hq:            { name: duckText('บ้านเป็ด'),          size: 3, art: 'hq',            hp: 1500, res: 'honey', cost: 1000, time: 10, kind: 'hq', max: 1, store: 1500 },
   honeypump:     { name: duckText('โรงสกัดน้ำผึ้งรวงทอง'),        size: 2, art: 'honeypump',     hp: 420, res: 'veggie', cost: 150, time: 5, kind: 'make', make: 'honey', rate: 400, max: [1, 2, 3, 4, 5, 6, 6, 7] },
-  veggieblender: { name: duckText('โรงคั้นแครอต'),     size: 2, art: 'veggieblender', hp: 420, res: 'honey', cost: 150, time: 5, kind: 'make', make: 'veggie', rate: 400, max: [1, 2, 3, 4, 5, 6, 6, 7] },
+  veggieblender: { name: duckText('โรงผลิต cola'),     size: 2, art: 'veggieblender', hp: 420, res: 'honey', cost: 150, time: 5, kind: 'make', make: 'veggie', rate: 400, max: [1, 2, 3, 4, 5, 6, 6, 7] },
   syrupstove:    { name: duckText('เตาเคี่ยวไซรัป'),    size: 2, art: 'syrupstove',    hp: 600, res: 'veggie', cost: 20000, time: 60, kind: 'make', make: 'syrup', rate: 20, unlock: 5, max: [0, 0, 0, 0, 1, 2, 2, 3] },
   honeyjar:      { name: duckText('โหลน้ำผึ้ง'),         size: 2, art: 'honeyjar',      hp: 500, res: 'veggie', cost: 300, time: 10, kind: 'store', store: 'honey', cap: 1500, max: [1, 1, 2, 2, 3, 3, 4, 4, 5] },
-  veggiejar:     { name: duckText('โหลน้ำผัก'),          size: 2, art: 'veggiejar',     hp: 500, res: 'honey', cost: 300, time: 10, kind: 'store', store: 'veggie', cap: 1500, max: [1, 1, 2, 2, 3, 3, 4, 4, 5] },
+  veggiejar:     { name: duckText('โหล cola'),          size: 2, art: 'veggiejar',     hp: 500, res: 'honey', cost: 300, time: 10, kind: 'store', store: 'veggie', cap: 1500, max: [1, 1, 2, 2, 3, 3, 4, 4, 5] },
   syrupjar:      { name: duckText('โหลไซรัป'),           size: 2, art: 'syrupjar',      hp: 700, res: 'veggie', cost: 25000, time: 60, kind: 'store', store: 'syrup', cap: 2000, unlock: 5, max: [0, 0, 0, 0, 1, 1, 1, 1] },
   camp:          { name: duckText('ค่ายพักเป็ด'),        size: 3, art: 'camp',          hp: 400, res: 'veggie', cost: 200, time: 8, kind: 'camp', space: 20, max: [1, 2, 2, 3, 3, 4, 4, 4] },
   barracks:      { name: duckText('ลานฝึกเป็ด'),         size: 2, art: 'barracks',      hp: 450, res: 'veggie', cost: 150, time: 6, kind: 'train', max: [1, 2, 2, 3, 3, 4, 4, 4] },
@@ -564,7 +573,7 @@ var HEROES = { colonel: { name: duckText('ผู้พันเป็ด'), art:
 var CATS = { cat_spatula: { art: 'cat_spatula', h: 1, hp: 120, dmg: 12, rate: 1, range: 0.6, speed: 1.5, hit: 'smash' },
              cat_pan: { art: 'cat_pan', h: 1.15, hp: 260, dmg: 16, rate: 1.3, range: 0.6, speed: 1.1, hit: 'smash' },
              cat_king: { art: 'cat_king', h: 1.35, hp: 900, dmg: 40, rate: 1.4, range: 0.7, speed: 1.0, hit: 'smash' } };
-var RES = { honey: { name: duckText('น้ำผึ้ง'), color: '#ffc93a' }, veggie: { name: duckText('น้ำผัก'), color: '#77d957' }, syrup: { name: duckText('ไซรัป'), color: '#e3425a' }, coin: { name: 'DUCK', color: '#ffb000' } };
+var RES = { honey: { name: duckText('น้ำผึ้ง'), color: '#ffc93a' }, veggie: { name: duckText('cola'), color: '#49302e' }, syrup: { name: duckText('ไซรัป'), color: '#e3425a' }, coin: { name: 'DUCK', color: '#ffb000' } };
 
 // ---- src/03-home.js ----
 // Nova Duck — the home base: resources, building/upgrading with builder ducks, training, offline progress.
@@ -1066,7 +1075,7 @@ function insideBuilding(x, y) {
   }
   return false;
 }
-var COLONEL_LINES = [duckText('ทหารเป็ด! เตรียมพร้อม!'), duckText('แมวจะไม่ได้แตะไข่ของเราแม้แต่ฟองเดียว'), duckText('อัปเกรดฐานให้แข็งแรงไว้นะ'), duckText('ก๊าบ! ผู้พันตรวจแถว'), duckText('น้ำผึ้งพร้อม น้ำผักพร้อม บุกได้!')];
+var COLONEL_LINES = [duckText('ทหารเป็ด! เตรียมพร้อม!'), duckText('แมวจะไม่ได้แตะไข่ของเราแม้แต่ฟองเดียว'), duckText('อัปเกรดฐานให้แข็งแรงไว้นะ'), duckText('ก๊าบ! ผู้พันตรวจแถว'), duckText('น้ำผึ้งพร้อม cola พร้อม บุกได้!')];
 
 // ---- src/04-battle.js ----
 // Nova Duck — raids on cat bases: base generator, troop AI (targets, paths around buildings, breaking walls),
@@ -1678,31 +1687,31 @@ function paintDeployZone(c, raid, flash) {
 // so they never sit under a building; inside there are only flat things: tufts, flowers, pebbles, leaves, worn patches.
 var GU = 64;                       // stamp resolution: px per tile edge
 var GROUNDS = [
-  { name: duckText('สนามฟุตบอล'), desc: duckText('หญ้าตัดเป็นแถบ มีเส้นปูนขาว'), outer: ['#4f9132', '#5ea33b', '#4c8c30'], lawn: ['#a6e46e', '#8fd65c', '#79c64f'], rim: '#9c8452', edge: 'rgba(60,95,30,.55)',
+  { name: duckText('สนามฟุตบอล'), desc: duckText('หญ้าตัดเป็นแถบ มีเส้นปูนขาว'), outer: ['#4f9132', '#5ea33b', '#4c8c30'], lawn: ['#91bd83', '#80b477', '#72a86d'], rim: '#9c8452', edge: 'rgba(60,95,30,.55)',
     stripes: 'rows', stripeA: .11, chalk: true, grass: ['#3f8423', '#4f9a2e', '#86cf4f'], petals: ['#ffffff', '#ffe14d', '#ff8fb8', '#b79bff', '#ff6a5a'], leaf: ['#8fd457', '#3f8a26', '#2f6d1f'],
     berry: ['#e0313a', '#fff4f8'], trees: ['round', 'fruit', 'pine'], patch: ['rgba(150,120,60,.1)', 'rgba(220,255,160,.1)'],
     inside: { tuft: .07, flower: .025, pebble: .015, rock: .004 }, outside: { tree: .2, bush: .1, rock: .07, stump: .02, mushroom: .02, tuft: .17, flower: .08 } },
-  { name: duckText('ทุ่งดอกไม้'), desc: duckText('ดอกไม้บานทั้งทุ่ง ต้นซากุระสีชมพู'), outer: ['#5a9c3a', '#69ad43', '#57953a'], lawn: ['#b4e87e', '#9edc6a', '#8ccd5c'], rim: '#b39a6a', edge: 'rgba(80,120,45,.5)',
+  { name: duckText('ทุ่งดอกไม้'), desc: duckText('ดอกไม้บานทั้งทุ่ง ต้นซากุระสีชมพู'), outer: ['#5a9c3a', '#69ad43', '#57953a'], lawn: ['#aacd94', '#95be83', '#84b279'], rim: '#b39a6a', edge: 'rgba(80,120,45,.5)',
     stripes: 'check', stripeA: .06, grass: ['#4a8f2a', '#5aa536', '#98d862'], petals: ['#ffffff', '#ffe14d', '#ff8fb8', '#b79bff', '#ff6a5a', '#7fc8ff'], leaf: ['#9ad95f', '#4a9a2c', '#33722a'],
     berry: ['#ff8fb8', '#fff4f8'], trees: ['blossom', 'blossom', 'round'], patch: ['rgba(255,200,230,.12)', 'rgba(230,255,170,.12)'],
     inside: { tuft: .04, flower: .1, pebble: .01, rock: .003 }, outside: { tree: .16, bush: .14, rock: .04, stump: .01, mushroom: .01, tuft: .12, flower: .25 } },
-  { name: duckText('ป่าสน'), desc: duckText('ป่าสนทึบ เห็ด ตอไม้ หินมีมอส'), outer: ['#2f6a27', '#3b7a2e', '#2d6426'], lawn: ['#8fcf5e', '#79bd50', '#66aa45'], rim: '#7d6440', edge: 'rgba(40,75,25,.6)',
+  { name: duckText('ป่าสน'), desc: duckText('ป่าสนทึบ เห็ด ตอไม้ หินมีมอส'), outer: ['#2f6a27', '#3b7a2e', '#2d6426'], lawn: ['#88b382', '#74a675', '#65976a'], rim: '#7d6440', edge: 'rgba(40,75,25,.6)',
     stripes: 'check', stripeA: .05, grass: ['#2f6d1f', '#3f8423', '#73bb46'], petals: ['#ffffff', '#ffe14d'], leaf: ['#6fb84a', '#2c6e22', '#1f5218'],
     berry: ['#3a5fd0', '#e0313a'], trees: ['pine', 'pine', 'pine', 'round'], patch: ['rgba(110,85,50,.12)', 'rgba(200,240,150,.08)'],
     inside: { tuft: .08, flower: .01, pebble: .02, rock: .006, mushroom: .006 }, outside: { tree: .34, bush: .08, rock: .07, stump: .04, mushroom: .05, tuft: .14, flower: .02 } },
-  { name: duckText('ใบไม้ร่วง'), desc: duckText('หญ้าสีทอง ต้นไม้สีส้มแดง ใบไม้โปรย'), outer: ['#8a8f35', '#9aa03c', '#858a32'], lawn: ['#d2dc74', '#bfcd62', '#aabc52'], rim: '#9c7448', edge: 'rgba(110,100,40,.55)',
+  { name: duckText('ใบไม้ร่วง'), desc: duckText('หญ้าสีทอง ต้นไม้สีส้มแดง ใบไม้โปรย'), outer: ['#8a8f35', '#9aa03c', '#858a32'], lawn: ['#d1c58b', '#bdb379', '#a99f69'], rim: '#9c7448', edge: 'rgba(110,100,40,.55)',
     stripes: 'rows', stripeA: .07, grass: ['#7f8a2a', '#9aa638', '#d6d878'], petals: ['#ffcf3a', '#ff8a2a', '#ffffff'], leaf: ['#ffb347', '#c9521f', '#8e3a17'],
     berry: ['#e0313a', '#ffd23a'], trees: ['autumnO', 'autumnR', 'autumnY', 'pine'], patch: ['rgba(170,110,50,.14)', 'rgba(255,230,140,.12)'], fallen: ['#e8741f', '#cf3d1f', '#f2b330', '#a8551c'],
     inside: { tuft: .05, flower: .008, pebble: .012, rock: .004, leaves: .07 }, outside: { tree: .26, bush: .1, rock: .05, stump: .03, mushroom: .02, tuft: .1, leaves: .2 } },
-  { name: duckText('หิมะ'), desc: duckText('หิมะขาวโพลน ต้นสนมีหิมะเกาะ'), outer: ['#c9d8e6', '#d6e2ee', '#c6d5e4'], lawn: ['#edf3f9', '#e0e9f2', '#d3dfeb'], rim: '#a9bccd', edge: 'rgba(120,150,180,.55)',
+  { name: duckText('หิมะ'), desc: duckText('หิมะขาวโพลน ต้นสนมีหิมะเกาะ'), outer: ['#c9d8e6', '#d6e2ee', '#c6d5e4'], lawn: ['#e5edf5', '#d5e2ee', '#c7d7e5'], rim: '#a9bccd', edge: 'rgba(120,150,180,.55)',
     stripes: 'check', stripeA: -.035, grass: ['#8a8a5a', '#a6a274', '#c9c7a0'], petals: [], leaf: ['#e9f2f8', '#9fb7c9', '#7f98ad'],
     berry: ['#e0313a', '#e0313a'], trees: ['snowpine', 'snowpine', 'snowpine', 'bare'], patch: ['rgba(150,180,210,.12)', 'rgba(255,255,255,.3)'], snow: true,
     inside: { mound: .035, tuft: .015, pebble: .012, rock: .004 }, outside: { tree: .3, bush: .08, rock: .08, stump: .02, mound: .14, tuft: .05 } },
-  { name: duckText('ทุ่งทานตะวัน'), desc: duckText('ทานตะวันบานเหลืองอร่ามรอบฐาน'), outer: ['#5f9a34', '#6ca83b', '#5a9232'], lawn: ['#b9e477', '#a3d765', '#8fc957'], rim: '#a9864e', edge: 'rgba(80,115,40,.55)',
+  { name: duckText('ทุ่งทานตะวัน'), desc: duckText('ทานตะวันบานเหลืองอร่ามรอบฐาน'), outer: ['#5f9a34', '#6ca83b', '#5a9232'], lawn: ['#aac58a', '#96b97e', '#85ab73'], rim: '#a9864e', edge: 'rgba(80,115,40,.55)',
     stripes: 'rows', stripeA: .06, grass: ['#4a8f2a', '#5aa536', '#a2dc66'], petals: ['#ffd21f', '#ffe14d', '#ffffff'], leaf: ['#8fd457', '#3f8a26', '#2f6d1f'],
     berry: ['#ffd21f', '#ffe14d'], trees: ['sunflowers', 'sunflowers', 'sunflowers', 'round'], sun: true, patch: ['rgba(150,120,60,.1)', 'rgba(255,240,150,.12)'],
     inside: { tuft: .05, flower: .04, sunflower: .012, pebble: .01, rock: .003 }, outside: { tree: .3, sunflower: .3, bush: .05, rock: .03, tuft: .1, flower: .06 } },
-  { name: duckText('ทุ่งนาข้าว'), desc: duckText('นาข้าวเขียวขจี คันนา ต้นตาล หุ่นไล่กา'), outer: ['#5f9d6b', '#6aa877', '#5b9767'], lawn: ['#c4df7a', '#b0d268', '#9cc458'], rim: '#a88a56', edge: 'rgba(100,110,45,.55)',
+  { name: duckText('ทุ่งนาข้าว'), desc: duckText('นาข้าวเขียวขจี คันนา ต้นตาล หุ่นไล่กา'), outer: ['#5f9d6b', '#6aa877', '#5b9767'], lawn: ['#acc397', '#98b78a', '#88a97d'], rim: '#a88a56', edge: 'rgba(100,110,45,.55)',
     stripes: 'check', stripeA: .05, grass: ['#4f8f22', '#68aa2c', '#b5df5a'], petals: ['#ffffff', '#ffe14d'], leaf: ['#8fd457', '#3f8a26', '#2f6d1f'],
     berry: ['#e0313a', '#ffe14d'], trees: ['palm', 'palm', 'palm', 'round'], paddy: true, patch: ['rgba(150,120,60,.12)', 'rgba(240,255,170,.12)'],
     inside: { tuft: .06, flower: .015, pebble: .012, rock: .004 }, outside: { tree: .07, scarecrow: .006, bush: .015, rice: .9 } }
@@ -1876,7 +1885,7 @@ function paintGround(c, themeIndex) {
   c.save(); c.beginPath(); c.moveTo(p[0].x, p[0].y); for (i = 1; i < 4; i++) c.lineTo(p[i].x, p[i].y); c.closePath();
   var g = c.createLinearGradient(p[0].x, p[0].y, p[2].x, p[2].y); g.addColorStop(0, T.lawn[0]); g.addColorStop(.5, T.lawn[1]); g.addColorStop(1, T.lawn[2]); c.fillStyle = g; c.fill();
   c.clip();
-  var A = Math.abs(T.stripeA), tone = T.stripeA < 0 ? '120,150,190' : '255,255,255', a, b, d, e;
+  var A = Math.abs(T.stripeA) * .65, tone = T.stripeA < 0 ? '120,150,190' : '255,255,255', a, b, d, e;
   function band(x0, y0, x1, y1, x2, y2, x3, y3) { a = toScreen(x0, y0); b = toScreen(x1, y1); d = toScreen(x2, y2); e = toScreen(x3, y3); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.lineTo(e.x, e.y); c.closePath(); }
   if (T.stripes === 'rows') { // wide mown bands, football-pitch style
     c.fillStyle = 'rgba(' + tone + ',' + A + ')'; c.beginPath(); for (var row = 0; row < MAP; row += 4) band(row, 0, row + 2, 0, row + 2, MAP, row, MAP); c.fill();
@@ -1887,7 +1896,7 @@ function paintGround(c, themeIndex) {
   DEC.patches.forEach(function (q) { var o = toScreen(q.x, q.y); c.fillStyle = q.dirt ? T.patch[0] : T.patch[1];
     c.beginPath(); c.ellipse(o.x, o.y, q.rx * s, q.ry * s * ISO, q.a, 0, 7); c.fill(); });
   if (T.chalk) { // white pitch lines: a border, the halfway line and the centre circle
-    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = Math.max(1.5, s * .08); c.beginPath(); band(1, 1, MAP - 1, 1, MAP - 1, MAP - 1, 1, MAP - 1);
+    c.strokeStyle = 'rgba(255,255,255,.36)'; c.lineWidth = Math.max(1, s * .07); c.beginPath(); band(1, 1, MAP - 1, 1, MAP - 1, MAP - 1, 1, MAP - 1);
     a = toScreen(MAP / 2, 1); b = toScreen(MAP / 2, MAP - 1); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
     var o = toScreen(MAP / 2, MAP / 2); c.beginPath(); c.ellipse(o.x, o.y, 5 * s * H * 2 * .72, 5 * s * H * 2 * ISO * .72, 0, 0, 7); c.stroke(); }
   c.restore();
@@ -1920,13 +1929,22 @@ function tileDiamond(x, y, s, fill, stroke, c) {
   if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
 }
 function sprite(a, wx, wy, opt) {
-  var im = img(a.file); if (!ready(im)) return; var p = toScreen(wx, wy), k = cam.s / a.ppu * ((opt && opt.fit) || 1);
-  var sx = 1, sy = 1; if (opt && opt.squash) { sx = opt.squash[0]; sy = opt.squash[1]; }
-  if (sx === 1 && sy === 1 && (!opt || opt.alpha === undefined || opt.alpha === 1)) {
-    ctx.drawImage(im, p.x - a.ax*k, p.y - a.ay*k, im.width*k, im.height*k); return;
+  var p = toScreen(wx, wy), k = cam.s / a.ppu * ((opt && opt.fit) || 1);
+  var sx = 1, sy = 1;
+  if (opt && opt.squash) { sx = opt.squash[0]; sy = opt.squash[1]; }
+  var sheet = a.overviewX !== undefined && Math.max(a.w * sx, a.h * sy) * k * view.dpr <= OVERVIEW_CELL && img('building-overview.webp');
+  var alpha = opt && opt.alpha !== undefined ? opt.alpha : 1;
+  var x = p.x - a.ax * k * sx, y = p.y - a.ay * k * sy;
+  if (ready(sheet)) {
+    if (alpha !== 1) { ctx.save(); ctx.globalAlpha = alpha; }
+    ctx.drawImage(sheet, a.overviewX, a.overviewY, OVERVIEW_CELL, OVERVIEW_CELL, x, y, a.w * k * sx, a.h * k * sy);
+    if (alpha !== 1) ctx.restore();
+    return;
   }
-  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(sx, sy); if (opt && opt.alpha !== undefined) ctx.globalAlpha = opt.alpha;
-  ctx.drawImage(im, -a.ax * k, -a.ay * k, im.width * k, im.height * k); ctx.restore();
+  var im = img(a.file); if (!ready(im)) return;
+  if (alpha !== 1) { ctx.save(); ctx.globalAlpha = alpha; }
+  ctx.drawImage(im, x, y, im.width * k * sx, im.height * k * sy);
+  if (alpha !== 1) ctx.restore();
 }
 function wobble(o) { // jelly pop when placed / upgraded, squish when hit
   var t = (now() - (o.pop || 0)) / 1000, h = (now() - (o.hitAt || 0)) / 1000, sx = 1, sy = 1;
@@ -1968,16 +1986,16 @@ function drawProducerMotion(b, c, art, squash) {
   } else if (b.k === 'veggieblender') {
     var crank = Math.floor(time * 9) % 12;
     ctx.drawImage(atlas, crank * 80, 0, 80, 80, 31 - 32, -25 - 32, 64, 64);
-    // Juice bubbles well up from the lip of the receiving cup and pop.
+    // Cola bubbles well up from the lip of the receiving cup and pop.
     for (var i = 0; i < 2; i++) {
       var rise = (time * .68 + i * .37) % 1;
       var size = (2.4 + i % 2) * Math.sin(Math.PI * rise);
       var x = -36 + (i % 2 ? 1 : -1) * (2 + 7 * rise);
       var y = -10 - (14 + 3 * (i % 2)) * rise;
       ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2);
-      ctx.fillStyle = '#a7e356'; ctx.fill();
+      ctx.fillStyle = '#49302e'; ctx.fill();
       ctx.beginPath(); ctx.arc(x - size * .22, y - size * .32, size * .34, 0, Math.PI * 2);
-      ctx.fillStyle = '#f2ffbb'; ctx.fill();
+      ctx.fillStyle = '#f6d2a6'; ctx.fill();
     }
   } else {
     // A worker carries pollen between the hive and a flower at the side of the deck.
@@ -3081,7 +3099,7 @@ function clearFx() { PARTS.length = 0; WORDS.length = 0; }
 // Nova Duck — screens and panels (HTML over the canvas): home HUD, building panel, build menu, army, raid HUD, results.
 var screen = 'home', selected = null, placing = null, moving = null;
 function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
-function icon(r) { return '<i class="ic ic-' + r + '"></i>'; }
+function icon(r) { return '<i class="ic ic-' + r + '"' + (r === 'veggie' ? ' role="img" aria-label="cola" title="cola"' : '') + '></i>'; }
 function costTag(r, n) {
   var balance = r === 'coin' && window.duckAvailable ? window.duckAvailable() : D.res[r];
   return '<span class="cost' + (balance !== null && balance < n ? ' short' : '') + '">' + icon(r) + fmt(n) + (r === 'coin' ? ' DUCK' : '') + '</span>';
@@ -3309,12 +3327,12 @@ window.addEventListener('pointercancel', releasePanelTouch, true);
 window.addEventListener('blur', function () { panelTouches.clear(); });
 // The colonel describes the mechanics available in this version of the base.
 var BUILDING_BRIEF = {
-  hq: duckText('บ้านเป็ดคือศูนย์กลางของฐานเรา อัปเกรดบ้านเพื่อปลดล็อกอาคาร เพิ่มจำนวนที่สร้างได้ และขยายที่เก็บน้ำผึ้งกับน้ำผัก'),
+  hq: duckText('บ้านเป็ดคือศูนย์กลางของฐานเรา อัปเกรดบ้านเพื่อปลดล็อกอาคาร เพิ่มจำนวนที่สร้างได้ และขยายที่เก็บน้ำผึ้งกับ cola'),
   honeypump: duckText('ผึ้งงานจะส่งน้ำผึ้งเข้าคลังให้เอง เอาไว้สร้างบ้านเป็ดและป้อมป้องกัน อัปเกรดโรงสกัดเพื่อให้ได้น้ำผึ้งต่อชั่วโมงมากขึ้น'),
-  veggieblender: duckText('แครอตที่คั้นจะกลายเป็นน้ำผักเข้าคลัง เอาไปฝึกเป็ดส้อมหรือสร้างค่ายพักได้ ถ้าใช้น้ำผักบ่อย อัปเกรดโรงคั้นให้ผลิตเร็วขึ้นนะทหาร!'),
+  veggieblender: duckText('โรงผลิตส่ง cola เข้าคลัง เอาไปฝึกเป็ดส้อมหรือสร้างค่ายพักได้ ถ้าใช้ cola บ่อย อัปเกรดโรงผลิตให้ผลิตเร็วขึ้นนะทหาร!'),
   syrupstove: duckText('เตานี้เคี่ยวไซรัปไว้ฝึกหน่วยพิเศษอย่างเป็ดขี่หมู อัปเกรดเตาเพื่อเคี่ยวได้มากขึ้นต่อชั่วโมง และเตรียมโหลไซรัปไว้เก็บด้วย'),
   honeyjar: duckText('โหลนี้เพิ่มที่เก็บน้ำผึ้งให้ทั้งฐาน ถ้าน้ำผึ้งเต็มก่อนจะเก็บพออัปเกรดบ้านหรือซื้อป้อม ให้ขยายโหลนี้ก่อน'),
-  veggiejar: duckText('น้ำผักจากโรงคั้นเก็บไว้ที่นี่ อัปเกรดโหลให้จุมากขึ้น จะได้สำรองน้ำผักไว้ฝึกกองทัพหรืออัปเกรดอาคาร'),
+  veggiejar: duckText('cola จากโรงผลิตเก็บไว้ที่นี่ อัปเกรดโหลให้จุมากขึ้น จะได้สำรอง cola ไว้ฝึกกองทัพหรืออัปเกรดอาคาร'),
   syrupjar: duckText('โหลนี้รับไซรัปจากเตาเคี่ยว ยิ่งโหลใหญ่ก็ยิ่งเก็บไซรัปไว้ฝึกหน่วยพิเศษได้มาก อัปเกรดเมื่อเตาเคี่ยวจนคลังเต็มบ่อย ๆ'),
   camp: duckText('เป็ดที่ฝึกเสร็จจะมาพักที่ค่ายนี้ ทหารแต่ละชนิดใช้พื้นที่ต่างกัน ถ้าค่ายเต็ม ให้ขยายค่ายเพื่อพากองทัพที่ใหญ่ขึ้นออกบุก'),
   barracks: duckText('อยากได้ทหารเพิ่ม ให้เปิดกองทัพแล้วเลือกเป็ดเข้าคิวฝึก อัปเกรดลานฝึกเพื่อปลดล็อกเป็ดชนิดใหม่ และเผื่อที่ในค่ายพักไว้รับทหารด้วย'),
@@ -4621,7 +4639,7 @@ function raidButton(body, label, fn, style) {
   var button = h('button', 'btn ' + (style || 'blue'), label); button.onclick = fn; body.appendChild(button); return button;
 }
 function raidLine(body,text) { var line=h('p','note'); line.textContent=text; body.appendChild(line); }
-function lootText(r) { return duckText('น้ำผึ้ง ')+fmt(r.honey)+duckText(' · น้ำผัก ')+fmt(r.veggie)+duckText(' · ไซรัป ')+fmt(r.syrup); }
+function lootText(r) { return duckText('น้ำผึ้ง ')+fmt(r.honey)+' · cola '+fmt(r.veggie)+duckText(' · ไซรัป ')+fmt(r.syrup); }
 function medalLeaderboard() {
   openSheet(duckText('อันดับเหรียญกล้าหาญผ่านศึก'),function (body) {
     body.classList.add('medal-board');
