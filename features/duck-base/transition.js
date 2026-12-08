@@ -47,6 +47,7 @@
   const walletButton = document.getElementById('duck-wallet-shortcut');
   const baseOwner = SAVE_KEY.slice('duckwar.save.v1.'.length);
   let accountBalance = null;
+  let confirmedBalance = null;
   let visibleTotal;
   let paymentOpen = false;
   let paymentTimer;
@@ -155,9 +156,16 @@
   window.duckRefreshTotal = function () {
     const amount = window.duckAvailable();
     const value = amount === null ? duckText('กระเป๋า') : amount.toLocaleString('en-US');
+    const counter = walletButton.querySelector('b');
+    const pending = (D.diamondNotices || []).reduce((sum,notice) => sum+notice.amount, diamondsInFlight);
+    if (amount !== null && pending > 0) {
+      const beforeArrival = Math.max(0,amount-pending).toLocaleString('en-US');
+      counter.classList.add('arrival-counter');
+      if (counter.dataset.arrivalCount !== beforeArrival) counter.dataset.arrivalCount = beforeArrival;
+    } else if (counter.hasAttribute('data-arrival-count')) counter.removeAttribute('data-arrival-count');
     if (value === visibleTotal) return;
     visibleTotal = value;
-    walletButton.querySelector('b').textContent = value;
+    counter.textContent = value;
     walletButton.setAttribute('aria-label', duckText('กระเป๋าเพชร ') + value);
   };
   function restoreWalletLabel() {
@@ -165,18 +173,26 @@
     try {
       if (baseOwner !== 'guest' && baseOwner === walletOwner()) {
         const cached = JSON.parse(localStorage.getItem('duck.wallet.balance.' + baseOwner));
-        if (Number.isSafeInteger(cached) && cached >= 0) accountBalance = cached;
+        if (Number.isSafeInteger(cached) && cached >= 0) confirmedBalance = accountBalance = cached;
       }
     } catch (_) {}
     window.duckRefreshTotal();
   }
-  window.duckWalletConfirmed = function (owner, amount) {
-    if (owner !== baseOwner || owner !== walletOwner()) return;
+  window.duckWalletConfirmed = function (owner, amount, announceIncrease) {
+    if (owner !== baseOwner || owner !== walletOwner() || !Number.isSafeInteger(amount) || amount < 0) return;
+    const increase = newWalletIncome(amount);
     storeBalance(amount);
+    if (announceIncrease && increase > 0) window.duckAccountGain(increase);
   };
+  function newWalletIncome(amount) {
+    // An opening balance is never a prize. Spends and device-budget transfers reconcile separately.
+    if (confirmedBalance === null || D.duckPurchase || D.duckBudget && D.duckBudget.mode !== 'active' ||
+        sessionStorage.getItem('duck.justSignedIn') === baseOwner) return 0;
+    return Math.max(0, amount - confirmedBalance);
+  }
   function storeBalance(amount) {
     if (!Number.isSafeInteger(amount) || amount < 0) return;
-    accountBalance = amount;
+    confirmedBalance = accountBalance = amount;
     try { localStorage.setItem('duck.wallet.balance.' + baseOwner, JSON.stringify(amount)); } catch (_) {}
     window.duckRefreshTotal();
   }
@@ -396,16 +412,15 @@
     const data = msg.data;
     if (event === 'war' && data && data.owner === baseOwner && walletOwner() === baseOwner &&
         data.duck_linked === true && Number.isSafeInteger(data.test_gems) && data.test_gems >= 0) {
+      const income = data.granted ? 1000 + (data.new_year_gift || 0) : newWalletIncome(data.test_gems);
+      duckGain(income);
       storeBalance(data.test_gems);
       walletChecked = true;
       D.linkBonusConfirmed = true;
       D.newYearGiftChecked = typeof data.new_year_received === 'boolean';
       delete D.newYearGiftPending;
       writeSave();
-      if (data.granted) toast(data.new_year_gift === 2027
-        ? duckText('เชื่อมบัญชี +1,000 · ของขวัญปีใหม่ +2,027 เพชร')
-        : duckText('ได้รับเพชร!') + duckText(' · 1,000 เพชร'));
-      else if (sessionStorage.getItem('duck.justSignedIn') === baseOwner)
+      if (!income && sessionStorage.getItem('duck.justSignedIn') === baseOwner)
         toast(duckText('เข้าสู่บัญชีเดิมแล้ว') + ' · ' + data.test_gems.toLocaleString() + duckText(' เพชร'));
       sessionStorage.removeItem('duck.justSignedIn');
       if (screen === 'home') hud();
@@ -555,7 +570,8 @@
     if (event!=='war' || !data || data.owner!==baseOwner || !data.referral) {
       showReferral(null); referralPanel.querySelector('.invite-status').textContent=duckText('ลองอีกครั้ง'); return;
     }
-    if (Number.isSafeInteger(data.test_gems)) window.duckWalletConfirmed(data.owner,data.test_gems);
+    if (Number.isSafeInteger(data.test_gems)) window.duckWalletConfirmed(data.owner,data.test_gems,data.referral.state !== 'credited');
+    if (data.referral.state === 'credited') window.duckAccountGain(2000);
     showReferral(data.referral);
   }};
 

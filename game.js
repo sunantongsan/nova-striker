@@ -1648,7 +1648,7 @@ var welcomeTest247=testEvent;testEvent=function(action,d){
  var c=d&&d.welcome247,celebrate=false;
  if(c){welcomeState247=c;if(c.claimed&&c.id&&c.amount===500){var map=E.d.welcomeCredits247||{};if(map[d.owner]!==c.id){var before=JSON.stringify(E.d);E.d.gems+=500;E.d.welcomeCredits247=Object.assign({},map);E.d.welcomeCredits247[d.owner]=c.id;if(!E.save()){E.d=JSON.parse(before);toast(tr('บันทึกไม่ได้ กรุณาลองอีกครั้ง'));return;}celebrate=true;}}}
  if(lastWarRequest&&lastWarRequest.payload&&lastWarRequest.payload.welcome247){testWallet=d;if(d.checkin233)checkinState233=d.checkin233;treasury();hud();}else welcomeTest247(action,d);
- if(celebrate)celebrateWelcome247();
+ if(celebrate){if(root.duckCheckinReward)root.duckCheckinReward(d,500);else celebrateWelcome247();}
 };
 var welcomeCloud247=root.novaCloudEvent;root.novaCloudEvent=function(event,data){if(event==='signed_in'||event==='signed_out')welcomeState247=null;welcomeCloud247(event,data);};
 
@@ -1914,7 +1914,7 @@ var cloudRaid260=root.novaCloudEvent;root.novaCloudEvent=function(event,data){da
  if(!raidBusy260||raidBusy260.id!==data.request_id)return;var mode=raidBusy260.mode;raidBusy260=null;clearTimeout(raidTimer260);
  if(event!=='war'||!data.data||!data.data.raid260){raidShowing260=false;toast(data.message||mt251('ตรวจรางวัลไม่สำเร็จ กรุณาลองใหม่','Could not check reward. Retry.'));raidPanel260();return;}
  var d=data.data;raidOwner260=d.owner;raidRows260=d.pending||[];syncCrystal(d);var p=E.d.pendingRaid260,r=d.receipt;
- if(p&&p.owner===d.owner&&r&&r.id===p.request_id){p.provider=r.provider;p.expires_at=r.expires_at;if(!E.save())return;if(r.claimed){delete E.d.pendingRaid260;if(!E.save()){E.d.pendingRaid260=p;return;}raidShowing260=false;raidAuto260=null;mineSend251('status');completionAudio250();raidSuccess263(Object.assign({},r,{battle:p.battle}));hud();return;}else if(mode==='prepare'){open('<h2>'+mt251('กำลังเปิดรางวัล…','Opening reward…')+'</h2>');raidAd260(p);return;}else if(mode==='claim'&&p.completed){if(raidAttempts260++<12){raidTimer260=setTimeout(function(){raidSend260('claim',p);},5000);return;}else{E.save();toast(mt251('กำลังรอยืนยันรางวัล ลองตรวจอีกครั้งโดยไม่ต้องดูวิดีโอซ้ำ','Reward confirmation pending. Retry without watching another video.'));}}}
+ if(p&&p.owner===d.owner&&r&&r.id===p.request_id){p.provider=r.provider;p.expires_at=r.expires_at;if(!E.save())return;if(r.claimed){delete E.d.pendingRaid260;if(!E.save()){E.d.pendingRaid260=p;return;}raidShowing260=false;raidAuto260=null;mineSend251('status');completionAudio250();if(root.duckCheckinReward && r.granted && r.granted.nova>0)root.duckCheckinReward(d,r.granted.nova);else raidSuccess263(Object.assign({},r,{battle:p.battle}));hud();return;}else if(mode==='prepare'){open('<h2>'+mt251('กำลังเปิดรางวัล…','Opening reward…')+'</h2>');raidAd260(p);return;}else if(mode==='claim'&&p.completed){if(raidAttempts260++<12){raidTimer260=setTimeout(function(){raidSend260('claim',p);},5000);return;}else{E.save();toast(mt251('กำลังรอยืนยันรางวัล ลองตรวจอีกครั้งโดยไม่ต้องดูวิดีโอซ้ำ','Reward confirmation pending. Retry without watching another video.'));}}}
  raidAuto260=null;raidPanel260();return;
  }
  if(event==='signed_out'||event==='signed_in'){raidOwner260=null;raidRows260=[];raidBusy260=null;raidShowing260=false;clearTimeout(raidTimer260);}
@@ -2958,8 +2958,8 @@ var warEvent395=warEvent;warEvent=function(event,message){
  warEvent395(event,message);
  if(event!=='war'||!message||!message.data)return;
  var extra=credit395(message.data),gained=E.d.gems-gems;
- if(free&&gained>0){if(root.duckCheckinReward && message.data.free395 && message.data.checkin233?.claimed)root.duckCheckinReward(message.data,message.data.checkin233.reward);dailyView340=false;dailySuccess395(gained);hud();}
- else if(extra>0){dailyView340=false;dailySuccess395(extra);hud();}
+ if(free&&gained>0){dailyView340=false;if(root.duckCheckinReward && message.data.free395 && message.data.checkin233?.claimed)root.duckCheckinReward(message.data,message.data.checkin233.reward);else dailySuccess395(gained);hud();}
+ else if(extra>0){dailyView340=false;if(root.duckCheckinReward)root.duckCheckinReward(message.data,extra);else dailySuccess395(extra);hud();}
 };
 
 // 399: battle rewards. Player attacks: collect x1 or video x3. Bot wins: 2 NOVA each, video x3 (NOVA + resources).

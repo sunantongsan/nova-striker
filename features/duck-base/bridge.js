@@ -20,6 +20,8 @@ window.DuckAds = {
   const variants = ['en', 'id', 'es-419', 'pt-BR', 'hi', 'zh-Hans', 'zh-Hant', 'ja', 'ar'];
   const names = {th:'ไทย', en:'English', id:'Bahasa Indonesia', hi:'हिन्दी', 'es-419':'Español (Latinoamérica)', 'pt-BR':'Português (Brasil)', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ja:'日本語', ar:'العربية'};
   const messages = {
+    "ยินดีด้วย!": ["Congratulations!", "Selamat!", "¡Felicidades!", "Parabéns!", "बधाई हो!", "恭喜！", "恭喜！", "おめでとう！", "تهانينا!"],
+    "คุณได้รับ {n} เพชร": ["You received {n} diamonds", "Kamu mendapat {n} berlian", "Has recibido {n} diamantes", "Você recebeu {n} diamantes", "आपको {n} हीरे मिले", "获得 {n} 颗钻石", "獲得 {n} 顆鑽石", "ダイヤを {n} 個獲得", "حصلت على {n} ألماسة"],
     "ในฐาน": ["In base","Di markas","En la base","Na base","बेस में","基地内","基地內","基地内","في القاعدة"],
     "เชื่อมด้วย Google": ["Continue with Google", "Lanjutkan dengan Google", "Continuar con Google", "Continuar com o Google", "Google से जारी रखें", "使用 Google 继续", "使用 Google 繼續", "Google で続ける", "المتابعة باستخدام Google"],
     "เข้าสู่บัญชีเดิมแล้ว": ["Signed in to your existing account", "Masuk ke akun lama", "Has accedido a tu cuenta existente", "Você entrou na sua conta existente", "आप अपने मौजूदा खाते में हैं", "已登录原有账号", "已登入原有帳號", "既存のアカウントにログインしました", "تم تسجيل الدخول إلى حسابك الحالي"],

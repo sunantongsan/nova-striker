@@ -8,6 +8,7 @@ function purchaseSound350(kind){
 }
 function purchaseCelebration350(data){
  if(data.granted!==true||!Number.isSafeInteger(data.nova)||data.nova<=0||!Number.isFinite(data.gems))return;
+ if(root.duckPurchased){root.duckPurchased(data);return;}
  purchaseQueue350.push(data.nova);showPurchase350();
 }
 function showPurchase350(){

@@ -594,6 +594,7 @@ function newGame() {
   function add(k, x, y, lv) { d.buildings.push({ id: d.next++, k: k, x: x + 8, y: y + 8, lv: lv || 1 }); }   // laid out round the middle of the 40x40 map
   add('hq', 10, 10); add('honeypump', 6, 9); add('veggieblender', 15, 10); add('honeyjar', 7, 13); add('veggiejar', 14, 14);
   add('camp', 5, 15); add('barracks', 10, 15); add('slingshot', 11, 6);
+  d.diamondNotices = [{amount:d.res.coin}];
   d.army = { fork: 8 }; d.map = MAP;
   return d;
 }
@@ -1633,6 +1634,7 @@ function endRaid() {
   var got = {};
   ['honey','veggie','syrup'].forEach(function (key) { got[key] = Math.floor(R.taken[key]); });
   R.result = {cat:true, stars:score, newStars:gained, pct:R.pct || 0, got:got, coins:gained, medalsEarned:gained};
+  R.result.noticeKey = 'cat-' + now();
   grantCatLoot(R.result, 1);
   writeSave();
   interruptGesture(); tutHide(); canvas.inert = true; $('raid-ui').inert = true; adsBattle(false);
@@ -1644,6 +1646,7 @@ function totalMedals() { return (D.medals || 0) + (D.catMedals || 0); }
 function grantCatLoot(result, multiplier) {
   var awards = {coin:result.coins*multiplier, medal:result.medalsEarned*multiplier};
   D.res.coin += awards.coin;
+  duckGain(awards.coin, result.noticeKey);
   D.catMedals = (D.catMedals || 0) + awards.medal;
   ['honey','veggie','syrup'].forEach(function (key) {
     var before = D.res[key];
@@ -1665,7 +1668,7 @@ function playCatBonus(result, actions) {
     var awards = grantCatLoot(result, 2);
     writeSave();
     if (R && R.result === result) goHome();
-    hud(); flyResources(awards);
+    hud(); delete awards.coin; flyResources(awards);
   }, unlock);
 }
 
@@ -4620,6 +4623,7 @@ function queueRaidVideos(delay) {
           earned[k]=Math.floor(Math.min(capacity(k),D.res[k]+2*response.got[k]))-Math.floor(D.res[k]);
         });
         adjustResources(response.got,2); D.res.coin+=2*response.coins; D.medals=response.medals;
+        duckGain(earned.coin, 'raid-' + id); delete earned.coin;
         delete D.raidVideoClaims[id];
         var result=D.lastPlayerResult;
         if (result && result.raidId===id) result.bonusGranted=true;
@@ -4657,8 +4661,7 @@ function settlePending() {
       return;
     }
     adjustResources(award.got, 1); D.res.coin += award.coins;
-    // The result already shows this grant. Only legacy results need the separate coin card.
-    if (!award.videoTicket && !pending.projected) duckGain(award.coins, duckText('รางวัลบุกฐานผู้เล่น · ') + award.stars + duckText(' ดาว'));
+    duckGain(award.coins, 'raid-' + pending.id);
     if (typeof award.medals === 'number') D.medals = award.medals;
     award.raidId = pending.id;
     if (screen === 'home' && pending.projected) award.showAtHome = true;
@@ -5229,7 +5232,7 @@ function askBaseName() {
 }
 
 // ---------- DUCK confirm / reward cards and new-unlock announcements (colonel, dimmed screen) ----------
-var DUCK_GAINS = [], POP_OPEN = null;
+var POP_OPEN = null, activeDiamondNotice = null, diamondsInFlight = 0;
 function popClose() { if (!POP_OPEN) return; POP_OPEN.remove(); POP_OPEN = null; dirty = true; }
 function popCard(cls, build) { // a centred card over a dimmed screen; taps outside the card do nothing
   popClose();
@@ -5254,26 +5257,68 @@ function duckConfirm(what, price, go) {
     row.appendChild(no); row.appendChild(ok); card.appendChild(row);
   });
 }
-function duckGain(n, why, auto) { if (n > 0) DUCK_GAINS.push({ n: n, why: why, auto: !!auto }); }
-window.duckCheckinDone = function (n) {
-  DUCK_GAINS.unshift({ n: n, why: duckText('เช็กอินรายวันสำเร็จ'), auto: true });
+// Notices follow committed grants. Drawing or dismissing a notice never changes a wallet.
+function duckGain(amount, key) {
+  if (!Number.isSafeInteger(amount) || amount <= 0) return;
+  var queue = D.diamondNotices || (D.diamondNotices = []);
+  var same = key && queue.find(function (item) { return item.key === key; });
+  if (same) same.amount += amount;
+  else queue.push({amount:amount, key:key});
+}
+window.duckAccountGain = function (amount) {
+  duckGain(amount);
+  writeSave();
+  setTimeout(showDiamondNotice, 0);
 };
-function showGain() {
-  var g = DUCK_GAINS.shift(); sfx('coin');
-  var back = popCard('pop-gain', function (card) {
-    if (g.auto) card.classList.add('picture-gain');
-    else card.appendChild(h('div', 'pop-title', duckText('ได้รับเพชร!')));
-    card.appendChild(h('div', 'pop-big', '<span class="ic ic-coin"></span>+' + fmt(g.n)));
-    if (g.auto) { card.setAttribute('role','status'); card.setAttribute('aria-label',g.why+' +'+g.n+duckText(' เพชร')); }
-    else card.appendChild(h('p', 'pop-what', g.why));
-    function take() { if (POP_OPEN !== back) return; popClose(); sfx('coin'); buzz('success'); hud(); var c = document.querySelector('#duck-wallet-shortcut,#stores'); if (c) { c.classList.remove('pop-pulse'); void c.offsetWidth; c.classList.add('pop-pulse'); } }
-    if (g.auto) { requestAnimationFrame(function () {
-      if (back.isConnected) flyResources({coin:g.n},nodeCenter(card.querySelector('.pop-big')));
-    }); setTimeout(take, 1500); card.onclick = take; return; }   // just a congratulation, nothing to tap
-    var row = h('div', 'pop-btns'), ok = h('button', 'btn gold', duckText('รับ'));
-    ok.onclick = take;
-    row.appendChild(ok); card.appendChild(row);
-  });
+window.duckCheckinDone = window.duckAccountGain;
+
+function showDiamondNotice() {
+  if (activeDiamondNotice || !D || !D.name || !D.diamondNotices || !D.diamondNotices.length ||
+      document.hidden || document.querySelector('dialog[open]') || screen !== 'home' ||
+      D.lastPlayerResult && D.lastPlayerResult.showAtHome || document.querySelector('.battle-report')) return;
+  var wallet = $('duck-wallet-shortcut');
+  var amount = D.diamondNotices[0].amount;
+  var layer = h('div','diamond-notice'), card = h('div','diamond-notice-card');
+  var art = document.createElement('img'); art.src = 'assets/ic_coin.webp'; art.alt = '';
+  var text = duckText('คุณได้รับ {n} เพชร').replace('{n}',amount.toLocaleString(document.documentElement.lang));
+  card.setAttribute('role','status'); card.append(art,h('strong','',duckText('ยินดีด้วย!')),h('span','',text));
+  layer.append(card);
+  activeDiamondNotice = layer;
+  document.body.append(layer); document.body.classList.add('diamond-arrival');
+  diamondsInFlight = amount;
+  D.diamondNotices.shift(); writeSave();
+  window.duckRefreshTotal(); sfx('coin');
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(function () {
+    var from = nodeCenter(art), to = nodeCenter(wallet);
+    var count = reduced ? 1 : Math.min(4,amount), last = 0;
+    for (let i=0; i<count; i++) {
+      let gem = art.cloneNode(); gem.className = 'diamond-fly'; layer.append(gem);
+      var duration = reduced ? 120 : 580, delay = i*80;
+      if (from && to && gem.animate) {
+        gem.style.left=from.x+'px'; gem.style.top=from.y+'px';
+        var dx=to.x-from.x, dy=to.y-from.y, arc=(i-(count-1)/2)*18;
+        gem.animate(reduced ? [{opacity:0},{opacity:0}] : [
+          {transform:'translate(-50%,-50%) scale(.85)',opacity:0},
+          {transform:'translate(calc(-50% + '+arc+'px),calc(-50% - 16px))',opacity:1,offset:.18},
+          {transform:'translate(calc(-50% + '+(dx*.52+arc)+'px),calc(-50% + '+(dy*.44-34)+'px)) scale(.75)',opacity:1,offset:.62},
+          {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.32)',opacity:.9}
+        ],{duration:duration,delay:delay,fill:'both',easing:'ease-in-out'});
+      }
+      last=duration+delay;
+      setTimeout(function () {
+        gem.remove();
+        diamondsInFlight = amount - Math.floor(amount*(i+1)/count);
+        window.duckRefreshTotal();
+      },last);
+    }
+    setTimeout(function () {
+      layer.remove(); activeDiamondNotice=null; document.body.classList.remove('diamond-arrival');
+      diamondsInFlight = 0; buzz('success');
+      if (window.duckRefreshTotal) window.duckRefreshTotal();
+      showDiamondNotice();
+    },last+180);
+  },950);
 }
 // New building types (by duck-house level) and new troops (by training-ground level), announced once each.
 function unlockKeys() {
@@ -5314,10 +5359,8 @@ function checkUnlocks() {
   return true;
 }
 function popTick() { // one card at a time, only on a quiet home screen and never over the tutorial
-  if (DUCK_GAINS[0] && DUCK_GAINS[0].auto) {
-    if (!POP_OPEN && !window.duckViewingPanel && !document.hidden && document.hasFocus()) showGain();
-    return;
-  }
+  showDiamondNotice();
+  if (activeDiamondNotice) return;
   if (POP_OPEN || SCOUT_EL || !D || !D.name || screen !== 'home' || sheetOpen() || placing || moving) return;
   var report = D.lastPlayerResult;
   if (report && report.showAtHome && !window.duckViewingPanel && !document.hidden) {
@@ -5326,7 +5369,6 @@ function popTick() { // one card at a time, only on a quiet home screen and neve
     return;
   }
   if (typeof D.tut === 'number') return;
-  if (DUCK_GAINS.length) { showGain(); return; }
   checkUnlocks();
 }
 function boot() {
