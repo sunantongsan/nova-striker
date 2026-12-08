@@ -11,16 +11,14 @@
   }
   let opener;
   let queuedService;
+  let googleLink = null;
   function openService(button, entry, rewards) {
     if (window.duckViewingPanel) return;
     if (navigator.onLine === false && (entry === 'shop' || entry === 'checkin')) {
       toast(entry === 'shop' ? duckText('ต่ออินเทอร์เน็ตเพื่อเปิดร้านค้า') : duckText('ต่ออินเทอร์เน็ตเพื่อเช็กอิน')); return;
     }
     if (entry === 'checkin' && baseOwner === 'guest') {
-      openSheet(duckText('เช็กอิน'), body => {
-        body.append(h('p','',document.documentElement.lang === 'th' ? 'เชื่อมบัญชีเพื่อเก็บรางวัลเช็กอิน' : 'Link your account to collect daily rewards.'));
-        addLinkButton(body);
-      });
+      startGoogleLink(button);
       return;
     }
     if (entry === 'wallet' && !rewards) { openWallet(); return; }
@@ -42,6 +40,7 @@
     group.querySelectorAll('[data-service]').forEach(button => {
       button.onclick = () => openService(button, button.dataset.service);
     });
+    if (baseOwner === 'guest') addLinkButton(group);
     body.prepend(group);
   };
 
@@ -56,6 +55,17 @@
   let linkRequest;
   let waitingPurchase = false;
   let syncTimer;
+  // Confirm the signed-in wallet once per launch, including players whose bonus was already granted.
+  let walletChecked = false;
+  let linkRetryTimer;
+  let retryDelay = 1200;
+  function scheduleLink(delay = retryDelay) {
+    if (baseOwner === 'guest' || walletChecked || linkRetryTimer || navigator.onLine === false || document.hidden) return;
+    linkRetryTimer = setTimeout(() => {
+      linkRetryTimer = null;
+      openPurchase();
+    }, delay);
+  }
   function walletOwner() { return JSON.parse(NovaCloud.accountInfo()).id || ''; }
   // May be negative: an instant spend the account later declined is owed back from future DUCK.
   function baseCoins() { return Math.floor(D.res.coin || 0); }
@@ -70,6 +80,10 @@
     openSheet(duckText('กระเป๋าเพชร'), body => {
       const total = window.duckAvailable(), b = D.duckBudget;
       body.appendChild(h('b','', (total === null ? duckText('ใช้ในฐานออฟไลน์ได้ ') + localSpendable().toLocaleString() : duckText('ยอดรวมล่าสุด ') + total.toLocaleString()) + duckText(' เพชร')));
+      if (baseOwner !== 'guest' && accountBalance !== null) {
+        body.append(h('p','',duckText('บัญชี') + ' ' + accountBalance.toLocaleString() + ' · ' +
+          duckText('ในฐาน') + ' ' + (baseCoins() + reserveLeft()).toLocaleString()));
+      }
       if (baseOwner === 'guest') addLinkButton(body);
       else if (b && b.mode === 'active') {
         const release = h('button','btn',duckText('คืนวงเงินที่เหลือเข้าบัญชี'));
@@ -77,9 +91,6 @@
       } else if (D.duckPurchase || b) {
         const retry = h('button','btn',duckText('ตรวจรายการเดิม'));
         retry.onclick = openPurchase; body.append(retry);
-      } else if (needsLinkReceipt()) {
-        const claim = h('button','btn green',linkLabel());
-        claim.onclick = openPurchase; body.append(claim);
       }
       if (baseOwner !== 'guest' && navigator.onLine !== false) {
         const rewards = h('button','btn',duckText('กระเป๋าบัญชีและรางวัลการบุก'));
@@ -87,44 +98,29 @@
       }
     });
   }
-  function newYearOpen() {
-    return Date.now() < Date.parse('2027-02-01T00:00:00+07:00');
+  function startGoogleLink(button) {
+    if (googleLink || window.duckViewingPanel || paymentOpen) return;
+    if (navigator.onLine === false) { toast(duckText('ยังติดต่อกระเป๋าไม่ได้ ลองอีกครั้งเมื่อมีเน็ต')); return; }
+    if (!writeSave()) { toast(duckText('พื้นที่บันทึกไม่พอ')); return; }
+    localStorage.setItem('duck.linkingGuest','1');
+    googleLink = {started:false};
+    opener = button;
+    DuckHost.openPlayerPanel('account');
   }
-  function needsLinkReceipt() {
-    return !D.linkBonusConfirmed || (newYearOpen() && !D.newYearGiftChecked);
-  }
-  function showGiftButton() {
-    if (baseOwner === 'guest' || !D.newYearGiftPending || $('duck-new-year-button')) return;
-    const thai = document.documentElement.lang === 'th';
-    const button = h('button','btn green duck-link-offer',thai ? '🎁 รับของขวัญปีใหม่' : '🎁 Open New Year gift');
-    button.id = 'duck-new-year-button';
-    button.type = 'button';
-    button.onclick = () => {
-      openSheet(thai ? 'ยินดีด้วย!' : 'Congratulations!', body => {
-        body.classList.add('duck-new-year-gift');
-        const art = document.createElement('img');
-        art.src = 'assets/new_year_gift_2027.webp';
-        art.alt = thai ? 'เป็ดเปิดกล่องของขวัญปีใหม่' : 'A duck opens its New Year present';
-        body.append(art, h('b','',duckText('ได้รับของขวัญปีใหม่ 2,027 เพชรแล้ว')));
-        const done = h('button','btn green',thai ? 'ขอบคุณ' : 'Thank you');
-        done.onclick = closeSheet;
-        body.append(done);
-      });
-      D.newYearGiftPending = false;
-      writeSave();
-      button.remove();
-    };
-    $('home-ui').append(button);
-  }
-  function linkLabel() {
-    if (newYearOpen()) {
-      return duckText('เชื่อมบัญชี · บัญชีใหม่รับของขวัญ 2,027 เพชร');
+  const googleEvents = {novaCloudEvent(event, message) {
+    if (event === 'signed_in') DuckHost.backToDucks();
+    else if (event === 'status' && message && message.message) {
+      toast(message.message);
+      DuckHost.backToDucks();
     }
-    return duckText('เชื่อมบัญชี รับเพิ่ม 1,000 เพชร');
-  }
+  }};
   function addLinkButton(body) {
-    const link = h('button','btn green',linkLabel()); link.type = 'button';
-    link.onclick = () => openService(link,'account'); body.append(link);
+    const link = h('button','btn green',duckText('เชื่อมด้วย Google')); link.type = 'button';
+    link.onclick = () => {
+      if (body.id === 'base-name-form' && $('base-name').value.trim()) body.requestSubmit();
+      startGoogleLink(link);
+    };
+    body.append(link);
   }
   function returnBudget() {
     if (D.duckPurchase || paymentOpen || navigator.onLine === false) { toast(duckText('รอให้รายการเดิมเสร็จแล้วลองอีกครั้ง')); return; }
@@ -169,9 +165,7 @@
     try {
       if (baseOwner !== 'guest' && baseOwner === walletOwner()) {
         const cached = JSON.parse(localStorage.getItem('duck.wallet.balance.' + baseOwner));
-        const saved = cached === null && JSON.parse(localStorage.getItem('novaRTS1'));
-        const value = cached !== null ? cached : saved && saved.onlineCrystal && saved.onlineCrystal.owner === baseOwner ? saved.gems : null;
-        if (Number.isSafeInteger(value) && value >= 0) accountBalance = value;
+        if (Number.isSafeInteger(cached) && cached >= 0) accountBalance = cached;
       }
     } catch (_) {}
     window.duckRefreshTotal();
@@ -194,6 +188,7 @@
       duckText('น้ำผึ้ง') + ' ' + Math.floor(D.res.honey).toLocaleString() + ' · ' +
       duckText('cola') + ' ' + Math.floor(D.res.veggie).toLocaleString();
     form.prepend(starter);
+    if (baseOwner === 'guest') addLinkButton(form);
 
   }
   if (baseOwner === 'guest' && !D.linkOfferSeen) {
@@ -204,7 +199,6 @@
       addLinkButton(card);
       const dismiss = h('button','btn','✕'); dismiss.setAttribute('aria-label',duckText('ปิด'));
       dismiss.onclick = () => card.remove(); card.append(dismiss);
-      card.firstChild.addEventListener('click',() => card.remove());
       $('home-ui').append(card);
     };
     if (D.name && D.tut === 'done') offer();
@@ -214,11 +208,12 @@
   // Earned and previously held DUCK are spent first. Only the unpaid part is debited
   // from the account. Client-provided rewards can never mint paid wallet currency.
   function openPurchase() {
-    if (navigator.onLine === false || window.duckViewingPanel || document.hidden) return;
+    if (navigator.onLine === false || window.duckViewingPanel || document.hidden || googleLink || referral || raidAd) return;
     if (paymentOpen) { if (budgetRequest && D.duckPurchase) waitingPurchase = true; return; }
     const b = D.duckBudget;
     if (!D.duckPurchase && (!b || (b.mode === 'active' && b.spent === b.acked))) {
-      if (baseOwner === 'guest' || !needsLinkReceipt() || walletOwner() !== baseOwner) return;
+      if (baseOwner === 'guest' || walletChecked) return;
+      if (walletOwner() !== baseOwner) return;
       linkRequest = 'duck-link-' + newId();
     }
     budgetRequest = null;
@@ -230,6 +225,17 @@
     sentPurchase = null;
     // Also recover if Android was not ready to route callbacks after a restart.
     paymentTimer = setTimeout(() => {
+      if (linkRequest) {
+        retryDelay = Math.min(60000, retryDelay * 2);
+        // Native can ignore an open request until its page-finished callback. Recover even if no panel opened.
+        const expired = linkRequest;
+        DuckHost.backToDucks();
+        setTimeout(() => {
+          if (linkRequest === expired) { linkRequest = null; paymentOpen = false; }
+          scheduleLink();
+        }, 300);
+        return;
+      }
       paymentOpen = false;
       const quiet = budgetRequest ? budgetRequest.op === 'sync' : D.duckPurchase && D.duckPurchase.applied;
       if (!quiet) toast(duckText('ยังติดต่อกระเป๋าไม่ได้ แตะ เพชร เพื่อลองอีกครั้ง'));
@@ -385,22 +391,26 @@
   }
   const paymentWindow = {novaCloudEvent:(event,msg) => linkRequest ? receiveLink(event,msg) : budgetRequest ? receiveBudget(event,msg) : receivePayment(event,msg)};
   function receiveLink(event,msg) {
-    if (!msg || msg.request_id !== linkRequest) return;
+    if (!paymentOpen || !linkRequest || !msg || msg.request_id !== linkRequest) return;
+    clearTimeout(paymentTimer);
     const data = msg.data;
     if (event === 'war' && data && data.owner === baseOwner && walletOwner() === baseOwner &&
         data.duck_linked === true && Number.isSafeInteger(data.test_gems) && data.test_gems >= 0) {
       storeBalance(data.test_gems);
+      walletChecked = true;
       D.linkBonusConfirmed = true;
-      if (typeof data.new_year_received === 'boolean' && !D.newYearGiftChecked) {
-        D.newYearGiftChecked = true;
-        D.newYearGiftPending = data.new_year_received;
-      }
+      D.newYearGiftChecked = typeof data.new_year_received === 'boolean';
+      delete D.newYearGiftPending;
       writeSave();
-      showGiftButton();
-      if (data.granted && data.new_year_gift === 2027) {
-        toast(duckText('เชื่อมบัญชี +1,000 · ของขวัญปีใหม่ +2,027 เพชร'));
-      } else if (data.granted) toast((document.documentElement.lang === 'th' ? 'รับโบนัสเชื่อมบัญชีแล้ว' : 'Account bonus received') + duckText(' · 1,000 เพชร'));
-    } else toast(duckText('ยังติดต่อกระเป๋าไม่ได้ ลองอีกครั้งเมื่อมีเน็ต'));
+      if (data.granted) toast(data.new_year_gift === 2027
+        ? duckText('เชื่อมบัญชี +1,000 · ของขวัญปีใหม่ +2,027 เพชร')
+        : duckText('ได้รับเพชร!') + duckText(' · 1,000 เพชร'));
+      else if (sessionStorage.getItem('duck.justSignedIn') === baseOwner)
+        toast(duckText('เข้าสู่บัญชีเดิมแล้ว') + ' · ' + data.test_gems.toLocaleString() + duckText(' เพชร'));
+      sessionStorage.removeItem('duck.justSignedIn');
+      if (screen === 'home') hud();
+      if (sheetIs(duckText('กระเป๋าเพชร'))) openWallet();
+    } else retryDelay = Math.min(60000, retryDelay * 2);
     DuckHost.backToDucks();
   }
   function sendPayment() {
@@ -582,6 +592,10 @@
     }
   };
   window.duckBeginPanel = function (entry) {
+    if (googleLink) {
+      window.duckViewingPanel = true; closeSheet(); layer.hidden = false; wait.hidden = false;
+      status.textContent = duckText('เชื่อมด้วย Google'); return;
+    }
     if (raidAd) { window.duckViewingPanel=true; return; }
     if (languageReload) { DuckHost.backToDucks(); return; }
     if (referral) {
@@ -606,8 +620,13 @@
     wait.hidden = false;
     status.textContent = duckText('เปิดเมนูไม่สำเร็จ กรุณากลับฐานแล้วลองอีกครั้ง');
   };
-  window.duckPanelWindow = () => raidAd ? raidAdEvents : referral ? referralWindow : paymentOpen ? paymentWindow : panel && panel.contentWindow;
+  window.duckPanelWindow = () => googleLink ? googleEvents : raidAd ? raidAdEvents : referral ? referralWindow : paymentOpen ? paymentWindow : panel && panel.contentWindow;
   window.duckLoadPanel = function (entry, generation) {
+    if (googleLink) {
+      DuckHost.panelLoaded(generation,true);
+      if (!googleLink.started) { googleLink.started = true; NovaCloud.login(); }
+      return;
+    }
     if (raidAd) {
       if(!raidAd.started) {
         raidAd.started=true;
@@ -656,6 +675,7 @@
       clearTimeout(referralTimer); referral=false; referralId='';
       referralPanel.hidden=true; referralPanel.replaceChildren();
     }
+    googleLink = null;
     const wasPayment = paymentOpen;
     budgetRequest = null; linkRequest = null;
     clearTimeout(paymentTimer);
@@ -665,7 +685,13 @@
     layer.hidden = true;
     window.duckViewingPanel = false;
     // A wallet payment cannot change the signed-in account; skip the synchronous Keystore read.
-    if (!wasPayment && SAVE_KEY !== 'duckwar.save.v1.' + (JSON.parse(NovaCloud.accountInfo()).id || 'guest')) return true;
+    if (!wasPayment) {
+      const owner = walletOwner() || 'guest';
+      if (owner !== baseOwner) {
+        if (owner !== 'guest') sessionStorage.setItem('duck.justSignedIn', owner);
+        return true;
+      }
+    }
     if (baseOwner === 'guest') localStorage.removeItem('duck.linkingGuest');
     bannerVisible = null;
     syncHomeBanner();
@@ -677,14 +703,15 @@
     }
     if (waitingPurchase) { waitingPurchase = false; setTimeout(openPurchase,0); }
     else if (!wasPayment && (D.duckPurchase || D.duckBudget && (D.duckBudget.mode !== 'active' || D.duckBudget.spent > D.duckBudget.acked))) syncLater();
+    scheduleLink();
     return false;
   };
-  showGiftButton();
   // Reuse the saved receipt ID if the previous session ended before its reply.
-  window.addEventListener('load', () => { if (D.duckPurchase || D.duckBudget || baseOwner !== 'guest' && needsLinkReceipt()) setTimeout(openPurchase, 700); });
+  if (document.readyState === 'complete') setTimeout(openPurchase, 350);
+  else window.addEventListener('load', () => setTimeout(openPurchase, 350), {once:true});
   window.addEventListener('online', openPurchase);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && (D.duckPurchase || D.duckBudget || baseOwner !== 'guest' && needsLinkReceipt())) openPurchase();
+    if (!document.hidden) openPurchase();
     bannerVisible = null;
     syncHomeBanner();
   });

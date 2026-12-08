@@ -4380,7 +4380,7 @@ var TUT_STEPS = [
     say: function () {
       if (placing) return placing.k === 'slingshot' ? ($('btn-ok').disabled ? duckText('แตะช่องหญ้าว่างเพื่อย้ายป้อม') : duckText('กด ✓ วาง เพื่อสร้างป้อมตรงนี้')) : duckText('กด ✕ ยกเลิกอันนี้ก่อน แล้วไปสร้างหนังสติ๊กยักษ์นะทหาร');
       if (sheetIs(BUILD_TITLE)) return duckText('เลือก "หนังสติ๊กยักษ์" นะทหาร!');
-      return duckText('พวกแมวจ้องจะมาขโมยน้ำผึ้งเราอยู่! กด 🔨 สร้าง แล้วสร้างหนังสติ๊กยักษ์เพิ่มอีกอันนะทหาร');
+      return duckText('แตะ 🔨 สร้าง เพื่อวางหนังสติ๊กยักษ์');
     },
     at: function () { return placing ? ($('btn-ok').disabled && placing.k === 'slingshot' ? null : $(placing.k === 'slingshot' ? 'btn-ok' : 'btn-no')) : sheetIs(BUILD_TITLE) ? tutQ('#sheet .card[data-k="slingshot"]') : closeOr($('btn-build')); },
     done: function () {
@@ -4410,11 +4410,7 @@ var TUT_STEPS = [
     at: tutorialGrass,
     done: function () { return screen !== 'raid' || !!(R && R.troops.some(function (t) { return t.side === 'duck'; })); } },
   { hidden: true, done: function () { return screen === 'home'; } },   // let them fight in peace until they are back home
-  { home: true, say: duckText('กลับถึงฐานแล้ว แตะบ้านเป็ดเพื่อดูการอัปเกรด'),
-    at: function () { return bRect(hqB()); }, done: function () { return selected && selected.k === 'hq'; } },
-  { say: duckText('กด "อัปเกรด" ได้เลยถ้าน้ำผึ้งพอ ถ้ายังไม่พอ ไปบุกแมวเพิ่ม หรือรอโรงสกัดน้ำผึ้งรวงทองผลิตนะทหาร'), ok: duckText('รับทราบ!'),
-    at: function () { return selected && selected.k === 'hq' ? tutQ('#panel .btn.green') || $('panel') : bRect(hqB()); } },
-  { home: true, say: duckText('ฐานนี้ฝากเจ้าด้วยนะทหาร! มีของใหม่เมื่อไหร่ ผู้พันจะมาบอกเอง ก๊าบ!'), ok: duckText('ก๊าบ!') }
+
 ];
 // one-time tips once the tutorial is over (each shown on the home screen when it first applies)
 var TIPS = [
@@ -4452,7 +4448,10 @@ function tutShow(text, ok, onOk, skippable) {
   var u = tutUi(), key = text + '|' + (ok || '') + '|' + !!skippable;
   if (key !== TUT_KEY) {
     TUT_KEY = key; u.p.textContent = text; u.btns.innerHTML = '';
-    if (skippable) { var s = h('button', 'skip', duckText('ข้ามการสอน')); s.onclick = tutSkip; u.btns.appendChild(s); }
+    if (skippable) { var s = h('button', 'skip', duckText('ข้ามการสอน')); s.onclick = function () {
+      if (screen === 'home') { closeSheet(); if (placing) cancelPlace(); selectBuilding(null); }
+      tutSkip();
+    }; u.btns.appendChild(s); }
     if (ok) { var b = h('button', 'btn green', ok); b.onclick = onOk; u.btns.appendChild(b); }
   }
   u.box.classList.add('show');
@@ -4478,7 +4477,7 @@ function tutPoint(target) { // ring + bouncing finger on the target; the speech 
 function tutStep() { // the current step, skipping any that no longer apply; null when the tutorial is over
   for (var guard = 0; typeof D.tut === 'number' && guard < TUT_STEPS.length; guard++) {
     var st = TUT_STEPS[D.tut];
-    if (!st) { D.tut = 'done'; writeSave(); return null; }
+    if (!st) { tutSkip(); return null; }
     if (TUT_SHOWN !== D.tut) { TUT_SHOWN = D.tut; if (st.enter) st.enter(); if (!st.hidden && !st.home) sfx('colonel'); }
     if (st.done && st.done()) { tutAdvance(); continue; }   // done first: finishing a step can also make its skip test true
     if (st.skip && st.skip()) { tutAdvance(); continue; }
@@ -4493,7 +4492,7 @@ function tutTick() {
   if (st) {
     if (st.hidden || (D.tut === 3 && TUT_BASE.demo) || st.home && (screen !== 'home' || sheetOpen() || placing)) { tutHide(); return; }
     var fresh = TUT_KEY === '';
-    tutShow(typeof st.say === 'function' ? st.say() : st.say, st.ok, tutAdvance, D.tut === 2);
+    tutShow(typeof st.say === 'function' ? st.say() : st.say, st.ok, tutAdvance, true);
     if (fresh && st.home) sfx('colonel');
     tutPoint(st.at ? st.at() : null); return;
   }
@@ -5336,7 +5335,7 @@ function boot() {
   if (saveMigrated) writeSave();
   if (TEST && !D.testCoins) { D.res.coin = Math.max(D.res.coin, 1000000); D.testCoins = 1; }   // test builds: 1M duck coins for trying upgrades
   fit(); frameHomeBase(); homeTick(); hud();
-  $('btn-build').onclick = buildMenu; $('btn-army').onclick = armyMenu; $('btn-attack').onclick = attackMenu;
+  $('btn-build').onclick = function () { if (D.tut === 2) startPlacing('slingshot'); else buildMenu(); }; $('btn-army').onclick = armyMenu; $('btn-attack').onclick = attackMenu;
   $('btn-new-wall-row').onclick = function () { if (placing && placing.k === 'wall') startWallLine(null); };
   $('btn-ok').onclick = confirmPlace; $('btn-no').onclick = cancelPlace;
   $('raid-hand').onclick = toggleRaidHand;

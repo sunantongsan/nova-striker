@@ -25,18 +25,14 @@
     const localLabel = balance.querySelector('#bal412');
     if (!localLabel) return;
     let serverLabel = balance.querySelector('[data-duck-balance]');
-    if (confirmed === null) {
-      if (serverLabel) serverLabel.remove();
-      if (localLabel.hidden) localLabel.hidden = false;
-      return;
-    }
     if (!serverLabel) {
       serverLabel = document.createElement('b');
       serverLabel.dataset.duckBalance = '';
       balance.append(serverLabel);
     }
     if (!localLabel.hidden) localLabel.hidden = true;
-    if (serverLabel.textContent !== confirmed) serverLabel.textContent = confirmed;
+    const value = confirmed === null ? '…' : confirmed;
+    if (serverLabel.textContent !== value) serverLabel.textContent = value;
   }
   const labels = new MutationObserver(records => {
     for (const record of records) {
