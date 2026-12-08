@@ -1381,7 +1381,7 @@ function digTick(t, u, dt) {
 // wall-breaker duck: one big bang that wrecks walls (x40) and nearby buildings, and the duck with it
 function blast(t, u, dmg) {
   R.buildings.forEach(function (b) { if (!b.dead && rectDist(t.x, t.y, b) <= u.splash) damage(b, dmg, t); });
-  R.fx.push({ t: 'boom', x: t.x, y: t.y, life: .9, max: .9, size: 1.4 }); sfx('cracker'); sfx('crash'); impactFx('cracker', t.x, t.y); shake(5);
+  R.fx.push({ t: 'boom', x: t.x, y: t.y, life: .9, max: .9, size: 1.4 }); sfx('cracker'); sfx('crash'); impactFx('cracker', t.x, t.y);
   t.hp = 0; t.dead = true; t.deadAt = battleClock();
 }
 // mop duck: the spin hits every building and cat around it
@@ -2846,10 +2846,10 @@ function drawFlameFan(f, phase) {
 }
 
 // ---- src/055-fx.js ----
-// Nova Duck — weapon effects: muzzle flashes, trails, impact bursts, and a little screen shake (hits are heard, not written).
+// Nova Duck — weapon effects: muzzle flashes, trails and impact bursts at their world positions.
 // Built to stay smooth on phones: one pooled particle list with a hard cap (fewer particles when the battle is crowded),
-// only flat shapes (no gradients, no blur), comic words rate-limited, and the shake moves the canvas with CSS (free on the GPU).
-var PARTS = [], PART_MAX = 260, WORDS = [], WORD_MAX = 5, WORD_LAST = 0, SHAKE = { a: 0 };
+// only flat shapes (no gradients, no blur), and rate-limited comic words.
+var PARTS = [], PART_MAX = 260, WORDS = [], WORD_MAX = 5, WORD_LAST = 0;
 function partBudget(n) { // how many of n particles we can afford right now
   var room = (crowdedRaid ? 90 : PART_MAX) - PARTS.length; if (room <= 0) return 0;
   var crowd = R && R.troops ? R.troops.length : 0; if (crowd > 60) n = Math.ceil(n / 2);
@@ -2868,7 +2868,6 @@ function word(text, x, y, z, color, big) { // comic sound words were replaced by
   return; var t = now(); if (WORDS.length >= WORD_MAX || t - WORD_LAST < 220) return; WORD_LAST = t;
   WORDS.push({ t: text, x: x, y: y, z: z, c: color, age: 0, life: .75, big: big || 1, tilt: (Math.random() - .5) * .3 });
 }
-function shake(a) { SHAKE.a = Math.min(7, Math.max(SHAKE.a, a)); }
 
 // ---------- what each weapon does ----------
 function muzzleFx(kind, x, y, z, from, shot) { // a shot leaves: flash + puff at the muzzle
@@ -3013,32 +3012,32 @@ function impactFx(kind, x, y, height) { // a shot lands
   } else if (kind === 'water' || (!(height > .25) && (kind === 'toast' || kind === 'tomato'))) {
     leaveFieldMark(kind, x, y, Math.sin(x * 7 + y * 11) * .42);
   }
-  if (kind === 'rock') { burst(x, y, .3, 8, 'dot', ['#8a7a6a', '#bda88a', '#5e5246'], 2.4, 2.6, .6, 3.5); emitSmoke(x, y, .1, 'dust', .45, 2); word(duckText('ปั้ก!'), x, y, 1.1, '#fff2c2'); shake(1.5); }
+  if (kind === 'rock') { burst(x, y, .3, 8, 'dot', ['#8a7a6a', '#bda88a', '#5e5246'], 2.4, 2.6, .6, 3.5); emitSmoke(x, y, .1, 'dust', .45, 2); word(duckText('ปั้ก!'), x, y, 1.1, '#fff2c2'); }
   else if (kind === 'pebble') burst(x, y, .4, 4, 'spark', ['#fff4cf', '#ffd36b'], 2.6, 1.2, .2, 2);
   else if (kind === 'toast') {
     burst(x, y, .22, 16, 'crumb', ['#ffdb8b', '#b55c2e', '#e09a50', '#fff0bd'], 3.8, 3.5, .75, 4.5);
     burst(x, y, .15, 6, 'spark', ['#fff4b9', '#ffa832'], 3.6, 1.8, .24, 3.5);
-    ring(x, y, 1.5, 'rgba(255,208,111,', .42, 6); shake(4.5);
+    ring(x, y, 1.5, 'rgba(255,208,111,', .42, 6);
   }
   else if (kind === 'water') { burst(x, y, .6, 10, 'drop', ['#8fe0ff', '#d4f4ff', '#4cc2ff'], 2.4, 2, .55, 3); ring(x, y, .7, 'rgba(160,230,255,', .35, 3); }
-  else if (kind === 'chili') { burst(x, y, .3, 14, 'ember', ['#ffef7a', '#ffae2b', '#ff5a1a', '#e3261a'], 2.2, 2.2, .6, 5); ring(x, y, 1, 'rgba(255,120,40,', .4, 5); word(duckText('ฟู่!'), x, y, 1.1, '#ffae2b'); shake(1.5); }
-  else if (kind === 'tomato') { burst(x, y, .2, 12, 'dot', ['#e8231a', '#c4140f', '#ffd27a'], 2.8, 2.4, .65, 3.5); word(duckText('แปะ!'), x, y, 1.1, '#ff5a4a', 1.1); shake(2.5); }
+  else if (kind === 'chili') { burst(x, y, .3, 14, 'ember', ['#ffef7a', '#ffae2b', '#ff5a1a', '#e3261a'], 2.2, 2.2, .6, 5); ring(x, y, 1, 'rgba(255,120,40,', .4, 5); word(duckText('ฟู่!'), x, y, 1.1, '#ffae2b'); }
+  else if (kind === 'tomato') { burst(x, y, .2, 12, 'dot', ['#e8231a', '#c4140f', '#ffd27a'], 2.8, 2.4, .65, 3.5); word(duckText('แปะ!'), x, y, 1.1, '#ff5a4a', 1.1); }
   else if (kind === 'feather') burst(x, y, .6, 4, 'feather', ['#ffffff', '#e7eef6'], 1, .5, .9, 4);
   else if (kind === 'magic') { burst(x, y, .5, 10, 'star', ['#e4b8ff', '#b46bff', '#ffffff'], 2, 1.4, .55, 4); ring(x, y, .8, 'rgba(190,120,255,', .4, 4); }
-  else if (kind === 'cracker') { burst(x, y, .3, 16, 'spark', ['#fff3a0', '#ffb02b', '#ff5a1a'], 4, 2.6, .35, 3); ring(x, y, 1.3, 'rgba(255,200,90,', .4, 6); word(duckText('ปัง!'), x, y, 1.2, '#ffd23f', 1.2); shake(3.5); }
+  else if (kind === 'cracker') { burst(x, y, .3, 16, 'spark', ['#fff3a0', '#ffb02b', '#ff5a1a'], 4, 2.6, .35, 3); ring(x, y, 1.3, 'rgba(255,200,90,', .4, 6); word(duckText('ปัง!'), x, y, 1.2, '#ffd23f', 1.2); }
 }
 var HIT_WORD = { stab: [duckText('ฉึก!'), '#ffffff'], smash: [duckText('ปึ้ก!'), '#ffe08a'], bite: [duckText('งับ!'), '#ff8a7a'], spin: [duckText('วืด!'), '#cfefff'] };
 function meleeFx(kind, x, y, attacker, big) { // a blow lands
   if (kind === 'smash' && big) leaveFieldMark('divot', x, y, attacker.face || 0);
   if (kind === 'stab') burst(x, y, .5, 5, 'spark', ['#ffffff', '#fff1b0'], 3.4, 1, .18, 2.2);
-  else if (kind === 'smash') { burst(x, y, .3, big ? 12 : 6, 'dot', ['#c8a46e', '#8f7450', '#efe1c0'], 2.6, 2.6, .55, 3.5); ring(x, y, big ? 1.4 : .9, 'rgba(255,240,190,', .35, 5); emitSmoke(x, y, .1, 'dust', big ? .8 : .5, big ? 3 : 1); shake(big ? 4 : 1.5); }
-  else if (kind === 'bite') { burst(x, y, .6, 6, 'star', ['#ffffff', '#ffd0c8'], 2, 1, .3, 3); shake(1.5); }
+  else if (kind === 'smash') { burst(x, y, .3, big ? 12 : 6, 'dot', ['#c8a46e', '#8f7450', '#efe1c0'], 2.6, 2.6, .55, 3.5); ring(x, y, big ? 1.4 : .9, 'rgba(255,240,190,', .35, 5); emitSmoke(x, y, .1, 'dust', big ? .8 : .5, big ? 3 : 1); }
+  else if (kind === 'bite') { burst(x, y, .6, 6, 'star', ['#ffffff', '#ffd0c8'], 2, 1, .3, 3); }
   else if (kind === 'spin') burst(x, y, .5, 8, 'spark', ['#e8f6ff', '#ffffff', '#9fdcff'], 3.6, .6, .22, 2.4);
   var w = HIT_WORD[kind]; if (w && (big || Math.random() < .3)) word(w[0], x, y, 1.1 + (big ? .4 : 0), w[1], big ? 1.25 : 1);
 }
 function crashFx(x, y, size, hq) { // a building falls
   burst(x, y, .5, 10 + size * 4, 'dot', ['#c58a52', '#f2e7c9', '#9b6b3a', '#6d5a4a'], 3.2, 3.4, .9, 4.5);
-  ring(x, y, size * .9, 'rgba(255,230,180,', .5, 7); word(hq ? duckText('พังทลาย!') : duckText('พัง!'), x, y, 1.6, '#ffcf3a', hq ? 1.6 : 1.3); shake(hq ? 7 : 4);
+  ring(x, y, size * .9, 'rgba(255,230,180,', .5, 7); word(hq ? duckText('พังทลาย!') : duckText('พัง!'), x, y, 1.6, '#ffcf3a', hq ? 1.6 : 1.3);
 }
 
 // ---------- drawing (called once a frame after the troops) ----------
@@ -3075,12 +3074,8 @@ function drawParts(dt) {
     ctx.font = '900 ' + fs + 'px "Kanit","Prompt",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     ctx.lineWidth = Math.max(3, fs * .22); ctx.strokeStyle = '#3a2210'; ctx.strokeText(w.t, 0, 0); ctx.fillStyle = w.c; ctx.fillText(w.t, 0, 0); ctx.restore(); }
   WORDS.length = m; ctx.globalAlpha = 1;
-  // shake: move the canvas element itself (no redraw cost); decays quickly
-  if (cameraFrame && cameraFrame.raid) { SHAKE.a = 0; SHAKE.on = false; }
-  else if (SHAKE.a > .05) { SHAKE.a *= Math.pow(.0009, dt); var sx = (Math.random() - .5) * 2 * SHAKE.a, sy = (Math.random() - .5) * 2 * SHAKE.a; canvas.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)'; SHAKE.on = true; }
-  else if (SHAKE.on) { SHAKE.a = 0; SHAKE.on = false; canvas.style.transform = ''; }
 }
-function clearFx() { PARTS.length = 0; WORDS.length = 0; SHAKE.a = 0; if (SHAKE.on) { SHAKE.on = false; canvas.style.transform = ''; } }
+function clearFx() { PARTS.length = 0; WORDS.length = 0; }
 
 // ---- src/06-ui.js ----
 // Nova Duck — screens and panels (HTML over the canvas): home HUD, building panel, build menu, army, raid HUD, results.
@@ -4990,7 +4985,7 @@ function frame(t) {
   positionBoostClocks();
   var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold && t - gesture.lastPan < 120));
   var homeCameraMoving = screen === 'home' && (cameraGesture || t < wheelZoomUntil) &&
-    !moving && (!placing || placing.k === 'wall') && !SHAKE.on && !SHAKE.a;
+    !moving && (!placing || placing.k === 'wall');
   var raidCameraMoving = screen === 'raid' && R && !R.over && (cameraGesture || t < wheelZoomUntil);
   if (homeCameraMoving || raidCameraMoving) drawMovingCamera(t, dt, raidCameraMoving ? R : null);
   else {
@@ -5099,7 +5094,7 @@ function draw(dt, terrainScale) {
     }
     drawKingStream(); R.shots.forEach(drawShot); R.fx = R.fx.filter(function (f) { return drawFx(f, dt); });
   }
-  if (PARTS.length || WORDS.length || SHAKE.on) drawParts(dt || 0);
+  if (PARTS.length || WORDS.length) drawParts(dt || 0);
 }
 function startNamedBase() {
   tutStart();
