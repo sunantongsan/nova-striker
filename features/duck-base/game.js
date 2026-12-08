@@ -475,8 +475,9 @@ for (var fl = 1; fl <= MAX_LV; fl++) {
 }
 flameStages.byLevel = [null].concat(flameStages);
 ART.turrets.flamecrew = { stages: flameStages };
-var carrotStages = Array.from({length:5}, function (_, i) {
-  return {file:'carrottower_' + (i+1) + '.webp', cell:224, ax:112, ay:148, ppu:64, columns:5, restAim:0};
+var carrotStages = Array.from({length:MAX_LV}, function (_, i) {
+  var level = i + 1, skin = level >= 15 ? 15 : level >= 10 ? 10 : Math.min(level, 5);
+  return {file:'carrottower_' + skin + '.webp', cell:224, ax:112, ay:148, ppu:64, columns:5, restAim:0};
 });
 carrotStages.byLevel = [null].concat(carrotStages);
 ART.turrets.carrottower = {stages:carrotStages};
@@ -518,16 +519,19 @@ var B = {
 Object.keys(B).forEach(function (k) { B[k].key = k; });
 function maxCount(k, hqLv) { var m = B[k].max; return typeof m === 'number' ? m : (m[Math.min(m.length, hqLv) - 1] || 0); }
 function bCost(k, lv) { var b = B[k];
+  if (k === 'carrottower' && lv > 5) return grow(bCost(k, 5), lv - 4, 1.52);
   // Later toaster upgrades must fit the five honey jars available at HQ 15.
   if (k === 'flamecrew') return grow(b.cost, lv, 1.42);
   if (k === 'mortar' && lv > 8) return grow(grow(b.cost, 8, 1.9), lv - 7, 1.30);
   return b.wall ? grow(b.cost, lv, 2.1) : grow(b.cost, lv, 1.9); }
 function bTime(k, lv) { var b = B[k];
+  if (k === 'carrottower' && lv > 5) return grow(bTime(k, 5), lv - 4, 1.65);
   if (k === 'mortar' && lv > 15) return bTime(k, 15) + (lv - 15) * 86400;
   return lv === 1 && b.kind !== 'hq' ? b.time : Math.round(b.time * Math.pow(2.2, lv - 1)); }
 function bHp(k, lv) { return grow(B[k].hp, lv, 1.2); }
 function bMaxLv(k, hqLv) {
-  if (k === 'carrottower') return clamp(hqLv - 2, 0, 5);
+  // HQ 10 and 15 each open two ranks so towers catch up with the house at 15.
+  if (k === 'carrottower') return clamp(hqLv - 2 + Number(hqLv >= 10) + Number(hqLv >= 15), 0, MAX_LV);
   if (k === 'fitness') return Math.min(5, hqLv);
   if (k === 'mortar' && hqLv >= MAX_LV) return TOASTER_LEVELS;
   return k === 'hq' ? MAX_LV : Math.min(MAX_LV, hqLv + (B[k].kind === 'wall' ? 0 : 1)); }
@@ -1102,7 +1106,11 @@ function catBase(n) {
   for (var i = 0; i < nDef; i++) {
     var defenseLv = lv(hq - 1);
     if (def[i] === 'mortar' && n > 24) defenseLv = Math.min(TOASTER_LEVELS, defenseLv + Math.floor((n - 22) / 3));
-    if (def[i] === 'carrottower') defenseLv = Math.min(defenseLv, bMaxLv('carrottower', hq));
+    if (def[i] === 'carrottower') {
+      defenseLv = Math.min(defenseLv, bMaxLv('carrottower', hq));
+      // The final cat maps field veteran defenses, like their high-rank toasters.
+      if (n >= 30) defenseLv = Math.max(defenseLv, Math.min(MAX_LV, 9 + Math.floor((n - 30) / 5)));
+    }
     scatter(def[i], defenseLv, [3, 5.5]);
   }
   ['honeyjar', 'veggiejar'].forEach(function (k) { for (var j = 0; j < Math.min(3, 1 + Math.floor(n / 3)); j++) scatter(k, lv(hq - 1), [2.5, 5]); });
@@ -1496,9 +1504,9 @@ function turretTick(b, dt) {
       });
       R.fx.push({ t: 'flamefan', x: c.x, y: c.y, source: b, angle: b.aim, range: range, life: .48, max: .48 });
     } else if (d.shot === 'carrot') {
-      var reach = .68 + .032 * (lv - 1);
+      var barrelStep = Math.min(lv, 5) - 1, reach = .68 + .032 * barrelStep;
       shoot(b, target, 'carrot', grow(d.dmg, lv, 1.17), 0, 9, c.x + Math.cos(b.aim)*reach,
-        c.y + Math.sin(b.aim)*reach - .09, 1.75 + .060*(lv-1));
+        c.y + Math.sin(b.aim)*reach - .09, 1.75 + .060*barrelStep);
     } else if (d.shot === 'toast') {
       b.press = 0;
       var side = toasterFacing(b);
@@ -1530,7 +1538,7 @@ function carrotContact(s) {
     sfx('thud');
     burst(s.x,s.y,s.z,5,'spark',level>=5 ? ['#fff094','#ff9429'] : ['#ffe8a2','#ff9b47'],1.6,1,.21,2.4);
     var ducks=R.ducks || R.troops, next=null;
-    var reach=2.45-.18*(s.hitUnits.length-1), best=reach*reach;
+    var reach=Math.max(1.15, 2.45-.18*(s.hitUnits.length-1)), best=reach*reach;
     if (s.hitUnits.length < level+1) {
       for (var i=0;i<ducks.length;i++) {
         var unit=ducks[i];
@@ -2698,12 +2706,14 @@ function drawToastBurst(f,q) {
   ctx.restore();
 }
 function drawCarrot(s,p) {
-  var sizes=[.80,.94,1.09,1.26,1.46], scale=cam.s*.27*sizes[s.from.lv-1];
+  var level = s.from.lv, sizes = [.80,.94,1.09,1.26,1.46];
+  var size = level <= 5 ? sizes[level-1] : sizes[4] + .06 * (level-5);
+  var scale = cam.s * .27 * size;
   var phase=Math.min(1,s.t/s.dur), dx=s.tx-s.fx, dy=s.ty-s.fy;
   var dz=s.tz-s.fz+Math.PI*s.arc*Math.cos(Math.PI*phase);
   ctx.save(); ctx.translate(p.x,p.y);
   ctx.rotate(Math.atan2((dx+dy)*H*ISO-dz*ZUP,(dx-dy)*H)); ctx.scale(scale,scale);
-  if (s.from.lv===5 && !s.rolling) {
+  if (level >= 5 && !s.rolling) {
     ctx.save(); if(s.landing) ctx.globalAlpha*=1-phase;
     var tail=1.95+.23*Math.cos(phase*9);
     ctx.fillStyle='#f65b22';ctx.beginPath();ctx.moveTo(.08,-.42);
@@ -3420,7 +3430,7 @@ var BUILDING_BRIEF = {
   herohall: duckText('ผู้นำเป็ดรวมพลที่นี่ แตะศาลาเพื่อดูสกิลและเวลาพักฟื้นของแต่ละตัว เลเวลบ้านเป็ดกำหนดว่าผู้นำคนไหนเข้าร่วมได้ ส่วนเลเวลศาลาเพิ่มความแข็งแกร่งให้ผู้นำตอนออกบุก'),
   workshop: duckText('โรงนาช่างเป็ดเป็นอาคารตกแต่งฐาน ตั้งไว้แต่งมุมหมู่บ้านได้ตามชอบ อัปเกรดแล้วตัวอาคารจะมีพลังชีวิตเพิ่มขึ้น จำนวนช่างก่อสร้างเท่าเดิม'),
   slingshot: duckText('หนังสติ๊กยิงก้อนหินใส่ทหารภาคพื้นดินทีละตัว วางหลังกำแพงให้มีเวลายิงระหว่างที่ศัตรูตีทางเข้า อัปเกรดแล้วหินแต่ละนัดแรงขึ้น'),
-  carrottower: duckText('ยิงแครอตเด้งใส่ศัตรูภาคพื้นดิน 2–6 ตัวตามเลเวล แต่ละครั้งที่เด้งแรงลดลง 25% เลเวล 5 ยิงแครอตติดไฟ'),
+  carrottower: duckText('ยิงแครอตเด้งข้ามศัตรูภาคพื้นดินได้มากขึ้นทุกเลเวล แรงลดลง 25% ต่อครั้งที่เด้ง และติดไฟตั้งแต่เลเวล 5'),
   boxtower: duckText('หอนี้ยิงได้ไกลทั้งเป้าหมายบนพื้นและบนฟ้า ลองวางให้ระยะยิงครอบคลุมหลายอาคาร หอเดียวจะช่วยคุ้มกันได้หลายจุด อัปเกรดแล้วแต่ละนัดแรงขึ้น'),
   mortar: duckText('ป้อมนี้ยิงขนมปังตกใส่ศัตรูภาคพื้นดิน โดนทีเดียวได้หลายตัว แต่ยิงศัตรูที่ประชิดไม่ได้ วางไว้ด้านในแล้วให้ป้อมอื่นช่วยกันทางเข้า อัปเกรดแล้วขนมปังทำความเสียหายเพิ่ม'),
   watergun: duckText('วาฬเงยหน้าฉีดน้ำใส่ศัตรูที่บินข้ามกำแพง วางใกล้บ้านเป็ดหรือคลัง แล้วให้ป้อมข้าง ๆ ช่วยรับมือทหารเดินเท้า อัปเกรดแล้วน้ำแต่ละนัดแรงขึ้น'),
@@ -3476,7 +3486,7 @@ function selectBuilding(b, keepGroup) {
   if (d.kind === 'store') info.push(duckText('จุ ') + icon(d.store) + ' ' + fmt(d.cap * Math.pow(1.7, b.lv - 1)));
   if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + duckText(' · ระยะ ') + d.range + (d.air && d.ground ? duckText(' · ยิงพื้น+อากาศ') : d.air ? duckText(' · ยิงอากาศ') : ''));
   if (d.kind === 'camp') info.push(duckText('จุทหาร ') + campSpace(b.lv));
-  if (b.k === 'carrottower' && b.lv > 0) info.push('🥕 ×' + (b.lv+1) + (b.lv===5 ? ' 🔥' : ''));
+  if (b.k === 'carrottower' && b.lv > 0) info.push('🥕 ×' + (b.lv+1) + (b.lv>=5 ? ' 🔥' : ''));
   info.push('♥ ' + fmt(bHp(b.k, Math.max(1, b.lv))));
   p.appendChild(h('div', 'p-info', info.join(' · ')));
   var row = h('div', 'p-row');
@@ -4892,7 +4902,7 @@ function findBase() {
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
   raidQueue(function () {
     if (!live()) return null;
-    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{carrotVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12)}); });
+    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{carrotVersion:2,fitnessVersion:2,skip:raidSeen.slice(-12)}); });
   }).then(function (base) {
     if (!base || !live()) return;
     raidSeen.push(base.id);
@@ -4917,7 +4927,7 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{carrotVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{carrotVersion:2,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
