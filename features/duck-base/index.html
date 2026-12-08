@@ -428,7 +428,9 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
 #tank-markers{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .tank-marker{position:absolute;top:-25px;left:-25px;width:50px;height:50px;pointer-events:auto;background:transparent;padding:0;display:grid;place-items:center}
 .tank-marker::before{content:"";position:absolute;bottom:1px;width:9px;height:6px;clip-path:polygon(0 0,100% 0,50% 100%);background:#fff6be}
-.tank-marker .ic{display:block;width:37px;height:37px;margin:0;filter:drop-shadow(0 1px 1px #fff7c5) drop-shadow(0 3px 2px #4935149c);animation:tank-bob 1.7s ease-in-out infinite alternate}
+.tank-marker[hidden]{display:none}
+.tank-marker,.boost-clock{touch-action:none}
+.tank-marker .ic{display:block;width:37px;height:37px;margin:0;pointer-events:none}
 @keyframes tank-bob{to{transform:translateY(-4px)}}
 .resource-flight{position:fixed;z-index:91;width:38px;height:38px;pointer-events:none}
 .resource-flight img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #61452288)}

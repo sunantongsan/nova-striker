@@ -5,7 +5,11 @@ window.DuckAds = {
   cornerBanner(allowed) {
     window.NovaAds.bannerLayoutAllowed(allowed && !document.documentElement.classList.contains('language-reentry') && !window.duckViewingPanel && !document.hidden);
   },
-  battle: active => window.NovaAds.duckBattle(active),
+  battle(active) {
+    duckBattleOnScreen = active;
+    syncRaidWakeLock();
+    window.NovaAds.duckBattle(active);
+  },
   rewardCached: () => typeof window.NovaAds?.rewardCached === 'function'
     ? window.NovaAds.rewardCached() : typeof window.NovaAds?.showDuckRewarded === 'function',
   showRewarded: () => window.NovaAds.showDuckRewarded(),
@@ -13,6 +17,26 @@ window.DuckAds = {
   privacyRequired: () => window.NovaAds.privacyRequired(),
   settings: () => window.NovaAds.settings()
 };
+
+// Hold the display only while the player is watching a live raid in this foreground document.
+let duckBattleOnScreen = false, raidLock = null, requestingRaidLock = false;
+async function syncRaidWakeLock() {
+  if (!duckBattleOnScreen || document.hidden) {
+    if (raidLock) { const lock = raidLock; raidLock = null; await lock.release().catch(() => {}); }
+    return;
+  }
+  if (raidLock || requestingRaidLock || !navigator.wakeLock) return;
+  requestingRaidLock = true;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!duckBattleOnScreen || document.hidden) { await lock.release(); return; }
+    raidLock = lock;
+    lock.addEventListener('release', () => { if (raidLock === lock) raidLock = null; });
+  } catch (_) { /* Android can decline a screen lock under its power policy. */ }
+  finally { requestingRaidLock = false; }
+}
+document.addEventListener('visibilitychange', syncRaidWakeLock);
+window.addEventListener('focus', syncRaidWakeLock);
 
 // The Android patch loader already supplies this bridge. Keep labels offline with the game.
 (function () {

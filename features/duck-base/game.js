@@ -114,16 +114,21 @@ function updatePinch() {
   cam.y = (a.y + b.y) / 2 - gesture.top - view.h / 2 - gesture.anchorY * ratio;
   gesture.pending = false; dirty = true;
 }
-canvas.addEventListener('pointerdown', function (e) {
+function mapPointerDown(e) {
   canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2) {
     if (gesture && gesture.hold && input.release) input.release();
     beginPinch();
   } else if (pointers.size === 1) {
     gesture = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, t: now(), moved: false };
-    if (input.press) { var r = rect(); gesture.hold = input.press(toWorld(e.clientX - r.left, e.clientY - r.top), e); }
+    gesture.marker = e.target.closest('#tank-markers button');
+    if (!gesture.marker && input.press) { var r = rect(); gesture.hold = input.press(toWorld(e.clientX - r.left, e.clientY - r.top), e); }
   }
-});
+}
+canvas.addEventListener('pointerdown', mapPointerDown);
+$('tank-markers').addEventListener('pointerdown', mapPointerDown);
+// Pointer capture sends the release to the map. Keyboard and accessibility clicks stay native.
+$('tank-markers').addEventListener('click', function (e) { if (e.detail > 0) e.stopImmediatePropagation(); }, true);
 canvas.addEventListener('pointermove', function (e) {
   if (!pointers.has(e.pointerId)) return; pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (!gesture) return;
@@ -160,7 +165,11 @@ function endPointer(e) {
     gesture=null; return;
   }
   if (e.type !== 'pointercancel' && !(stream && stream.active) && gesture && !gesture.moved && now() - gesture.t < 450 && input.tap) {
-    var r = rect(); input.tap(toWorld(e.clientX - r.left, e.clientY - r.top), { x: e.clientX - r.left, y: e.clientY - r.top });
+    if (gesture.marker) {
+      if (gesture.marker.isConnected) gesture.marker.click();
+    } else {
+      var r = rect(); input.tap(toWorld(e.clientX - r.left, e.clientY - r.top), { x: e.clientX - r.left, y: e.clientY - r.top });
+    }
   }
   if (gesture && gesture.hold && gesture.moved && ((moving && moving.from) || (placing && placing.k === 'wall'))) {
     var endRect = rect(); input.drag(toWorld(e.clientX - endRect.left, e.clientY - endRect.top));
@@ -173,11 +182,13 @@ canvas.addEventListener('pointercancel', cancelPointer);
 canvas.addEventListener('lostpointercapture', cancelPointer);
 window.addEventListener('blur', interruptGesture);
 document.addEventListener('visibilitychange', function () { if (document.hidden) interruptGesture(); });
-canvas.addEventListener('wheel', function (e) {
+function zoomWheel(e) {
   e.preventDefault(); wheelZoomUntil = performance.now() + 140; var r = rect(), w = toWorld(e.clientX - r.left, e.clientY - r.top);
   cam.s = clamp(cam.s * (e.deltaY < 0 ? 1.1 : 0.9), 11, 140); var a = toScreen(w.x, w.y);
   cam.x += e.clientX - r.left - a.x; cam.y += e.clientY - r.top - a.y; dirty = true;
-}, { passive: false });
+}
+canvas.addEventListener('wheel', zoomWheel, {passive:false});
+$('tank-markers').addEventListener('wheel', zoomWheel, {passive:false});
 function rect() { return cameraFrame ? {left:0,top:0} : canvas.getBoundingClientRect(); }
 
 // ---------- haptics, toast ----------
@@ -3201,15 +3212,26 @@ function syncHomeBanner() {
   var ads = window.DuckAds;
   if (!ads) return;
   var corner = typeof ads.cornerBanner === 'function';
-  var visible = corner && screen === 'home' && !SCOUT_EL && !!D.name && D.tut === 'done' && !TIP &&
-    !placing && !moving && !$('sheet').classList.contains('open') &&
-    $('status-cluster').getBoundingClientRect().right + 12 <= $('corner-space').getBoundingClientRect().left;
+  var visible = corner && screen === 'home' && !SCOUT_EL && !!D.name && !document.hidden &&
+    !window.duckViewingPanel && !document.querySelector('dialog[open],.diamond-notice,.pop-back');
+  if (visible) {
+    var slot=$('corner-space').getBoundingClientRect();
+    var occupied=function(el) {
+      var r=el.getBoundingClientRect();
+      return r.width>0 && r.height>0 && r.left<slot.right && r.right>slot.left && r.top<slot.bottom && r.bottom>slot.top;
+    };
+    visible=!occupied($('status-cluster')) && !Array.from(document.querySelectorAll('#sheet.open,#panel.open,#tut.show,.tut-ring,.tut-hand')).some(occupied);
+  }
   if (visible === bannerVisible) return;
   bannerVisible = visible;
   if (corner) ads.cornerBanner(visible);
   else if (ads.bannerLayoutAllowed) ads.bannerLayoutAllowed(false);
 }
 window.addEventListener('resize', syncHomeBanner);
+function restoreHomeBanner() { bannerVisible=null; syncHomeBanner(); }
+window.addEventListener('pageshow', restoreHomeBanner);
+window.addEventListener('online', restoreHomeBanner);
+window.addEventListener('focus', restoreHomeBanner);
 function closeSheet() {
   if (screen === 'raid' && R && R.over && $('sheet').classList.contains('open')) {
     screen = 'home'; goHome(); return;
@@ -3275,7 +3297,7 @@ function positionBoostClocks() {
     if (!button.hidden) button.style.transform='translate('+Math.round(p.x)+'px,'+Math.round(p.y)+'px)';
   });
 }
-var fullTanks=new Map();
+var fullTanks=new Map(), tankCamera=null;
 function tankPosition(b) {
   var middle=center(b), p=toScreen(middle.x,middle.y);
   p.y-=cam.s*1.7+12;
@@ -3284,7 +3306,7 @@ function tankPosition(b) {
 function updateTankMarker(b) {
   var button=fullTanks.get(b);
   if (!(b.stock>=tankCapacity(b))) {
-    if(button) { button.remove(); fullTanks.delete(b); }
+    if(button) { button.remove(); fullTanks.delete(b); tankCamera=null; }
     return;
   }
   if (button) return;
@@ -3293,15 +3315,19 @@ function updateTankMarker(b) {
   button.type='button';
   button.setAttribute('aria-label',duckText('แตะเก็บ')+' '+RES[kind].name+' '+fmt(b.stock));
   button.onclick=function () { if(screen==='home' && !placing && !moving) collectProducer(b,true); };
-  $('tank-markers').appendChild(button); fullTanks.set(b,button);
+  $('tank-markers').appendChild(button); fullTanks.set(b,button); tankCamera=null;
 }
 function positionTankMarkers() {
   var layer=$('tank-markers'), hide=screen!=='home' || !!(placing || moving);
   if (layer.hidden!==hide) layer.hidden=hide;
-  if (hide) return;
+  if (hide || !fullTanks.size) return;
+  if (tankCamera && tankCamera.x===cam.x && tankCamera.y===cam.y && tankCamera.s===cam.s &&
+      tankCamera.w===view.w && tankCamera.h===view.h && tankCamera.revision===layoutRevision) return;
+  tankCamera={x:cam.x,y:cam.y,s:cam.s,w:view.w,h:view.h,revision:layoutRevision};
   fullTanks.forEach(function(button,b) {
-    var p=tankPosition(b), xy='translate('+Math.round(p.x)+'px, '+Math.round(p.y)+'px)';
-    if(button.style.transform!==xy) button.style.transform=xy;
+    var p=tankPosition(b);
+    button.hidden=p.x < -25 || p.y < -25 || p.x > view.w+25 || p.y > view.h+25;
+    if (!button.hidden) button.style.transform='translate('+Math.round(p.x)+'px, '+Math.round(p.y)+'px)';
   });
 }
 function nodeCenter(node) {
@@ -4963,7 +4989,7 @@ function finishPlayerRaid() {
 // ---- src/07-main.js ----
 // Nova Duck — start-up, the main loop, and what taps do on each screen.
 var raidFramePaused = false, resultButtonTimer = null;
-var nextTutorialTick = 0;
+var nextTutorialTick = 0, nextIdleDraw = 0, idleDrawElapsed = 0;
 var last = 0, nextEconomyTick = 0, nextHudTick = 0, nextBaseSave = 0, lastPanelKey = null;
 function scene() { return screen === 'raid' ? R : D; }
 function buildingAt(w, list) {
@@ -5098,13 +5124,19 @@ function frame(t) {
   var homeCameraMoving = screen === 'home' && (cameraGesture || t < wheelZoomUntil) &&
     !moving && (!placing || placing.k === 'wall');
   var raidCameraMoving = screen === 'raid' && R && !R.over && (cameraGesture || t < wheelZoomUntil);
+  var idleHome = screen === 'home' && !pointers.size && !homeCameraMoving && !moving && !placing && !cameraFrame;
+  if (!idleHome) nextIdleDraw=0;
   if (homeCameraMoving || raidCameraMoving) drawMovingCamera(t, dt, raidCameraMoving ? R : null);
   else {
     if (cameraFrame) {
       if (screen === 'raid' && cameraFrame.raid === R) dt += cameraFrame.pendingDt;
       cameraFrame = null; canvas.style.transform = '';
     }
-    draw(dt);
+    if (idleHome && t < nextIdleDraw-1) idleDrawElapsed+=dt;
+    else {
+      draw(dt+idleDrawElapsed); idleDrawElapsed=0;
+      if (idleHome) nextIdleDraw=Math.max(t, (nextIdleDraw || t)+1000/30);
+    }
     if (screen === 'raid' && R.over) {
       R.finalFrameDrawn = true;
       return;
