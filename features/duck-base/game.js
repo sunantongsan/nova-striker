@@ -573,7 +573,7 @@ var HEROES = { colonel: { name: duckText('ผู้พันเป็ด'), art:
 var CATS = { cat_spatula: { art: 'cat_spatula', h: 1, hp: 120, dmg: 12, rate: 1, range: 0.6, speed: 1.5, hit: 'smash' },
              cat_pan: { art: 'cat_pan', h: 1.15, hp: 260, dmg: 16, rate: 1.3, range: 0.6, speed: 1.1, hit: 'smash' },
              cat_king: { art: 'cat_king', h: 1.35, hp: 900, dmg: 40, rate: 1.4, range: 0.7, speed: 1.0, hit: 'smash' } };
-var RES = { honey: { name: duckText('น้ำผึ้ง'), color: '#ffc93a' }, veggie: { name: duckText('cola'), color: '#49302e' }, syrup: { name: duckText('ไซรัป'), color: '#e3425a' }, coin: { name: 'DUCK', color: '#ffb000' } };
+var RES = { honey: { name: duckText('น้ำผึ้ง'), color: '#ffc93a' }, veggie: { name: duckText('cola'), color: '#49302e' }, syrup: { name: duckText('ไซรัป'), color: '#e3425a' }, coin: { name: duckText('เพชร'), color: '#20c8ef' } };
 
 // ---- src/03-home.js ----
 // Nova Duck — the home base: resources, building/upgrading with builder ducks, training, offline progress.
@@ -858,8 +858,8 @@ function fillWithCoins(r) {
   var miss = fillMissing(r), c = fillCoins(r);
   if (!miss) { toast(duckText('คลัง') + RES[r].name + duckText('เต็มอยู่แล้ว')); return false; }
   if (window.duckFundAction && !window.duckFundAction('fill', c, {resource:r})) return false;
-  if (D.res.coin < c) { toast(duckText('DUCK ไม่พอ')); buzz('heavy'); return false; }
-  D.res.coin -= c; D.res[r] = capacity(r); sfx('coin'); buzz('success'); toast(duckText('🪙 เติม') + RES[r].name + ' +' + fmt(miss) + duckText(' เต็มคลังแล้ว!'));
+  if (D.res.coin < c) { toast(duckText('เพชรไม่พอ')); buzz('heavy'); return false; }
+  D.res.coin -= c; D.res[r] = capacity(r); sfx('coin'); buzz('success'); toast(duckText('💎 เติม') + RES[r].name + ' +' + fmt(miss) + duckText(' เต็มคลังแล้ว!'));
   D.buildings.forEach(function (b) { var d = B[b.k]; if ((d.kind === 'store' && d.store === r) || (d.kind === 'make' && d.make === r)) b.pop = now(); });
   writeSave(); dirty = true; return true;
 }
@@ -3102,7 +3102,7 @@ function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.cla
 function icon(r) { return '<i class="ic ic-' + r + '"' + (r === 'veggie' ? ' role="img" aria-label="cola" title="cola"' : '') + '></i>'; }
 function costTag(r, n) {
   var balance = r === 'coin' && window.duckAvailable ? window.duckAvailable() : D.res[r];
-  return '<span class="cost' + (balance !== null && balance < n ? ' short' : '') + '">' + icon(r) + fmt(n) + (r === 'coin' ? ' DUCK' : '') + '</span>';
+  return '<span class="cost' + (balance !== null && balance < n ? ' short' : '') + '">' + icon(r) + fmt(n) + (r === 'coin' ? duckText(' เพชร') : '') + '</span>';
 }
 var bannerVisible = null;
 function syncHomeBanner() {
@@ -3629,7 +3629,7 @@ function fitnessActions(b, job, card) {
     card.appendChild(video);
   }
   var finish = h('button', 'btn gold fitness-finish', duckText('เสร็จทันที ') + '<b></b>');
-  finish.querySelector('b').textContent = coinsFor(job.until - now()) + ' DUCK';
+  finish.querySelector('b').textContent = coinsFor(job.until - now()) + duckText(' เพชร');
   finish.onclick = function () {
     if (fitnessJob(job.k) !== job || job.until <= now()) return;
     duckConfirm(duckText('ฝึกความแข็งแกร่ง') + ' · ' + U[job.k].name, coinsFor(job.until - now()), function () {
@@ -4574,7 +4574,7 @@ function settlePending() {
     if (screen === 'home' && pending.projected) award.showAtHome = true;
     D.lastPlayerResult = award; delete D.playerAttack; writeSave(); hud();
     if (screen === 'raid' && R && R.over && R.online) { R.result=award; showResult(); }
-    if (screen === 'home' && !award.showAtHome) toast(duckText('ยืนยันผลบุกแล้ว · ')+award.stars+duckText(' ดาว · เหรียญกล้าหาญผ่านศึก +')+(award.medalsEarned || 0)+' · DUCK +'+award.coins);
+    if (screen === 'home' && !award.showAtHome) toast(duckText('ยืนยันผลบุกแล้ว · ')+award.stars+duckText(' ดาว · เหรียญกล้าหาญผ่านศึก +')+(award.medalsEarned || 0)+duckText(' · เพชร +')+award.coins);
     return award;
   });
 }
@@ -4797,7 +4797,7 @@ function scoutShow(base) {
   var el = scoutFrame('base');
   var details = h('div', 'scout-details'); el.appendChild(details);
   var type = typeof base.isBot === 'boolean' ? '<small>' + duckText(base.isBot ? 'ฐานบอท' : 'ฐานผู้เล่น') + '</small>' : '';
-  details.appendChild(h('div', 'scout-card', type + '<b>' + escapeText(base.name) + duckText('</b><small>🏠 บ้านเป็ดเลเวล ') + base.hq + ' · 🎖️ ' + fmt(base.medals || 0) + '<br>20% = 1 ★ = 1 DUCK</small>'));
+  details.appendChild(h('div', 'scout-card', type + '<b>' + escapeText(base.name) + duckText('</b><small>🏠 บ้านเป็ดเลเวล ') + base.hq + ' · 🎖️ ' + fmt(base.medals || 0) + duckText('<br>20% = 1 ★ = 1 เพชร</small>')));
   details.appendChild(h('div', 'scout-loot', duckText('<small>ปล้นได้สูงสุด</small>') + ['honey', 'veggie', 'syrup'].map(function (r) { return '<span>' + icon(r) + ' ' + fmt((base.loot || {})[r] || 0) + '</span>'; }).join('')));
   var next = h('button', 'btn scout-next', duckText('ค้นหาถัดไป ▶')); next.onclick = findBase; el.appendChild(next);
   var go = h('button', 'scout-go', duckText('⚔ บุก!')); go.onclick = function () { scoutClose(); beginPlayerRaid(base); }; el.appendChild(go);
@@ -4968,7 +4968,7 @@ function frame(t) {
           if (!card) return;
           hudText(card.querySelector('.fitness-status'), fitnessTimer(job));
           var price = card.querySelector('.fitness-finish b');
-          if (price) hudText(price, coinsFor(job.until - now()) + ' DUCK');
+          if (price) hudText(price, coinsFor(job.until - now()) + duckText(' เพชร'));
         });
       }
       if (fitnessHead || selected) document.querySelectorAll('[data-speed-end]').forEach(function (node) {
@@ -5154,10 +5154,10 @@ function duckConfirm(what, price, go) {
   if (window.duckPrepareSpend) window.duckPrepareSpend(price);
   var funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
   popCard('pop-spend', function (card) {
-    card.appendChild(h('div', 'pop-title', duckText('ใช้ DUCK')));
+    card.appendChild(h('div', 'pop-title', duckText('ใช้เพชร')));
     card.appendChild(h('div', 'pop-big', '<span class="ic ic-coin"></span>' + fmt(price)));
     card.appendChild(h('p', 'pop-what', what));
-    if (funds !== null && funds !== undefined) card.appendChild(h('small', 'pop-left', funds >= price ? duckText('คงเหลือหลังใช้ ') + fmt(funds - price) + ' DUCK' : duckText('DUCK ไม่พอ (มี ') + fmt(Math.max(0, funds)) + ')'));
+    if (funds !== null && funds !== undefined) card.appendChild(h('small', 'pop-left', funds >= price ? duckText('คงเหลือหลังใช้ ') + fmt(funds - price) + duckText(' เพชร') : duckText('เพชรไม่พอ (มี ') + fmt(Math.max(0, funds)) + ')'));
     var row = h('div', 'pop-btns'), no = h('button', 'btn', duckText('ยกเลิก')), ok = h('button', 'btn green', duckText('ยืนยัน'));
     no.onclick = function () { popClose(); sfx('tap'); };
     ok.onclick = function () { popClose(); go(); };
@@ -5172,9 +5172,9 @@ function showGain() {
   var g = DUCK_GAINS.shift(); sfx('coin');
   var back = popCard('pop-gain', function (card) {
     if (g.auto) card.classList.add('picture-gain');
-    else card.appendChild(h('div', 'pop-title', duckText('ได้รับ DUCK!')));
+    else card.appendChild(h('div', 'pop-title', duckText('ได้รับเพชร!')));
     card.appendChild(h('div', 'pop-big', '<span class="ic ic-coin"></span>+' + fmt(g.n)));
-    if (g.auto) { card.setAttribute('role','status'); card.setAttribute('aria-label',g.why+' +'+g.n+' DUCK'); }
+    if (g.auto) { card.setAttribute('role','status'); card.setAttribute('aria-label',g.why+' +'+g.n+duckText(' เพชร')); }
     else card.appendChild(h('p', 'pop-what', g.why));
     function take() { if (POP_OPEN !== back) return; popClose(); sfx('coin'); buzz('success'); hud(); var c = document.querySelector('#duck-wallet-shortcut,#stores'); if (c) { c.classList.remove('pop-pulse'); void c.offsetWidth; c.classList.add('pop-pulse'); } }
     if (g.auto) { requestAnimationFrame(function () {

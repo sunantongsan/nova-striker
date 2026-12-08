@@ -67,9 +67,9 @@
     return Math.max(0, baseCoins() + (D.duckBudget && D.duckBudget.mode === 'active' ? reserveLeft() : 0));
   }
   function openWallet() {
-    openSheet(duckText('กระเป๋า DUCK'), body => {
+    openSheet(duckText('กระเป๋าเพชร'), body => {
       const total = window.duckAvailable(), b = D.duckBudget;
-      body.appendChild(h('b','', (total === null ? duckText('ใช้ในฐานออฟไลน์ได้ ') + localSpendable().toLocaleString() : duckText('ยอดรวมล่าสุด ') + total.toLocaleString()) + ' DUCK'));
+      body.appendChild(h('b','', (total === null ? duckText('ใช้ในฐานออฟไลน์ได้ ') + localSpendable().toLocaleString() : duckText('ยอดรวมล่าสุด ') + total.toLocaleString()) + duckText(' เพชร')));
       if (baseOwner === 'guest') addLinkButton(body);
       else if (b && b.mode === 'active') {
         const release = h('button','btn',duckText('คืนวงเงินที่เหลือเข้าบัญชี'));
@@ -105,7 +105,7 @@
         const art = document.createElement('img');
         art.src = 'assets/new_year_gift_2027.webp';
         art.alt = thai ? 'เป็ดเปิดกล่องของขวัญปีใหม่' : 'A duck opens its New Year present';
-        body.append(art, h('b','',thai ? 'ได้รับของขวัญปีใหม่ 2,027 DUCK แล้ว' : 'Your New Year gift: 2,027 DUCK!'));
+        body.append(art, h('b','',duckText('ได้รับของขวัญปีใหม่ 2,027 เพชรแล้ว')));
         const done = h('button','btn green',thai ? 'ขอบคุณ' : 'Thank you');
         done.onclick = closeSheet;
         body.append(done);
@@ -118,9 +118,9 @@
   }
   function linkLabel() {
     if (newYearOpen()) {
-      return document.documentElement.lang === 'th' ? 'เชื่อมบัญชี · บัญชีใหม่รับของขวัญ 2,027 DUCK' : 'Link account · New accounts get a 2,027 DUCK gift';
+      return duckText('เชื่อมบัญชี · บัญชีใหม่รับของขวัญ 2,027 เพชร');
     }
-    return document.documentElement.lang === 'th' ? 'เชื่อมบัญชี รับเพิ่ม 1,000 DUCK' : 'Link account for 1,000 extra DUCK';
+    return duckText('เชื่อมบัญชี รับเพิ่ม 1,000 เพชร');
   }
   function addLinkButton(body) {
     const link = h('button','btn green',linkLabel()); link.type = 'button';
@@ -162,7 +162,7 @@
     if (value === visibleTotal) return;
     visibleTotal = value;
     walletButton.querySelector('b').textContent = value;
-    walletButton.setAttribute('aria-label', duckText('กระเป๋า DUCK ') + value);
+    walletButton.setAttribute('aria-label', duckText('กระเป๋าเพชร ') + value);
   };
   function restoreWalletLabel() {
     accountBalance = null;
@@ -190,7 +190,7 @@
   if (!D.name) {
     const form = $('base-name-form');
     const starter = h('p','');
-    starter.textContent = (document.documentElement.lang === 'th' ? '🎁 ของเริ่มต้นในฐาน ' : '🎁 Starting supplies · ') + Math.floor(D.res.coin).toLocaleString() + ' DUCK · ' +
+    starter.textContent = (document.documentElement.lang === 'th' ? '🎁 ของเริ่มต้นในฐาน ' : '🎁 Starting supplies · ') + Math.floor(D.res.coin).toLocaleString() + duckText(' เพชร · ') +
       duckText('น้ำผึ้ง') + ' ' + Math.floor(D.res.honey).toLocaleString() + ' · ' +
       duckText('cola') + ' ' + Math.floor(D.res.veggie).toLocaleString();
     form.prepend(starter);
@@ -232,7 +232,7 @@
     paymentTimer = setTimeout(() => {
       paymentOpen = false;
       const quiet = budgetRequest ? budgetRequest.op === 'sync' : D.duckPurchase && D.duckPurchase.applied;
-      if (!quiet) toast(duckText('ยังติดต่อกระเป๋าไม่ได้ แตะ DUCK เพื่อลองอีกครั้ง'));
+      if (!quiet) toast(duckText('ยังติดต่อกระเป๋าไม่ได้ แตะ เพชร เพื่อลองอีกครั้ง'));
       else syncLater();
       DuckHost.backToDucks();
     }, 12000);
@@ -262,7 +262,7 @@
     if (baseOwner === 'guest') return true;
     if (D.duckBudget && D.duckBudget.mode !== 'active') { openPurchase(); toast(duckText('วงเงินกำลังรอยืนยัน')); return false; }
     if (navigator.onLine === false) {
-      toast(duckText('ในเครื่องมี ') + localSpendable().toLocaleString('en-US') + duckText(' DUCK · ต่อเน็ตเพื่อใช้ยอดจากบัญชี'));
+      toast(duckText('ในเครื่องมี ') + localSpendable().toLocaleString('en-US') + duckText(' เพชร · ต่อเน็ตเพื่อใช้ยอดจากบัญชี'));
       return false;
     }
     // The RPC compares this base owner to auth.uid(). Account reads here would
@@ -278,14 +278,14 @@
       const budgetBefore = D.duckBudget && {...D.duckBudget};
       useOnDevice(price - fromAccount);   // earned DUCK and any device allowance go first
       D.res.coin += fromAccount;
-      if (!writeSave()) { delete D.duckPurchase; D.res.coin = before; if (budgetBefore) D.duckBudget = budgetBefore; toast(duckText('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก DUCK')); return false; }
+      if (!writeSave()) { delete D.duckPurchase; D.res.coin = before; if (budgetBefore) D.duckBudget = budgetBefore; toast(duckText('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก เพชร')); return false; }
       accountBalance -= fromAccount; window.duckRefreshTotal();
       setTimeout(openPurchase, 0);
       return true;
     }
-    toast(duckText('กำลังใช้ ') + price.toLocaleString('en-US') + ' DUCK…');
+    toast(duckText('กำลังใช้ ') + price.toLocaleString('en-US') + duckText(' เพชร…'));
     D.duckPurchase = {owner:baseOwner, id, purpose, target, price, amount:price-availableOnDevice()};
-    if (!writeSave()) { delete D.duckPurchase; toast(duckText('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก DUCK')); return false; }
+    if (!writeSave()) { delete D.duckPurchase; toast(duckText('พื้นที่ไม่พอบันทึกรายการ ยังไม่ได้หัก เพชร')); return false; }
     openPurchase();
     return false;
   };
@@ -325,7 +325,7 @@
         receipt.purpose !== p.purpose || receipt.amount !== p.amount || typeof receipt.paid !== 'boolean' ||
         !Number.isSafeInteger(result.test_gems) || result.test_gems < 0) {
       if (p.applied) { syncLater(); DuckHost.backToDucks(); return; }
-      toast(duckText('ข้อมูลยังมาไม่ครบ แตะ DUCK เพื่อลองอีกครั้ง'));
+      toast(duckText('ข้อมูลยังมาไม่ครบ แตะ เพชร เพื่อลองอีกครั้ง'));
       DuckHost.backToDucks();
       return;
     }
@@ -337,20 +337,20 @@
     // the app closes here the player still owns the full value and can spend it again.
     if (!writeSave()) {
       D.res.coin = before; D.duckPurchase = p;
-      toast(duckText('พื้นที่บันทึกไม่พอ เคลียร์พื้นที่แล้วแตะ DUCK อีกครั้ง'));
+      toast(duckText('พื้นที่บันทึกไม่พอ เคลียร์พื้นที่แล้วแตะ เพชร อีกครั้ง'));
       DuckHost.backToDucks();
       return;
     }
     storeBalance(result.test_gems);
     if (p.applied) {
-      if (!receipt.paid) toast(duckText('DUCK ในบัญชีไม่พอ หัก ') + p.amount.toLocaleString('en-US') + duckText(' DUCK จากรายได้ถัดไป'));
+      if (!receipt.paid) toast(duckText('เพชร ในบัญชีไม่พอ หัก ') + p.amount.toLocaleString('en-US') + duckText(' เพชร จากรายได้ถัดไป'));
       if (screen === 'home') hud();
       DuckHost.backToDucks();
       return;
     }
-    if (!receipt.paid) toast(duckText('DUCK ไม่พอ'));
+    if (!receipt.paid) toast(duckText('เพชรไม่พอ'));
     else if (screen === 'home') useFundedAction(p);
-    else toast(duckText('ยอด DUCK พร้อมใช้เมื่อกลับฐาน'));
+    else toast(duckText('ยอด เพชร พร้อมใช้เมื่อกลับฐาน'));
     if (screen === 'home') {
       hud();
       if (p.purpose === 'training' && $('sheet').classList.contains('open') && $('sheet').dataset.title === duckText('กองทัพเป็ด')) armyMenu();
@@ -378,8 +378,8 @@
     }
     if (!writeSave()) { D.duckBudget = b; toast(duckText('พื้นที่บันทึกไม่พอ')); DuckHost.backToDucks(); return; }
     storeBalance(data.test_gems);
-    if (q.op !== 'sync') toast(reply.denied ? duckText('DUCK ในบัญชีไม่พอ') : q.op === 'return' ? duckText('คืนยอดที่เหลือเข้าบัญชีแล้ว') : duckText('DUCK พร้อมใช้บนเครื่องแล้ว'));
-    if ($('sheet').classList.contains('open') && $('sheet').dataset.title === duckText('กระเป๋า DUCK')) openWallet();
+    if (q.op !== 'sync') toast(reply.denied ? duckText('เพชร ในบัญชีไม่พอ') : q.op === 'return' ? duckText('คืนยอดที่เหลือเข้าบัญชีแล้ว') : duckText('เพชร พร้อมใช้บนเครื่องแล้ว'));
+    if ($('sheet').classList.contains('open') && $('sheet').dataset.title === duckText('กระเป๋าเพชร')) openWallet();
     if (D.duckBudget && D.duckBudget.spent > D.duckBudget.acked) syncLater();
     DuckHost.backToDucks();
   }
@@ -398,8 +398,8 @@
       writeSave();
       showGiftButton();
       if (data.granted && data.new_year_gift === 2027) {
-        toast(document.documentElement.lang === 'th' ? 'เชื่อมบัญชี +1,000 · ของขวัญปีใหม่ +2,027 DUCK' : 'Account +1,000 · New Year gift +2,027 DUCK');
-      } else if (data.granted) toast((document.documentElement.lang === 'th' ? 'รับโบนัสเชื่อมบัญชีแล้ว' : 'Account bonus received') + ' · 1,000 DUCK');
+        toast(duckText('เชื่อมบัญชี +1,000 · ของขวัญปีใหม่ +2,027 เพชร'));
+      } else if (data.granted) toast((document.documentElement.lang === 'th' ? 'รับโบนัสเชื่อมบัญชีแล้ว' : 'Account bonus received') + duckText(' · 1,000 เพชร'));
     } else toast(duckText('ยังติดต่อกระเป๋าไม่ได้ ลองอีกครั้งเมื่อมีเน็ต'));
     DuckHost.backToDucks();
   }
@@ -429,13 +429,13 @@
   const wait = document.getElementById('duck-service-wait');
   const status = wait.querySelector('[role="status"]');
   const gear = document.getElementById('btn-sound');
-  const labels = {account:duckText('บัญชี'), wallet:duckText('กระเป๋า DUCK'), shop:duckText('ร้านค้า'), checkin:duckText('เช็กอิน')};
+  const labels = {account:duckText('บัญชี'), wallet:duckText('กระเป๋าเพชร'), shop:duckText('ร้านค้า'), checkin:duckText('เช็กอิน')};
   let panel = null;
   wait.querySelector('button').onclick = () => DuckHost.backToDucks();
   // Use the native account panel's authenticated callback channel, as the wallet does.
   let referral = false, referralId = '', referralTimer;
   const inviteLabel = duckText('ชวนเพื่อน');
-  const offer = duckText('ผู้แนะนำรับ 5,000 DUCK เพื่อนรับ 2,000 DUCK เมื่อใช้รหัสครั้งแรก');
+  const offer = duckText('ผู้แนะนำรับ 5,000 เพชร เพื่อนรับ 2,000 เพชร เมื่อใช้รหัสครั้งแรก');
   const inviteOrigin = 'https://nova-striker-updates.vercel.app/invite/';
   const referralPanel = document.getElementById('duck-referral');
   const inviteButton = document.getElementById('duck-invite-shortcut');
@@ -481,7 +481,7 @@
     add('p',duckText('รหัสของฉัน')+' · '+data.code,'invite-code');
     const url = inviteOrigin + document.documentElement.lang + '/' + data.code;
     const pitch = duckText('กองทัพเป็ดบุกฐานแมว สร้างฐาน ฝึกเป็ด แล้วออกไปบุก');
-    const headline = duckText('รีบมาเล่น Nova Duck! รับ 2,000 DUCK ก่อนหมดโปร');
+    const headline = duckText('รีบมาเล่น Nova Duck! รับ 2,000 เพชร ก่อนหมดโปร');
     const instruction = duckText('ใช้รหัส {code} ในเมนู “ชวนเพื่อน” เป็นครั้งแรก').replace('{code}',data.code);
     const download = duckText('ดาวน์โหลดบน Google Play');
     const invitation = [headline, instruction, deadline, pitch, download].join('\n');
@@ -512,7 +512,7 @@
     });
     shareButton.classList.add('green','invite-share');
     add('p',duckText('ชวนสำเร็จ')+' · '+data.count);
-    if (data.redeemed) { status.textContent=duckText('รับโบนัสแนะนำเพื่อนแล้ว')+' · 2,000 DUCK'; return; }
+    if (data.redeemed) { status.textContent=duckText('รับโบนัสแนะนำเพื่อนแล้ว')+duckText(' · 2,000 เพชร'); return; }
     if (data.state==='self'||data.state==='cycle') status.textContent=duckText('ใช้รหัสตัวเองหรือแนะนำวนกลับไม่ได้');
     if (data.state==='invalid') status.textContent=duckText('ไม่พบรหัสนี้');
     const input=add('input',''); input.placeholder=duckText('กรอกรหัสเพื่อน'); input.setAttribute('aria-label',input.placeholder);

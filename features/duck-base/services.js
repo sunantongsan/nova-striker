@@ -2,7 +2,7 @@
   // The legacy panels and receipts still use the original product IDs and wallet.
   // Translate their rendered currency labels, including asynchronous reward messages.
   function currencyLabel(value) {
-    return value.replace(/(?<!หุ่น )\bNOVA\b(?!\s+(?:Mech|Striker|War|RTS)\b)/g, 'DUCK');
+    return window.NovaCurrency.label(value);
   }
   const attributes = ['title', 'aria-label', 'alt'];
   function updateLabel(node) {
