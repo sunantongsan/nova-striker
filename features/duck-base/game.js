@@ -475,6 +475,11 @@ for (var fl = 1; fl <= MAX_LV; fl++) {
 }
 flameStages.byLevel = [null].concat(flameStages);
 ART.turrets.flamecrew = { stages: flameStages };
+var carrotStages = Array.from({length:5}, function (_, i) {
+  return {file:'carrottower_' + (i+1) + '.webp', cell:224, ax:112, ay:148, ppu:64, columns:5, restAim:0};
+});
+carrotStages.byLevel = [null].concat(carrotStages);
+ART.turrets.carrottower = {stages:carrotStages};
 var WALL_ART = [null];
 for (var wallLv = 1; wallLv <= MAX_LV; wallLv++) {
   var wallTier = Math.ceil(wallLv * 6 / MAX_LV), wallSet = ART.walls[wallTier] || ART.walls['1'];
@@ -503,6 +508,7 @@ var B = {
   workshop:      { name: duckText('โรงนาช่างเป็ด'),      size: 2, art: 'workshop',      hp: 500, res: 'honey', cost: 4000, time: 30, kind: 'deco', unlock: 4, max: [0, 0, 0, 1, 1, 1, 1, 1] },
   slingshot:     { name: duckText('หนังสติ๊กยักษ์'),      size: 2, turret: 'slingshot',  hp: 520, res: 'honey', cost: 250, time: 8, kind: 'defense', range: 6.5, dmg: 18, rate: 0.9, shot: 'rock', ground: true, max: [2, 2, 3, 3, 4, 4, 5, 5] },
   boxtower:      { name: duckText('หอกล่องเป็ดยิงไกล'),   size: 2, turret: 'boxtower',   hp: 480, res: 'honey', cost: 1000, time: 15, kind: 'defense', range: 8, dmg: 11, rate: 0.75, shot: 'pebble', ground: true, air: true, unlock: 2, max: [0, 1, 2, 2, 3, 3, 4, 4] },
+  carrottower:   { name: duckText('ป้อมแครอตเด้ง'), size: 2, turret: 'carrottower', hp: 490, res: 'honey', cost: 3500, time: 30, kind: 'defense', range: 6, dmg: 20, rate: 1.6, shot: 'carrot', ground: true, unlock: 3, max: [0, 0, 1, 1, 1, 2] },
   mortar:        { name: duckText('ป้อมเป็ดปิ้งขนมปัง'),  size: 2, turret: 'mortar',     hp: 500, res: 'honey', cost: 6000, time: 40, kind: 'defense', range: 10, minRange: 3, dmg: 30, rate: 4.5, shot: 'toast', splash: 1.5, ground: true, unlock: 3, max: [0, 0, 1, 1, 2, 2, 3, 3] },
   watergun:      { name: duckText('ป้อมวาฬพ่นฟ้า'), size: 2, turret: 'watergun',  hp: 600, res: 'honey', cost: 22000, time: 60, kind: 'defense', range: 9, dmg: 60, rate: 1, shot: 'water', air: true, unlock: 4, max: [0, 0, 0, 1, 1, 2, 2, 3] },
   chili:         { name: duckText('ป้อมมังกรพริก'),       size: 2, turret: 'chili',      hp: 650, res: 'honey', cost: 40000, time: 90, kind: 'defense', range: 5, dmg: 40, rate: 0.55, shot: 'chili', ground: true, air: true, unlock: 6, max: [0, 0, 0, 0, 0, 1, 1, 2] },
@@ -521,6 +527,7 @@ function bTime(k, lv) { var b = B[k];
   return lv === 1 && b.kind !== 'hq' ? b.time : Math.round(b.time * Math.pow(2.2, lv - 1)); }
 function bHp(k, lv) { return grow(B[k].hp, lv, 1.2); }
 function bMaxLv(k, hqLv) {
+  if (k === 'carrottower') return clamp(hqLv - 2, 0, 5);
   if (k === 'fitness') return Math.min(5, hqLv);
   if (k === 'mortar' && hqLv >= MAX_LV) return TOASTER_LEVELS;
   return k === 'hq' ? MAX_LV : Math.min(MAX_LV, hqLv + (B[k].kind === 'wall' ? 0 : 1)); }
@@ -1090,10 +1097,12 @@ function catBase(n) {
   function scatter(k, l, rad) { for (var i = 0; i < 60; i++) { var a = r() * 6.28, d = rad[0] + r() * (rad[1] - rad[0]); if (put(k, Math.round(C + Math.cos(a) * d), Math.round(C + Math.sin(a) * d), l)) return; } }
   put('hq', C, C, hq);
   var def = ['slingshot', 'slingshot', 'boxtower', 'slingshot', 'mortar', 'boxtower', 'watergun', 'chili', 'mortar', 'boxtower', 'slingshot', 'flamecrew'];
+  if (hq >= B.carrottower.unlock) def[3] = 'carrottower';
   var nDef = Math.min(def.length, 1 + Math.floor(n * .8));
   for (var i = 0; i < nDef; i++) {
     var defenseLv = lv(hq - 1);
     if (def[i] === 'mortar' && n > 24) defenseLv = Math.min(TOASTER_LEVELS, defenseLv + Math.floor((n - 22) / 3));
+    if (def[i] === 'carrottower') defenseLv = Math.min(defenseLv, bMaxLv('carrottower', hq));
     scatter(def[i], defenseLv, [3, 5.5]);
   }
   ['honeyjar', 'veggiejar'].forEach(function (k) { for (var j = 0; j < Math.min(3, 1 + Math.floor(n / 3)); j++) scatter(k, lv(hq - 1), [2.5, 5]); });
@@ -1293,7 +1302,7 @@ function damage(target, amount, from) {
       sfx(target.side === 'cat' ? 'meow' : 'duckdie'); R.fx.push({ t: 'puff', x: target.x, y: target.y, life: 1.2, max: 1.2 }); }
   }
 }
-var TURRET_SFX = { slingshot: 'twang', boxtower: 'pew', mortar: 'toaster', watergun: 'spray', chili: 'flame', flamecrew: 'flame' };
+var TURRET_SFX = { carrottower: 'twang', slingshot: 'twang', boxtower: 'pew', mortar: 'toaster', watergun: 'spray', chili: 'flame', flamecrew: 'flame' };
 var LAND_SFX = { rock: 'stone', toast: 'boom', water: 'water', chili: 'sizzle', tomato: 'squish', cracker: 'cracker', pebble: 'thud', feather: 'thud', magic: 'chime' };
 var CRY = { fork: 'quackHi', thief: 'quackHi', digger: 'quackHi', duckling: 'peep', sling: 'quackHi', giant: 'quackLo', pot: 'quackLo', bomber: 'quackHi', chef: 'quack', nurse: 'quack',
   witch: 'cackle', dog: 'bark', h_king: 'bark', egret: 'squawk', h_queen: 'squawk', pig: 'oink', mop: 'quackHi', plane: 'wee', kite: 'wee', prop: 'wee', fan: 'quackLo', fanlet: 'peep', balloon: 'quackHi', h_colonel: 'quackLo' };
@@ -1303,7 +1312,9 @@ function shoot(from, to, kind, dmg, splash, speed, sx, sy, sz) {
   var tx = to.k ? center(to).x : to.x, ty = to.k ? center(to).y : to.y, d = Math.hypot(tx - sx, ty - sy);
   var tz = to.k ? 0 : airAlt(to) * .9; sz = (sz || .8) + (from && !from.k ? airAlt(from) * .85 : 0);
   R.shots.push({ kind: kind, x: sx, y: sy, z: sz, fx: sx, fy: sy, fz: sz, tz: tz, tx: tx, ty: ty, t: 0, dur: Math.max(.15, d / speed), target: to, dmg: dmg, splash: splash || 0, from: from, arc: kind === 'toast' ? 3 : kind === 'rock' ? .8 : .3 });
-  muzzleFx(kind, sx, sy, sz, from, R.shots[R.shots.length - 1]);
+  var shot = R.shots[R.shots.length - 1];
+  if (kind === 'carrot') { shot.hitUnits = []; shot.tz = .42; shot.arc = .62; }
+  muzzleFx(kind, sx, sy, sz, from, shot);
 }
 function troopTick(t, dt) {
   if (t.dead) return;
@@ -1484,6 +1495,10 @@ function turretTick(b, dt) {
         if (rr <= r2 && dx * dxAim + dy * dyAim >= Math.sqrt(rr) * arcCos) damage(o, amount, b);
       });
       R.fx.push({ t: 'flamefan', x: c.x, y: c.y, source: b, angle: b.aim, range: range, life: .48, max: .48 });
+    } else if (d.shot === 'carrot') {
+      var reach = .68 + .032 * (lv - 1);
+      shoot(b, target, 'carrot', grow(d.dmg, lv, 1.17), 0, 9, c.x + Math.cos(b.aim)*reach,
+        c.y + Math.sin(b.aim)*reach - .09, 1.75 + .060*(lv-1));
     } else if (d.shot === 'toast') {
       b.press = 0;
       var side = toasterFacing(b);
@@ -1493,11 +1508,53 @@ function turretTick(b, dt) {
     }
   }
 }
+function carrotCanHit(unit, time) {
+  return unit && unit.side === 'duck' && !unit.dead && !unit.under && !(unit.invis > time) && !U[unit.kind].air;
+}
+function carrotLeg(s, x, y, z, target, duration, arc) {
+  s.fx=s.x; s.fy=s.y; s.fz=s.z; s.tx=x; s.ty=y; s.tz=z;
+  s.target=target; s.dur=duration; s.t=0; s.arc=arc;
+}
+function carrotContact(s) {
+  if (s.rolling) return true;
+  var dx=s.tx-s.fx, dy=s.ty-s.fy, length=Math.hypot(dx,dy) || 1;
+  if (s.landing) {
+    s.rolling=true;
+    carrotLeg(s,s.x+.32*dx/length,s.y+.32*dy/length,.09,null,.19,.04);
+    return false;
+  }
+  var time=R.now || battleClock(), level=s.from.lv;
+  if (carrotCanHit(s.target,time)) {
+    s.hitUnits.push(s.target);
+    damage(s.target,s.dmg,s.from);
+    sfx('thud');
+    burst(s.x,s.y,s.z,5,'spark',level>=5 ? ['#fff094','#ff9429'] : ['#ffe8a2','#ff9b47'],1.6,1,.21,2.4);
+    var ducks=R.ducks || R.troops, next=null;
+    var reach=2.45-.18*(s.hitUnits.length-1), best=reach*reach;
+    if (s.hitUnits.length < level+1) {
+      for (var i=0;i<ducks.length;i++) {
+        var unit=ducks[i];
+        if (!carrotCanHit(unit,time) || s.hitUnits.indexOf(unit)>=0) continue;
+        var ux=unit.x-s.x, uy=unit.y-s.y, distance=ux*ux+uy*uy;
+        if (distance<best) {best=distance;next=unit;}
+      }
+    }
+    if (next) {
+      s.dmg=Math.max(1,Math.round(s.dmg*.75));
+      carrotLeg(s,next.x,next.y,.42,next,.18+Math.sqrt(best)*.080,.95*Math.pow(.83,s.hitUnits.length-1));
+      return false;
+    }
+  }
+  s.landing=true;
+  carrotLeg(s,clamp(s.x+.68*dx/length,0,MAP),clamp(s.y+.68*dy/length,0,MAP),.10,null,.25,.24);
+  return false;
+}
 function shotTick(s, dt) {
   s.t += dt; var k = Math.min(1, s.t / s.dur);
   if (s.target && !s.target.dead && !s.target.k) { s.tx = s.target.x; s.ty = s.target.y; }
   s.x = s.fx + (s.tx - s.fx) * k; s.y = s.fy + (s.ty - s.fy) * k; s.z = s.fz * (1 - k) + (s.tz || 0) * k + Math.sin(k * Math.PI) * s.arc;
   if (k < 1) return false;
+  if (s.kind === 'carrot') return carrotContact(s);
   if (s.splash) { R.troops.concat(R.buildings).forEach(function (o) { if (o.dead) return; var ox = o.k ? center(o).x : o.x, oy = o.k ? center(o).y : o.y;
       if ((s.from.k ? !o.k && o.side === 'duck' && !o.under && (!U[o.kind].air || B[s.from.k].air) : o.k) && Math.hypot(ox - s.tx, oy - s.ty) <= s.splash) damage(o, s.dmg, s.from); });
     R.fx.push({ t: s.kind === 'cracker' || s.kind === 'toast' ? 'boom' : 'splat', x: s.tx, y: s.ty, life: s.kind === 'tomato' ? .9 : .5, max: s.kind === 'tomato' ? .9 : .5, kind: s.kind, size: s.kind === 'cracker' ? 1 : s.splash, seed: Math.random() * 100 }); impactFx(s.kind, s.tx, s.ty, s.tz); sfx(LAND_SFX[s.kind] || 'splat'); }
@@ -2089,7 +2146,7 @@ function drawTurret(b, c, dead, atHome) {
       if (b.k === 'watergun') {
         ctx.translate(-.08 * ax * H, -.08 * ay * H - (1.40 + .025 * (stageOf(b.lv) - 1)) * ZUP);
         drawWhaleSpout(time, b.lv);
-      } else drawPepperStove(time, b.lv);
+      } else if (b.k === 'chili') drawPepperStove(time, b.lv);
     }
   } else cell(dir, -ax * rec * 4, -ay * rec * 4);
   ctx.restore();
@@ -2640,6 +2697,26 @@ function drawToastBurst(f,q) {
   }
   ctx.restore();
 }
+function drawCarrot(s,p) {
+  var sizes=[.80,.94,1.09,1.26,1.46], scale=cam.s*.27*sizes[s.from.lv-1];
+  var phase=Math.min(1,s.t/s.dur), dx=s.tx-s.fx, dy=s.ty-s.fy;
+  var dz=s.tz-s.fz+Math.PI*s.arc*Math.cos(Math.PI*phase);
+  ctx.save(); ctx.translate(p.x,p.y);
+  ctx.rotate(Math.atan2((dx+dy)*H*ISO-dz*ZUP,(dx-dy)*H)); ctx.scale(scale,scale);
+  if (s.from.lv===5 && !s.rolling) {
+    ctx.save(); if(s.landing) ctx.globalAlpha*=1-phase;
+    var tail=1.95+.23*Math.cos(phase*9);
+    ctx.fillStyle='#f65b22';ctx.beginPath();ctx.moveTo(.08,-.42);
+    ctx.quadraticCurveTo(-.85,-.69,-tail,-.48);ctx.lineTo(-1.33,-.16);ctx.lineTo(-tail-.56,.04);
+    ctx.quadraticCurveTo(-.98,.56,.07,.34);ctx.fill();
+    ctx.fillStyle='#ffd458';ctx.beginPath();ctx.moveTo(0,-.23);ctx.lineTo(-tail+.15,-.08);ctx.quadraticCurveTo(-.83,.34,.04,.17);ctx.fill();ctx.restore();
+  }
+  ctx.rotate((s.hitUnits.length+phase)*1.4);
+  ctx.fillStyle='#61aa35';ctx.beginPath();ctx.ellipse(-.62,-.21,.38,.13,.45,0,7);ctx.ellipse(-.62,.06,.36,.12,-.18,0,7);ctx.fill();
+  ctx.fillStyle='#f78b29';ctx.strokeStyle='#ab5422';ctx.lineWidth=.085;ctx.beginPath();ctx.moveTo(.80,.01);
+  ctx.bezierCurveTo(.44,-.46,-.45,-.66,-.53,-.17);ctx.bezierCurveTo(-.72,.44,.16,.64,.80,.01);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#ffd27c';ctx.lineWidth=.11;ctx.beginPath();ctx.moveTo(-.30,-.28);ctx.quadraticCurveTo(-.06,-.33,.15,-.21);ctx.stroke();ctx.restore();
+}
 function drawShot(s) {
   trailFx(s);
   var p = toScreen(s.x, s.y, s.z), g = toScreen(s.x, s.y), st = SHOT[s.kind] || SHOT.pebble, r = st[1] * cam.s / 40;
@@ -2648,6 +2725,7 @@ function drawShot(s) {
     p.x += s.paintX * launch; p.y += s.paintY * launch;
   }
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(g.x, g.y, r, r * .5, 0, 0, 7); ctx.fill();
+  if (s.kind === 'carrot') {drawCarrot(s,p);return;}
   if (s.kind === 'toast') {
     var flight = Math.min(1, s.t / s.dur);
     var tilt = (s.tx < s.fx ? -1 : 1) * (-.42 + flight*1.10);
@@ -2905,7 +2983,8 @@ function muzzleFx(kind, x, y, z, from, shot) { // a shot leaves: flash + puff at
     shot.paintX = sx-side; shot.paintY = sy-down;
     x += shot.paintX/(2*H); y -= shot.paintX/(2*H); z -= shot.paintY/ZUP;
   }
-  if (kind === 'rock') { burst(x, y, z, 6, 'dot', ['#bda88a', '#8a7a6a'], 1.6, 1, .45, 3); ring(x, y, .5, 'rgba(255,240,200,', .3, 3); }
+  if (kind === 'carrot') burst(x,y,z,4,'dot',['#fff1cb','#f7d39c'],1.2,.65,.18,2.4);
+  else if (kind === 'rock') { burst(x, y, z, 6, 'dot', ['#bda88a', '#8a7a6a'], 1.6, 1, .45, 3); ring(x, y, .5, 'rgba(255,240,200,', .3, 3); }
   else if (kind === 'pebble') burst(x, y, z, 3, 'spark', ['#fff1c4', '#ffd36b'], 3, .6, .2, 2);
   else if (kind === 'toast') { emitSmoke(x, y, z, 'light', .45, 2); burst(x, y, z, 5, 'crumb', ['#ffcf75', '#bc6938'], .9, 1.4, .35, 2); }
   else if (kind === 'water') burst(x, y, z, 9, 'drop', ['#8fe0ff', '#d4f4ff', '#4cc2ff'], 2.6, 1.2, .5, 3);
@@ -3341,6 +3420,7 @@ var BUILDING_BRIEF = {
   herohall: duckText('ผู้นำเป็ดรวมพลที่นี่ แตะศาลาเพื่อดูสกิลและเวลาพักฟื้นของแต่ละตัว เลเวลบ้านเป็ดกำหนดว่าผู้นำคนไหนเข้าร่วมได้ ส่วนเลเวลศาลาเพิ่มความแข็งแกร่งให้ผู้นำตอนออกบุก'),
   workshop: duckText('โรงนาช่างเป็ดเป็นอาคารตกแต่งฐาน ตั้งไว้แต่งมุมหมู่บ้านได้ตามชอบ อัปเกรดแล้วตัวอาคารจะมีพลังชีวิตเพิ่มขึ้น จำนวนช่างก่อสร้างเท่าเดิม'),
   slingshot: duckText('หนังสติ๊กยิงก้อนหินใส่ทหารภาคพื้นดินทีละตัว วางหลังกำแพงให้มีเวลายิงระหว่างที่ศัตรูตีทางเข้า อัปเกรดแล้วหินแต่ละนัดแรงขึ้น'),
+  carrottower: duckText('ยิงแครอตเด้งใส่ศัตรูภาคพื้นดิน 2–6 ตัวตามเลเวล แต่ละครั้งที่เด้งแรงลดลง 25% เลเวล 5 ยิงแครอตติดไฟ'),
   boxtower: duckText('หอนี้ยิงได้ไกลทั้งเป้าหมายบนพื้นและบนฟ้า ลองวางให้ระยะยิงครอบคลุมหลายอาคาร หอเดียวจะช่วยคุ้มกันได้หลายจุด อัปเกรดแล้วแต่ละนัดแรงขึ้น'),
   mortar: duckText('ป้อมนี้ยิงขนมปังตกใส่ศัตรูภาคพื้นดิน โดนทีเดียวได้หลายตัว แต่ยิงศัตรูที่ประชิดไม่ได้ วางไว้ด้านในแล้วให้ป้อมอื่นช่วยกันทางเข้า อัปเกรดแล้วขนมปังทำความเสียหายเพิ่ม'),
   watergun: duckText('วาฬเงยหน้าฉีดน้ำใส่ศัตรูที่บินข้ามกำแพง วางใกล้บ้านเป็ดหรือคลัง แล้วให้ป้อมข้าง ๆ ช่วยรับมือทหารเดินเท้า อัปเกรดแล้วน้ำแต่ละนัดแรงขึ้น'),
@@ -3396,6 +3476,7 @@ function selectBuilding(b, keepGroup) {
   if (d.kind === 'store') info.push(duckText('จุ ') + icon(d.store) + ' ' + fmt(d.cap * Math.pow(1.7, b.lv - 1)));
   if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + duckText(' · ระยะ ') + d.range + (d.air && d.ground ? duckText(' · ยิงพื้น+อากาศ') : d.air ? duckText(' · ยิงอากาศ') : ''));
   if (d.kind === 'camp') info.push(duckText('จุทหาร ') + campSpace(b.lv));
+  if (b.k === 'carrottower' && b.lv > 0) info.push('🥕 ×' + (b.lv+1) + (b.lv===5 ? ' 🔥' : ''));
   info.push('♥ ' + fmt(bHp(b.k, Math.max(1, b.lv))));
   p.appendChild(h('div', 'p-info', info.join(' · ')));
   var row = h('div', 'p-row');
@@ -4811,7 +4892,7 @@ function findBase() {
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
   raidQueue(function () {
     if (!live()) return null;
-    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{fitnessVersion:2,skip:raidSeen.slice(-12)}); });
+    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{carrotVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12)}); });
   }).then(function (base) {
     if (!base || !live()) return;
     raidSeen.push(base.id);
@@ -4836,7 +4917,7 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{carrotVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
