@@ -429,10 +429,16 @@ body:has(.battle-report) #raid-ui,body:has(.battle-report) #status-cluster{visib
 @media(prefers-reduced-motion:reduce){.boost-clock i::after{animation:none;transform:rotate(35deg)}}
 #tank-markers{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .tank-marker{position:absolute;top:-25px;left:-25px;width:50px;height:50px;pointer-events:auto;background:transparent;padding:0;display:grid;place-items:center}
-.tank-marker::before{content:"";position:absolute;bottom:1px;width:9px;height:6px;clip-path:polygon(0 0,100% 0,50% 100%);background:#fff6be}
 .tank-marker[hidden]{display:none}
 .tank-marker,.boost-clock{touch-action:none}
-.tank-marker .ic{display:block;width:37px;height:37px;margin:0;pointer-events:none}
+.tank-bubble{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 35%,#fff7dc 70%,#ffe9a8);border:2.5px solid #f2b51f;box-shadow:0 3px 0 #c98a0a,0 5px 8px #5a3a0a40;animation:tank-bob .9s ease-in-out infinite alternate;pointer-events:none}
+.tank-bubble::after{content:"";position:absolute;bottom:-7px;left:50%;width:10px;height:7px;margin-left:-5px;clip-path:polygon(0 0,100% 0,50% 100%);background:#f2b51f}
+.tank-marker .ic{display:block;width:27px;height:27px;margin:0;pointer-events:none}
+.tank-full{width:62px}
+.tank-tag{position:relative;display:block;padding:3px 10px 4px;border-radius:9px;background:linear-gradient(#ffa23a,#ff6a1f);border:2px solid #fff;color:#fff;font:900 13px/1 "Kanit","Prompt",system-ui,sans-serif;letter-spacing:.5px;text-shadow:0 1px 0 #b3410a;box-shadow:0 2px 0 #c2480f,0 4px 7px #5a250a55;pointer-events:none}
+.tank-tag::after{content:"";position:absolute;bottom:-7px;left:50%;width:10px;height:6px;margin-left:-5px;clip-path:polygon(0 0,100% 0,50% 100%);background:#fff}
+#stores .pill.full{background:linear-gradient(#fff1dc,#ffd3a3);border-color:#ff9a3d}
+#stores .pill.full small{color:#fff;background:#ff6a1f;border-radius:6px;padding:0 4px;margin-left:2px;font-weight:900}
 @keyframes tank-bob{to{transform:translateY(-4px)}}
 .resource-flight{position:fixed;z-index:91;width:38px;height:38px;pointer-events:none}
 .resource-flight img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #61452288)}
@@ -453,7 +459,7 @@ body.diamond-arrival #status-cluster #duck-wallet-shortcut{display:inline-flex;p
 .pop-gain .picture-gain{min-width:0;background:transparent;border:0;box-shadow:none}
 .pop-gain .picture-gain .pop-big{display:grid;justify-items:center;color:white;text-shadow:0 2px 2px #694119}
 .pop-gain .picture-gain .pop-big .ic{width:72px;height:72px;margin:0}
-@media(prefers-reduced-motion:reduce){.tank-marker .ic{animation:none}}
+@media(prefers-reduced-motion:reduce){.tank-bubble{animation:none}}
 .arrival-counter[data-arrival-count]{position:relative;color:transparent!important}
 .arrival-counter[data-arrival-count]::after{position:absolute;inset:0;content:attr(data-arrival-count);color:#51402a;white-space:nowrap}
 body.flight-hud #status-cluster #duck-wallet-shortcut{display:inline-flex}

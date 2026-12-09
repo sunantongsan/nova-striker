@@ -255,6 +255,8 @@ window.addEventListener('focus', syncRaidWakeLock);
     "เหลือ": ["left", "tersisa", "restantes", "restantes", "शेष", "剩余", "剩餘", "残り", "متبقٍ"],
     "ดูวิดีโอ ผลิต": ["Watch: production", "Tonton: produksi", "Ver video: producción", "Ver vídeo: produção", "वीडियो: उत्पादन", "看视频加速生产", "看影片加速生產", "動画で生産加速", "شاهد فيديو لتسريع الإنتاج"],
     "เต็มทันที": ["to capacity now", "sampai penuh", "al máximo ahora", "até encher", "अभी पूरा भरें", "立即装满", "立即裝滿", "を今すぐ満タンにする", "إلى أقصى السعة الآن"],
+    "เต็ม": ["FULL", "PENUH", "LLENO", "CHEIO", "भरा", "已满", "已滿", "満杯", "ممتلئ"],
+    "ผู้พัน: คลังเต็มแล้ว ใช้หรืออัปเกรดคลังก่อนนะทหาร": ["Colonel: Storage's full, soldier! Spend it or upgrade the storage first.", "Kolonel: Gudang penuh, prajurit! Pakai dulu atau tingkatkan gudangnya.", "Coronel: ¡Almacén lleno, soldado! Gasta o mejora el almacén primero.", "Coronel: Depósito cheio, soldado! Gaste ou melhore o depósito primeiro.", "कर्नल: भंडार भरा है, सैनिक! पहले खर्च करो या भंडार अपग्रेड करो।", "上校：仓库满了，士兵！先花掉或升级仓库。", "上校：倉庫滿了，士兵！先花掉或升級倉庫。", "大佐：貯蔵庫が満杯だ、兵士！先に使うか貯蔵庫を強化しろ。", "العقيد: المخزن ممتلئ يا جندي! أنفق أولًا أو طوّر المخزن."],
     "คลังเต็มแล้ว": ["Storage full", "Gudang penuh", "Almacén lleno", "Depósito cheio", "भंडार भरा है", "仓库已满", "倉庫已滿", "貯蔵庫は満杯", "المخزن ممتلئ"],
     "เต็มคลังทันที": ["to full capacity now", "sampai penuh sekarang", "hasta el máximo", "até o máximo", "अभी पूरी क्षमता तक", "立即补满", "立即補滿", "を今すぐ補充", "حتى يمتلئ الآن"],
     "ปลดล็อกบ้านเป็ดเลเวล": ["Unlocks at Duck House level", "Terbuka pada level Rumah Bebek", "Se desbloquea con Casa Pato de nivel", "Libera com Casa dos Patos de nível", "बत्तख घर पर खुलेगा, स्तर", "鸭舍解锁等级", "鴨捨解鎖等級", "解放に必要なアヒルハウスのレベル", "يفتح عند مستوى بيت البط"],

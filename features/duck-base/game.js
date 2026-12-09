@@ -719,7 +719,7 @@ function collectProducer(b, manual) {
   var kind=B[b.k].make;
   if (!kind || !(b.stock>=1)) return false;
   var amount=Math.min(Math.floor(b.stock),capacity(kind)-D.res[kind]);
-  if (amount<=0) { if(manual) toast(duckText('คลังเต็มแล้ว')); return false; }
+  if (amount<=0) { updateTankMarker(b); if(manual) toast(duckText(STORAGE_FULL_LINE)); return false; }
   var oldStock=b.stock, oldTotal=D.res[kind];
   b.stock-=amount; D.res[kind]+=amount;
   if (!writeSave()) { b.stock=oldStock; D.res[kind]=oldTotal; if(manual) toast(duckText('พื้นที่บันทึกไม่พอ')); return false; }
@@ -3352,20 +3352,43 @@ function tankPosition(b) {
   p.y-=cam.s*1.7+12;
   return p;
 }
+// Producer tank full: a round "tap to collect" bubble while the storage has room; when the storage is also full
+// nothing can be collected, so the bubble becomes an orange "เต็ม" tag (the producer has already stopped moving).
+var STORAGE_FULL_LINE='ผู้พัน: คลังเต็มแล้ว ใช้หรืออัปเกรดคลังก่อนนะทหาร';
+function tankMode(b) {
+  if (!(b.stock>=tankCapacity(b))) return '';
+  var kind=B[b.k].make;
+  return capacity(kind)-D.res[kind] < 1 ? 'full' : 'collect';
+}
 function updateTankMarker(b) {
-  var button=fullTanks.get(b);
-  if (!(b.stock>=tankCapacity(b))) {
+  var button=fullTanks.get(b), mode=tankMode(b);
+  if (!mode) {
     if(button) { button.remove(); fullTanks.delete(b); tankCamera=null; }
     return;
   }
-  if (button) return;
+  if (button && button.dataset.mode===mode) return;
   var kind=B[b.k].make;
-  button=h('button','tank-marker',icon(kind));
-  button.type='button';
-  button.setAttribute('aria-label',duckText('แตะเก็บ')+' '+RES[kind].name+' '+fmt(b.stock));
-  button.onclick=function () { if(screen==='home' && !placing && !moving) collectProducer(b,true); };
-  $('tank-markers').appendChild(button); fullTanks.set(b,button); tankCamera=null;
+  if (!button) {
+    button=h('button','tank-marker');
+    button.type='button';
+    button.onclick=function () {
+      if (screen!=='home' || placing || moving) return;
+      if (button.dataset.mode==='full') { toast(duckText(STORAGE_FULL_LINE)); sfx('error'); buzz('light'); return; }
+      collectProducer(b,true);
+    };
+    $('tank-markers').appendChild(button); fullTanks.set(b,button); tankCamera=null;
+  }
+  button.dataset.mode=mode;
+  button.classList.toggle('tank-full',mode==='full');
+  if (mode==='full') {
+    button.innerHTML='<span class="tank-tag">'+duckText('เต็ม')+'</span>';
+    button.setAttribute('aria-label',RES[kind].name+' '+duckText('คลังเต็มแล้ว'));
+  } else {
+    button.innerHTML='<span class="tank-bubble">'+icon(kind)+'</span>';
+    button.setAttribute('aria-label',duckText('แตะเก็บ')+' '+RES[kind].name+' '+fmt(b.stock));
+  }
 }
+function refreshTankMarkers() { Array.from(fullTanks.keys()).forEach(updateTankMarker); }
 function positionTankMarkers() {
   var layer=$('tank-markers'), hide=screen!=='home' || !!(placing || moving);
   if (layer.hidden!==hide) layer.hidden=hide;
@@ -3465,10 +3488,13 @@ function hud() {
     pill.node.hidden = !visible;
     if (!visible) return;
     var cap = capacity(r);
-    hudText(pill.amount,fmt(D.res[r])); hudText(pill.cap,'/' + fmt(cap));
+    var full = D.res[r] >= cap;
+    hudText(pill.amount,fmt(D.res[r])); hudText(pill.cap,full ? duckText('เต็ม') : '/' + fmt(cap));
+    if (pill.full !== full) { pill.full = full; pill.node.classList.toggle('full', full); }
     var percent = Math.min(100,Math.round(D.res[r] / cap * 100));
     if (pill.percent !== percent) { pill.percent = percent; pill.bar.style.width = percent + '%'; }
   });
+  refreshTankMarkers();
   if (!statMedals) {
     var medals = h('button','pill',icon('medal')+'<b></b>'); statMedals=medals.lastElementChild;
     medals.title=duckText('เหรียญกล้าหาญผ่านศึก · ดูอันดับ'); medals.setAttribute('aria-label',medals.title);
