@@ -4019,17 +4019,45 @@ function raidHud() {
   var stars = R.stars || 0, percent = Math.floor((R.pct || 0) * 100), seconds = Math.ceil(R.time);
   var honey = Math.floor(R.taken.honey), veggie = Math.floor(R.taken.veggie), syrup = Math.floor(R.taken.syrup);
   var prev = R.hudValues;
-  if (prev && prev.stars === stars && prev.percent === percent && prev.seconds === seconds &&
+  if (prev && prev.stars === stars && prev.landed === R.starsLanded && prev.percent === percent && prev.seconds === seconds &&
       prev.honey === honey && prev.veggie === veggie && prev.syrup === syrup) return;
   refreshCommandButton();
-  R.hudValues = {stars:stars, percent:percent, seconds:seconds, honey:honey, veggie:veggie, syrup:syrup};
+  R.hudValues = {stars:stars, landed:R.starsLanded, percent:percent, seconds:seconds, honey:honey, veggie:veggie, syrup:syrup};
   var s = $('raid-top');
   var marks = R.online && R.online.commandVersion === 1 ? '★★★★★' : '★★★';
-  var html = '<span class="stars">' + marks.slice(0, stars) + '<em>' + marks.slice(stars) + '</em></span><b>' + Math.floor((R.pct || 0) * 100) + '%</b>' +
+  // each new star pops up big in the middle and flies into its slot; the slot stays grey until it lands
+  if (R.starsLanded === undefined) { R.starsLanded = 0; R.starsFlying = 0; }
+  if (R.over) R.starsLanded = Math.max(R.starsLanded, stars);
+  while (!R.over && R.starsFlying < stars) flyRaidStar(R, R.starsFlying++, marks.length);
+  var shown = Math.min(stars, R.starsLanded);
+  var html = '<span class="stars">' + marks.slice(0, shown) + '<em>' + marks.slice(shown, stars).replace(/★/g, '<i>★</i>') + marks.slice(stars) + '</em></span><b>' + Math.floor((R.pct || 0) * 100) + '%</b>' +
     '<span>⏱ ' + clock(R.time * 1000) + '</span><span class="raid-loot">' +
     '<span>' + icon('honey') + fmt(honey) + '</span><span>' + icon('veggie') + fmt(veggie) + '</span>' +
     (R.lootTotal.syrup ? '<span>' + icon('syrup') + fmt(syrup) + '</span>' : '') + '</span>';
   if (html !== R.hudHtml) { s.innerHTML = html; R.hudHtml = html; }
+}
+function flyRaidStar(raid, index, total) {
+  var top = $('raid-top'), slot = top && top.querySelector('.stars'), delay = Math.max(0, (raid.starFlyAt || 0) - performance.now());
+  raid.starFlyAt = performance.now() + delay + 420;   // stars won together leave one after another
+  setTimeout(function () {
+    if (R !== raid || screen !== 'raid') { raid.starsLanded = Math.max(raid.starsLanded, index + 1); return; }
+    var box = (slot && slot.isConnected ? slot : ($('raid-top') || document.body).querySelector('.stars') || $('raid-top')).getBoundingClientRect();
+    var tx = box.left + box.width * (index + .5) / total, ty = box.top + box.height / 2;
+    var cx = innerWidth / 2, cy = innerHeight * .38, big = Math.min(innerWidth, innerHeight) * .2;
+    var el = h('div', 'raid-star-fly', '★'); el.style.fontSize = big + 'px'; document.body.appendChild(el);
+    var dx = tx - cx, dy = ty - cy, end = 13 / big;
+    sfx('chime'); setTimeout(function () { sfx('coin'); }, 120);
+    var done = function () { if (el.parentNode) el.remove(); raid.starsLanded = Math.max(raid.starsLanded, index + 1); if (R === raid) { raid.hudValues = null; raidHud(); var t = $('raid-top'); var st = t && t.querySelector('.stars'); if (st && st.animate) st.animate([{ transform: 'scale(1.6)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); } };
+    if (!el.animate) { done(); return; }
+    var a = el.animate([
+      { transform: 'translate(-50%,-50%) translate(' + cx + 'px,' + cy + 'px) scale(.2) rotate(-90deg)', opacity: 0 },
+      { transform: 'translate(-50%,-50%) translate(' + cx + 'px,' + (cy - 10) + 'px) scale(1.25) rotate(10deg)', opacity: 1, offset: .22 },
+      { transform: 'translate(-50%,-50%) translate(' + cx + 'px,' + cy + 'px) scale(1) rotate(0deg)', opacity: 1, offset: .45 },
+      { transform: 'translate(-50%,-50%) translate(' + (cx + dx * .45) + 'px,' + (cy + dy * .45 - big * .4) + 'px) scale(.6) rotate(200deg)', opacity: 1, offset: .72 },
+      { transform: 'translate(-50%,-50%) translate(' + tx + 'px,' + ty + 'px) scale(' + end + ') rotate(360deg)', opacity: 1 }
+    ], { duration: 1100, easing: 'ease-in-out', fill: 'forwards' });
+    a.onfinish = done; a.oncancel = done;
+  }, delay);
 }
 function showResult() {
   if (screen !== 'raid' || !R || !R.over || !R.result) return;
