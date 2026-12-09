@@ -12,7 +12,7 @@ const ctx={
   D:state,B:{pump:{make:'honey'},juice:{make:'veggie'}},BOOST_FACTOR:3,
   now:()=>time,rate:b=>b.lv*10,capacity:()=>100,duckText:s=>s,
   writeSave(){if(writable) saved=JSON.stringify(state);return writable;},
-  updateTankMarker(){},baseChanged(){},tankPosition(){},finishFitness(){},hud(){},toast(){},buzz(){},sfx(){},
+  updateTankMarker(){},baseChanged(){},tankPosition(){},finishFitness(){},hud(){},toast(){},buzz(){},sfx(){},builtFx(){},
   flyResources(awards){fx.push({...awards});}
 };
 vm.runInNewContext(collection,ctx);
