@@ -3488,7 +3488,7 @@ function hud() {
     pill.node.hidden = !visible;
     if (!visible) return;
     var cap = capacity(r);
-    var full = D.res[r] >= cap;
+    var full = cap > 0 && D.res[r] >= cap;
     hudText(pill.amount,fmt(D.res[r])); hudText(pill.cap,full ? duckText('เต็ม') : '/' + fmt(cap));
     if (pill.full !== full) { pill.full = full; pill.node.classList.toggle('full', full); }
     var percent = Math.min(100,Math.round(D.res[r] / cap * 100));
