@@ -2,7 +2,7 @@
   // The legacy panels and receipts still use the original product IDs and wallet.
   // Translate their rendered currency labels, including asynchronous reward messages.
   function currencyLabel(value) {
-    return value.replace(/(?<!หุ่น )\bNOVA\b(?!\s+(?:Mech|Striker|War|RTS)\b)/g, 'DUCK');
+    return window.NovaCurrency.label(value);
   }
   const attributes = ['title', 'aria-label', 'alt'];
   function updateLabel(node) {
@@ -25,18 +25,14 @@
     const localLabel = balance.querySelector('#bal412');
     if (!localLabel) return;
     let serverLabel = balance.querySelector('[data-duck-balance]');
-    if (confirmed === null) {
-      if (serverLabel) serverLabel.remove();
-      if (localLabel.hidden) localLabel.hidden = false;
-      return;
-    }
     if (!serverLabel) {
       serverLabel = document.createElement('b');
       serverLabel.dataset.duckBalance = '';
       balance.append(serverLabel);
     }
     if (!localLabel.hidden) localLabel.hidden = true;
-    if (serverLabel.textContent !== confirmed) serverLabel.textContent = confirmed;
+    const value = confirmed === null ? '…' : confirmed;
+    if (serverLabel.textContent !== value) serverLabel.textContent = value;
   }
   const labels = new MutationObserver(records => {
     for (const record of records) {
@@ -52,6 +48,7 @@
   // Use the signed-in account's wallet response for the base shortcut. A dedicated
   // status request has no purchase, reward, or gameplay side effects in the UI.
   const balanceRequest = 'duck-balance-' + Date.now();
+  const serviceOwner = JSON.parse(NovaCloud.accountInfo()).id;
   const previousEvent = window.novaCloudEvent;
   window.novaCloudEvent = function (event, message) {
     const result = message && message.data;
@@ -62,7 +59,7 @@
     }
     if (event === 'war' && result && Number.isSafeInteger(result.test_gems) && result.test_gems >= 0 &&
         result.owner && result.owner === JSON.parse(NovaCloud.accountInfo()).id) {
-      if (typeof parent.duckWalletConfirmed === 'function') parent.duckWalletConfirmed(result.owner, result.test_gems);
+      if (typeof parent.duckWalletConfirmed === 'function') parent.duckWalletConfirmed(result.owner, result.test_gems, !reward && message.request_id === balanceRequest);
       const total = typeof parent.duckAvailable === 'function' ? parent.duckAvailable() : result.test_gems;
       if (Number.isSafeInteger(total)) confirmed = total.toLocaleString('en-US');
       renderBalance();
@@ -99,6 +96,11 @@
     rewardTimer = setTimeout(finishReward, 4000);
     try { NovaCloud.warRequest('test_status', '{}', rewardBalanceRequest); }
     catch (_) { finishReward(); }
+  };
+  window.duckPurchased = function (data) {
+    if (!serviceOwner || serviceOwner !== JSON.parse(NovaCloud.accountInfo()).id) return;
+    parent.duckWalletConfirmed(serviceOwner,data.gems);
+    parent.duckAccountGain(data.nova);
   };
   // The shared account and checkout panels currently ship in Thai and English.
   if (window.NovaI18n) window.NovaI18n.setLanguage(parent.document.documentElement.lang === 'th' ? 'th' : 'en');

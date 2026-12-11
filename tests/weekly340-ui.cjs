@@ -14,7 +14,7 @@ function boot(data={},platform='android'){
 const a=boot({novaRTSIntro:'1'}),G=a.s.Game,e=a.s.test232.e,owner='10000000-0000-4000-8000-000000000002';let shown=[];a.s.NovaAds={rewardTest248:(...args)=>shown.push(args),acknowledgeTest248(){}};
 const reply=d=>{const r=a.requests.at(-1);a.s.novaCloudEvent('war',{action:r.a,request_id:r.id,data:d});};
 const base={owner,test_gems:0,test_checkin248:true,checkin233:{day:'2026-10-24',claimed:false,streak:6,reward:0,next_reward:200,server_time:new Date().toISOString(),next_reset:new Date(Date.now()+3600000).toISOString(),schedule340:true}};
-G.openDaily340();reply(base);assert(a.el('modal').innerHTML.includes('15 NOVA')&&a.el('modal').innerHTML.includes('checkinFree395'));assert(a.el('dailyCheckin340').className.includes('ready340'));assert(!a.el('modal').innerHTML.includes('test ad'));
+G.openDaily340();reply(base);assert(a.el('modal').innerHTML.includes('100 NOVA')&&a.el('modal').innerHTML.includes('checkinFree395'));assert(a.el('dailyCheckin340').className.includes('ready340'));assert(!a.el('modal').innerHTML.includes('test ad'));
 const requestsBefore=a.requests.length;
 let bridgeCalls=0;a.s.NovaCloud.hasAccount=()=>{bridgeCalls++;return true;};
 for(let i=0;i<100;i++)a.s.test232.badge();
