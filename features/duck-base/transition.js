@@ -118,7 +118,6 @@
   function addLinkButton(body) {
     const link = h('button','btn green',duckText('เชื่อมด้วย Google')); link.type = 'button';
     link.onclick = () => {
-      if (body.id === 'base-name-form' && $('base-name').value.trim()) body.requestSubmit();
       startGoogleLink(link);
     };
     body.append(link);
@@ -197,17 +196,12 @@
     window.duckRefreshTotal();
   }
   restoreWalletLabel();
-  if (!D.name) {
-    const form = $('base-name-form');
-    const starter = h('p','');
-    starter.textContent = (document.documentElement.lang === 'th' ? '🎁 ของเริ่มต้นในฐาน ' : '🎁 Starting supplies · ') + Math.floor(D.res.coin).toLocaleString() + duckText(' เพชร · ') +
-      duckText('น้ำผึ้ง') + ' ' + Math.floor(D.res.honey).toLocaleString() + ' · ' +
-      duckText('cola') + ' ' + Math.floor(D.res.veggie).toLocaleString();
-    form.prepend(starter);
-    if (baseOwner === 'guest') addLinkButton(form);
-
+  if (baseOwner === 'guest') {
+    $('base-name-form').querySelector('[type="submit"]').textContent =
+      duckText('ยืนยันชื่อฐาน') + ' · ' + duckText('เชื่อมด้วย Google');
+    window.duckLinkNamedBase = () => startGoogleLink($('btn-sound'));
   }
-  if (baseOwner === 'guest' && !D.linkOfferSeen) {
+  if (baseOwner === 'guest' && D.name && !D.linkOfferSeen) {
     const offer = () => {
       if (!D.name) return;
       D.linkOfferSeen = true; writeSave();

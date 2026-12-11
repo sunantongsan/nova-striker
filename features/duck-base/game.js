@@ -626,7 +626,7 @@ function newGame() {
   var d = { v: 1, res: { honey: 1200, veggie: 1200, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, catStars: {}, medals: 0, name: '' };
   function add(k, x, y, lv) { d.buildings.push({ id: d.next++, k: k, x: x + 8, y: y + 8, lv: lv || 1 }); }   // laid out round the middle of the 40x40 map
   add('hq', 10, 10); add('honeypump', 6, 9); add('veggieblender', 15, 10); add('honeyjar', 7, 13); add('veggiejar', 14, 14);
-  add('camp', 5, 15); add('barracks', 10, 15); add('slingshot', 11, 6);
+  add('camp', 5, 15); add('barracks', 10, 15);
   d.diamondNotices = [{amount:d.res.coin}];
   d.army = { fork: 8 }; d.map = MAP;
   return d;
@@ -776,6 +776,7 @@ function placeBuilding(k, x, y) {
     var start = now();
     b.up = {to:1, until:start + bTime(k, 1) * 1000, start:start};
   }
+  if (k === 'slingshot' && D.tut === 2) D.tutorialSlingId = b.id;
   b.pop = now(); D.buildings.push(b); baseChanged(); writeSave(); buzz('medium'); return b;
 }
 function upgradeBuilding(b) {
@@ -811,6 +812,7 @@ function train(k) {
   var workMs = recruitSeconds(k) * 1000;
   var job = {id:++D.recruitSerial, k:k, workMs:workMs, until:workDeadline(start, workMs, D.armyBoostUntil)};
   if (D.armyBoostUntil > start) job.boostUntil = Math.min(job.until, D.armyBoostUntil);
+  if (D.tut === 4 && k === 'fork') D.tutorialLastRecruit = time;
   D.queue.push(job); writeSave(); sfx('train'); buzz('light'); return true;
 }
 function fitnessRank(k) { return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
@@ -3691,13 +3693,13 @@ function buildMenu() {
     });
     body.appendChild(grid);
     filters.hidden = D.tut === 2;
-    selectGroup(D.tut === 2 ? 2 : 0);
+    selectGroup(D.tut === 2 || (!D.name && D.tut === 'done' && count('slingshot') < maxCount('slingshot', hqLv())) ? 2 : 0);
   });
 }
 function startPlacing(k) {
   if (k === 'wall') { startWallLine(null); return; }
   var c = toWorld(view.w / 2, view.h / 2), s = B[k].size; placing = { k: k, x: Math.round(c.x - s / 2), y: Math.round(c.y - s / 2) };
-  if (D.tut === 2 && k === 'slingshot') {
+  if (k === 'slingshot' && (D.tut === 2 || (!D.name && D.tut === 'done'))) {
     img(ART.troops[CATS.cat_spatula.art].file);
     var spot = nearestBuildSpot(k, c);
     if (spot) { placing.x = spot.x; placing.y = spot.y; }
@@ -3715,7 +3717,9 @@ function nearestBuildSpot(k, origin) {
   return best;
 }
 function refreshPlaceButton() {
-  $('btn-ok').disabled = !footprintFree(placing.k, placing.x, placing.y);
+  var valid = footprintFree(placing.k, placing.x, placing.y);
+  $('btn-ok').disabled = !valid;
+  $('confirm-text').textContent = valid ? duckText('ลากเพื่อเลือกที่วาง ') + B[placing.k].name : '✕ ' + duckText('วางตรงนี้ไม่ได้');
 }
 function setMode(m) {
   syncHomeBanner();
@@ -3726,7 +3730,7 @@ function setMode(m) {
   $('btn-ok').disabled = false;
   if (wall) updateWallLine(placing.x, placing.y);
   else if (placing && m === 'place') refreshPlaceButton();
-  if (!wall) $('confirm-text').textContent = m === 'place' ? duckText('ลากเพื่อเลือกที่วาง ') + B[placing.k].name : '';
+  if (!m) $('confirm-text').textContent = '';
   dirty = true;
 }
 function confirmPlace() {
@@ -4467,9 +4471,7 @@ function tutorialGrass() {
   }
   return null;
 }
-function tutBase(key, fn) { if (TUT_BASE[key] === undefined) TUT_BASE[key] = fn(); return TUT_BASE[key]; }
 function topUp(r, n) { if (D.res[r] < n) D.res[r] = n; }   // the tutorial never stalls on a short purse
-function forkCount() { return (D.army.fork || 0) + D.queue.filter(function (q) { return q.k === 'fork'; }).length; }
 function newSling() { return D.buildings.find(function (b) { return b.id === D.tutorialSlingId; }); }
 function startSlingDemo(b) {
   selectBuilding(null);
@@ -4508,17 +4510,14 @@ var TUT_STEPS = [
   { skip: function () { return true; } },
   { skip: function () { return true; } },
   { skip: function () { return count('slingshot') >= maxCount('slingshot', hqLv()); },
-    enter: function () { TUT_BASE.sling = count('slingshot'); topUp(B.slingshot.res, bCost('slingshot', 1)); },
+    enter: function () { topUp(B.slingshot.res, bCost('slingshot', 1)); },
     say: function () {
       if (placing) return placing.k === 'slingshot' ? ($('btn-ok').disabled ? duckText('แตะช่องหญ้าว่างเพื่อย้ายป้อม') : duckText('กด ✓ วาง เพื่อสร้างป้อมตรงนี้')) : duckText('กด ✕ ยกเลิกอันนี้ก่อน แล้วไปสร้างหนังสติ๊กยักษ์นะทหาร');
       if (sheetIs(BUILD_TITLE)) return duckText('เลือก "หนังสติ๊กยักษ์" นะทหาร!');
       return duckText('แตะ 🔨 สร้าง เพื่อวางหนังสติ๊กยักษ์');
     },
     at: function () { return placing ? ($('btn-ok').disabled && placing.k === 'slingshot' ? null : $(placing.k === 'slingshot' ? 'btn-ok' : 'btn-no')) : sheetIs(BUILD_TITLE) ? tutQ('#sheet .card[data-k="slingshot"]') : closeOr($('btn-build')); },
-    done: function () {
-      if (count('slingshot') <= tutBase('sling', function () { return count('slingshot'); })) return false;
-      D.tutorialSlingId = Math.max.apply(null, D.buildings.filter(function (b) { return b.k === 'slingshot'; }).map(function (b) { return b.id; })); return true;
-    } },
+    done: function () { return !!newSling(); } },
   { say: function () { return newSling() && newSling().lv ? duckText('ดูป้อมป้องกันฐานจากแมว!') : duckText('กำลังสร้าง'); },
     at: function () { return bRect(newSling()); },
     done: function () {
@@ -4528,11 +4527,11 @@ var TUT_STEPS = [
       if (!TUT_BASE.demo) startSlingDemo(b);
       return now() - TUT_BASE.demo.start > 3000;
     } },
-  { skip: function () { return armyUsed(true) + U.fork.space > armySpace(); },
-    enter: function () { TUT_BASE.forks = forkCount(); topUp(U.fork.res, U.fork.cost * 5); },
+  { skip: function () { return !D.tutorialLastRecruit && armyUsed(true) + U.fork.space > armySpace(); },
+    enter: function () { topUp(U.fork.res, U.fork.cost * 5); },
     say: function () { return sheetIs(ARMY_TITLE) ? duckText('แตะ "เป็ดส้อม" เพื่อฝึกทหารเพิ่ม แตะหลายทีได้หลายตัวนะทหาร!') : duckText('หนังสติ๊กพร้อมแล้ว! ต่อไปฝึกทหาร กด 🪖 กองทัพ นะทหาร'); },
     at: function () { return sheetIs(ARMY_TITLE) ? tutQ('#sheet .card[data-k="fork"]') : closeOr($('btn-army')); },
-    done: function () { return forkCount() > tutBase('forks', forkCount); } },
+    done: function () { return D.tutorialLastRecruit && now() - D.tutorialLastRecruit >= 4000; } },
   { enter: function () { var body = sheetIs(ARMY_TITLE) && $('sheet').querySelector('.sheet-body'); if (body) refreshArmyMenu(body); },
     say: function () { return sheetIs(ARMY_TITLE) ? duckText('พาเป็ดไปบุก') : duckText('ทหารพร้อมรบแล้ว! กด ⚔ บุก! ไปถล่มฐานแมวกันนะทหาร!'); },
     at: function () { return sheetIs(ARMY_TITLE) ? tutQ('.training-raid') : closeOr($('btn-attack')); },
@@ -4558,7 +4557,7 @@ function tutStart() { // new players get the tutorial; a base that is already pa
   if (veteran) TIPS.forEach(function (t) { if (t.id !== 'boost' && t.when()) D.tips[t.id] = 1; });
   writeSave();
 }
-function tutReplay() { D.tut = 0; TUT_BASE = {}; TIP = null; TUT_SHOWN = -1; writeSave(); closeSheet(); }
+function tutReplay() { delete D.tutorialSlingId; delete D.tutorialLastRecruit; D.tut = 0; TUT_BASE = {}; TIP = null; TUT_SHOWN = -1; writeSave(); closeSheet(); }
 function tutorialFinished() { if (D.tut === 'done') window.dispatchEvent(new Event('duck-tutorial-finished')); }
 function tutAdvance() { D.tut = typeof D.tut === 'number' ? D.tut + 1 : 'done'; if (D.tut >= TUT_STEPS.length) D.tut = 'done'; TUT_SHOWN = -1; writeSave(); tutorialFinished(); }
 function tutSkip() { D.tut = 'done'; TUT_SHOWN = -1; writeSave(); tutHide(); tutorialFinished(); }
@@ -4618,7 +4617,7 @@ function tutStep() { // the current step, skipping any that no longer apply; nul
   return null;
 }
 function tutTick() {
-  if (!D || !D.name) return;
+  if (!D || $('base-naming').open || (placing && D.tut === 2)) { tutHide(); return; }
   if (POP_OPEN) { tutHide(); return; }   // a confirm / unlock card is up: the colonel waits
   var st = tutStep();
   if (st) {
@@ -4629,6 +4628,24 @@ function tutTick() {
     tutPoint(st.at ? st.at() : null); return;
   }
   if (D.tut !== 'done') return;
+  if (!D.name) {
+    if (!D.nameAfterBuilding) { D.nameAfterBuilding = D.next; writeSave(); }
+    if (screen !== 'home' || window.duckViewingPanel || SCOUT_EL || moving) { tutHide(); return; }
+    var ready = D.buildings.some(function (b) { return b.id >= D.nameAfterBuilding && b.lv > 0; });
+    if (ready && !sheetOpen() && (!placing || placing.k === 'wall')) {
+      if (placing) cancelPlace();
+      tutHide(); askBaseName(); return;
+    }
+    if (!placing && !sheetOpen() && D.next === D.nameAfterBuilding) {
+      if (hqLv() === 1 && count('slingshot') === maxCount('slingshot', 1)) {
+        tutShow(duckText('อัปเกรดบ้านเป็ดเพื่อปลดล็อกเลเวลถัดไป'), null, null, false);
+        tutPoint(selected === hqB() ? tutQ('#panel .btn.green') : bRect(hqB())); return;
+      }
+      tutShow(duckText('สร้างอาคารอีกหนึ่งหลัง แล้วตั้งชื่อฐานของคุณ'), null, null, false);
+      tutPoint($('btn-build'));
+    } else tutHide();
+    return;
+  }
   if (!TIP && screen === 'home' && !sheetOpen() && !placing && !moving) TIP = TIPS.find(function (t) { return !D.tips[t.id] && (t.any || !selected) && t.when(); }) || null;
   if (!TIP || screen !== 'home' || sheetOpen()) { tutHide(); return; }
   if (TIP.any && !TIP.when()) { TIP = null; tutHide(); return; }   // the panel it talks about was closed
@@ -5028,6 +5045,7 @@ function scoutShow(base) {
 }
 function escapeText(t) { var d = document.createElement('div'); d.textContent = String(t || ''); return d.innerHTML; }
 function findBase() {
+  if (!D.name) { toast(duckText('สร้างอาคารอีกหนึ่งหลัง แล้วตั้งชื่อฐานของคุณ')); return; }
   closeSheet(); scoutLoading(duckText('กำลังค้นหาฐานเป็ด…'));
   var token = ++SCOUT_TOKEN;
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
@@ -5278,8 +5296,7 @@ function draw(dt, terrainScale) {
     var stop = placing.plan.stop;
     if (stop) tileDiamond(stop.x, stop.y, 1, 'rgba(255,80,80,.42)', '#ff5a5a');
     if (placing.anchor) tileDiamond(placing.anchor.x, placing.anchor.y, 1, 'rgba(255,226,100,.4)', '#ffcc39');
-  } else if (screen === 'home' && placing) { var pok = footprintFree(placing.k, placing.x, placing.y);
-    tileDiamond(placing.x, placing.y, B[placing.k].size, pok ? 'rgba(120,255,140,.35)' : 'rgba(255,80,80,.35)', pok ? '#5fe07a' : '#ff5a5a'); }
+  }
   if (moving && screen === 'home') sc = moving.scene;
   if (screen === 'home' && placing && placing.k === 'wall') sc = placing.plan.scene;
   buildWallSet(sc.buildings);
@@ -5309,7 +5326,6 @@ function draw(dt, terrainScale) {
       drawBuilding(b, sc);
       if (b.preview || b.movingPreview) ctx.globalAlpha = 1;
     } }); });
-  if (placing && placing.k !== 'wall' && screen === 'home') { var gb = { id: -1, k: placing.k, x: placing.x, y: placing.y, lv: 1, aim: 2.36 }; list.push({ d: placing.x + placing.y + B[placing.k].size, f: function () { ctx.globalAlpha = .8; drawBuilding(gb, { buildings: D.buildings.concat([gb]) }); ctx.globalAlpha = 1; } }); }
   if (screen === 'home' && COLONEL && ART.troops.royal_colonel) list.push({ d: COLONEL.x + COLONEL.y + .2, f: function () { drawTroop(COLONEL); } });
   if (screen === 'raid' && R) {
     var margin = cam.s * 2, wingTime = R.online ? battleClock() : renderTime;
@@ -5331,6 +5347,15 @@ function draw(dt, terrainScale) {
       for (var wi=start; wi<i; wi++) drawWall(list[wi].wall,sc);
     }
   }
+  if (screen === 'home' && placing && placing.k !== 'wall') {
+    var size = B[placing.k].size, valid = footprintFree(placing.k, placing.x, placing.y);
+    for (var dx = 0; dx < size; dx++) for (var dy = 0; dy < size; dy++) {
+      tileDiamond(placing.x + dx, placing.y + dy, 1, valid ? 'rgba(41,210,107,.54)' : 'rgba(244,65,69,.60)', valid ? '#c2ffd0' : '#ffe1dc');
+    }
+    var ghost = {id:-1, k:placing.k, x:placing.x, y:placing.y, lv:1, aim:2.36};
+    ctx.save(); ctx.globalAlpha = .55; drawBuilding(ghost, {buildings:D.buildings}); ctx.restore();
+    tileDiamond(placing.x, placing.y, size, null, valid ? '#28f884' : '#ff4b50');
+  }
   drawSmoke(dt || 0);
   if (screen === 'raid' && R) {
     R.buildings.forEach(function (b) { if (!b.dead && b.hp < b.max && b.k !== 'wall') { var c = center(b); hpBar(c.x, c.y, B[b.k].size * 1.3, b.hp / b.max, '#7be36a'); } });
@@ -5342,17 +5367,8 @@ function draw(dt, terrainScale) {
   }
   if (PARTS.length || WORDS.length) drawParts(dt || 0);
 }
-function startNamedBase() {
-  tutStart();
-  if (D.ground === undefined) { D.ground = 0; writeSave(); }
-  bootRaids();
-}
 function askBaseName() {
   var dialog = $('base-naming'), form = $('base-name-form'), input = $('base-name');
-  if (!form.querySelector('.duck-language')) duckLanguagePicker(form, function () {
-    try { sessionStorage.setItem('duck.draftName', input.value); } catch (_) {}
-  });
-  try { input.value = sessionStorage.getItem('duck.draftName') || input.value; sessionStorage.removeItem('duck.draftName'); } catch (_) {}
   dialog.oncancel = function (event) { event.preventDefault(); };
   form.onsubmit = function (event) {
     event.preventDefault();
@@ -5360,8 +5376,12 @@ function askBaseName() {
     if (!name || name.length > 40) {
       $('base-name-error').textContent = duckText('กรุณาใส่ชื่อฐาน 1–40 ตัวอักษร'); input.focus(); return;
     }
-    D.name = name; writeSave();
-    dialog.close(); startNamedBase(); syncHomeBanner();
+    D.name = name;
+    if (!writeSave()) {
+      D.name = ''; $('base-name-error').textContent = duckText('พื้นที่บันทึกไม่พอ'); return;
+    }
+    dialog.close(); bootRaids(); syncHomeBanner();
+    if (window.duckLinkNamedBase) window.duckLinkNamedBase();
   };
   dialog.showModal();
 }
@@ -5518,11 +5538,13 @@ function boot() {
   $('raid-hand').onclick = toggleRaidHand;
   $('btn-end').onclick = function () { if (R && !R.over) endRaid(); };
   $('btn-sound').onclick = soundMenu;
-  window.duckBack = function () { if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if (!D.name) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (screen === 'raid' && R && R.over && !R.result) goHome(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
+  window.duckBack = function () { if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if ($('base-naming').open) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (screen === 'raid' && R && R.over && !R.result) goHome(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
   window.duckPause = flushRaidProgress;
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushRaidProgress(); });
   sheetPrime(['h_colonel']);   // other heroes load when needed for a raid
-  if (D.name) startNamedBase(); else askBaseName();
+  tutStart();
+  if (D.ground === undefined) { D.ground = 0; writeSave(); }
+  if (D.name) bootRaids();
   window.duckReady = true;
   requestAnimationFrame(frame);
 }

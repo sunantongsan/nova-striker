@@ -510,6 +510,7 @@ window.addEventListener('focus', syncRaidWakeLock);
     "สิ้นสุด": ["Ends", "Berakhir", "Finaliza", "Termina", "समाप्ति", "截止", "截止", "終了", "ينتهي"],
     "ภาษา": ["Language", "Bahasa", "Idioma", "Idioma", "भाषा", "语言", "語言", "言語", "اللغة"],
     "ตามภาษาเครื่อง": ["Use device language", "Ikuti bahasa perangkat", "Usar idioma del dispositivo", "Usar idioma do aparelho", "डिवाइस की भाषा इस्तेमाल करें", "使用设备语言", "使用裝置語言", "端末の言語を使用", "استخدام لغة الجهاز"],
+    "สร้างอาคารอีกหนึ่งหลัง แล้วตั้งชื่อฐานของคุณ": ["Build one more structure, then name your base", "Bangun satu bangunan lagi, lalu beri nama markasmu", "Construye un edificio más y ponle nombre a tu base", "Construa mais uma estrutura e dê um nome à sua base", "एक और इमारत बनाएँ, फिर अपने बेस का नाम रखें", "再建一座建筑，然后为基地命名", "再建一座建築，然後為基地命名", "建物をもう1つ建てて、基地に名前をつけよう", "ابنِ مبنى آخر ثم سمِّ قاعدتك"],
     "บันทึกภาษาไม่ได้ กรุณาตรวจพื้นที่จัดเก็บแล้วลองอีกครั้ง": ["Could not save the language. Check device storage and try again.", "Gagal menyimpan bahasa. Periksa penyimpanan dan coba lagi.", "No se pudo guardar el idioma. Revisa el almacenamiento e inténtalo de nuevo.", "Não foi possível salvar o idioma. Confira o armazenamento e tente novamente.", "भाषा सहेजी नहीं गई। स्टोरेज जाँचकर फिर कोशिश करें।", "无法保存语言设置，请检查存储空间后重试。", "無法保存語言設定，請檢查儲存空間後重試。", "言語を保存できません。端末の空き容量を確認して再試行してください。", "تعذّر حفظ اللغة. تحقّق من مساحة التخزين وحاول مجددا."]
   };
   const storageKey = 'duck.language';
