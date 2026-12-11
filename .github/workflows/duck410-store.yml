@@ -38,6 +38,7 @@ jobs:
       - run: gradle --no-daemon :app:verifySdkVersions :app:bundleRelease
       - name: Verify release payload
         run: |
+          grep -F 'NOVA_PATCH_BACKUP_ORIGIN = "";' app/build/generated/source/buildConfig/release/com/sunantongsan/novastriker/BuildConfig.java
           python3 scripts/verify-bundle.py app/build/outputs/bundle/release/app-release.aab
           python3 scripts/verify-duck410.py app/build/outputs/bundle/release/app-release.aab
       - name: Sign verified AAB
@@ -65,4 +66,4 @@ jobs:
       - name: Keep signed build in a draft for device testing
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create nova-duck420-play-58 Nova-Duck-0.4.20-58.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Nova Duck 0.4.20 (58)' --notes 'Internal candidate for com.sunantongsan.novastriker. Verify Google and Meta test ads and the upgrade from 57 before rollout.'
+        run: gh release create nova-duck420-play-58-rc2 Nova-Duck-0.4.20-58.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Nova Duck 0.4.20 (58) RC2' --notes 'Supersedes the initial draft. Bundled offline content for com.sunantongsan.novastriker. Verify Google and Meta test ads and the upgrade from 57 before rollout.'

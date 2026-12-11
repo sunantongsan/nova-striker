@@ -222,8 +222,11 @@ final class GamePatcher {
             File destination=transfer.getKey().startsWith("c:")?chunk(f):object(f);
             final long before=done;
             Exception failure=new IOException("No patch server configured");boolean installed=false;
+            boolean tryingMirror=false;
             for(String origin:origins()) {
                 if(stopped)throw new InterruptedIOException();
+                if(tryingMirror)status("กำลังดาวน์โหลดส่วนที่เหลือจากแหล่งสำรอง…",-1);
+                tryingMirror=true;
                 HttpURLConnection c=null;
                 try {
                     c=open(origin,"/objects/"+f.getString("sha256"));
@@ -236,7 +239,6 @@ final class GamePatcher {
                     installed=true;break;
                 } catch(Exception e) {failure=e;}
                 finally {if(c!=null)c.disconnect();connection=null;}
-                if(!stopped)status("กำลังดาวน์โหลดส่วนที่เหลือจากแหล่งสำรอง…",-1);
             }
             if(!installed)throw failure;
             done+=f.getLong("size");
