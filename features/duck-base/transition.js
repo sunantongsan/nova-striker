@@ -267,7 +267,7 @@
       const sameTarget = purpose === pending.purpose && ((purpose === 'training' && target.gym === pending.target.gym && target.key === pending.target.key && target.id === pending.target.id && target.armyThrough === pending.target.armyThrough) ||
         (purpose === 'hero' && target.key === pending.target.key) ||
         (purpose === 'fill' && target.resource === pending.target.resource) ||
-        (purpose === 'building' && target.id === pending.target.id));
+        (purpose === 'building' && target.id === pending.target.id && target.builderSlot === pending.target.builderSlot));
       if (!sameTarget && price <= localSpendable()) return useOnDevice(price);
       if (pending.applied) { toast(duckText('กำลังยืนยันรายการก่อนหน้า ลองอีกครั้งในอีกครู่')); openPurchase(); return false; }
       if (navigator.onLine === false) toast(duckText('มีรายการเดิมรออินเทอร์เน็ต เล่นฐานต่อได้'));
@@ -317,6 +317,8 @@
     if (target.until && coinsFor(target.until-now()) > p.price) return;
     if (p.purpose === 'fill' && fillCoins(target.resource) <= p.price && fillMissing(target.resource)) {
       fillWithCoins(target.resource);
+    } else if (p.purpose === 'building' && target.builderSlot != null) {
+      if (BUILDER_PRICES[target.builderSlot] === p.price) hireBuilder(target.builderSlot);
     } else if (p.purpose === 'building') {
       const b = D.buildings.find(b => b.id === target.id);
       if (b && b.up && b.up.until === target.until && b.up.until > now()) finishNow(b);

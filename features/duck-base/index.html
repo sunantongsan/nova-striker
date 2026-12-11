@@ -567,6 +567,21 @@ body:has(#sheet.open .base-catalog,#sheet.open .army-catalog) #battle-shade[hidd
 #tut p {font-size:clamp(12px,2.9vh,15px);margin:0;line-height:1.25}
 #tut .tut-btns button {pointer-events:auto}
 #confirm:not(.wall-line) {top:auto;bottom:calc(5px + var(--safe-b));width:max-content;max-width:94vw;padding:3px 5px 3px 10px;line-height:1.2}
+
+#sheet .base-catalog .card.off {opacity:1;background:#50565c;color:#fff;border-color:#676e75;box-shadow:none;cursor:default}
+#sheet .base-catalog .card.off .thumb {filter:grayscale(1);opacity:.52}
+#sheet .base-catalog .card.off :is(b,small) {color:#fff;opacity:1}
+#sheet .base-catalog .card.off .n {color:#fff;background:#42484e;border-color:#899096}
+#sheet .base-catalog .card .build-detail {font-size:11px;line-height:1.25}
+.build-lock {display:none}
+.locked .build-lock {display:block;position:absolute;z-index:1;right:6px;top:11px;width:14px;height:11px;border-radius:3px;background:#fff;box-shadow:0 1px 3px #303438}
+.build-lock::before {content:'';position:absolute;bottom:8px;left:2px;width:10px;height:9px;box-sizing:border-box;border:2px solid white;border-bottom:0;border-radius:7px 7px 0 0}
+#sheet .build-filters .hire-builder {margin-inline-start:auto;display:inline-flex;align-items:center;gap:4px;padding:2px 6px;background:#fff5cd;color:#443a25}
+.build-lock::after {content:'';position:absolute;top:4px;left:6px;width:3px;height:4px;border-radius:2px;background:#50565c}
+.hire-builder img {width:29px;height:29px;object-fit:contain}
+.hire-builder .cost {font-size:11px}
+.builder-pill img {width:20px;height:20px;object-fit:contain}
+@media(max-width:680px){#sheet .build-filters button {padding-inline:6px}}
 </style>
 <template id="duck-player-actions">
   <nav class="duck-player-actions" aria-label="บริการผู้เล่น">

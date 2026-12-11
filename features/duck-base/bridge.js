@@ -44,6 +44,9 @@ window.addEventListener('focus', syncRaidWakeLock);
   const variants = ['en', 'id', 'es-419', 'pt-BR', 'hi', 'zh-Hans', 'zh-Hant', 'ja', 'ar'];
   const names = {th:'ไทย', en:'English', id:'Bahasa Indonesia', hi:'हिन्दी', 'es-419':'Español (Latinoamérica)', 'pt-BR':'Português (Brasil)', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ja:'日本語', ar:'العربية'};
   const messages = {
+    "จ้างช่างเป็ด": ["Hire builder", "Rekrut tukang", "Contratar", "Contratar", "कारीगर रखें", "雇用工匠", "僱用工匠", "大工を雇う", "توظيف بنّاء"],
+    "ช่างเป็ด": ["Duck builders", "Tukang bebek", "Patos constructores", "Patos construtores", "बत्तख कारीगर", "鸭工匠", "鴨工匠", "大工アヒル", "البط البنّاء"],
+    "จ้างช่างเป็ดคนที่ ": ["Hire duck builder #", "Rekrut tukang bebek ke-", "Contratar pato constructor n.º ", "Contratar pato construtor nº ", "बत्तख कारीगर नियुक्त करें #", "雇用鸭工匠 #", "僱用鴨工匠 #", "大工アヒルを雇う #", "استأجر البط البنّاء رقم "],
     "ยินดีด้วย!": ["Congratulations!", "Selamat!", "¡Felicidades!", "Parabéns!", "बधाई हो!", "恭喜！", "恭喜！", "おめでとう！", "تهانينا!"],
     "คุณได้รับ {n} เพชร": ["You received {n} diamonds", "Kamu mendapat {n} berlian", "Has recibido {n} diamantes", "Você recebeu {n} diamantes", "आपको {n} हीरे मिले", "获得 {n} 颗钻石", "獲得 {n} 顆鑽石", "ダイヤを {n} 個獲得", "حصلت على {n} ألماسة"],
     "ในฐาน": ["In base","Di markas","En la base","Na base","बेस में","基地内","基地內","基地内","في القاعدة"],

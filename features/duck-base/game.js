@@ -632,6 +632,7 @@ function newGame() {
   return d;
 }
 function migrateSave(d) { // saves from the 24x24 map: move the base to the middle of the bigger one
+  d.builders = Number.isSafeInteger(d.builders) ? Math.max(2, Math.min(7, d.builders)) : 2;
   // Patch 66 already booked these ETAs. Keep them without passing its global grant to new work.
   if (d.speedUntil) {
     var time = now(), expiry = d.speedUntil, cutoff = Math.min(time, expiry);
@@ -2414,7 +2415,8 @@ function drawScaffold(b, c) {
   var w = 60, x = p.x - w / 2, y = p.y - cam.s * 2.2;
   ctx.fillStyle = 'rgba(20,40,60,.75)'; roundRect(x - 4, y - 18, w + 8, 26, 8); ctx.fill();
   ctx.fillStyle = '#ffe36b'; roundRect(x, y, w * k, 5, 3); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔨', p.x, y - 4);
+  var carpenter = img('duck_carpenter.webp');
+  if (ready(carpenter)) ctx.drawImage(carpenter, p.x - 12, y - 26, 24, 24);
 }
 // ---------- smoke: soft billowing puffs that rise, drift, grow, lighten and fade ----------
 function puffTexture(rgb, seed) {
@@ -3501,13 +3503,17 @@ function hud() {
     var medals = h('button','pill',icon('medal')+'<b></b>'); statMedals=medals.lastElementChild;
     medals.title=duckText('เหรียญกล้าหาญผ่านศึก · ดูอันดับ'); medals.setAttribute('aria-label',medals.title);
     medals.onclick=medalLeaderboard; stats.appendChild(medals);
-    var builders=h('div','pill','🔨 <b></b>'); statBuilders=builders.lastElementChild; stats.appendChild(builders);
+    var builders = h('button', 'pill builder-pill', '<img src="assets/duck_carpenter.webp" alt=""><b></b>');
+    builders.title = duckText('ช่างเป็ด'); builders.onclick = showHireBuilder;
+    statBuilders = builders.lastElementChild; stats.appendChild(builders);
   }
   hudText(statMedals,fmt(totalMedals()));
   hudText(statBuilders,(D.builders - busyBuilders()) + '/' + D.builders);
   $('home-ui').hidden = screen !== 'home'; $('raid-ui').hidden = screen !== 'raid'; $('res').hidden = screen === 'raid';
   $('btn-sound').hidden = screen === 'raid';
   if (window.duckRefreshTotal) window.duckRefreshTotal();
+  var catalog = $('sheet').querySelector('.base-catalog');
+  if (catalog) refreshBuildCatalog(catalog);
   syncHomeBanner();
   hudText($('army-count'),armyUsed() + '/' + armySpace());
 }
@@ -3664,34 +3670,100 @@ function keepClearOfPanel(b) { // if the panel would cover the selected building
 }
 
 // ---------- build menu ----------
+var BUILDER_PRICES = [0, 0, 0, 600, 1200, 2400, 4800, 9600];
+function showHireBuilder() {
+  var slot = D.builders + 1, price = BUILDER_PRICES[slot];
+  if (!price) { toast(duckText('ช่างเป็ด') + ' 7/7'); return; }
+  duckConfirm(duckText('จ้างช่างเป็ดคนที่ ') + slot, price, function () { hireBuilder(slot); });
+}
+function hireBuilder(slot) {
+  if (slot !== D.builders + 1 || !BUILDER_PRICES[slot]) return false;
+  var price = BUILDER_PRICES[slot], before = D.res.coin, pending = D.duckPurchase;
+  var spent = D.duckBudget && D.duckBudget.spent;
+  if (window.duckFundAction && !window.duckFundAction('building', price, {builderSlot:slot})) return false;
+  if (!pay('coin', price)) return false;
+  D.builders = slot;
+  if (!writeSave()) {
+    D.builders--;
+    if (pending === D.duckPurchase) {
+      D.res.coin = before;
+      if (D.duckBudget) D.duckBudget.spent = spent;
+    } else D.res.coin += price;  // A newly journaled account contribution remains available.
+    toast(duckText('พื้นที่บันทึกไม่พอ')); return false;
+  }
+  hud(); toast(duckText('ช่างเป็ด') + ' ' + slot + '/7'); return true;
+}
+function buildAvailability(k, have, level, busy) {
+  var d = B[k], limit = maxCount(k, level);
+  if (!limit) {
+    var unlock = d.unlock || d.max.findIndex(function (n) { return n > 0; }) + 1;
+    return {locked:true, reason:duckText('ปลดล็อกบ้านเป็ดเลเวล ') + unlock};
+  }
+  if (have >= limit) return {reason:duckText('ครบแล้ว')};
+  if (d.time > 0 && busy >= D.builders) return {reason:duckText('เป็ดช่างไม่ว่าง')};
+  if (!canPay(d.res, bCost(k, 1))) return {reason:RES[d.res].name + ' ' + duckText('ไม่พอ')};
+  return {};
+}
+function refreshBuildCatalog(body) {
+  var busy = busyBuilders(), level = hqLv();
+  var hire = body.querySelector('.hire-builder'), price = BUILDER_PRICES[D.builders + 1];
+  if (hire && hire.dataset.builders !== String(D.builders)) {
+    hire.dataset.builders = String(D.builders);
+    hire.innerHTML = '<img src="assets/duck_carpenter.webp" alt=""><b>' + duckText(price ? 'จ้างช่างเป็ด' : 'ช่างเป็ด') + ' ' + D.builders + '/7</b>' +
+      (price ? costTag('coin', price) : '');
+    hire.disabled = !price;
+  }
+  if (hire && price) {
+    var funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
+    hire.querySelector('.cost').classList.toggle('short', funds !== null && funds < price);
+  }
+  body.querySelectorAll('.card[data-k]').forEach(function (card) {
+    var k = card.dataset.k, have = count(k), state = buildAvailability(k, have, level, busy);
+    card.disabled = !!state.reason; card.classList.toggle('off', card.disabled);
+    card.classList.toggle('locked', !!state.locked);
+    hudText(card.querySelector('.n'), have + '/' + maxCount(k, level));
+    var detail = card.querySelector('.build-detail');
+    var label = state.reason || costTag(B[k].res, bCost(k, 1));
+    if (detail.dataset.value !== label) {
+      detail.dataset.value = label;
+      if (state.reason) detail.textContent = label; else detail.innerHTML = label;
+    }
+  });
+}
 function buildMenu() {
   openSheet(duckText('สร้างและพัฒนาฐาน'), function (body) {
     body.classList.add('base-catalog');
     var filters = h('div', 'build-filters'), grid = h('div', 'cards');
     var groups = [duckText('ทรัพยากร'), duckText('กองทัพ'), duckText('ป้องกัน')];
     function selectGroup(index) {
-      Array.from(filters.children).forEach(function (button, i) { button.setAttribute('aria-pressed', String(i === index)); });
+      Array.from(filters.querySelectorAll('[data-group]')).forEach(function (button, i) { button.setAttribute('aria-pressed', String(i === index)); });
       Array.from(grid.children).forEach(function (card) { card.hidden = Number(card.dataset.group) !== index; });
       grid.scrollTop = 0;
     }
     groups.forEach(function (name, index) {
       var button = h('button', '', name);
-      button.onclick = function () { selectGroup(index); };
+      button.dataset.group = index; button.onclick = function () { selectGroup(index); };
       filters.appendChild(button);
     });
+    var hire = h('button', 'hire-builder'); hire.onclick = showHireBuilder;
+    if (D.tut !== 2) filters.appendChild(hire);
     body.appendChild(filters);
     Object.keys(B).forEach(function (k) {
       var d = B[k]; if (k === 'hq' || (D.tut === 2 && k !== 'slingshot')) return;
-      var have = count(k), max = maxCount(k, hqLv()), card = h('button', 'card' + (have >= max ? ' off' : ''));
+      var card = h('button', 'card');
       card.dataset.k = k;
       card.dataset.group = d.wall || d.turret ? 2 : d.make || d.kind === 'store' ? 0 : 1;
       var art = d.turret ? ART.turrets[d.turret].stages[0] : d.wall ? null : ART.buildings[d.art].stages[0];
-      card.innerHTML = '<span class="n">' + have + '/' + max + '</span>' + (art ? '<span class="thumb" style="background-image:url(assets/' + art.file + ')' + ((art.columns === 5 || art.lookout) ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') + '"></span>' : '<span class="thumb wallthumb">🧱</span>') +
-        '<b>' + d.name + '</b>' + (have >= max ? '<small>' + (d.unlock && d.unlock > hqLv() ? duckText('ปลดล็อกบ้านเป็ดเลเวล ') + d.unlock : duckText('ครบแล้ว')) + '</small>' : costTag(d.res, bCost(k, 1)));
-      card.onclick = function () { if (have >= max) { toast(d.unlock && d.unlock > hqLv() ? duckText('ต้องมีบ้านเป็ดเลเวล ') + d.unlock : duckText('สร้างครบแล้ว')); return; } closeSheet(); startPlacing(k); };
+      card.innerHTML = '<span class="n"></span><i class="build-lock" aria-hidden="true"></i>' + (art ? '<span class="thumb" style="background-image:url(assets/' + art.file + ')' + ((art.columns === 5 || art.lookout) ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') + '"></span>' : '<span class="thumb wallthumb">🧱</span>') +
+        '<b>' + d.name + '</b><small class="build-detail"></small>';
+      card.onclick = function () {
+        if (buildAvailability(k, count(k), hqLv(), busyBuilders()).reason) { refreshBuildCatalog(body); return; }
+        closeSheet(); startPlacing(k);
+      };
       grid.appendChild(card);
     });
     body.appendChild(grid);
+    refreshBuildCatalog(body);
     filters.hidden = D.tut === 2;
     selectGroup(D.tut === 2 || (!D.name && D.tut === 'done' && count('slingshot') < maxCount('slingshot', hqLv())) ? 2 : 0);
   });
