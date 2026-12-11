@@ -58,7 +58,16 @@ dependencies {
     implementation 'com.android.billingclient:billing:9.1.0'
     implementation 'androidx.fragment:fragment:1.8.9'
     implementation 'androidx.activity:activity:1.10.1'
- implementation 'androidx.webkit:webkit:1.14.0'; implementation 'com.google.android.gms:play-services-ads:25.5.0'; implementation 'com.google.android.ump:user-messaging-platform:4.0.0' }
+    implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'com.google.android.gms:play-services-ads:25.5.0'
+    implementation 'com.google.ads.mediation:facebook:6.22.1.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+}
+
+configurations.configureEach {
+    // The app uses play-services-ads. The Meta adapter supports both Google SDKs.
+    exclude group: 'com.google.android.libraries.ads.mobile.sdk', module: 'ads-mobile-sdk'
+}
 
 
 tasks.register('verifySdkVersions') {
