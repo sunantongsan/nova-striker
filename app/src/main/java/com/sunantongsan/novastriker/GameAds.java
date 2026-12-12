@@ -29,7 +29,27 @@ final class GameAds {
     private long rewardRetryAt;
     private final android.os.Handler adHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable rewardRetry = this::preloadReward;
-    private boolean privacyFormOpen;
+    private boolean privacyFormOpen, consentAttemptFinished, currentConsent;
+    private boolean adult;
+    private android.app.AlertDialog ageDialog;
+    private final SharedPreferences cmpPrefs;
+    private static final String AGE_GROUP = "adAgeGroup";
+    private boolean personalizedRequest() {
+        return AdPersonalization.allowsMediation(adult,
+                currentConsent && consent.getConsentStatus() == ConsentInformation.ConsentStatus.OBTAINED,
+                cmpPrefs.getString("IABTCF_PurposeConsents", ""),
+                cmpPrefs.getString("IABTCF_VendorConsents", ""),
+                cmpPrefs.getString("IABTCF_AddtlConsent", ""));
+    }
+    private AdRequest mediationRequest() {
+        AdRequest.Builder request = new AdRequest.Builder();
+        if (!personalizedRequest()) {
+            Bundle extras = new Bundle();
+            extras.putString("npa", "1");
+            request.addNetworkExtrasBundle(AdMobAdapter.class, extras);
+        }
+        return request.build();
+    }
     private boolean bannerAllowed;
     private long bannerRetryAt;
     private String waitingReward;
@@ -152,7 +172,7 @@ final class GameAds {
     }
     private void preloadReward() {
         long now = SystemClock.elapsedRealtime();
-        if (!sdkReady || duckBattle || destroyed || privacyFormOpen || !foreground || !consent.canRequestAds() || showing || rewardLoading) return;
+        if (!consentAttemptFinished || !sdkReady || duckBattle || destroyed || privacyFormOpen || !foreground || !consent.canRequestAds() || showing || rewardLoading) return;
         long nextLoad = rewardReady == null ? rewardRetryAt : rewardLoadedAt + REWARD_TTL_MS;
         if (nextLoad > now) {
             scheduleReward(nextLoad - now);
@@ -162,11 +182,9 @@ final class GameAds {
         rewardReady = null;
         rewardLoading = true;
         int gen = generation;
-        Bundle extras = new Bundle();
-        extras.putString("npa", "1");
         String unit = BuildConfig.DEBUG ? "ca-app-pub-3940256099942544/5224354917" : REWARD_UNIT;
         try {
-            RewardedAd.load(activity, unit, new AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter.class, extras).build(), new RewardedAdLoadCallback() {
+            RewardedAd.load(activity, unit, mediationRequest(), new RewardedAdLoadCallback() {
                 @Override public void onAdLoaded(RewardedAd ad) {
                     rewardLoading = false;
                     if (destroyed) return;
@@ -266,7 +284,7 @@ final class GameAds {
         if (banner!=null) { banner.destroy(); banner=null; }
     }
     private void loadBanner() {
-        if (!sdkReady || duckBattle || !foreground || !bannerAllowed || !enabled() || !consent.canRequestAds() || banner!=null) return;
+        if (!consentAttemptFinished || !sdkReady || duckBattle || !foreground || !bannerAllowed || !enabled() || !consent.canRequestAds() || banner!=null) return;
         adHandler.removeCallbacks(bannerRetry);
         long remaining = bannerRetryAt - SystemClock.elapsedRealtime();
         if (remaining > 0) {
@@ -293,8 +311,7 @@ final class GameAds {
                 if (foreground && bannerAllowed) adHandler.postDelayed(bannerRetry, delay);
             }
         });
-        Bundle extras=new Bundle(); extras.putString("npa","1");
-        view.loadAd(new AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter.class,extras).build());
+        view.loadAd(mediationRequest());
     }
     private volatile boolean showing;
     private boolean sdkReady, initialized, loading, destroyed, foreground;
@@ -305,10 +322,52 @@ final class GameAds {
     GameAds(MainActivity activity) {
         this.activity = activity;
         prefs = activity.getSharedPreferences("ads", 0);
+        cmpPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(activity);
         consent = UserMessagingPlatform.getConsentInformation(activity);
     }
     void begin() {
-        if (enabled()) requestConsent();
+        if (!prefs.contains(AGE_GROUP)) askAge();
+        else startConsent(prefs.getString(AGE_GROUP, "unspecified"));
+    }
+    private void askAge() {
+        if (destroyed || ageDialog != null) return;
+        android.widget.EditText input = new android.widget.EditText(activity);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setSingleLine(true);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(3)});
+        input.setSaveEnabled(false);
+        input.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+        input.setHint(R.string.ad_age_hint);
+        ageDialog = new android.app.AlertDialog.Builder(activity)
+                .setTitle(R.string.ad_age_title).setMessage(R.string.ad_age_message).setView(input)
+                .setPositiveButton(android.R.string.ok, null)
+                .setNegativeButton(R.string.ad_age_skip, (d, w) -> startConsent("unspecified"))
+                .setOnCancelListener(d -> startConsent("unspecified"))
+                .setOnDismissListener(d -> ageDialog = null).create();
+        ageDialog.show();
+        ageDialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String value = input.getText().toString().trim();
+            if (!value.matches("[0-9]{1,3}") || Integer.parseInt(value) > 120) {
+                input.setError(activity.getString(R.string.ad_age_hint));
+                return;
+            }
+            String band = Integer.parseInt(value) >= 18 ? "adult" : "minor";
+            ageDialog.dismiss();
+            startConsent(band);
+        });
+    }
+    private void startConsent(String band) {
+        prefs.edit().putString(AGE_GROUP, band).apply();
+        adult = "adult".equals(band);
+        consentAttemptFinished = false;
+        currentConsent = false;
+        RequestConfiguration.Builder configuration = MobileAds.getRequestConfiguration().toBuilder()
+                .setMaxAdContentRating(adult ? RequestConfiguration.MAX_AD_CONTENT_RATING_PG
+                        : RequestConfiguration.MAX_AD_CONTENT_RATING_G)
+                .setTagForChildDirectedTreatment(adult ? RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_UNSPECIFIED
+                        : RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE);
+        MobileAds.setRequestConfiguration(configuration.build());
+        requestConsent();
     }
     void deliverGameEvents() {
         deliverTest248();
@@ -318,29 +377,40 @@ final class GameAds {
     // Ads are on by default, like other games. Google's consent form (UMP) appears by itself only
     // where the law requires it; this opens Google's privacy options there and does nothing elsewhere.
     @JavascriptInterface public boolean privacyRequired() {
-        return consent.getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
+        return "unspecified".equals(prefs.getString(AGE_GROUP, "")) || consent.getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
     }
     @JavascriptInterface public void settings() {
         activity.runOnUiThread(() -> {
-            if (!enabled() || showing || !privacyRequired()) return;
+            if (!consentAttemptFinished || !enabled() || showing || !privacyRequired()) return;
             if (waitingReward != null) rewardStatus("closed");
             privacyFormOpen=true;
             adHandler.removeCallbacks(rewardRetry);
             waitingReward=null; ready=null; rewardCacheExpiresAt=0; rewardReady=null; generation++; clearBanner();
-            UserMessagingPlatform.showPrivacyOptionsForm(activity, error -> { privacyFormOpen=false; initialize(); });
+            currentConsent = false;
+            consentAttemptFinished = false;
+            if ("unspecified".equals(prefs.getString(AGE_GROUP, ""))) {
+                privacyFormOpen = false;
+                askAge();
+                return;
+            }
+            UserMessagingPlatform.showPrivacyOptionsForm(activity, error -> {
+                privacyFormOpen = false;
+                finishConsentRequest(error);
+            });
         });
     }
     private void requestConsent() {
         if (!enabled()) return;
         consentRetryAt = 0;
         adHandler.removeCallbacks(consentRetry);
-        consent.requestConsentInfoUpdate(activity, new ConsentRequestParameters.Builder().build(),
+        consent.requestConsentInfoUpdate(activity, new ConsentRequestParameters.Builder().setTagForUnderAgeOfConsent(!adult).build(),
             () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity, this::finishConsentRequest),
             this::finishConsentRequest);
-        initialize();
     }
     private void finishConsentRequest(FormError error) {
         if (destroyed) return;
+        consentAttemptFinished = true;
+        currentConsent = error == null;
         if (consent.canRequestAds()) {
             initialize();
         } else if (error != null && (error.getErrorCode() == FormError.ErrorCode.INTERNET_ERROR
@@ -356,11 +426,10 @@ final class GameAds {
         }
     }
     private void initialize() {
-        if (!enabled() || !consent.canRequestAds()) return;
+        if (!consentAttemptFinished || !enabled() || !consent.canRequestAds()) return;
         if (initialized) { if (sdkReady) load(); return; }
         initialized=true;
-        MobileAds.setRequestConfiguration(new RequestConfiguration.Builder()
-            .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_PG).build());
+        if (!adult) MobileAds.disableMediationAdapterInitialization(activity);
         new Thread(() -> MobileAds.initialize(activity, status -> activity.runOnUiThread(() -> { sdkReady = true; load(); }))).start();
     }
     private void load() {
@@ -398,7 +467,7 @@ final class GameAds {
     private void done() { if (!destroyed) activity.adFinished(); }
     void resume() { foreground=true; scheduleConsentRetry(); preloadReward(); resumeBanner(); }
     void pause() { if (waitingReward != null) rewardStatus("closed"); waitingReward=null; foreground=false; adHandler.removeCallbacks(consentRetry); adHandler.removeCallbacks(rewardRetry); adHandler.removeCallbacks(bannerRetry); if(banner!=null) banner.pause(); activity.showBanner(null); }
-    void destroy() { destroyed=true; adHandler.removeCallbacksAndMessages(null); generation++; ready=null; rewardCacheExpiresAt=0; rewardReady=null; clearBanner(); }
+    void destroy() { destroyed=true; if (ageDialog != null) ageDialog.dismiss(); adHandler.removeCallbacksAndMessages(null); generation++; ready=null; rewardCacheExpiresAt=0; rewardReady=null; clearBanner(); }
 }
 
 

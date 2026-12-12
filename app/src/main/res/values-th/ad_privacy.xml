@@ -1,0 +1,6 @@
+<resources>
+    <string name="ad_age_title">ความเป็นส่วนตัวของโฆษณา</string>
+    <string name="ad_age_message">กรอกอายุเป็นปีเพื่อให้เกมเลือกโฆษณาที่เหมาะกับวัย คุณข้ามและเล่นต่อได้ เกมบันทึกเฉพาะกลุ่มอายุไว้ในเครื่องนี้</string>
+    <string name="ad_age_hint">อายุ (ปี)</string>
+    <string name="ad_age_skip">ข้าม</string>
+</resources>

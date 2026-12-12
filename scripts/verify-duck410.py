@@ -24,7 +24,7 @@ with ZipFile(sys.argv[1]) as archive:
     assert b'bridge.js' in archive.read(prefix + 'index.html')
     assert b'duck-services' in archive.read('base/assets/index.html')
     meta = json.loads(archive.read('base/assets/patch-bundled.json'))
-    assert meta['nativeVersion'] == 60 and meta['contentVersion'] == 276
+    assert meta['nativeVersion'] == 61 and meta['contentVersion'] == 276
     assert b'duck-player-actions' in archive.read(prefix + 'index.html')
     assert b'duckPlayerSettings' in archive.read(prefix + 'game.js')
     assert b'Game.openDaily340()' in archive.read(prefix + 'services.js')
@@ -34,8 +34,8 @@ with ZipFile(sys.argv[1]) as archive:
     for f in base['files']:
         assert hashlib.sha256(archive.read(prefix + f['path'])).hexdigest() == f['sha256']
     assert base['contentVersion'] == 103
-    assert meta['id'] == 'b06349ee71b1629765dd7bdbfe18ff3e9308b19295dfe8a2c39f3f74e2bdf9c1', 'Bundled test differs from the release baseline'
-    assert base['id'] == 'b7776068c3f1cf9bbf0bb4a038320b5bd4899991be1123b872da60a440484f67', 'Bundled duck differs from the release baseline'
+    assert meta['id'] == '1501e8b1a01bfd3901a5e78d857f17f9b0eb6aa8393b40582ba2a5173b4c1b89', 'Bundled test differs from the release baseline'
+    assert base['id'] == '0c6201ba9daf2ee921e4af8261fe80e6edab7661b344930db61a829ccadf4735', 'Bundled duck differs from the release baseline'
     assert archive.read(prefix+'assets/welcome.webp') == (root/'features/duck-base/assets/welcome.webp').read_bytes()
     for script in ['index.html','game.js','transition.js','services.js','bridge.js']:
         assert b'Duck War' not in archive.read(prefix+script),script
@@ -52,4 +52,4 @@ with ZipFile(sys.argv[1]) as archive:
     for suffix in ['9131827435','9387691342','3978484391']:
         assert ('ca-app-pub-4585492700643566/'+suffix).encode() in dex
     assert b'ca-app-pub-4585492700643566~3184363195' in archive.read('base/manifest/AndroidManifest.xml')
-print('Verified Nova Duck 0.4.22,',len(assets),'original images, 15 HQ levels, production ad IDs, Meta adapter, SDK and wallet assets')
+print('Verified Nova Duck 0.4.23,',len(assets),'original images, 15 HQ levels, production ad IDs, Meta adapter, SDK and wallet assets')
