@@ -45,3 +45,44 @@ assert.equal(state.builders, 2);
 assert.equal(state.duckBudget.spent, 0);
 assert.equal(state.res.coin, 0);
 console.log('PASS builder prices, slot order, receipt replay, cap, insufficient funds and save rollback');
+
+Object.assign(context, {
+  B:{workshop:{max:5}}, count:k=>state.buildings.filter(b=>b.k===k).length,
+  footprintFree:(k,x,y)=>x>=1 && y>=1 && !state.buildings.some(b=>b.x===x && b.y===y),
+  baseChanged(){}, builtFx(){}, now:()=>123, placing:null, writeSave:()=>true
+});
+Object.assign(state,{next:10,buildings:[],res:{coin:1800}});
+delete context.window.duckFundAction;
+const barnReceipt = {purpose:'building',target:{builderSlot:3,x:2,y:3},price:600};
+context.useFundedAction(barnReceipt);
+context.useFundedAction(barnReceipt);
+assert.equal(state.buildings.length,1);
+assert.deepEqual([state.builders,state.next,state.res.coin],[3,11,1200]);
+assert.equal(context.hireBuilder(4,{x:2,y:3}),false);
+context.writeSave=()=>false;
+assert.equal(context.hireBuilder(4,{x:5,y:3}),false);
+assert.deepEqual([state.buildings.length,state.builders,state.next,state.res.coin],[1,3,11,1200]);
+
+vm.runInContext(game.slice(game.indexOf('var LAB_KITS'), game.indexOf('function busyBuilders')),context);
+const lab={k:'lab',lv:0};
+state.buildings.push(lab);
+assert.equal(context.defenseKits('slingshot'),0);
+for (let level=1;level<=15;level++) {
+  const k=context.labKit(level), before=context.defenseKits(k);
+  lab.lv=level;
+  assert.equal(context.defenseKits(k),before+1);
+}
+assert.equal(context.defenseKits('slingshot'),3);
+const charge=context.chargeBuilding('slingshot',2);
+assert.equal(charge.kit,true);
+assert.equal(context.defenseKits('slingshot'),2);
+context.refundBuilding(charge);
+assert.equal(context.defenseKits('slingshot'),3);
+const oldBarn={k:'workshop',lv:0};
+context.creditExistingBarn(state,oldBarn);
+assert.equal(state.builders,3);
+oldBarn.lv=1;
+context.creditExistingBarn(state,oldBarn);
+context.creditExistingBarn(state,oldBarn);
+assert.equal(state.builders,4);
+console.log('PASS placed barn receipt replay, occupied tiles, rollback, legacy barn credit and lab kit entitlement across all 15 levels');

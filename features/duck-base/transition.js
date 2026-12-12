@@ -267,7 +267,7 @@
       const sameTarget = purpose === pending.purpose && ((purpose === 'training' && target.gym === pending.target.gym && target.key === pending.target.key && target.id === pending.target.id && target.armyThrough === pending.target.armyThrough) ||
         (purpose === 'hero' && target.key === pending.target.key) ||
         (purpose === 'fill' && target.resource === pending.target.resource) ||
-        (purpose === 'building' && target.id === pending.target.id && target.builderSlot === pending.target.builderSlot));
+        (purpose === 'building' && target.id === pending.target.id && target.builderSlot === pending.target.builderSlot && target.x === pending.target.x && target.y === pending.target.y));
       if (!sameTarget && price <= localSpendable()) return useOnDevice(price);
       if (pending.applied) { toast(duckText('กำลังยืนยันรายการก่อนหน้า ลองอีกครั้งในอีกครู่')); openPurchase(); return false; }
       if (navigator.onLine === false) toast(duckText('มีรายการเดิมรออินเทอร์เน็ต เล่นฐานต่อได้'));
@@ -318,7 +318,13 @@
     if (p.purpose === 'fill' && fillCoins(target.resource) <= p.price && fillMissing(target.resource)) {
       fillWithCoins(target.resource);
     } else if (p.purpose === 'building' && target.builderSlot != null) {
-      if (BUILDER_PRICES[target.builderSlot] === p.price) hireBuilder(target.builderSlot);
+      if (BUILDER_PRICES[target.builderSlot] === p.price) {
+        var hasPlot = target.x !== undefined || target.y !== undefined;
+        var barn = hireBuilder(target.builderSlot,hasPlot ? target : null);
+        if (hasPlot && barn && placing && placing.k==='workshop' && placing.x===target.x && placing.y===target.y) {
+          cancelPlace(); selectBuilding(barn);
+        }
+      }
     } else if (p.purpose === 'building') {
       const b = D.buildings.find(b => b.id === target.id);
       if (b && b.up && b.up.until === target.until && b.up.until > now()) finishNow(b);

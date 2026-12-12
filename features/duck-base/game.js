@@ -462,6 +462,13 @@ function indexLevelArt(stages, turret) {
       Object.assign({}, stage, { file: file }));
   }
 }
+// Both new sculpts use the same camera, pixel density and ground anchor at every level.
+['workshop','lab'].forEach(function (k) {
+  var set=ART.buildings[k];
+  set.stages.concat(set.rubble).forEach(function (art) {
+    Object.assign(art,{w:320,h:320,ax:160,ay:212.1,ppu:320/3.37});
+  });
+});
 Object.keys(ART.buildings).forEach(function (key) { indexLevelArt(ART.buildings[key].stages, false); });
 // Same anchors and aspect ratios as the full-size artwork, with stronger midtone
 // edges baked at overview scale. The gutters isolate adjacent upgrade levels.
@@ -539,7 +546,7 @@ var B = {
   fitness:       { name: duckText('ฟิตเนสเป็ด'), size: 2, art: 'fitness', hp: 500, res: 'veggie', cost: 1200, time: 30, kind: 'fitness', unlock: 3, max: [0, 0, 1, 2, 3, 4, 5] },
   lab:           { name: duckText('ห้องทดลองเป็ด'),      size: 2, art: 'lab',           hp: 500, res: 'veggie', cost: 5000, time: 30, kind: 'lab', unlock: 3, max: [0, 0, 1, 1, 1, 1, 1, 1] },
   herohall:      { name: duckText('อนุสาวรีย์ผู้พันเป็ด'),      size: 2, art: 'hero',          hp: 900, res: 'honey', cost: 8000, time: 40, kind: 'hero', unlock: 3, max: [0, 0, 1, 1, 1, 1, 1, 1] },
-  workshop:      { name: duckText('โรงนาช่างเป็ด'),      size: 2, art: 'workshop',      hp: 500, res: 'honey', cost: 4000, time: 30, kind: 'deco', unlock: 4, max: [0, 0, 0, 1, 1, 1, 1, 1] },
+  workshop:      { name: duckText('โรงนาช่างเป็ด'),      size: 2, art: 'workshop',      hp: 500, res: 'honey', cost: 4000, time: 30, kind: 'builder', max: 5 },
   slingshot:     { name: duckText('หนังสติ๊กยักษ์'),      size: 2, turret: 'slingshot',  hp: 520, res: 'honey', cost: 250, time: 8, kind: 'defense', range: 6.5, dmg: 18, rate: 0.9, shot: 'rock', ground: true, max: [2, 2, 3, 3, 4, 4, 5, 5] },
   boxtower:      { name: duckText('หอกล่องเป็ดยิงไกล'),   size: 2, turret: 'boxtower',   hp: 480, res: 'honey', cost: 1000, time: 15, kind: 'defense', range: 8, dmg: 11, rate: 0.75, shot: 'pebble', ground: true, air: true, unlock: 2, max: [0, 1, 2, 2, 3, 3, 4, 4] },
   carrottower:   { name: duckText('ป้อมแครอตเด้ง'), size: 2, turret: 'carrottower', hp: 490, res: 'honey', cost: 3500, time: 30, kind: 'defense', range: 6, dmg: 20, rate: 1.6, shot: 'carrot', ground: true, unlock: 3, max: [0, 0, 1, 1, 1, 2] },
@@ -633,6 +640,7 @@ function newGame() {
 }
 function migrateSave(d) { // saves from the 24x24 map: move the base to the middle of the bigger one
   d.builders = Number.isSafeInteger(d.builders) ? Math.max(2, Math.min(7, d.builders)) : 2;
+  d.buildings.forEach(function (b) { if (b.k==='workshop') creditExistingBarn(d,b); });
   // Patch 66 already booked these ETAs. Keep them without passing its global grant to new work.
   if (d.speedUntil) {
     var time = now(), expiry = d.speedUntil, cutoff = Math.min(time, expiry);
@@ -709,6 +717,38 @@ function heroWake(k) {
   if (!pay('coin', cost)) return false;
   D.heroRest[k] = 0; writeSave(); return true;
 }
+// One permanent entitlement per completed lab level. Only the spend counters need saving.
+var LAB_KITS = ['slingshot','boxtower','carrottower','mortar','watergun','chili','flamecrew'];
+function labKit(level) { return LAB_KITS[(level-1)%LAB_KITS.length]; }
+function defenseKits(k) {
+  var index = LAB_KITS.indexOf(k);
+  if (index < 0) return 0;
+  var lab = D.buildings.find(function (b) { return b.k === 'lab'; });
+  var earned = lab ? Math.floor((lab.lv + LAB_KITS.length - 1 - index) / LAB_KITS.length) : 0;
+  return Math.max(0,earned-((D.usedDefenseKits && D.usedDefenseKits[k]) || 0));
+}
+function chargeBuilding(k,level) {
+  if (defenseKits(k)) {
+    var used=D.usedDefenseKits || (D.usedDefenseKits={});
+    used[k]=(used[k] || 0)+1;
+    return {kit:true,kind:k};
+  }
+  var res=B[k].res, amount=bCost(k,level);
+  return pay(res,amount) ? {res:res,amount:amount} : null;
+}
+function refundBuilding(charge) {
+  if (charge.kit) D.usedDefenseKits[charge.kind]--;
+  else D.res[charge.res]+=charge.amount;
+  toast(duckText('พื้นที่บันทึกไม่พอ'));
+}
+function constructionPrice(k,lv) {
+  if (k==='workshop' && lv===1) return costTag('coin',BUILDER_PRICES[D.builders+1] || 0);
+  return defenseKits(k) ? '🧰 '+duckText('ชุดป้องกัน')+' ×1' : costTag(B[k].res,bCost(k,lv));
+}
+function creditExistingBarn(d,b) {
+  if (!b.lv || b.workerCredited) return;
+  d.builders=Math.min(7,d.builders+1); b.workerCredited=true;
+}
 function busyBuilders() { return D.buildings.filter(function (b) { return b.up; }).length; }
 function count(k) { return D.buildings.filter(function (b) { return b.k === k; }).length; }
 
@@ -738,7 +778,8 @@ function homeTick() {
     if (b.up && b.up.until<=t) {
       from=Math.max(from,b.up.until);
       b.lv=b.up.to; delete b.up; baseChanged(); b.pop=t;
-      toast(B[b.k].name + duckText(' เลเวล ') + b.lv + duckText(' เสร็จแล้ว!')); builtFx(b); buzz('success'); dirty=true;
+      if (b.k==='workshop') creditExistingBarn(D,b);
+      toast(B[b.k].name + duckText(' เลเวล ') + b.lv + duckText(' เสร็จแล้ว!') + (b.k==='lab' ? ' · 🧰 '+B[labKit(b.lv)].name : '')); builtFx(b); buzz('success'); dirty=true;
     }
     if (!B[b.k].make || !b.lv) return;
     if (b.up) { updateTankMarker(b); return; }
@@ -768,17 +809,24 @@ function footprintFree(k, x, y, ignoreId) {
 }
 function placeBuilding(k, x, y) {
   var d = B[k];
+  if (k==='workshop') return hireBuilder(D.builders+1,{x:x,y:y});
   if (count(k) >= maxCount(k, hqLv())) { toast(duckText('สร้างครบแล้ว อัปเกรดบ้านเป็ดเพื่อสร้างเพิ่ม')); return false; }
   if (!footprintFree(k, x, y)) { toast(duckText('วางตรงนี้ไม่ได้')); return false; }
   if (d.time > 0 && busyBuilders() >= D.builders) { toast(duckText('เป็ดช่างไม่ว่าง')); return false; }
-  if (!pay(d.res, bCost(k, 1))) return false;
+  var charge=chargeBuilding(k,1); if (!charge) return false;
   var b = { id: D.next++, k: k, x: x, y: y, lv: d.time > 0 ? 0 : 1 };
   if (d.time > 0) {
     var start = now();
     b.up = {to:1, until:start + bTime(k, 1) * 1000, start:start};
   }
-  if (k === 'slingshot' && D.tut === 2) D.tutorialSlingId = b.id;
-  b.pop = now(); D.buildings.push(b); baseChanged(); writeSave(); buzz('medium'); return b;
+  var tutorialSling = k==='slingshot' && D.tut===2, oldSling=D.tutorialSlingId;
+  if (tutorialSling) D.tutorialSlingId=b.id;
+  b.pop=now(); D.buildings.push(b);
+  if (!writeSave()) {
+    D.buildings.pop(); D.next--; if (tutorialSling) D.tutorialSlingId=oldSling;
+    refundBuilding(charge); return false;
+  }
+  baseChanged(); buzz('medium'); return b;
 }
 function upgradeBuilding(b) {
   if (B[b.k].make) homeTick();
@@ -786,13 +834,17 @@ function upgradeBuilding(b) {
   if (b.up) return false;
   if (to > bMaxLv(b.k, hqLv())) { toast(b.k === 'hq' ? duckText('เลเวลสูงสุดแล้ว') : duckText('อัปเกรดบ้านเป็ดก่อน')); return false; }
   if (d.time > 0 && busyBuilders() >= D.builders) { toast(duckText('เป็ดช่างไม่ว่าง')); return false; }
-  if (!pay(d.res, bCost(b.k, to))) return false;
+  var charge=chargeBuilding(b.k,to), oldPop=b.pop; if (!charge) return false;
   var t = bTime(b.k, to);
   if (t > 0) {
     var start = now();
     b.up = {to:to, until:start + t * 1000, start:start};
-  } else { b.lv = to; b.pop = now(); if (b.k !== 'wall') builtFx(b); }
-  baseChanged(); writeSave(); sfx('build'); buzz('medium'); return true;
+  } else { b.lv = to; b.pop = now(); }
+  if (!writeSave()) {
+    delete b.up; b.lv=to-1; b.pop=oldPop; refundBuilding(charge); return false;
+  }
+  if (!t && b.k!=='wall') builtFx(b);
+  baseChanged(); sfx('build'); buzz('medium'); return true;
 }
 function finishNow(b) {
   if (!b.up) return; var c = coinsFor(b.up.until - now());
@@ -3017,13 +3069,13 @@ function ring(x, y, r, color, life, w) { if (PARTS.length < PART_MAX) PARTS.push
 // Completion showcases use the same level art, facing and footprint as the home renderer.
 var assemblyQueue = [], assembly = null;
 function queueAssembly(b) {
-  if (b.k !== 'hq' && (!B[b.k].turret || b.k === 'mortar')) return false;
+  if (!['hq','lab','workshop'].includes(b.k) && (!B[b.k].turret || b.k === 'mortar')) return false;
   assemblyQueue.push({building:b, level:b.lv});
   return true;
 }
 function assemblyArt(b, level, construction) {
   var turret = ART.turrets[B[b.k].turret];
-  var art = levelArt(level, (turret || ART.buildings.hq).stages);
+  var art = levelArt(level, (turret || ART.buildings[B[b.k].art]).stages);
   var image = img(art.file);
   if (!ready(image)) return null;
   var size = art.cell || art.w, layers = [];
@@ -3052,7 +3104,7 @@ function assemblyArt(b, level, construction) {
     }
   } else if (construction) {
     // All three passes come from the production Blender scene with its original camera and lights.
-    var sheet = img('assembly_hq_1.webp');
+    var sheet = img('assembly_'+b.k+'_1.webp');
     if (!ready(sheet)) return null;
     [0,1,2].forEach(function (i) {
       layers.push(function (g) { g.drawImage(sheet,i*size,0,size,size,0,0,size,size); });
@@ -3077,7 +3129,7 @@ function upgradePresentation(b, model) {
   var atRest = b.aim === undefined || ((Math.round(b.aim/(Math.PI/8))%16)+16)%16 === restDir;
   var carrot = b.k === 'carrottower', barrel = carrot && b.lv <= 5;
   var sheet = null, row = 0, size = model.size;
-  if (hq) sheet = img('assembly_hq_' + b.lv + '.webp');
+  if (hq || b.k==='lab' || b.k==='workshop') sheet = img('assembly_' + b.k + '_' + b.lv + '.webp');
   else if (!carrot && atRest) { sheet = img('upgrade_' + b.k + '.webp'); row = (b.lv-2)*size; }
   if (sheet && !ready(sheet)) return null;
   var finished = assembledImage(model), previous = assembledImage(prior);
@@ -3146,6 +3198,8 @@ function assemblyStep(t) {
     overlay.id = 'assembly-show';
     var level = (b.lv>1 ? (b.lv-1) + ' → ' : '') + b.lv;
     var label = B[b.k].name + ' · ' + duckText('เลเวล ') + level;
+    if (b.k==='lab') label += ' · 🧰 '+B[labKit(b.lv)].name;
+    if (b.k==='workshop' && b.lv===1) label += ' · '+duckText('ช่างเป็ด')+' +1';
     if (upgrade && upgrade.same) label += '   HP ' + fmt(bHp(b.k,b.lv-1)) + ' → ' + fmt(bHp(b.k,b.lv));
     overlay.setAttribute('aria-label', label);
     overlay.addEventListener('click', endAssembly);
@@ -3735,9 +3789,9 @@ var BUILDING_BRIEF = {
   camp: duckText('เป็ดที่ฝึกเสร็จจะมาพักที่ค่ายนี้ ทหารแต่ละชนิดใช้พื้นที่ต่างกัน ถ้าค่ายเต็ม ให้ขยายค่ายเพื่อพากองทัพที่ใหญ่ขึ้นออกบุก'),
   barracks: duckText('อยากได้ทหารเพิ่ม ให้เปิดกองทัพแล้วเลือกเป็ดเข้าคิวฝึก อัปเกรดลานฝึกเพื่อปลดล็อกเป็ดชนิดใหม่ และเผื่อที่ในค่ายพักไว้รับทหารด้วย'),
   fitness: duckText('ฝึกทหารชนิดที่เลือกเพื่อเพิ่มพลังโจมตีและพลังชีวิตถาวร เลเวลฟิตเนสกำหนดจำนวนชนิดที่ฝึกพร้อมกันและขั้นสูงสุดที่ฝึกได้'),
-  lab: duckText('ห้องทดลองเป็นอาคารประจำฐาน ตอนนี้ยังไม่มีคำสั่งวิจัยทหาร การอัปเกรดจะเพิ่มพลังชีวิตให้ตัวอาคาร ทหารที่บุกมาต้องใช้เวลาทำลายนานขึ้น'),
+  lab: duckText('ทุกครั้งที่ห้องทดลองสร้างหรืออัปเกรดเสร็จ จะได้รับชุดป้องกันตามเลเวล เมื่อสร้างหรืออัปเกรดป้อมชนิดนั้น เกมจะใช้หนึ่งชุดแทนค่าทรัพยากร ใช้ช่างและเวลาตามปกติ'),
   herohall: duckText('แตะอนุสาวรีย์เพื่อดูสกิลและเวลาพักฟื้นของผู้นำ อัปเกรดบ้านเป็ดเพื่อปลดล็อกผู้นำ และอัปเกรดอนุสาวรีย์เพื่อให้ผู้นำแข็งแกร่งขึ้นตอนบุก'),
-  workshop: duckText('โรงนาช่างเป็ดเป็นอาคารตกแต่งฐาน ตั้งไว้แต่งมุมหมู่บ้านได้ตามชอบ อัปเกรดแล้วตัวอาคารจะมีพลังชีวิตเพิ่มขึ้น จำนวนช่างก่อสร้างเท่าเดิม'),
+  workshop: duckText('จ่ายเพชรสร้างโรงนาหลังใหม่ แล้วช่างเป็ดจะเข้ามาช่วยก่อสร้างทันทีหลังละหนึ่งตัว มีช่างรวมได้สูงสุด 7 ตัว'),
   slingshot: duckText('หนังสติ๊กยิงก้อนหินใส่ทหารภาคพื้นดินทีละตัว วางหลังกำแพงให้มีเวลายิงระหว่างที่ศัตรูตีทางเข้า อัปเกรดแล้วหินแต่ละนัดแรงขึ้น'),
   carrottower: duckText('ยิงแครอตเด้งข้ามศัตรูภาคพื้นดินได้มากขึ้นทุกเลเวล แรงลดลง 25% ต่อครั้งที่เด้ง และติดไฟตั้งแต่เลเวล 5'),
   boxtower: duckText('หอนี้ยิงได้ไกลทั้งเป้าหมายบนพื้นและบนฟ้า ลองวางให้ระยะยิงครอบคลุมหลายอาคาร หอเดียวจะช่วยคุ้มกันได้หลายจุด อัปเกรดแล้วแต่ละนัดแรงขึ้น'),
@@ -3761,6 +3815,11 @@ function showBuildingBrief(b) {
   dialog.setAttribute('aria-labelledby', heading.id);
   speech.appendChild(h('small', 'brief-speaker', duckText('ผู้พันเป็ด')));
   speech.appendChild(heading); message.textContent = BUILDING_BRIEF[b.k]; speech.appendChild(message);
+  if (b.k === 'lab' && b.lv > 0) {
+    var kits = LAB_KITS.filter(function (k) { return defenseKits(k) > 0; });
+    var stock = kits.map(function (k) { return B[k].name + ' ×' + defenseKits(k); });
+    speech.appendChild(h('p', 'brief-stat', '🧰 ' + duckText('ชุดป้องกัน') + ' · ' + (stock.join(', ') || '0')));
+  }
   if (b.k === 'camp' && b.lv > 0) {
     var places = campSpace(b.lv);
     speech.appendChild(h('p', 'brief-stat', duckText('ค่ายนี้มีพื้นที่ทหาร ') + places + duckText(' ช่อง')));
@@ -3794,6 +3853,11 @@ function selectBuilding(b, keepGroup) {
   if (d.kind === 'make') info.push(icon(d.make) + ' ' + fmt(rate(b) * (producerBoostUntil(b) > now() && !b.up ? BOOST_FACTOR : 1)) + duckText('/ชม.'));
   if (d.kind === 'store') info.push(duckText('จุ ') + icon(d.store) + ' ' + fmt(d.cap * Math.pow(1.7, b.lv - 1)));
   if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + duckText(' · ระยะ ') + d.range + (d.air && d.ground ? duckText(' · ยิงพื้น+อากาศ') : d.air ? duckText(' · ยิงอากาศ') : ''));
+  if (b.k==='workshop') info.push('🔨 '+duckText('ช่างเป็ด')+' '+D.builders+'/7');
+  if (b.k==='lab' && b.lv) {
+    info.push('🧰 '+duckText('ชุดป้องกัน')+' ×'+LAB_KITS.reduce(function (sum,k) { return sum+defenseKits(k); },0));
+    if (b.lv<MAX_LV) info.push('Lv.'+(b.lv+1)+' → 🧰 '+B[labKit(b.lv+1)].name);
+  }
   if (d.kind === 'camp') info.push(duckText('จุทหาร ') + campSpace(b.lv));
   if (b.k === 'carrottower' && b.lv > 0) info.push('🥕 ×' + (b.lv+1) + (b.lv>=5 ? ' 🔥' : ''));
   info.push('♥ ' + fmt(bHp(b.k, Math.max(1, b.lv))));
@@ -3814,7 +3878,7 @@ function selectBuilding(b, keepGroup) {
     }
     var f = h('button', 'btn gold', duckText('เสร็จทันที ') + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { duckConfirm(duckText('สร้าง') + B[b.k].name + duckText('ให้เสร็จทันที'), coinsFor(b.up.until - now()), function () { if (finishNow(b)) { selectBuilding(b); hud(); } }); }; row.appendChild(f);
   } else if ((!group || group.length < 2) && b.lv < bMaxLv(b.k, hqLv())) {
-    var c = bCost(b.k, b.lv + 1), u = h('button', 'btn green', duckText('อัปเกรด ') + costTag(d.res, c) + (d.time ? '<small>⏱ ' + clock(bTime(b.k, b.lv + 1) * 1000) + '</small>' : ''));
+    var u = h('button', 'btn green', duckText('อัปเกรด ') + constructionPrice(b.k,b.lv+1) + (d.time ? '<small>⏱ ' + clock(bTime(b.k, b.lv + 1) * 1000) + '</small>' : ''));
     u.onclick = function () { if (upgradeBuilding(b)) { selectBuilding(b); hud(); } }; row.appendChild(u);
   } else if (b.k !== 'wall') row.appendChild(h('span', 'note', b.k === 'hq' || (b.k === 'fitness' && b.lv === 5) ? duckText('เลเวลสูงสุด') : duckText('อัปเกรดบ้านเป็ดเพื่อปลดล็อกเลเวลถัดไป')));
   if (b.k === 'wall') {
@@ -3871,16 +3935,30 @@ var BUILDER_PRICES = [0, 0, 0, 600, 1200, 2400, 4800, 9600];
 function showHireBuilder() {
   var slot = D.builders + 1, price = BUILDER_PRICES[slot];
   if (!price) { toast(duckText('ช่างเป็ด') + ' 7/7'); return; }
-  duckConfirm(duckText('จ้างช่างเป็ดคนที่ ') + slot, price, function () { hireBuilder(slot); });
+  closeSheet(); startPlacing('workshop');
 }
-function hireBuilder(slot) {
+function hireBuilder(slot, spot) {
   if (slot !== D.builders + 1 || !BUILDER_PRICES[slot]) return false;
+  var target={builderSlot:slot};
+  if (spot) {
+    if (!Number.isSafeInteger(spot.x) || !Number.isSafeInteger(spot.y) ||
+        !footprintFree('workshop',spot.x,spot.y) || count('workshop')>=B.workshop.max) {
+      toast(duckText('วางตรงนี้ไม่ได้')); return false;
+    }
+    target.x=spot.x; target.y=spot.y;
+  }
   var price = BUILDER_PRICES[slot], before = D.res.coin, pending = D.duckPurchase;
   var spent = D.duckBudget && D.duckBudget.spent;
-  if (window.duckFundAction && !window.duckFundAction('building', price, {builderSlot:slot})) return false;
+  if (window.duckFundAction && !window.duckFundAction('building', price, target)) return false;
   if (!pay('coin', price)) return false;
   D.builders = slot;
+  var barn;
+  if (spot) {
+    barn={id:D.next++,k:'workshop',x:spot.x,y:spot.y,lv:1,workerCredited:true,pop:now()};
+    D.buildings.push(barn);
+  }
   if (!writeSave()) {
+    if (barn) { D.buildings.pop(); D.next--; }
     D.builders--;
     if (pending === D.duckPurchase) {
       D.res.coin = before;
@@ -3888,7 +3966,8 @@ function hireBuilder(slot) {
     } else D.res.coin += price;  // A newly journaled account contribution remains available.
     toast(duckText('พื้นที่บันทึกไม่พอ')); return false;
   }
-  hud(); toast(duckText('ช่างเป็ด') + ' ' + slot + '/7'); return true;
+  if (barn) { baseChanged(); builtFx(barn); }
+  hud(); toast(duckText('ช่างเป็ด') + ' ' + slot + '/7'); return barn || true;
 }
 function buildAvailability(k, have, level, busy) {
   var d = B[k], limit = maxCount(k, level);
@@ -3896,9 +3975,10 @@ function buildAvailability(k, have, level, busy) {
     var unlock = d.unlock || d.max.findIndex(function (n) { return n > 0; }) + 1;
     return {locked:true, reason:duckText('ปลดล็อกบ้านเป็ดเลเวล ') + unlock};
   }
+  if (k==='workshop') return D.builders >= 7 || have >= limit ? {reason:duckText('ครบแล้ว')} : {};
   if (have >= limit) return {reason:duckText('ครบแล้ว')};
   if (d.time > 0 && busy >= D.builders) return {reason:duckText('เป็ดช่างไม่ว่าง')};
-  if (!canPay(d.res, bCost(k, 1))) return {reason:RES[d.res].name + ' ' + duckText('ไม่พอ')};
+  if (!defenseKits(k) && !canPay(d.res, bCost(k, 1))) return {reason:RES[d.res].name + ' ' + duckText('ไม่พอ')};
   return {};
 }
 function refreshBuildCatalog(body) {
@@ -3906,7 +3986,7 @@ function refreshBuildCatalog(body) {
   var hire = body.querySelector('.hire-builder'), price = BUILDER_PRICES[D.builders + 1];
   if (hire && hire.dataset.builders !== String(D.builders)) {
     hire.dataset.builders = String(D.builders);
-    hire.innerHTML = '<img src="assets/duck_carpenter.webp" alt=""><b>' + duckText(price ? 'จ้างช่างเป็ด' : 'ช่างเป็ด') + ' ' + D.builders + '/7</b>' +
+    hire.innerHTML = '<img src="assets/duck_carpenter.webp" alt=""><b>' + (price ? B.workshop.name+' +1' : duckText('ช่างเป็ด')) + ' ' + D.builders + '/7</b>' +
       (price ? costTag('coin', price) : '');
     hire.disabled = !price;
   }
@@ -3920,7 +4000,7 @@ function refreshBuildCatalog(body) {
     card.classList.toggle('locked', !!state.locked);
     hudText(card.querySelector('.n'), have + '/' + maxCount(k, level));
     var detail = card.querySelector('.build-detail');
-    var label = state.reason || costTag(B[k].res, bCost(k, 1));
+    var label = state.reason || constructionPrice(k,1);
     if (detail.dataset.value !== label) {
       detail.dataset.value = label;
       if (state.reason) detail.textContent = label; else detail.innerHTML = label;
@@ -3968,6 +4048,7 @@ function buildMenu() {
 function startPlacing(k) {
   if (k === 'wall') { startWallLine(null); return; }
   var c = toWorld(view.w / 2, view.h / 2), s = B[k].size; placing = { k: k, x: Math.round(c.x - s / 2), y: Math.round(c.y - s / 2) };
+  if (k==='workshop') { var openPlot=nearestBuildSpot(k,c); if(openPlot) Object.assign(placing,openPlot); }
   if (k === 'slingshot' && (D.tut === 2 || (!D.name && D.tut === 'done'))) {
     img(ART.troops[CATS.cat_spatula.art].file);
     var spot = nearestBuildSpot(k, c);
@@ -4004,6 +4085,15 @@ function setMode(m) {
 }
 function confirmPlace() {
   if (placing && placing.k === 'wall') { confirmWallLine(); return; }
+  if (placing && placing.k==='workshop') {
+    var plot={x:placing.x,y:placing.y}, slot=D.builders+1;
+    if (!BUILDER_PRICES[slot] || !footprintFree('workshop',plot.x,plot.y)) return;
+    duckConfirm(B.workshop.name+' · '+duckText('จ้างช่างเป็ดคนที่ ')+slot,BUILDER_PRICES[slot],function () {
+      var barn=hireBuilder(slot,plot);
+      if (barn) { cancelPlace(); selectBuilding(barn); }
+    });
+    return;
+  }
   if (placing) { var b = placeBuilding(placing.k, placing.x, placing.y); if (!b) return;
     placing = null; selectBuilding(b); }
   setMode(null); hud();
@@ -4959,9 +5049,11 @@ function raidQueue(fn) {
   return task;
 }
 function snapshotBase() {
+  // The raid service supports one targetable workshop from HQ4. Other crew housing stays at home.
+  var raidBarn=hqLv()>=4 && D.buildings.find(function(b){return b.k==='workshop' && b.lv>0;});
   return { name: D.name, ground: D.ground || 0, gyms: D.buildings.filter(function (b) { return b.k === 'fitness' && b.lv > 0; }).map(function (b) {
     return {id:b.id, k:b.k, x:b.x, y:b.y, lv:b.lv};
-  }), layout: D.buildings.filter(function (b) { return b.lv > 0 && b.k !== 'fitness'; }).map(function (b) {
+  }), layout: D.buildings.filter(function (b) { return b.lv > 0 && b.k !== 'fitness' && (b.k!=='workshop' || b===raidBarn); }).map(function (b) {
     return { id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv };
   }), res: { honey: Math.floor(D.res.honey), veggie: Math.floor(D.res.veggie), syrup: Math.floor(D.res.syrup) }, seq: D.defenseSeq || 0 };
 }
@@ -5491,7 +5583,7 @@ function frame(t) {
         if (left && selected.up) hudText(left, clock(selected.up.until-now()));
         var b = selected, def = B[b.k], funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
         // Refresh a selected panel only when its price, timer, level or availability changes.
-        var key = [b.id,b.lv,hqLv(),b.up && coinsFor(b.up.until-now()),b.boost > now(),jobBoostEnd(b.up) > now(),
+        var key = [b.id,b.lv,hqLv(),defenseKits(b.k),b.k==='lab' && JSON.stringify(D.usedDefenseKits),b.up && coinsFor(b.up.until-now()),b.boost > now(),jobBoostEnd(b.up) > now(),
           def.make && Math.floor(b.stock || 0),def.make && fillCoins(def.make),D.res[def.res] >= bCost(b.k,b.lv+1),funds,
           def.kind==='hero' && HERO_KEYS.map(function(k){return Math.ceil(heroRest(k)/1000);}).join(','),
           group && group.length, b.k==='wall' && Math.floor(D.res[def.res])].join('|');
@@ -5798,7 +5890,7 @@ function popTick() { // one card at a time, only on a quiet home screen and neve
   checkUnlocks();
 }
 function boot() {
-  var savedBase = loadSave() || newGame(), saveMigrated = !!savedBase.speedUntil || savedBase.recruitSerial == null;
+  var savedBase = loadSave() || newGame(), saveMigrated = !!savedBase.speedUntil || savedBase.recruitSerial == null || savedBase.buildings.some(function (b) { return b.k==='workshop' && b.lv && !b.workerCredited; });
   D = migrateSave(savedBase);
   if (saveMigrated) writeSave();
   if (TEST && !D.testCoins) { D.res.coin = Math.max(D.res.coin, 1000000); D.testCoins = 1; }   // test builds: 1M duck coins for trying upgrades
