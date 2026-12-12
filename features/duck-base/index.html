@@ -316,6 +316,16 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 :root{--safe-lt:var(--safe-l);--safe-lb:var(--safe-l);--safe-rt:var(--safe-r);--safe-rb:var(--safe-r);--edge:6px}
 #status-cluster{top:calc(var(--edge) + var(--safe-t));left:calc(var(--edge) + var(--safe-lt))}
 #corner-space{right:var(--safe-rt)}
+/* Wrap resource groups before they reach the reserved Android banner slot. */
+@media (orientation:landscape) and (min-width:560px) and (min-height:280px){
+  body:has(#home-ui:not([hidden])) #status-cluster{
+    max-width:calc(100% - 336px - var(--safe-lt) - var(--safe-rt) - 2 * var(--edge));
+    align-items:flex-start
+  }
+  body:has(#home-ui:not([hidden])) #status-cluster #res{min-width:min-content}
+  body:has(#home-ui:not([hidden])) #status-cluster :is(#stores,.duck-stat-line){flex-wrap:wrap}
+  body:has(#home-ui:not([hidden])) #status-cluster :is(.pill,#btn-sound,#duck-wallet-shortcut){flex-shrink:0}
+}
 #home-ui .dock{bottom:calc(var(--edge) + var(--safe-b));left:calc(var(--edge) + var(--safe-lb));gap:8px}
 #btn-attack{right:calc(var(--edge) + var(--safe-rb));bottom:calc(var(--edge) + var(--safe-b))}
 #troops{bottom:calc(var(--edge) + var(--safe-b));left:calc(var(--edge) + var(--safe-lb));right:calc(124px + var(--safe-rb))}

@@ -3578,7 +3578,7 @@ function syncHomeBanner() {
       var r=el.getBoundingClientRect();
       return r.width>0 && r.height>0 && r.left<slot.right && r.right>slot.left && r.top<slot.bottom && r.bottom>slot.top;
     };
-    visible=!occupied($('status-cluster')) && !Array.from(document.querySelectorAll('#sheet.open,#panel.open,#tut.show,.tut-ring,.tut-hand')).some(occupied);
+    visible=!occupied($('status-cluster')) && !Array.from(document.querySelectorAll('#status-cluster button,#sheet.open,#panel.open,#tut.show,.tut-ring,.tut-hand')).some(occupied);
   }
   if (visible === bannerVisible) return;
   bannerVisible = visible;
