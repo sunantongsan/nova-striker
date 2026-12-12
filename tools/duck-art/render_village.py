@@ -1,4 +1,5 @@
 """Blender -b -P render_village.py -- OUTPUT hq|barracks|syrupstove [LEVEL ...].
+Add --assembly after hq to render the foundation, cottage and roof as separate PNGs.
 Render the production artwork at 80 pixels per world unit. Level zero draws the ruin.
 """
 import math
@@ -11,6 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from duck_mesh import box, cylinder, light, oval, paint, pipe, ring
 
 out, kind, *levels = sys.argv[sys.argv.index('--')+1:]
+assembly = '--assembly' in levels
+if assembly:
+    levels.remove('--assembly')
+    if kind != 'hq':
+        raise ValueError('Assembly groups are authored for the headquarters')
 out=Path(out).resolve()
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -118,6 +124,7 @@ def house(tier,trim):
         box('Window box',(1.04,y,.655),(.19,.56,.095),oak,.030)
         for j in range(3):
             oval('Window flowers',(1.065,y+(j-1)*.14,.724),(.068,.068,.056),coral if j%2==0 else yellow)
+    before_roof = set(bpy.context.scene.objects) if assembly else None
     peak=2.03+tier*.052
     # Overlapping enamel roof tiles with staggered joints.
     for side in [-1,1]:
@@ -152,6 +159,9 @@ def house(tier,trim):
     bpy.ops.mesh.primitive_cone_add(vertices=8,radius1=.33,radius2=.07,depth=.235,location=(0,.54,tz+.36))
     bpy.context.object.data.materials.append(coral)
     oval('Cupola finial',(0,.54,tz+.511),(.073,.073,.091),gold)
+    if assembly:
+        for obj in set(bpy.context.scene.objects) - before_roof:
+            obj['assembly_group'] = 'roof'
     if tier>=1:
         for x in [-.77,.77]:
             cylinder('Garden urn',(x,-1.01,.435),.151,.19,teal,20)
@@ -334,12 +344,27 @@ light('Sky fill',(4,-1,4),265,3,(.80,.91,1))
 light('Golden rim',(-1,4,5),420,3,(1,.90,.73))
 permanent=set(scene.objects)
 builders={'hq':house,'barracks':training,'syrupstove':stove}
-for level in map(int,levels or range(16)):
+for level in map(int,levels or range(1 if assembly else 0,16)):
     if level:builders[kind](*divmod(level-1,3))
     else:ruin(kind)
     suffix=str((level-1)//3+1)+('','_v2','_v3')[(level-1)%3] if level else 'rubble'
-    scene.render.filepath=str(out/f'b_{kind}_{suffix}.webp')
-    bpy.ops.render.render(write_still=True)
+    if assembly:
+        if not level:
+            raise ValueError('Use completed building levels for assembly')
+        scene.cycles.samples=16
+        scene.render.image_settings.file_format='PNG'
+        objects=set(scene.objects)-permanent
+        for obj in objects:
+            if obj.name in ('Fieldstone sill', 'Bound deck', 'Limestone terrace'):
+                obj['assembly_group']='base'
+        for group in ('base', 'body', 'roof'):
+            for obj in objects:
+                obj.hide_render=obj.get('assembly_group','body') != group
+            scene.render.filepath=str(out/f'hq_{level}_{group}.png')
+            bpy.ops.render.render(write_still=True)
+    else:
+        scene.render.filepath=str(out/f'b_{kind}_{suffix}.webp')
+        bpy.ops.render.render(write_still=True)
     for obj in list(scene.objects):
         if obj not in permanent:bpy.data.objects.remove(obj,do_unlink=True)
     bpy.ops.outliner.orphans_purge(do_recursive=True)

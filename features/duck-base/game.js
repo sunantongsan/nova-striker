@@ -1014,7 +1014,11 @@ function refreshVideoButtons() {
   }
 }
 function showRewardedVideo(cb, unavailable) {
-  if (!canPlayRewardedVideo()) return;
+  if (!canPlayRewardedVideo()) {
+    if (unavailable) unavailable();
+    toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง'));
+    return;
+  }
   if (window.DuckAds && window.DuckAds.showRewarded) {
     function finish(status) {
       if (window.duckAdResult !== finish) return;
@@ -3010,10 +3014,138 @@ function burst(x, y, z, n, kind, colors, speed, up, life, size) {
            c: colors[i % colors.length], s: size * (.7 + Math.random() * .6), r: Math.random() * 6.28 }); }
 }
 function ring(x, y, r, color, life, w) { if (PARTS.length < PART_MAX) PARTS.push({ k: 'ring', x: x, y: y, z: 0, vx: 0, vy: 0, vz: 0, life: life, age: 0, c: color, s: r, w: w || 4 }); }
+// Completion showcases use the same level art, facing and footprint as the home renderer.
+var assemblyQueue = [], assembly = null;
+function queueAssembly(b) {
+  if (b.k !== 'hq' && (!B[b.k].turret || b.k === 'mortar')) return false;
+  assemblyQueue.push({building:b, level:b.lv});
+  return true;
+}
+function assemblyArt(b) {
+  var turret = ART.turrets[B[b.k].turret];
+  var art = levelArt(b.lv, (turret || ART.buildings.hq).stages);
+  var image = img(art.file);
+  if (!ready(image)) return null;
+  var size = art.cell || art.w, layers = [];
+  function cell(index, columns) {
+    layers.push(function (g) {
+      g.drawImage(image, index % columns * size, Math.floor(index / columns) * size, size, size, 0, 0, size, size);
+    });
+  }
+  if (turret) {
+    var aim = b.aim === undefined ? (art.restAim === undefined ? 0 : art.restAim) : b.aim;
+    var dir = (Math.round(aim / (Math.PI / 8)) + 16) % 16;
+    cell(art.flameCrew ? 8 : 16, art.columns || 5);
+    cell(art.flameCrew ? flameDirection(b.aim) : dir, art.columns || 5);
+    if (art.band) {
+      var band = art.band.dirs[dir];
+      layers.push(function (g) {
+        g.lineCap = 'round';
+        band.tips.forEach(function (tip) {
+          g.beginPath(); g.moveTo(tip[0], tip[1]); g.lineTo(band.R[0], band.R[1]);
+          g.lineWidth = art.band.bw + 2; g.strokeStyle = '#702506'; g.stroke();
+          g.lineWidth = art.band.bw; g.strokeStyle = '#db5228'; g.stroke();
+        });
+        g.fillStyle = '#654021'; g.beginPath();
+        g.ellipse(band.R[0], band.R[1], art.band.pw * .69, art.band.pw * .47, 0, 0, 2*Math.PI); g.fill();
+      });
+    }
+  } else {
+    // All three passes come from the production Blender scene with its original camera and lights.
+    var sheet = img('assembly_hq_' + b.lv + '.webp');
+    if (!ready(sheet)) return null;
+    [0,1,2].forEach(function (i) {
+      layers.push(function (g) { g.drawImage(sheet,i*size,0,size,size,0,0,size,size); });
+    });
+  }
+  return {layers:layers, finished:turret ? null : image, size:size, ax:art.ax, ay:art.ay, worldScale:(art.fit || (turret && turret.fit) || 1)/art.ppu};
+}
+function endAssembly() {
+  if (!assembly) return;
+  assembly.overlay.remove(); $('toast').hidden = false; assembly = null; dirty = true;
+}
+function assemblyStep(t) {
+  if (!assembly && !assemblyQueue.length) return;
+  var busy = screen !== 'home' || document.hidden || window.duckViewingPanel || POP_OPEN || SCOUT_EL ||
+    placing || moving || sheetOpen() || $('base-naming').open || pointers.size || cameraFrame;
+  if (busy) { endAssembly(); return; }
+  if (!assembly) {
+    var event = assemblyQueue[0], b = event.building;
+    if (!D.buildings.includes(b) || b.lv !== event.level) { assemblyQueue.shift(); return; }
+    var art = assemblyArt(b);
+    if (!art) {
+      if (!event.waitSince) event.waitSince = t;
+      if (t - event.waitSince > 1500) assemblyQueue.shift();
+      return true; // Give the decoded art priority over a new unlock card this frame.
+    }
+    assemblyQueue.shift();
+    var overlay = document.createElement('canvas');
+    overlay.id = 'assembly-show';
+    var level = (b.lv>1 ? (b.lv-1) + ' → ' : '') + b.lv;
+    overlay.setAttribute('aria-label', B[b.k].name + ' · ' + duckText('เลเวล ') + level);
+    overlay.addEventListener('click', endAssembly);
+    document.body.appendChild(overlay); $('toast').hidden = true;
+    var c = center(b), dest = toScreen(c.x,c.y);
+    assembly = {overlay:overlay, g:overlay.getContext('2d'), art:art, b:b, start:t, hits:0,
+      previous:b.lv>1 && b.k==='hq' ? img(levelArt(b.lv-1,ART.buildings.hq.stages).file) : null,
+      x:cam.x, y:cam.y, dx:clamp(dest.x,view.w*.25,view.w*.75)-dest.x,
+      dy:clamp(dest.y,view.h*.36,view.h*.60)-dest.y};
+    tutHide();
+  }
+  var a = assembly, age = t-a.start, model = a.art, parts = model.layers.length;
+  var flightStart = 260 + (parts-1)*190 + 310;
+  var flight = clamp((age-flightStart)/420,0,1), ease = flight*flight*(3-2*flight);
+  var reduced = producerMotionPreference && producerMotionPreference.matches;
+  if (reduced) { ease = 1; flight = 1; }
+  cam.x = a.x + a.dx*ease; cam.y = a.y + a.dy*ease;
+  if (age >= (reduced ? 520 : flightStart+640)) { endAssembly(); return; }
+  var w = view.w, h = view.h, g = a.g, dpr = view.dpr;
+  if (a.overlay.width !== canvas.width || a.overlay.height !== canvas.height) {
+    a.overlay.width = canvas.width; a.overlay.height = canvas.height;
+  }
+  g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  var centerTile = center(a.b), target = toScreen(centerTile.x,centerTile.y);
+  if (flight < 1) {
+    var shade = Math.min(1,age/110)*(1-ease);
+    g.fillStyle = 'rgba(18,30,46,' + (.77*shade) + ')'; g.fillRect(0,0,w,h);
+    var startScale = Math.min(h*.69,w*.50,340)/model.size;
+    var scale = startScale + (cam.s*model.worldScale-startScale)*ease;
+    var startX = w/2 + (model.ax-model.size/2)*startScale, startY = h*.47 + (model.ay-model.size/2)*startScale;
+    var x = startX + (target.x-startX)*ease, y = startY + (target.y-startY)*ease;
+    // During an upgrade the old house is visible briefly as the new foundation arrives.
+    if (ready(a.previous) && age < 220) {
+      g.save(); g.globalAlpha=shade*(1-age/220);
+      g.drawImage(a.previous,x-model.ax*scale,y-model.ay*scale,model.size*scale,model.size*scale); g.restore();
+    }
+    if (!model.finished || a.hits < parts) model.layers.forEach(function (paint,i) {
+      var p = clamp((age-i*190)/260,0,1);
+      if (!p) return;
+      var gap = 1-p*p, reach = Math.min(h,w)*.18;
+      var dx = i===1 ? -reach*gap : 0, dy = (i===0 ? .65 : -1)*reach*gap;
+      g.save(); g.translate(x+dx,y+dy); g.scale(scale,scale); g.translate(-model.ax,-model.ay);
+      g.globalAlpha = Math.min(1,p*4); paint(g); g.restore();
+      if (p===1 && a.hits===i) { sfx(i===0 ? 'thud' : i===1 ? 'wall' : 'stone'); a.hits++; }
+    });
+    if (model.finished && a.hits === parts) {
+      // Restore the baked contact shadows and occlusion before landing.
+      g.drawImage(model.finished,x-model.ax*scale,y-model.ay*scale,model.size*scale,model.size*scale);
+    }
+    g.save(); g.globalAlpha = shade; g.fillStyle = '#fff6d3'; g.textAlign = 'center';
+    g.font = 'bold ' + clamp(h*.053,16,24) + 'px system-ui,sans-serif';
+    g.fillText(a.overlay.getAttribute('aria-label'),w/2,h*.87,w*.86); g.restore();
+  }
+  if (flight > .55) {
+    var pulse = reduced ? age/520 : clamp((age-flightStart-231)/409,0,1);
+    g.beginPath(); var radius = cam.s*B[a.b.k].size*(.64+.28*pulse);
+    g.ellipse(target.x,target.y,radius,radius*ISO,0,0,Math.PI*2);
+    g.strokeStyle = 'rgba(255,221,104,' + (1-pulse) + ')'; g.lineWidth = 4; g.stroke();
+  }
+}
+
 // building finished: golden light pillar, gold rings, gold stars and pastel confetti shooting up (the toast names the new level)
 function builtFx(b, small) {
   var c = center(b), size = B[b.k].size || 1, n = small ? .35 : 1;
-  if (!small) sfx('built');
+  if (!small && !queueAssembly(b)) sfx('built');
   b.builtAt = now();
   if (PARTS.length > PART_MAX - 70) PARTS.splice(0, 70);
   part({ k: 'beam', x: c.x, y: c.y, z: 0, vx: 0, vy: 0, vz: 0, life: small ? .8 : 1.8, age: 0, c: '#ffe27a', s: size * .75 });
@@ -4280,7 +4412,8 @@ function battleReport(raid, result) {
     });
     summary.appendChild(loot);
     if (result.expired) raidLine(summary,duckText(' · หมดเวลาส่งผลการบุก'));
-    var catOffer = result.cat && (result.coins || result.got.honey || result.got.veggie || result.got.syrup);
+    var firstTutorialBattle = typeof D.tut === 'number' && !D.hasReturnedFromRaid;
+    var catOffer = result.cat && !firstTutorialBattle && (result.coins || result.got.honey || result.got.veggie || result.got.syrup);
     var offer = raid.online && result.videoTicket;
     var back = h('button', 'btn green battle-return', (result.cat || offer && !result.bonusGranted && !result.videoStarted) ? duckText('รับปกติ') : duckText('กลับฐาน'));
     back.onclick = function () {
@@ -5258,7 +5391,7 @@ function frame(t) {
   if (screen === 'raid' && R && R.finalFrameDrawn) { raidFramePaused = true; return; }
   // A transient drawing failure must not cancel every subsequent frame.
   requestAnimationFrame(frame);
-  if (window.duckViewingPanel) { last=t; return; }
+  if (window.duckViewingPanel) { endAssembly(); last=t; return; }
   updatePinch();
   tuneSceneResolution(t-last);
   var dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
@@ -5311,6 +5444,7 @@ function frame(t) {
   // Two thresholds keep the canvas from resizing repeatedly when units fall or split.
   var crowded = fighters >= (crowdedRaid ? 24 : 40);
   if (crowded !== crowdedRaid) { crowdedRaid = crowded; fit(); }
+  var assemblyLoading = assemblyStep(t);
   positionTankMarkers();
   positionBoostClocks();
   var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold && t - gesture.lastPan < 120));
@@ -5335,7 +5469,7 @@ function frame(t) {
       return;
     }
   }
-  if (t >= nextTutorialTick) { nextTutorialTick = t + 100; tutTick(); popTick(); }
+  if (!assembly && !assemblyLoading && t >= nextTutorialTick) { nextTutorialTick = t + 100; tutTick(); popTick(); }
   if (!crowdedRaid && !homeCameraMoving && !raidCameraMoving && !(gesture && gesture.pinch) && (screen !== 'raid' || cam.s > 64)) sheetWork(screen === 'raid' ? 1 : 3);
 }
 function rangeRing(b) {
@@ -5610,7 +5744,7 @@ function boot() {
   $('raid-hand').onclick = toggleRaidHand;
   $('btn-end').onclick = function () { if (R && !R.over) endRaid(); };
   $('btn-sound').onclick = soundMenu;
-  window.duckBack = function () { if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if ($('base-naming').open) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (screen === 'raid' && R && R.over && !R.result) goHome(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
+  window.duckBack = function () { if (assembly) { endAssembly(); return; } if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if ($('base-naming').open) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (screen === 'raid' && R && R.over && !R.result) goHome(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
   window.duckPause = flushRaidProgress;
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushRaidProgress(); });
   sheetPrime(['h_colonel']);   // other heroes load when needed for a raid
