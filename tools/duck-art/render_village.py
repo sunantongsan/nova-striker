@@ -1,5 +1,5 @@
 """Blender -b -P render_village.py -- OUTPUT hq|barracks|syrupstove [LEVEL ...].
-Add --assembly after hq to render the foundation, cottage and roof as separate PNGs.
+Add --assembly after hq to render the construction pieces or the accessory fitted at an upgrade.
 Render the production artwork at 80 pixels per world unit. Level zero draws the ruin.
 """
 import math
@@ -357,7 +357,17 @@ for level in map(int,levels or range(1 if assembly else 0,16)):
         for obj in objects:
             if obj.name in ('Fieldstone sill', 'Bound deck', 'Limestone terrace'):
                 obj['assembly_group']='base'
-        for group in ('base', 'body', 'roof'):
+        if level == 1:
+            passes = ('base', 'body', 'roof')
+        else:
+            tier, trim = divmod(level-1, 3)
+            tier_details = {1:('Garden urn','Garden bloom'), 2:('Pennant staff','Brass finial','Split tail pennant'),
+                            3:('Veranda post','Veranda rail'), 4:('Clock medallion','Clock dial','Clock hands')}
+            details = ('Ridge clasp',) if trim == 1 else ('Golden eave ends',) if trim == 2 else tier_details[tier]
+            for obj in objects:
+                obj['assembly_group'] = 'addition' if obj.name.split('.')[0] in details else 'support'
+            passes = ('support', 'addition')
+        for group in passes:
             for obj in objects:
                 obj.hide_render=obj.get('assembly_group','body') != group
             scene.render.filepath=str(out/f'hq_{level}_{group}.png')

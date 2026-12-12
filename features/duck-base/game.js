@@ -3021,9 +3021,9 @@ function queueAssembly(b) {
   assemblyQueue.push({building:b, level:b.lv});
   return true;
 }
-function assemblyArt(b) {
+function assemblyArt(b, level, construction) {
   var turret = ART.turrets[B[b.k].turret];
-  var art = levelArt(b.lv, (turret || ART.buildings.hq).stages);
+  var art = levelArt(level, (turret || ART.buildings.hq).stages);
   var image = img(art.file);
   if (!ready(image)) return null;
   var size = art.cell || art.w, layers = [];
@@ -3050,15 +3050,77 @@ function assemblyArt(b) {
         g.ellipse(band.R[0], band.R[1], art.band.pw * .69, art.band.pw * .47, 0, 0, 2*Math.PI); g.fill();
       });
     }
-  } else {
+  } else if (construction) {
     // All three passes come from the production Blender scene with its original camera and lights.
-    var sheet = img('assembly_hq_' + b.lv + '.webp');
+    var sheet = img('assembly_hq_1.webp');
     if (!ready(sheet)) return null;
     [0,1,2].forEach(function (i) {
       layers.push(function (g) { g.drawImage(sheet,i*size,0,size,size,0,0,size,size); });
     });
   }
-  return {layers:layers, finished:turret ? null : image, size:size, ax:art.ax, ay:art.ay, worldScale:(art.fit || (turret && turret.fit) || 1)/art.ppu};
+  return {layers:layers, file:art.file, finished:turret ? null : image, size:size, ax:art.ax, ay:art.ay, worldScale:(art.fit || (turret && turret.fit) || 1)/art.ppu};
+}
+// Upgrade images share the footprint anchor. Keep the old building standing while fitting its new detail.
+function assembledImage(model) {
+  if (model.finished) return model.finished;
+  var surface = document.createElement('canvas');
+  surface.width = surface.height = model.size;
+  var g = surface.getContext('2d');
+  model.layers.forEach(function (paint) { paint(g); });
+  return surface;
+}
+function upgradePresentation(b, model) {
+  var prior = assemblyArt(b,b.lv-1,false);
+  if (!prior) return null;
+  var hq = b.k === 'hq', crew = b.k === 'watergun' || b.k === 'chili';
+  var restDir = crew ? 15 : 0;
+  var atRest = b.aim === undefined || ((Math.round(b.aim/(Math.PI/8))%16)+16)%16 === restDir;
+  var carrot = b.k === 'carrottower', barrel = carrot && b.lv <= 5;
+  var sheet = null, row = 0, size = model.size;
+  if (hq) sheet = img('assembly_hq_' + b.lv + '.webp');
+  else if (!carrot && atRest) { sheet = img('upgrade_' + b.k + '.webp'); row = (b.lv-2)*size; }
+  if (sheet && !ready(sheet)) return null;
+  var finished = assembledImage(model), previous = assembledImage(prior);
+  function support(g) {
+    if (barrel) { model.layers[0](g); return; }
+    if (!sheet) { g.drawImage(finished,0,0); return; }
+    if (crew) model.layers[0](g);
+    g.drawImage(sheet,0,row,size,size,0,0,size,size);
+    if (b.k === 'slingshot' && model.layers[2]) model.layers[2](g);
+  }
+  var addition = barrel ? model.layers[1] : null;
+  if (sheet) addition = function (g) { g.drawImage(sheet,size,row,size,size,0,0,size,size); };
+  return {previous:previous, prior:prior, finished:finished, support:support, addition:addition,
+    same:prior.file === model.file};
+}
+function drawUpgrade(g, a, age) {
+  var m = a.art, u = a.upgrade, size = m.size;
+  // Replace the old paint and fixed geometry in place. Clipping both halves also clears removed details.
+  var reveal = clamp((age-200)/300,0,1), edge = size*reveal;
+  if (reveal < 1) {
+    var ratio = u.prior.worldScale/m.worldScale;
+    g.save(); g.beginPath(); g.rect(edge,-size,size*2,size*3); g.clip();
+    g.drawImage(u.previous,m.ax-u.prior.ax*ratio,m.ay-u.prior.ay*ratio,u.prior.size*ratio,u.prior.size*ratio);
+    g.restore();
+  }
+  if (reveal > 0) {
+    g.save(); g.beginPath(); g.rect(0,0,edge,size); g.clip();
+    if (age >= 650) g.drawImage(u.finished,0,0); else u.support(g);
+    g.restore();
+  }
+  var fit = clamp((age-235)/415,0,1);
+  if (u.addition && fit > 0 && fit < 1) {
+    var travel = 1-fit*fit;
+    // Ground-level additions approach the terrace from the front, clear of the roof.
+    var groundDetail = a.b.k === 'hq' && (a.b.lv === 4 || a.b.lv === 10);
+    g.save(); g.globalAlpha = Math.min(1,fit*5);
+    g.translate(size*(groundDetail ? -.34 : .10)*travel,size*(groundDetail ? .09 : -.30)*travel);
+    g.shadowColor = '#ffe59a'; g.shadowBlur = travel*5;
+    u.addition(g); g.restore();
+  }
+  if (!a.hits && age >= (u.addition ? 650 : 500)) {
+    sfx(u.addition ? 'wall' : 'chime'); a.hits=1;
+  }
 }
 function endAssembly() {
   if (!assembly) return;
@@ -3072,8 +3134,9 @@ function assemblyStep(t) {
   if (!assembly) {
     var event = assemblyQueue[0], b = event.building;
     if (!D.buildings.includes(b) || b.lv !== event.level) { assemblyQueue.shift(); return; }
-    var art = assemblyArt(b);
-    if (!art) {
+    var art = assemblyArt(b,b.lv,b.lv===1);
+    var upgrade = art && b.lv>1 ? upgradePresentation(b,art) : null;
+    if (!art || (b.lv>1 && !upgrade)) {
       if (!event.waitSince) event.waitSince = t;
       if (t - event.waitSince > 1500) assemblyQueue.shift();
       return true; // Give the decoded art priority over a new unlock card this frame.
@@ -3082,18 +3145,20 @@ function assemblyStep(t) {
     var overlay = document.createElement('canvas');
     overlay.id = 'assembly-show';
     var level = (b.lv>1 ? (b.lv-1) + ' → ' : '') + b.lv;
-    overlay.setAttribute('aria-label', B[b.k].name + ' · ' + duckText('เลเวล ') + level);
+    var label = B[b.k].name + ' · ' + duckText('เลเวล ') + level;
+    if (upgrade && upgrade.same) label += '   HP ' + fmt(bHp(b.k,b.lv-1)) + ' → ' + fmt(bHp(b.k,b.lv));
+    overlay.setAttribute('aria-label', label);
     overlay.addEventListener('click', endAssembly);
     document.body.appendChild(overlay); $('toast').hidden = true;
     var c = center(b), dest = toScreen(c.x,c.y);
     assembly = {overlay:overlay, g:overlay.getContext('2d'), art:art, b:b, start:t, hits:0,
-      previous:b.lv>1 && b.k==='hq' ? img(levelArt(b.lv-1,ART.buildings.hq.stages).file) : null,
+      upgrade:upgrade,
       x:cam.x, y:cam.y, dx:clamp(dest.x,view.w*.25,view.w*.75)-dest.x,
       dy:clamp(dest.y,view.h*.36,view.h*.60)-dest.y};
     tutHide();
   }
   var a = assembly, age = t-a.start, model = a.art, parts = model.layers.length;
-  var flightStart = 260 + (parts-1)*190 + 310;
+  var flightStart = a.upgrade ? (a.upgrade.addition ? 940 : 800) : 260 + (parts-1)*190 + 310;
   var flight = clamp((age-flightStart)/420,0,1), ease = flight*flight*(3-2*flight);
   var reduced = producerMotionPreference && producerMotionPreference.matches;
   if (reduced) { ease = 1; flight = 1; }
@@ -3112,23 +3177,23 @@ function assemblyStep(t) {
     var scale = startScale + (cam.s*model.worldScale-startScale)*ease;
     var startX = w/2 + (model.ax-model.size/2)*startScale, startY = h*.47 + (model.ay-model.size/2)*startScale;
     var x = startX + (target.x-startX)*ease, y = startY + (target.y-startY)*ease;
-    // During an upgrade the old house is visible briefly as the new foundation arrives.
-    if (ready(a.previous) && age < 220) {
-      g.save(); g.globalAlpha=shade*(1-age/220);
-      g.drawImage(a.previous,x-model.ax*scale,y-model.ay*scale,model.size*scale,model.size*scale); g.restore();
-    }
-    if (!model.finished || a.hits < parts) model.layers.forEach(function (paint,i) {
-      var p = clamp((age-i*190)/260,0,1);
-      if (!p) return;
-      var gap = 1-p*p, reach = Math.min(h,w)*.18;
-      var dx = i===1 ? -reach*gap : 0, dy = (i===0 ? .65 : -1)*reach*gap;
-      g.save(); g.translate(x+dx,y+dy); g.scale(scale,scale); g.translate(-model.ax,-model.ay);
-      g.globalAlpha = Math.min(1,p*4); paint(g); g.restore();
-      if (p===1 && a.hits===i) { sfx(i===0 ? 'thud' : i===1 ? 'wall' : 'stone'); a.hits++; }
-    });
-    if (model.finished && a.hits === parts) {
-      // Restore the baked contact shadows and occlusion before landing.
-      g.drawImage(model.finished,x-model.ax*scale,y-model.ay*scale,model.size*scale,model.size*scale);
+    if (a.upgrade) {
+      g.save(); g.translate(x,y); g.scale(scale,scale); g.translate(-model.ax,-model.ay);
+      drawUpgrade(g,a,age); g.restore();
+    } else {
+      if (!model.finished || a.hits < parts) model.layers.forEach(function (paint,i) {
+        var p = clamp((age-i*190)/260,0,1);
+        if (!p) return;
+        var gap = 1-p*p, reach = Math.min(h,w)*.18;
+        var dx = i===1 ? -reach*gap : 0, dy = (i===0 ? .65 : -1)*reach*gap;
+        g.save(); g.translate(x+dx,y+dy); g.scale(scale,scale); g.translate(-model.ax,-model.ay);
+        g.globalAlpha = Math.min(1,p*4); paint(g); g.restore();
+        if (p===1 && a.hits===i) { sfx(i===0 ? 'thud' : i===1 ? 'wall' : 'stone'); a.hits++; }
+      });
+      if (model.finished && a.hits === parts) {
+        // Restore the baked contact shadows and occlusion before landing.
+        g.drawImage(model.finished,x-model.ax*scale,y-model.ay*scale,model.size*scale,model.size*scale);
+      }
     }
     g.save(); g.globalAlpha = shade; g.fillStyle = '#fff6d3'; g.textAlign = 'center';
     g.font = 'bold ' + clamp(h*.053,16,24) + 'px system-ui,sans-serif';

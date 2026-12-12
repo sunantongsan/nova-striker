@@ -8,8 +8,9 @@ from paint_village import palette
 def pack(source, destination):
     destination.mkdir(parents=True, exist_ok=True)
     for level in range(1, 16):
-        sheet = Image.new('RGBA', (1200, 400))
-        for i, group in enumerate(('base', 'body', 'roof')):
+        groups = ('base', 'body', 'roof') if level == 1 else ('support', 'addition')
+        sheet = Image.new('RGBA', (400*len(groups), 400))
+        for i, group in enumerate(groups):
             with Image.open(source / f'hq_{level}_{group}.png') as image:
                 rgba = image.convert('RGBA')
                 color = rgba.convert('RGB').filter(palette('hq'))
