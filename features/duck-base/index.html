@@ -26,6 +26,7 @@ try {
 [hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#6fb84a;font-family:"Kanit","Prompt","Noto Sans Thai",system-ui,sans-serif;color:var(--ink)}
+#assembly-show{position:fixed;inset:0;width:100%;height:100%;z-index:9999;touch-action:none}
 #world{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:pointer}
 .ic{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.28em;background:center/contain no-repeat;margin-right:.15em}
@@ -253,6 +254,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
   .scout-map-area{inset:calc(132px + var(--safe-t)) 5px calc(148px + var(--safe-b))}
   .scout-details{max-width:95%;display:flex}.scout-details .scout-card{max-width:55vw}
 }
+.visiting .scout-next{bottom:calc(var(--edge) + var(--safe-b))}.visiting .scout-zoom{bottom:calc(54px + var(--safe-b))}
 .scout-go:active,.scout-next:active{transform:translateY(3px) scale(.97)}
 </style>
 </head>
@@ -314,6 +316,16 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 :root{--safe-lt:var(--safe-l);--safe-lb:var(--safe-l);--safe-rt:var(--safe-r);--safe-rb:var(--safe-r);--edge:6px}
 #status-cluster{top:calc(var(--edge) + var(--safe-t));left:calc(var(--edge) + var(--safe-lt))}
 #corner-space{right:var(--safe-rt)}
+/* Wrap resource groups before they reach the reserved Android banner slot. */
+@media (orientation:landscape) and (min-width:560px) and (min-height:280px){
+  body:has(#home-ui:not([hidden])) #status-cluster{
+    max-width:calc(100% - 336px - var(--safe-lt) - var(--safe-rt) - 2 * var(--edge));
+    align-items:flex-start
+  }
+  body:has(#home-ui:not([hidden])) #status-cluster #res{min-width:min-content}
+  body:has(#home-ui:not([hidden])) #status-cluster :is(#stores,.duck-stat-line){flex-wrap:wrap}
+  body:has(#home-ui:not([hidden])) #status-cluster :is(.pill,#btn-sound,#duck-wallet-shortcut){flex-shrink:0}
+}
 #home-ui .dock{bottom:calc(var(--edge) + var(--safe-b));left:calc(var(--edge) + var(--safe-lb));gap:8px}
 #btn-attack{right:calc(var(--edge) + var(--safe-rb));bottom:calc(var(--edge) + var(--safe-b))}
 #troops{bottom:calc(var(--edge) + var(--safe-b));left:calc(var(--edge) + var(--safe-lb));right:calc(124px + var(--safe-rb))}
@@ -551,6 +563,7 @@ body:has(#sheet.open .base-catalog,#sheet.open .army-catalog) #battle-shade[hidd
 .medal-own-rank{align-self:flex-end;padding:3px 9px;border:1px solid #fff3be;border-radius:20px;background:#fff0bd;color:#594119;font-size:12px}
 .medal-status{margin:8px 2px 5px;font-size:14px;font-weight:800}.medal-list{list-style:none;padding:0;margin:0;display:grid;gap:5px}
 .medal-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:9px;align-items:center;padding:5px 10px;min-height:38px;border:1px solid #e4d5b3;border-radius:11px;background:#fffdf3}
+.medal-row:has(.medal-visit){grid-template-columns:36px minmax(0,1fr) auto auto}.medal-visit{font-size:13px;min-height:34px;padding:3px 10px}
 .medal-place{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;color:#476063;background:#ebefdf;font-variant-numeric:tabular-nums}
 .medal-row[data-rank="1"]{background:#fff1bf;border-color:#deaf4e}
 .medal-row[data-rank="1"] .medal-place,.medal-row[data-rank="2"] .medal-place,.medal-row[data-rank="3"] .medal-place{border:2px solid var(--rim);box-shadow:inset 0 0 0 1px #fff8,0 2px var(--rim);background:linear-gradient(145deg,#fff9e7,var(--metal) 62%);color:#493f37}

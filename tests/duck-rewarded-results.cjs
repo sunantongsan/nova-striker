@@ -27,10 +27,10 @@ const app = {
   h: element, duckText: s => s, toast() {}, icon: s => s, fmt: String,
   RES: {honey:{}, veggie:{}, syrup:{}, coin:{}},
   grantCatLoot(result, multiplier) { assert.equal(multiplier, 2); bonuses++; return {}; },
-  writeSave() {}, hud() {}, flyResources() {}
+  restoreGameAds() {}, writeSave() {}, hud() {}, flyResources() {}
 };
 vm.createContext(app);
-vm.runInContext(source('canPlayRewardedVideo', '// ---------- the colonel') +
+vm.runInContext(source('canPlayRewardedVideo', 'var COLONEL =') +
                 source('playCatBonus', '// ---- src/05-render') +
                 source('battleReport', 'function goHome('), app);
 function report() {

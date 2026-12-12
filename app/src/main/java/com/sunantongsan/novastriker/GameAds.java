@@ -22,7 +22,7 @@ final class GameAds {
     // Read from the WebView bridge thread; SDK ad objects stay on the UI thread.
     private volatile long rewardCacheExpiresAt;
     @JavascriptInterface public boolean rewardCached() {
-        return SystemClock.elapsedRealtime() < rewardCacheExpiresAt;
+        return !showing && SystemClock.elapsedRealtime() < rewardCacheExpiresAt;
     }
     private static final long REWARD_TTL_MS = 3500000L;
     private static final long REWARD_RETRY_MS = 30000L;
@@ -47,6 +47,7 @@ final class GameAds {
     @JavascriptInterface public void duckBattle(boolean active) {
         activity.runOnUiThread(() -> {
             duckBattle = active;
+            scheduleConsentRetry();
             if (active) {
                 adHandler.removeCallbacks(rewardRetry);
                 adHandler.removeCallbacks(bannerRetry);
@@ -62,10 +63,7 @@ final class GameAds {
                 preloadReward();
                 return;
             }
-            RewardedAd ad = rewardReady;
-            rewardReady = null;
-            rewardCacheExpiresAt = 0;
-            showing = true;
+            RewardedAd ad = takeRewardAndPreloadNext();
             boolean[] earned = {false};
             ad.setFullScreenContentCallback(new FullScreenContentCallback() {
                 @Override public void onAdDismissedFullScreenContent() {
@@ -107,11 +105,9 @@ final class GameAds {
                 return;
             }
             waitingReward = null;
-            RewardedAd ad = rewardReady;
-            rewardCacheExpiresAt = 0;
-            rewardReady = null;
+            RewardedAd ad = takeRewardAndPreloadNext();
             ad.setServerSideVerificationOptions(new ServerSideVerificationOptions.Builder().setUserId(owner).setCustomData(intent).build());
-            showing=true;final boolean[] earned={false};
+            final boolean[] earned={false};
             ad.setFullScreenContentCallback(new FullScreenContentCallback(){
                 @Override public void onAdDismissedFullScreenContent(){showing=false;if(!earned[0])rewardStatus("closed");deliverPending();preloadReward();}
                 @Override public void onAdFailedToShowFullScreenContent(AdError error){showing=false;recordRewardFailure("show",error);rewardStatus("unavailable");}
@@ -144,6 +140,15 @@ final class GameAds {
     private void scheduleReward(long delay) {
         adHandler.removeCallbacks(rewardRetry);
         if (foreground && !destroyed && !privacyFormOpen) adHandler.postDelayed(rewardRetry, delay);
+    }
+    private RewardedAd takeRewardAndPreloadNext() {
+        RewardedAd current = rewardReady;
+        rewardCacheExpiresAt = 0;
+        rewardReady = null;
+        // Start one replacement request before fullscreen playback pauses the host.
+        preloadReward();
+        showing = true;
+        return current;
     }
     private void preloadReward() {
         long now = SystemClock.elapsedRealtime();
@@ -291,7 +296,10 @@ final class GameAds {
         Bundle extras=new Bundle(); extras.putString("npa","1");
         view.loadAd(new AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter.class,extras).build());
     }
-    private boolean sdkReady, initialized, loading, showing, destroyed, foreground;
+    private volatile boolean showing;
+    private boolean sdkReady, initialized, loading, destroyed, foreground;
+    private long consentRetryAt;
+    private final Runnable consentRetry = this::requestConsent;
     private long lastShown = SystemClock.elapsedRealtime();
     private int generation;
     GameAds(MainActivity activity) {
@@ -324,10 +332,28 @@ final class GameAds {
     }
     private void requestConsent() {
         if (!enabled()) return;
+        consentRetryAt = 0;
+        adHandler.removeCallbacks(consentRetry);
         consent.requestConsentInfoUpdate(activity, new ConsentRequestParameters.Builder().build(),
-            () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity, error -> initialize()),
-            error -> initialize());
+            () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity, this::finishConsentRequest),
+            this::finishConsentRequest);
         initialize();
+    }
+    private void finishConsentRequest(FormError error) {
+        if (destroyed) return;
+        if (consent.canRequestAds()) {
+            initialize();
+        } else if (error != null && (error.getErrorCode() == FormError.ErrorCode.INTERNET_ERROR
+                || error.getErrorCode() == FormError.ErrorCode.TIME_OUT)) {
+            consentRetryAt = SystemClock.elapsedRealtime() + 60000L;
+            scheduleConsentRetry();
+        }
+    }
+    private void scheduleConsentRetry() {
+        adHandler.removeCallbacks(consentRetry);
+        if (consentRetryAt != 0 && foreground && enabled() && !duckBattle) {
+            adHandler.postDelayed(consentRetry, Math.max(0, consentRetryAt - SystemClock.elapsedRealtime()));
+        }
     }
     private void initialize() {
         if (!enabled() || !consent.canRequestAds()) return;
@@ -370,8 +396,8 @@ final class GameAds {
         });
     }
     private void done() { if (!destroyed) activity.adFinished(); }
-    void resume() { foreground=true; preloadReward(); resumeBanner(); }
-    void pause() { if (waitingReward != null) rewardStatus("closed"); waitingReward=null; foreground=false; adHandler.removeCallbacks(rewardRetry); adHandler.removeCallbacks(bannerRetry); if(banner!=null) banner.pause(); activity.showBanner(null); }
+    void resume() { foreground=true; scheduleConsentRetry(); preloadReward(); resumeBanner(); }
+    void pause() { if (waitingReward != null) rewardStatus("closed"); waitingReward=null; foreground=false; adHandler.removeCallbacks(consentRetry); adHandler.removeCallbacks(rewardRetry); adHandler.removeCallbacks(bannerRetry); if(banner!=null) banner.pause(); activity.showBanner(null); }
     void destroy() { destroyed=true; adHandler.removeCallbacksAndMessages(null); generation++; ready=null; rewardCacheExpiresAt=0; rewardReady=null; clearBanner(); }
 }
 
