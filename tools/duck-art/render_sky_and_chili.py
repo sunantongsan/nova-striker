@@ -2,6 +2,7 @@
 
 Cells 0-15 turn clockwise on the map, 16 holds the fixed base, 17 the ruin,
 and 18 the assembled portrait used by Construction and the unlock dialog.
+Add --upgrades to bake the installed head and the incoming accessory at the home facing.
 """
 import math
 import sys
@@ -14,8 +15,12 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from duck_mesh import cylinder, light, oval, paint, pipe, ring
+from paint_village import palette
 
 out, kind, *levels = sys.argv[sys.argv.index('--') + 1:]
+upgrades = '--upgrades' in levels
+if upgrades:
+    levels.remove('--upgrades')
 out = Path(out).resolve()
 out.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -133,6 +138,7 @@ def whale(tier,step,lv,body):
         x=-.17-i*.16
         ob=oval('Foam crest',(x,0,z+.36-i*.062),(.08,.073,.122+.047*step+.023*tier),foam)
         ob.rotation_euler.y=-.42
+        ob['crest_index']=i
     if tier>=1:
         for s in (-1,1):
             oval('Pressure flask',(-.39,s*.29,z+.19),(.215,.123,.19),aqua)
@@ -168,6 +174,7 @@ def dragon(tier,step,lv,body):
         for i in range(1+step):
             ob=oval('Leaf ruff',(-.25-i*.14,s*.33,z+.15+i*.031),(.095,.094,.19+.024*tier),lime if i%2==0 else leaf)
             ob.rotation_euler.y=-.77
+            ob['ruff_index']=i
     # Puffy toque and colorful scarf keep the cook visible from behind.
     hat=z+.36
     cylinder('Toque band',(-.04,0,hat+.04),.194,.17,cream)
@@ -259,21 +266,57 @@ def clear_model():
     bpy.ops.outliner.orphans_purge(do_recursive=True)
 
 
-for level in map(int,levels or range(1,16)):
+def upgrade_cells(folder, parts, water, tier, step):
+    if step:
+        key = 'crest_index' if water else 'ruff_index'
+        incoming = {obj for obj in parts if obj.get(key) == step}
+    else:
+        names = ({1:('Pressure flask','Flask collar'), 2:('Flight vane',),
+                  3:('Crown band','Crown pearl'), 4:('Aurora wing',)} if water else
+                 {1:('Ginger horn',), 2:('Dragon wing','Golden wing edge'),
+                  3:('Golden back scale',), 4:('Curling whisker',)})[tier]
+        incoming = {obj for obj in parts if obj.name.split('.')[0] in names}
+    if not incoming:
+        raise ValueError('Missing modeled upgrade detail')
+    for col, visible in enumerate((parts-incoming, incoming)):
+        for obj in parts:
+            obj.hide_render = obj not in visible
+        yield render_frame(folder,col)
+
+
+if upgrades:
+    upgrade_sheet = Image.new('RGBA',(cell*2,cell*14))
+for level in map(int,levels or range(2 if upgrades else 1,16)):
     tier,step=divmod(level-1,3)
     water=kind=='watergun'
     body=paint((sea if water else spice)[level-1])
     with tempfile.TemporaryDirectory() as folder:
         sheet=Image.new('RGBA',(cell*5,cell*4))
-        foot(water,tier,step,body)
-        base=render_frame(folder,16)
-        sheet.paste(base,(cell,3*cell))
-        clear_model()
+        if not upgrades:
+            foot(water,tier,step,body)
+            base=render_frame(folder,16)
+            sheet.paste(base,(cell,3*cell))
+            clear_model()
         (whale if water else dragon)(tier,step,level,body)
         parts=set(scene.objects)-permanent
         pivot=bpy.data.objects.new('Rotating head',None)
         scene.collection.objects.link(pivot)
         for part in parts: part.parent=pivot
+        if upgrades:
+            pivot.rotation_euler.z=-15*tau/16
+            fixed, accessory = upgrade_cells(folder,parts,water,tier,step)
+            def production_color(frame):
+                colored = frame.convert('RGB').filter(palette(kind))
+                colored.putalpha(frame.getchannel('A'))
+                return colored
+            # Preserve the shipped outlines and colors outside the footprint of the accessory.
+            with Image.open(out/f'{kind}_crew_{level:02}.webp') as original:
+                head = original.crop((0,3*cell,cell,4*cell)).convert('RGBA')
+            fixed = Image.composite(production_color(fixed),head,accessory.getchannel('A'))
+            upgrade_sheet.paste(fixed,(0,(level-2)*cell))
+            upgrade_sheet.paste(production_color(accessory),(cell,(level-2)*cell))
+            clear_model()
+            continue
         for direction in range(16):
             pivot.rotation_euler.z=-direction*tau/16
             frame=render_frame(folder,direction)
@@ -285,3 +328,6 @@ for level in map(int,levels or range(1,16)):
         sheet.paste(render_frame(folder,17),(2*cell,3*cell))
         clear_model()
         sheet.save(out/f'{kind}_crew_{level:02}.webp',quality=87,method=5)
+
+if upgrades:
+    upgrade_sheet.save(out/f'upgrade_{kind}.webp',quality=90,method=5)
