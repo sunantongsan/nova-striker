@@ -1733,7 +1733,7 @@ function endRaid() {
   showResult();
 }
 
-function totalMedals() { return (D.medals || 0) + (D.catMedals || 0); }
+function totalMedals() { return (D.medals || 0) + (D.catMedals || 0) + 2*Math.max(hqLv(),D.hqMedalLevel || 1); }
 
 function grantCatLoot(result, multiplier) {
   var awards = {coin:result.coins*multiplier, medal:result.medalsEarned*multiplier};
@@ -3198,6 +3198,7 @@ function assemblyStep(t) {
     overlay.id = 'assembly-show';
     var level = (b.lv>1 ? (b.lv-1) + ' → ' : '') + b.lv;
     var label = B[b.k].name + ' · ' + duckText('เลเวล ') + level;
+    if (b.k==='hq') label += ' · 🎖️ +2';
     if (b.k==='lab') label += ' · 🧰 '+B[labKit(b.lv)].name;
     if (b.k==='workshop' && b.lv===1) label += ' · '+duckText('ช่างเป็ด')+' +1';
     if (upgrade && upgrade.same) label += '   HP ' + fmt(bHp(b.k,b.lv-1)) + ' → ' + fmt(bHp(b.k,b.lv));
@@ -5203,7 +5204,10 @@ function syncBase(freshStock) {
       if (changed) {
         sentRevision = revision; sentResources = payload.res; lastStockUpload = now();
       }
-      if (D.medals !== (v.medals || 0)) { D.medals = v.medals || 0; writeSave(); }
+      var medalLevel = Math.max(D.hqMedalLevel || 1,hqLv(),v.hqMedalLevel || 1);
+      if (D.medals !== (v.medals || 0) || D.hqMedalLevel !== medalLevel) {
+        D.medals=v.medals || 0; D.hqMedalLevel=medalLevel; writeSave();
+      }
       if (D.defenseUnread && !$('sheet').classList.contains('open') && screen === 'home') defenseMenu();
     });
   });
@@ -5252,12 +5256,13 @@ function medalLeaderboard() {
     if (!RAID_SERVER.enabled) {
       status.textContent=duckText('อันดับออนไลน์จะเปิดพร้อมระบบบุกผู้เล่น'); return;
     }
-    raidCall('getLeaderboard',{}).then(function (board) {
+    var sync = D.name && sentRevision !== layoutRevision ? raidQueue(function () { return syncBase(false); }).catch(function () {}) : Promise.resolve();
+    sync.then(function () { return raidCall('getLeaderboard',{}); }).then(function (board) {
       if (!body.isConnected) return;
       var card=h('div','medal-personal'); body.insertBefore(card,status);
       var personal=h('div','medal-summary'); card.appendChild(personal);
       label(personal,'small','',duckText('เหรียญของคุณ'));
-      label(personal,'strong','',board.medals.toLocaleString());
+      label(personal,'strong','',(board.ownRank ? board.medals : 2*hqLv()).toLocaleString());
       label(card,'b','medal-own-rank',board.ownRank ? duckText('อันดับ ')+board.ownRank : duckText('ยังไม่มีอันดับ'));
       status.textContent=board.rows.length ? duckText('ผู้เล่นเหรียญสูงสุด') : duckText('ยังไม่มีผู้เล่นสะสมเหรียญ');
       if (board.rows.length) {
@@ -5271,9 +5276,14 @@ function medalLeaderboard() {
           if (row.self) label(name,'small','medal-you',duckText('คุณ'));
           var score=label(item,'strong','medal-score',row.medals.toLocaleString());
           label(score,'small','',duckText('เหรียญ'));
+          if (!row.self && row.visitKey) {
+            var visit=label(item,'button','btn medal-visit',duckText('แอปดู'));
+            visit.setAttribute('aria-label',duckText('แอปดู')+' '+row.name);
+            visit.onclick=function () { visitRankedBase(row.visitKey); };
+          }
         });
       }
-      label(body,'p','medal-hint',duckText('บุกฐานผู้เล่นได้ 1 ดาว รับ 1 เหรียญ · แพ้ไม่เสียเหรียญ'));
+      label(body,'p','medal-hint',duckText('บ้านเป็ดเลเวลละ 2 เหรียญ · บุกฐานผู้เล่นได้ดาวละ 1 เหรียญ'));
     }).catch(function () {
       if (!body.isConnected) return;
       status.textContent=duckText('เชื่อมต่ออันดับผู้เล่นไม่ได้');
@@ -5394,14 +5404,34 @@ function scoutFrame(cls) {
 function scoutLoading(text) {
   var el = scoutFrame('loading'); el.appendChild(h('div', 'scout-wait', '<span class="scout-spin"></span>' + text));
 }
-function scoutShow(base) {
-  var el = scoutFrame('base');
+function visitRankedBase(key) {
+  closeSheet(); scoutLoading(duckText('กำลังโหลดฐาน…'));
+  var token=++SCOUT_TOKEN;
+  raidCall('visitBase',{visitKey:key,fitnessVersion:2,carrotVersion:2}).then(function (base) {
+    if (token===SCOUT_TOKEN && screen==='home') scoutShow(base,true);
+  }).catch(function () {
+    if (token!==SCOUT_TOKEN || screen!=='home') return;
+    scoutClose(); medalLeaderboard(); toast(duckText('เปิดดูฐานไม่ได้ กรุณาลองอีกครั้ง'));
+  });
+}
+function scoutShow(base,visiting) {
+  var el = scoutFrame(visiting ? 'base visiting' : 'base');
   var details = h('div', 'scout-details'); el.appendChild(details);
-  var type = typeof base.isBot === 'boolean' ? '<small>' + duckText(base.isBot ? 'ฐานบอท' : 'ฐานผู้เล่น') + '</small>' : '';
-  details.appendChild(h('div', 'scout-card', type + '<b>' + escapeText(base.name) + duckText('</b><small>🏠 บ้านเป็ดเลเวล ') + base.hq + ' · 🎖️ ' + fmt(base.medals || 0) + duckText('<br>20% = 1 ★ = 1 เพชร</small>')));
-  details.appendChild(h('div', 'scout-loot', duckText('<small>ปล้นได้สูงสุด</small>') + ['honey', 'veggie', 'syrup'].map(function (r) { return '<span>' + icon(r) + ' ' + fmt((base.loot || {})[r] || 0) + '</span>'; }).join('')));
-  var next = h('button', 'btn scout-next', duckText('ค้นหาถัดไป ▶')); next.onclick = findBase; el.appendChild(next);
-  var go = h('button', 'scout-go', duckText('⚔ บุก!')); go.onclick = function () { scoutClose(); beginPlayerRaid(base); }; el.appendChild(go);
+  if (visiting) {
+    var card=h('div','scout-card');
+    card.appendChild(h('small','',duckText('แอปดู')));
+    var name=h('b'); name.textContent=base.name; name.dir='auto'; card.appendChild(name);
+    card.appendChild(h('small','','🏠 '+duckText('บ้านเป็ดเลเวล ')+base.hq+' · 🎖️ '+fmt(base.medals)));
+    details.appendChild(card);
+    var back=h('button','btn scout-next',duckText('กลับไปดูอันดับ'));
+    back.onclick=function () { scoutClose(); medalLeaderboard(); }; el.appendChild(back);
+  } else {
+    var type = typeof base.isBot === 'boolean' ? '<small>' + duckText(base.isBot ? 'ฐานบอท' : 'ฐานผู้เล่น') + '</small>' : '';
+    details.appendChild(h('div', 'scout-card', type + '<b>' + escapeText(base.name) + duckText('</b><small>🏠 บ้านเป็ดเลเวล ') + base.hq + ' · 🎖️ ' + fmt(base.medals || 0) + duckText('<br>20% = 1 ★ = 1 เพชร</small>')));
+    details.appendChild(h('div', 'scout-loot', duckText('<small>ปล้นได้สูงสุด</small>') + ['honey', 'veggie', 'syrup'].map(function (r) { return '<span>' + icon(r) + ' ' + fmt((base.loot || {})[r] || 0) + '</span>'; }).join('')));
+    var next = h('button', 'btn scout-next', duckText('ค้นหาถัดไป ▶')); next.onclick = findBase; el.appendChild(next);
+    var go = h('button', 'scout-go', duckText('⚔ บุก!')); go.onclick = function () { scoutClose(); beginPlayerRaid(base); }; el.appendChild(go);
+  }
   var zoom = h('button','btn scout-zoom',duckText('ดูผังใกล้')); el.appendChild(zoom);
   basePreview(el,base,zoom);
 }

@@ -254,6 +254,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
   .scout-map-area{inset:calc(132px + var(--safe-t)) 5px calc(148px + var(--safe-b))}
   .scout-details{max-width:95%;display:flex}.scout-details .scout-card{max-width:55vw}
 }
+.visiting .scout-next{bottom:calc(var(--edge) + var(--safe-b))}.visiting .scout-zoom{bottom:calc(54px + var(--safe-b))}
 .scout-go:active,.scout-next:active{transform:translateY(3px) scale(.97)}
 </style>
 </head>
@@ -552,6 +553,7 @@ body:has(#sheet.open .base-catalog,#sheet.open .army-catalog) #battle-shade[hidd
 .medal-own-rank{align-self:flex-end;padding:3px 9px;border:1px solid #fff3be;border-radius:20px;background:#fff0bd;color:#594119;font-size:12px}
 .medal-status{margin:8px 2px 5px;font-size:14px;font-weight:800}.medal-list{list-style:none;padding:0;margin:0;display:grid;gap:5px}
 .medal-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:9px;align-items:center;padding:5px 10px;min-height:38px;border:1px solid #e4d5b3;border-radius:11px;background:#fffdf3}
+.medal-row:has(.medal-visit){grid-template-columns:36px minmax(0,1fr) auto auto}.medal-visit{font-size:13px;min-height:34px;padding:3px 10px}
 .medal-place{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;color:#476063;background:#ebefdf;font-variant-numeric:tabular-nums}
 .medal-row[data-rank="1"]{background:#fff1bf;border-color:#deaf4e}
 .medal-row[data-rank="1"] .medal-place,.medal-row[data-rank="2"] .medal-place,.medal-row[data-rank="3"] .medal-place{border:2px solid var(--rim);box-shadow:inset 0 0 0 1px #fff8,0 2px var(--rim);background:linear-gradient(145deg,#fff9e7,var(--metal) 62%);color:#493f37}
