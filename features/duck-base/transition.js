@@ -686,7 +686,7 @@
   window.duckClosePanel = function () {
     if (raidAd) {
       const ad=raidAd; raidAd=null; window.duckViewingPanel=false;
-      ad.done(ad.status); return false;
+      ad.done(ad.status); restoreGameAds(); return false;
     }
     if (languageReload) return true;
     if (referral) {
@@ -711,8 +711,7 @@
       }
     }
     if (baseOwner === 'guest') localStorage.removeItem('duck.linkingGuest');
-    bannerVisible = null;
-    syncHomeBanner();
+    restoreGameAds();
     window.duckRefreshTotal();
     if (!wasPayment) (opener && opener.isConnected ? opener : gear).focus();
     if (queuedService) {
@@ -729,10 +728,8 @@
   else window.addEventListener('load', () => setTimeout(openPurchase, 350), {once:true});
   window.addEventListener('online', openPurchase);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) openPurchase();
-    bannerVisible = null;
-    syncHomeBanner();
+    if (document.hidden) { bannerVisible = null; syncHomeBanner(); }
+    else { openPurchase(); restoreGameAds(); }
   });
-  bannerVisible = null;
-  syncHomeBanner();
+  restoreGameAds();
 })();

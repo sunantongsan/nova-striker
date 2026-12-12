@@ -1097,6 +1097,7 @@ function showRewardedVideo(cb, unavailable) {
     function finish(status) {
       if (window.duckAdResult !== finish) return;
       window.duckAdResult = null;
+      restoreGameAds();
       refreshVideoButtons();
       if (status === 'unavailable') { if (unavailable) unavailable(); toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง')); return; }
       cb(status === 'earned' || status === true);
@@ -3586,10 +3587,24 @@ function syncHomeBanner() {
   else if (ads.bannerLayoutAllowed) ads.bannerLayoutAllowed(false);
 }
 window.addEventListener('resize', syncHomeBanner);
-function restoreHomeBanner() { bannerVisible=null; syncHomeBanner(); }
-window.addEventListener('pageshow', restoreHomeBanner);
-window.addEventListener('online', restoreHomeBanner);
-window.addEventListener('focus', restoreHomeBanner);
+// A WebView can return to the base while Android still remembers the previous raid.
+var adRestoreFrame = 0;
+function restoreGameAds() {
+  if (adRestoreFrame || document.hidden) return;
+  adRestoreFrame = requestAnimationFrame(function () {
+    adRestoreFrame = 0;
+    if (document.hidden || window.duckViewingPanel) return;
+    bannerVisible = null;
+    syncHomeBanner();
+    if (navigator.onLine !== false && !window.duckAdResult && (screen === 'home' || (screen === 'raid' && R && R.over))) {
+      adsBattle(false);
+    }
+    refreshVideoButtons();
+  });
+}
+window.addEventListener('pageshow', restoreGameAds);
+window.addEventListener('online', restoreGameAds);
+window.addEventListener('focus', restoreGameAds);
 function closeSheet() {
   if (screen === 'raid' && R && R.over && $('sheet').classList.contains('open')) {
     screen = 'home'; goHome(); return;
