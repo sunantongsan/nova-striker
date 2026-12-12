@@ -24,7 +24,7 @@ with ZipFile(sys.argv[1]) as archive:
     assert b'bridge.js' in archive.read(prefix + 'index.html')
     assert b'duck-services' in archive.read('base/assets/index.html')
     meta = json.loads(archive.read('base/assets/patch-bundled.json'))
-    assert meta['nativeVersion'] == 58 and meta['contentVersion'] == 276
+    assert meta['nativeVersion'] == 59 and meta['contentVersion'] == 276
     assert b'duck-player-actions' in archive.read(prefix + 'index.html')
     assert b'duckPlayerSettings' in archive.read(prefix + 'game.js')
     assert b'Game.openDaily340()' in archive.read(prefix + 'services.js')
@@ -33,9 +33,9 @@ with ZipFile(sys.argv[1]) as archive:
     assert base['nativeVersion'] == meta['nativeVersion'] and base['channel'] == 'duck'
     for f in base['files']:
         assert hashlib.sha256(archive.read(prefix + f['path'])).hexdigest() == f['sha256']
-    assert base['contentVersion'] == 95
-    assert meta['id'] == '674e971d82d5233bbd81a15ba2edfa37bef0d2d837b83b8339216b0776e29243', 'Bundled test differs from the release baseline'
-    assert base['id'] == '7b4885987e8790c9c7d0a66c55a3f697520b4097a21e5714eeee9103e3597df8', 'Bundled duck differs from the release baseline'
+    assert base['contentVersion'] == 96
+    assert meta['id'] == '85d597c91da3cc18ecee76e19d13ca49d18716200306b919e857ef18b3d63e4b', 'Bundled test differs from the release baseline'
+    assert base['id'] == 'd54994b612fdefc3d57aa6f835e30f5c17ff7ead79577e276765178c691d584b', 'Bundled duck differs from the release baseline'
     assert archive.read(prefix+'assets/welcome.webp') == (root/'features/duck-base/assets/welcome.webp').read_bytes()
     for script in ['index.html','game.js','transition.js','services.js','bridge.js']:
         assert b'Duck War' not in archive.read(prefix+script),script
@@ -48,8 +48,8 @@ with ZipFile(sys.argv[1]) as archive:
     assert 'window.DuckAds' in archive.read(prefix + 'bridge.js').decode()
     assert 'duckPlayRaidVideo' in archive.read(prefix + 'transition.js').decode()
     assert 'hireBuilder' in game
-    assert b'data-content-version="95"' in archive.read(prefix + 'index.html')
+    assert b'data-content-version="96"' in archive.read(prefix + 'index.html')
     for suffix in ['9131827435','9387691342','3978484391']:
         assert ('ca-app-pub-4585492700643566/'+suffix).encode() in dex
     assert b'ca-app-pub-4585492700643566~3184363195' in archive.read('base/manifest/AndroidManifest.xml')
-print('Verified Nova Duck 0.4.20,',len(assets),'original images, 15 HQ levels, production ad IDs, Meta adapter, SDK and wallet assets')
+print('Verified Nova Duck 0.4.21,',len(assets),'original images, 15 HQ levels, production ad IDs, Meta adapter, SDK and wallet assets')

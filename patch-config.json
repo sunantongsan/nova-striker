@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "test",
-  "nativeVersion": 58,
+  "nativeVersion": 59,
   "compatibleNativeVersions": [],
   "contentVersion": 276,
   "label": "0.4.15-duck-account",
   "maxBytes": 67108864,
   "titan342": true,
   "duckBase": {
-    "nativeVersion": 58,
-    "contentVersion": 95,
+    "nativeVersion": 59,
+    "contentVersion": 96,
     "compatibleNativeVersions": []
   }
 }
