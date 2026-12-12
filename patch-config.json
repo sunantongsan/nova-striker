@@ -40,7 +40,8 @@
     55,
     56,
     57,
-    58
+    58,
+    59
   ],
   "contentVersion": 276,
   "label": "0.4.15-duck-account",
@@ -48,13 +49,14 @@
   "titan342": true,
   "duckBase": {
     "nativeVersion": 53,
-    "contentVersion": 95,
+    "contentVersion": 96,
     "compatibleNativeVersions": [
       54,
       55,
       56,
       57,
-      58
+      58,
+      59
     ]
   }
 }

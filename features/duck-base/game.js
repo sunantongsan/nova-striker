@@ -1014,7 +1014,11 @@ function refreshVideoButtons() {
   }
 }
 function showRewardedVideo(cb, unavailable) {
-  if (!canPlayRewardedVideo()) return;
+  if (!canPlayRewardedVideo()) {
+    if (unavailable) unavailable();
+    toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง'));
+    return;
+  }
   if (window.DuckAds && window.DuckAds.showRewarded) {
     function finish(status) {
       if (window.duckAdResult !== finish) return;
@@ -4280,7 +4284,8 @@ function battleReport(raid, result) {
     });
     summary.appendChild(loot);
     if (result.expired) raidLine(summary,duckText(' · หมดเวลาส่งผลการบุก'));
-    var catOffer = result.cat && (result.coins || result.got.honey || result.got.veggie || result.got.syrup);
+    var firstTutorialBattle = typeof D.tut === 'number' && !D.hasReturnedFromRaid;
+    var catOffer = result.cat && !firstTutorialBattle && (result.coins || result.got.honey || result.got.veggie || result.got.syrup);
     var offer = raid.online && result.videoTicket;
     var back = h('button', 'btn green battle-return', (result.cat || offer && !result.bonusGranted && !result.videoStarted) ? duckText('รับปกติ') : duckText('กลับฐาน'));
     back.onclick = function () {
