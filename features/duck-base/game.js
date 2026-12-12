@@ -757,16 +757,37 @@ function count(k) { return D.buildings.filter(function (b) { return b.k === k; }
 function producerBoostUntil(b) { return b.boost || 0; }
 function tankCapacity(b) { return Math.ceil(rate(b) * 8); }
 function collectProducer(b, manual) {
-  var kind=B[b.k].make;
-  if (!kind || !(b.stock>=1)) return false;
-  var amount=Math.min(Math.floor(b.stock),capacity(kind)-D.res[kind]);
-  if (amount<=0) { updateTankMarker(b); if(manual) toast(duckText(STORAGE_FULL_LINE)); return false; }
-  var oldStock=b.stock, oldTotal=D.res[kind];
-  b.stock-=amount; D.res[kind]+=amount;
-  if (!writeSave()) { b.stock=oldStock; D.res[kind]=oldTotal; if(manual) toast(duckText('พื้นที่บันทึกไม่พอ')); return false; }
-  updateTankMarker(b); b.pop=now(); dirty=true; hud();
-  var amountByKind={}; amountByKind[kind]=Math.floor(D.res[kind])-Math.floor(oldTotal);
-  flyResources(amountByKind,tankPosition(b));
+  return collectTanks([b],manual);
+}
+// Settle all tanks in one save. The patrol and the resource animations are purely visual.
+function collectTanks(buildings, manual) {
+  var transfers=[], previous={}, limits={}, sources={};
+  buildings.forEach(function (b) {
+    var kind=B[b.k].make;
+    if (!kind || !b.lv || !(b.stock>=1)) return;
+    if (limits[kind]===undefined) limits[kind]=capacity(kind);
+    var amount=Math.min(Math.floor(b.stock),limits[kind]-D.res[kind]);
+    if (amount<=0) {
+      if (manual) { updateTankMarker(b); toast(duckText(STORAGE_FULL_LINE)); }
+      return;
+    }
+    if (previous[kind]===undefined) { previous[kind]=D.res[kind]; sources[kind]=b; }
+    transfers.push({building:b,stock:b.stock});
+    b.stock-=amount; D.res[kind]+=amount;
+  });
+  if (!transfers.length) return false;
+  if (!writeSave()) {
+    transfers.forEach(function (entry) { entry.building.stock=entry.stock; });
+    Object.keys(previous).forEach(function (kind) { D.res[kind]=previous[kind]; });
+    if (manual) toast(duckText('พื้นที่บันทึกไม่พอ'));
+    return false;
+  }
+  transfers.forEach(function (entry) { updateTankMarker(entry.building); entry.building.pop=now(); });
+  dirty=true; hud();
+  Object.keys(previous).forEach(function (kind) {
+    var awards={}; awards[kind]=Math.floor(D.res[kind])-Math.floor(previous[kind]);
+    flyResources(awards,tankPosition(sources[kind]));
+  });
   if (manual) { sfx('coin'); buzz('light'); }
   return true;
 }
@@ -1103,9 +1124,6 @@ function colonelTick(dt) {
   if (c.wait > 0) { c.wait -= dt; return; }
   if (!c.path || !c.path.length) {
     if (c.visit) { c.face = Math.atan2(c.visit.y - c.y, c.visit.x - c.x); // arrived: look at the building, salute a defense (and sometimes the rest)
-      var visited=c.visit.building;
-      if (visited && Math.abs(c.x-(visited.x+B[visited.k].size/2))<=B[visited.k].size/2+1 &&
-          Math.abs(c.y-(visited.y+B[visited.k].size/2))<=B[visited.k].size/2+1) collectProducer(visited,false);
       var def = B[c.visit.k].kind === 'defense'; if (def ? Math.random() < .8 : Math.random() < .25) { c.atk = now(); c.salutes = 1; if (def && Math.random() < .3) sfx('colonel'); }
       c.visit = null; c.wait = 1.8 + Math.random() * 2.5; dirty = true; return; }
     colonelPlan(c);
@@ -1123,33 +1141,15 @@ function colonelPlan(c) {
   var w = list.map(function (b) { return B[b.k].kind === 'defense' ? 3 : 1; }), tot = w.reduce(function (a, b) { return a + b; }, 0), r = Math.random() * tot, pick = list[0];
   for (var i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) { pick = list[i]; break; } }
   var blocked = homeFootprints();
-  var goals={}, priority=1, room={};
-  function addGoal(building,rank) {
-    var size=B[building.k].size;
-    for (var x=building.x-1;x<=building.x+size;x++) for(var y=building.y-1;y<=building.y+size;y++) {
-      var key=y*MAP+x;
-      if(x<1 || y<1 || x>=MAP-1 || y>=MAP-1 || blocked[key] || goals[key] && goals[key].rank>=rank) continue;
-      goals[key]={building:building,rank:rank};
-    }
-    priority=Math.max(priority,rank);
-  }
-  addGoal(pick,1);
-  D.buildings.forEach(function(b) {
-    var r=B[b.k].make;
-    if(!r || !(b.stock>=1)) return;
-    if(room[r]===undefined) room[r]=capacity(r)-D.res[r];
-    if(room[r]>0) addGoal(b,2+Math.min(1,b.stock/tankCapacity(b)));
-  });
+  var size=B[pick.k].size;
   var sx = clamp(Math.floor(c.x), 0, MAP - 1), sy = clamp(Math.floor(c.y), 0, MAP - 1), start = sy * MAP + sx, prev = new Int32Array(MAP * MAP).fill(-2), q = [start], end = -1; prev[start] = -1;
-  for (var head = 0; head < q.length; head++) { var cur = q[head]; if (goals[cur] && (end<0 || goals[cur].rank>goals[end].rank)) {
-      end=cur; if(goals[cur].rank===priority) break;
-    } var cx = cur % MAP, cy = (cur / MAP) | 0;
+  for (var head = 0; head < q.length; head++) { var cur = q[head]; var cx = cur % MAP, cy = (cur / MAP) | 0;
+    if (cx>=pick.x-1 && cx<=pick.x+size && cy>=pick.y-1 && cy<=pick.y+size && !blocked[cur]) { end=cur; break; }
     [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (dd) { var nx = cx + dd[0], ny = cy + dd[1]; if (nx < 1 || ny < 1 || nx >= MAP - 1 || ny >= MAP - 1) return; var n = ny * MAP + nx; if (prev[n] !== -2 || blocked[n]) return; prev[n] = cur; q.push(n); }); }
   if (end < 0) { c.last = pick; return; }
-  pick=goals[end].building; var s=B[pick.k].size;
   var path = []; for (var p = end; p >= 0 && p !== start; p = prev[p]) path.unshift({ x: p % MAP + .5 + (Math.random() - .5) * .3, y: ((p / MAP) | 0) + .5 + (Math.random() - .5) * .3 });
   for (var k = path.length - 2; k > 0; k--) { var A = path[k - 1], Bp = path[k + 1]; if (Math.abs(A.x - Bp.x) < .6 || Math.abs(A.y - Bp.y) < .6) path.splice(k, 1); }   // drop the middle of straight runs
-  c.path = path; c.last = pick; c.visit = { building:pick,k: pick.k, x: pick.x + s / 2, y: pick.y + s / 2 };
+  c.path = path; c.last = pick; c.visit = { k: pick.k, x: pick.x + size / 2, y: pick.y + size / 2 };
 }
 var homeTiles = null;
 function homeFootprints() {
@@ -5503,7 +5503,7 @@ function finishPlayerRaid() {
 // Nova Duck — start-up, the main loop, and what taps do on each screen.
 var raidFramePaused = false, resultButtonTimer = null;
 var nextTutorialTick = 0, nextIdleDraw = 0, idleDrawElapsed = 0;
-var last = 0, nextEconomyTick = 0, nextHudTick = 0, nextBaseSave = 0, lastPanelKey = null;
+var last = 0, nextEconomyTick = 0, nextCollectionTick = 0, nextHudTick = 0, nextBaseSave = 0, lastPanelKey = null;
 function scene() { return screen === 'raid' ? R : D; }
 function buildingAt(w, list) {
   var hit = null; list.forEach(function (b) { var s = B[b.k].size; if (w.x >= b.x && w.x < b.x + s && w.y >= b.y && w.y < b.y + s) hit = b; }); return hit;
@@ -5585,6 +5585,10 @@ function frame(t) {
   if (screen === 'raid' && R && R.over && t >= nextHudTick) { nextHudTick=t+1000; refreshVideoButtons(); }
   if (screen === 'home') { colonelTick(dt);
     if (t >= nextEconomyTick) { homeTick(); nextEconomyTick = t + 200; }
+    if (t >= nextCollectionTick) {
+      nextCollectionTick=t+5000;
+      collectTanks(D.buildings,false);
+    }
     if (t >= nextHudTick) {
       nextHudTick = t + 1000;
       syncBoostClocks();

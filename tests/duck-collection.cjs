@@ -36,3 +36,21 @@ writable=true;
 assert.ok(ctx.collectProducer(juice,false));assert.equal(state.res.veggie,80);
 assert.equal(ctx.collectProducer(juice,true),false);
 console.log('PASS Duck collection: legacy clock, boost expiry, construction, offline cap, fractional space, atomic collection and feedback.');
+
+// Geometry is irrelevant to automatic transfers. Coincident manual and automatic pickups spend each tank once.
+const syrup={k:'stove',lv:1,stock:5.8,x:35,y:35}, secondPump={k:'pump',lv:1,stock:3};
+ctx.B.stove={make:'syrup'}; ctx.B.wall={};
+state.buildings.push(syrup,secondPump,{k:'wall',x:34,y:35});
+state.res.syrup=0;state.res.honey=95;juice.stock=2.5;
+const before=JSON.stringify(state), oldFx=fx.length;
+writable=false;assert.equal(ctx.collectTanks(state.buildings,false),false);
+assert.equal(JSON.stringify(state),before);assert.equal(fx.length,oldFx);
+writable=true;assert.equal(ctx.collectTanks(state.buildings,false),true);
+assert.equal(state.res.syrup,5);assert.equal(state.res.veggie,82);assert.equal(state.res.honey,100);
+assert.equal(pump.stock,72.5);assert.equal(secondPump.stock,3);assert.equal(juice.stock,0.5);
+assert.equal(ctx.collectProducer(syrup,true),false);
+assert.equal(ctx.collectTanks(state.buildings,false),false);
+state.res.honey=93;assert.equal(ctx.collectTanks(state.buildings,false),true);
+assert.equal(state.res.honey,100);assert.equal(pump.stock,65.5);
+assert.deepEqual(JSON.parse(saved).res,state.res);
+console.log('PASS automatic shared-store settlement, full and partially full stores, retry after spending, multi-tank rollback and manual pickup interleaving');
