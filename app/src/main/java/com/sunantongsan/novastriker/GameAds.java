@@ -1,12 +1,10 @@
 package com.sunantongsan.novastriker;
 
 import android.content.SharedPreferences;
-import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.JavascriptInterface;
 import com.google.android.gms.ads.*;
 import com.google.android.gms.ads.rewarded.*;
-import com.google.ads.mediation.admob.AdMobAdapter;
 import com.google.android.ump.*;
 
 /** Banner and rewarded ads only (no interstitials). Rewarded ads only after an explicit tap. No reward on dismissal. */
@@ -23,17 +21,13 @@ final class GameAds {
         return !showing && SystemClock.elapsedRealtime() < rewardCacheExpiresAt;
     }
     private static final long REWARD_TTL_MS = 3500000L;
-    // Failed loads wait longer each time (30 s, 1, 2, 4, 8 min, then 10 min) instead of a fixed 30 s.
-    private static final long REWARD_RETRY_MS = 30000L, RETRY_MAX_MS = 600000L;
+    // Match build 62's foreground retry intervals. Timers are cancelled during raids and in background.
+    private static final long REWARD_RETRY_MS = 30000L;
     private long rewardRetryAt;
-    private int rewardFailures, bannerFailures;
     private final AdStats stats;
-    private static long backoff(long first, int failures) {
-        return Math.min(RETRY_MAX_MS, first << Math.min(failures, 5));
-    }
     private final android.os.Handler adHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable rewardRetry = this::preloadReward;
-    private boolean privacyFormOpen, consentAttemptFinished, currentConsent;
+    private boolean privacyFormOpen, consentAttemptFinished;
     // The Play listing already sets the audience age, so the game never asks players for theirs.
     // Where privacy law applies, Google's UMP/TCF consent string tells AdMob and Meta what they may do.
     private AdRequest mediationRequest() {
@@ -148,7 +142,7 @@ final class GameAds {
         boolean google = error != null && "com.google.android.gms.ads".equals(error.getDomain());
         rewardProblem = stage + "/" + (google ? "google" : "other") + "/" + (error == null ? -1 : error.getCode());
         stats.count("reward", "load".equals(stage) ? "failed" : "show_failed", error == null ? -1 : error.getCode());
-        long delay = backoff(REWARD_RETRY_MS, rewardFailures++);
+        long delay = REWARD_RETRY_MS;
         rewardRetryAt = SystemClock.elapsedRealtime() + delay;
         scheduleReward(delay);
     }
@@ -195,7 +189,6 @@ final class GameAds {
                         rewardLoadedAt = SystemClock.elapsedRealtime();
                         rewardCacheExpiresAt = rewardLoadedAt + REWARD_TTL_MS;
                         rewardProblem = "";
-                        rewardFailures = 0;
                         stats.count("reward", "loaded");
                         scheduleReward(REWARD_TTL_MS);
                     }
@@ -304,7 +297,6 @@ final class GameAds {
             @Override public void onAdLoaded() {
                 stats.count("banner", "loaded");
                 if (banner!=view || destroyed || gen!=generation) return;
-                bannerFailures = 0;
                 if (!enabled() || !adsPermitted()) { clearBanner(); return; }
                 bannerLoaded=true;
                 if (foreground) activity.showBanner(view);
@@ -313,7 +305,7 @@ final class GameAds {
                 stats.count("banner", "failed", error.getCode());
                 if (banner!=view || destroyed) return;
                 clearBanner();
-                long delay = backoff(error.getCode() == AdRequest.ERROR_CODE_NETWORK_ERROR ? 15000L : 60000L, bannerFailures++);
+                long delay = error.getCode() == AdRequest.ERROR_CODE_NETWORK_ERROR ? 15000L : 60000L;
                 bannerRetryAt = SystemClock.elapsedRealtime() + delay;
                 if (foreground && bannerAllowed) adHandler.postDelayed(bannerRetry, delay);
             }
@@ -334,7 +326,6 @@ final class GameAds {
     }
     void begin() {
         consentAttemptFinished = false;
-        currentConsent = false;
         MobileAds.setRequestConfiguration(MobileAds.getRequestConfiguration().toBuilder()
                 .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_PG)
                 .setTagForChildDirectedTreatment(RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_UNSPECIFIED)
@@ -358,7 +349,6 @@ final class GameAds {
             privacyFormOpen=true;
             adHandler.removeCallbacks(rewardRetry);
             waitingReward=null; rewardCacheExpiresAt=0; rewardReady=null; generation++; clearBanner();
-            currentConsent = false;
             consentAttemptFinished = false;
             openPrivacyForm();
         });
@@ -390,15 +380,15 @@ final class GameAds {
             this::finishConsentRequest);
     }
     private boolean adsPermitted() {
-        return currentConsent && consent.canRequestAds();
+        return consent.canRequestAds();
     }
     private void finishConsentRequest(FormError error) {
         if (destroyed) return;
         consentAttemptFinished = true;
-        currentConsent = error == null;
         if (adsPermitted()) {
             initialize();
-        } else if (error != null && (error.getErrorCode() == FormError.ErrorCode.INTERNET_ERROR
+        }
+        if (error != null && (error.getErrorCode() == FormError.ErrorCode.INTERNET_ERROR
                 || error.getErrorCode() == FormError.ErrorCode.TIME_OUT)) {
             consentRetryAt = SystemClock.elapsedRealtime() + 60000L;
             scheduleConsentRetry();

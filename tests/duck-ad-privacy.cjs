@@ -22,7 +22,7 @@ assert.doesNotMatch(source, /askAge|AGE_GROUP|knownMinor|AlertDialog|setTagForUn
 assert.doesNotMatch(body('boolean privacyRequired()'), /unspecified/);
 assert.match(body('void requestConsent()'), /requestConsent\(false\)/);
 assert.match(body('void requestConsent(boolean'), /if \(openSettingsAfterUpdate && foreground && privacyRequired\(\)\) openPrivacyForm\(\);/);
-assert.match(body('boolean adsPermitted()'), /currentConsent && consent.canRequestAds\(\)/);
+assert.match(body('boolean adsPermitted()'), /return consent.canRequestAds\(\)/);
 for (const signature of ['void preloadReward()', 'void loadBanner()', 'void showDuckRewarded()']) {
     assert.match(body(signature), /adsPermitted\(\)/, signature);
     assert.doesNotMatch(body(signature), /openPrivacyForm|loadAndShowConsentForm/);
@@ -32,9 +32,11 @@ assert.doesNotMatch(source, /InterstitialAd|3978484391/);
 assert.doesNotMatch(body('void levelComplete()'), /show|load/);
 // Every player gets normal requests: no forced npa=1 or child-directed tag.
 assert.doesNotMatch(source, /"npa"|TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE/);
-// Failed loads back off instead of retrying every 30 seconds.
-assert.match(body('void recordRewardFailure('), /backoff\(REWARD_RETRY_MS, rewardFailures\+\+\)/);
-assert.match(body('void loadBanner()'), /backoff\(/);
+// Foreground misses retry on build 62's fixed intervals, including after repeated no-fill responses.
+assert.match(source, /REWARD_RETRY_MS = 30000L;/);
+assert.match(body('void recordRewardFailure('), /scheduleReward\(delay\)/);
+assert.match(body('void loadBanner()'), /ERROR_CODE_NETWORK_ERROR \? 15000L : 60000L/);
+assert.doesNotMatch(source, /backoff\(|currentConsent/);
 for (const event of ['"request"', '"loaded"', '"impression"', '"earned"', '"tap_unavailable"'])
     assert.match(source, new RegExp('stats\\.count\\("reward",[^;]*' + event), event);
-console.log('Verified silent startup, no interstitials, backoff retries, no age prompt or forced child/npa ads, and ad funnel counters');
+console.log('Verified silent startup, no interstitials, foreground retries, no age prompt or forced child/npa ads, and ad funnel counters');
