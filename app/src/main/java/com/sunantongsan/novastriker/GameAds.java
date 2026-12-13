@@ -5,17 +5,15 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.JavascriptInterface;
 import com.google.android.gms.ads.*;
-import com.google.android.gms.ads.interstitial.*;
 import com.google.android.gms.ads.rewarded.*;
 import com.google.ads.mediation.admob.AdMobAdapter;
 import com.google.android.ump.*;
 
-/** Interstitials only at transitions; rewarded ads only after an explicit request. No reward on dismissal. */
+/** Banner and rewarded ads only (no interstitials). Rewarded ads only after an explicit tap. No reward on dismissal. */
 final class GameAds {
     private final MainActivity activity;
     private final SharedPreferences prefs;
     private final ConsentInformation consent;
-    private InterstitialAd ready;
     private RewardedAd rewardReady;
     private boolean rewardLoading;
     private long rewardLoadedAt;
@@ -25,8 +23,14 @@ final class GameAds {
         return !showing && SystemClock.elapsedRealtime() < rewardCacheExpiresAt;
     }
     private static final long REWARD_TTL_MS = 3500000L;
-    private static final long REWARD_RETRY_MS = 30000L;
+    // Failed loads wait longer each time (30 s, 1, 2, 4, 8 min, then 10 min) instead of a fixed 30 s.
+    private static final long REWARD_RETRY_MS = 30000L, RETRY_MAX_MS = 600000L;
     private long rewardRetryAt;
+    private int rewardFailures, bannerFailures;
+    private final AdStats stats;
+    private static long backoff(long first, int failures) {
+        return Math.min(RETRY_MAX_MS, first << Math.min(failures, 5));
+    }
     private final android.os.Handler adHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable rewardRetry = this::preloadReward;
     private boolean privacyFormOpen, consentAttemptFinished, currentConsent;
@@ -35,16 +39,11 @@ final class GameAds {
     private android.app.AlertDialog ageDialog;
     private final SharedPreferences cmpPrefs;
     private static final String AGE_GROUP = "adAgeGroup";
-    private boolean personalizedRequest() {
-        return AdPersonalization.allowsMediation(adult,
-                currentConsent && consent.getConsentStatus() == ConsentInformation.ConsentStatus.OBTAINED,
-                cmpPrefs.getString("IABTCF_PurposeConsents", ""),
-                cmpPrefs.getString("IABTCF_VendorConsents", ""),
-                cmpPrefs.getString("IABTCF_AddtlConsent", ""));
-    }
+    // Where privacy law applies, the UMP/TCF consent string already tells AdMob and Meta what
+    // they may do. Only players who said they are under 18 get non-personalized requests.
     private AdRequest mediationRequest() {
         AdRequest.Builder request = new AdRequest.Builder();
-        if (!personalizedRequest()) {
+        if (knownMinor) {
             Bundle extras = new Bundle();
             extras.putString("npa", "1");
             request.addNetworkExtrasBundle(AdMobAdapter.class, extras);
@@ -78,8 +77,10 @@ final class GameAds {
     @JavascriptInterface public void showDuckRewarded() {
         activity.runOnUiThread(() -> {
             if (destroyed) return;
+            stats.count("reward", "tap");
             if (!foreground || !enabled() || !adsPermitted() || showing || rewardReady == null
                     || SystemClock.elapsedRealtime() - rewardLoadedAt >= REWARD_TTL_MS) {
+                stats.count("reward", "tap_unavailable");
                 activity.duckRewardResult("unavailable");
                 preloadReward();
                 return;
@@ -87,8 +88,10 @@ final class GameAds {
             RewardedAd ad = takeRewardAndPreloadNext();
             boolean[] earned = {false};
             ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                @Override public void onAdImpression() { stats.count("reward", "impression"); }
                 @Override public void onAdDismissedFullScreenContent() {
                     showing = false;
+                    stats.count("reward", earned[0] ? "earned" : "closed");
                     activity.duckRewardResult(earned[0] ? "earned" : "closed");
                     preloadReward();
                 }
@@ -98,6 +101,7 @@ final class GameAds {
                     recordRewardFailure("show", error);
                 }
             });
+            stats.count("reward", "show");
             try { ad.show(activity, reward -> earned[0] = true); }
             catch (RuntimeException e) {
                 showing = false;
@@ -113,11 +117,13 @@ final class GameAds {
             if (destroyed) return;
             if (!foreground || showing) { rewardStatus("closed"); return; }
             if (!prefs.getString("rewardPending", "").isEmpty()) { deliverPending(); return; }
+            stats.count("reward", "tap");
             if (!enabled() || !adsPermitted()) { rewardStatus("disabled"); return; }
             long now = SystemClock.elapsedRealtime();
             if (rewardReady == null || now - rewardLoadedAt >= REWARD_TTL_MS) {
                 rewardCacheExpiresAt = 0;
                 rewardReady = null;
+                stats.count("reward", "tap_unavailable");
                 if (now < rewardRetryAt) { rewardStatus("unavailable"); return; }
                 waitingReward = intent;
                 rewardStatus("loading");
@@ -130,9 +136,11 @@ final class GameAds {
             ad.setServerSideVerificationOptions(new ServerSideVerificationOptions.Builder().setUserId(owner).setCustomData(intent).build());
             final boolean[] earned={false};
             ad.setFullScreenContentCallback(new FullScreenContentCallback(){
-                @Override public void onAdDismissedFullScreenContent(){showing=false;if(!earned[0])rewardStatus("closed");deliverPending();preloadReward();}
+                @Override public void onAdImpression(){stats.count("reward","impression");}
+                @Override public void onAdDismissedFullScreenContent(){showing=false;stats.count("reward",earned[0]?"earned":"closed");if(!earned[0])rewardStatus("closed");deliverPending();preloadReward();}
                 @Override public void onAdFailedToShowFullScreenContent(AdError error){showing=false;recordRewardFailure("show",error);rewardStatus("unavailable");}
             });
+            stats.count("reward", "show");
             try { ad.show(activity,item -> {
                 if(earned[0]||destroyed) return;earned[0]=true;
                 long earnedAt=System.currentTimeMillis(),earnedDay=(earnedAt+25200000L)/86400000L;
@@ -150,8 +158,10 @@ final class GameAds {
     private void recordRewardFailure(String stage, AdError error) {
         boolean google = error != null && "com.google.android.gms.ads".equals(error.getDomain());
         rewardProblem = stage + "/" + (google ? "google" : "other") + "/" + (error == null ? -1 : error.getCode());
-        rewardRetryAt = SystemClock.elapsedRealtime() + REWARD_RETRY_MS;
-        scheduleReward(REWARD_RETRY_MS);
+        stats.count("reward", "load".equals(stage) ? "failed" : "show_failed", error == null ? -1 : error.getCode());
+        long delay = backoff(REWARD_RETRY_MS, rewardFailures++);
+        rewardRetryAt = SystemClock.elapsedRealtime() + delay;
+        scheduleReward(delay);
     }
     private void finishRewardLoad() {
         boolean notify = waitingReward != null && foreground;
@@ -184,6 +194,7 @@ final class GameAds {
         rewardLoading = true;
         int gen = generation;
         String unit = BuildConfig.DEBUG ? "ca-app-pub-3940256099942544/5224354917" : REWARD_UNIT;
+        stats.count("reward", "request");
         try {
             RewardedAd.load(activity, unit, mediationRequest(), new RewardedAdLoadCallback() {
                 @Override public void onAdLoaded(RewardedAd ad) {
@@ -195,6 +206,8 @@ final class GameAds {
                         rewardLoadedAt = SystemClock.elapsedRealtime();
                         rewardCacheExpiresAt = rewardLoadedAt + REWARD_TTL_MS;
                         rewardProblem = "";
+                        rewardFailures = 0;
+                        stats.count("reward", "loaded");
                         scheduleReward(REWARD_TTL_MS);
                     }
                     finishRewardLoad();
@@ -249,7 +262,7 @@ final class GameAds {
     }
 
     // Published builds always request this account's real units; demo ads are debug-only.
-    private static final String TEST_BANNER = "ca-app-pub-3940256099942544/6300978111", TEST_INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712";
+    private static final String TEST_BANNER = "ca-app-pub-3940256099942544/6300978111";
     private boolean liveAds() { return !BuildConfig.DEBUG; }
     @JavascriptInterface public void liveAds399(boolean live) {
         activity.runOnUiThread(() -> {
@@ -298,33 +311,38 @@ final class GameAds {
         view.setAdSize(AdSize.BANNER);
         view.setAdUnitId(liveAds() ? "ca-app-pub-4585492700643566/9131827435" : TEST_BANNER);
         view.setAdListener(new AdListener() {
+            @Override public void onAdImpression() { stats.count("banner", "impression"); }
             @Override public void onAdLoaded() {
+                stats.count("banner", "loaded");
                 if (banner!=view || destroyed || gen!=generation) return;
+                bannerFailures = 0;
                 if (!enabled() || !adsPermitted()) { clearBanner(); return; }
                 bannerLoaded=true;
                 if (foreground) activity.showBanner(view);
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
+                stats.count("banner", "failed", error.getCode());
                 if (banner!=view || destroyed) return;
                 clearBanner();
-                long delay = error.getCode() == AdRequest.ERROR_CODE_NETWORK_ERROR ? 15000L : 60000L;
+                long delay = backoff(error.getCode() == AdRequest.ERROR_CODE_NETWORK_ERROR ? 15000L : 60000L, bannerFailures++);
                 bannerRetryAt = SystemClock.elapsedRealtime() + delay;
                 if (foreground && bannerAllowed) adHandler.postDelayed(bannerRetry, delay);
             }
         });
+        stats.count("banner", "request");
         view.loadAd(mediationRequest());
     }
     private volatile boolean showing;
-    private boolean sdkReady, initialized, loading, destroyed, foreground;
+    private boolean sdkReady, initialized, destroyed, foreground;
     private long consentRetryAt;
     private final Runnable consentRetry = this::requestConsent;
-    private long lastShown = SystemClock.elapsedRealtime();
     private int generation;
     GameAds(MainActivity activity) {
         this.activity = activity;
         prefs = activity.getSharedPreferences("ads", 0);
         cmpPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(activity);
         consent = UserMessagingPlatform.getConsentInformation(activity);
+        stats = new AdStats(prefs);
     }
     void begin() {
         startConsent(prefs.getString(AGE_GROUP, "unspecified"), false);
@@ -363,10 +381,10 @@ final class GameAds {
         consentAttemptFinished = false;
         currentConsent = false;
         RequestConfiguration.Builder configuration = MobileAds.getRequestConfiguration().toBuilder()
-                .setMaxAdContentRating(adult ? RequestConfiguration.MAX_AD_CONTENT_RATING_PG
-                        : RequestConfiguration.MAX_AD_CONTENT_RATING_G)
-                .setTagForChildDirectedTreatment(adult ? RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_UNSPECIFIED
-                        : RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE);
+                .setMaxAdContentRating(knownMinor ? RequestConfiguration.MAX_AD_CONTENT_RATING_G
+                        : RequestConfiguration.MAX_AD_CONTENT_RATING_PG)
+                .setTagForChildDirectedTreatment(knownMinor ? RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE
+                        : RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_UNSPECIFIED);
         MobileAds.setRequestConfiguration(configuration.build());
         requestConsent(openSettingsAfterUpdate);
     }
@@ -386,7 +404,7 @@ final class GameAds {
             if (waitingReward != null) rewardStatus("closed");
             privacyFormOpen=true;
             adHandler.removeCallbacks(rewardRetry);
-            waitingReward=null; ready=null; rewardCacheExpiresAt=0; rewardReady=null; generation++; clearBanner();
+            waitingReward=null; rewardCacheExpiresAt=0; rewardReady=null; generation++; clearBanner();
             currentConsent = false;
             consentAttemptFinished = false;
             if ("unspecified".equals(prefs.getString(AGE_GROUP, ""))
@@ -451,47 +469,23 @@ final class GameAds {
         if (!consentAttemptFinished || !enabled() || !adsPermitted()) return;
         if (initialized) { if (sdkReady) load(); return; }
         initialized=true;
-        if (!adult) MobileAds.disableMediationAdapterInitialization(activity);
+        // Meta bids for everyone except players who said they are under 18.
+        if (knownMinor) MobileAds.disableMediationAdapterInitialization(activity);
         new Thread(() -> MobileAds.initialize(activity, status -> activity.runOnUiThread(() -> { sdkReady = true; load(); }))).start();
     }
     private void load() {
         preloadReward();
         loadBanner();
-        // An interstitial without a TC string may display a fallback consent form.
-        if (duckBattle || !enabled() || !adsPermitted() || loading || ready!=null) return;
-        if (knownMinor || cmpPrefs.getString("IABTCF_TCString", "").isEmpty()) return;
-        loading=true;
-        final int requestGeneration=generation;
-        Bundle extras = new Bundle(); extras.putString("npa", "1");
-        AdRequest request = new AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter.class, extras).build();
-        String unit = liveAds() ? "ca-app-pub-4585492700643566/3978484391" : TEST_INTERSTITIAL;
-        InterstitialAd.load(activity, unit, request, new InterstitialAdLoadCallback() {
-            @Override public void onAdLoaded(InterstitialAd ad) {
-                loading=false;
-                if (enabled() && generation==requestGeneration) ready=ad;
-            }
-            @Override public void onAdFailedToLoad(LoadAdError error) { loading=false; ready=null; }
-        });
+        // No interstitial is loaded: the game never shows one, so it only added requests.
     }
+    // Kept for older game scripts. No interstitial is shown; the game continues at once.
     @JavascriptInterface public void levelComplete() {
-        activity.runOnUiThread(() -> {
-            if (showing || destroyed) return;
-            if (!enabled() || !foreground || !adsPermitted() || ready==null || SystemClock.elapsedRealtime()-lastShown<90000) {
-                done(); if (enabled() && initialized) load(); return;
-            }
-            InterstitialAd ad=ready; ready=null; showing=true;
-            ad.setFullScreenContentCallback(new FullScreenContentCallback() {
-                @Override public void onAdDismissedFullScreenContent() { showing=false; lastShown=SystemClock.elapsedRealtime();done();load(); }
-                @Override public void onAdFailedToShowFullScreenContent(AdError error) { showing=false;done();load(); }
-            });
-            try { ad.show(activity); }
-            catch (RuntimeException error) { showing=false;done(); }
-        });
+        activity.runOnUiThread(this::done);
     }
     private void done() { if (!destroyed) activity.adFinished(); }
     void resume() { foreground=true; scheduleConsentRetry(); preloadReward(); resumeBanner(); }
-    void pause() { if (waitingReward != null) rewardStatus("closed"); waitingReward=null; foreground=false; adHandler.removeCallbacks(consentRetry); adHandler.removeCallbacks(rewardRetry); adHandler.removeCallbacks(bannerRetry); if(banner!=null) banner.pause(); activity.showBanner(null); }
-    void destroy() { destroyed=true; if (ageDialog != null) ageDialog.dismiss(); adHandler.removeCallbacksAndMessages(null); generation++; ready=null; rewardCacheExpiresAt=0; rewardReady=null; clearBanner(); }
+    void pause() { stats.flush(); if (waitingReward != null) rewardStatus("closed"); waitingReward=null; foreground=false; adHandler.removeCallbacks(consentRetry); adHandler.removeCallbacks(rewardRetry); adHandler.removeCallbacks(bannerRetry); if(banner!=null) banner.pause(); activity.showBanner(null); }
+    void destroy() { destroyed=true; if (ageDialog != null) ageDialog.dismiss(); adHandler.removeCallbacksAndMessages(null); generation++; stats.flush(); rewardCacheExpiresAt=0; rewardReady=null; clearBanner(); }
 }
 
 
