@@ -1,10 +1,9 @@
 // Adapt the 0.4.10 client to the native services of the existing Play app.
 window.DuckHaptics = window.NovaHaptics;
+// Clear any banner left active by an older game page in this Android session.
+window.NovaAds?.bannerLayoutAllowed?.(false);
 window.DuckAds = {
   vpsRaids: () => true,
-  cornerBanner(allowed) {
-    window.NovaAds.bannerLayoutAllowed(allowed && !document.documentElement.classList.contains('language-reentry') && !window.duckViewingPanel && !document.hidden);
-  },
   battle(active) {
     duckBattleOnScreen = active;
     syncRaidWakeLock();
@@ -13,7 +12,6 @@ window.DuckAds = {
   rewardCached: () => typeof window.NovaAds?.rewardCached === 'function'
     ? window.NovaAds.rewardCached() : typeof window.NovaAds?.showDuckRewarded === 'function',
   showRewarded: () => window.NovaAds.showDuckRewarded(),
-  levelComplete: () => window.NovaAds.levelComplete(),
   privacyRequired: () => window.NovaAds.privacyRequired(),
   settings: () => window.NovaAds.settings()
 };
@@ -598,7 +596,6 @@ window.addEventListener('focus', syncRaidWakeLock);
     }
     root.classList.add('language-reentry');
     window.duckReloadLanguage();
-    window.DuckAds.cornerBanner(false);
   }
   function confirmButton() {
     const button = document.createElement('button');

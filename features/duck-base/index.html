@@ -36,7 +36,6 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;cursor:poin
 .pill{pointer-events:auto;position:relative;overflow:hidden;display:inline-flex;align-items:center;height:23px;gap:2px;background:linear-gradient(#fffefa,#fff2ce);border:1px solid #fff9e7;border-radius:9px;padding:1px 6px 2px;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 1px 2px #44300f52;white-space:nowrap}
 .pill b{font-weight:800}.pill small{color:#58646c;font-size:10px}.pill .ic{width:14px;height:14px;margin:0}
 .pill .fill{position:absolute;left:0;bottom:0;height:2px;opacity:.9}
-#corner-space{position:fixed;top:var(--safe-t);right:var(--safe-r);width:336px;height:66px;visibility:hidden;pointer-events:none}
 #home-ui .dock{position:fixed;bottom:calc(10px + var(--safe-b));left:calc(10px + var(--safe-l));display:flex;gap:10px}
 .round{width:68px;height:68px;border-radius:22px;background:linear-gradient(#fffdf5,#ffe9b8);border:3px solid #fff;box-shadow:0 4px 0 #c99a4a,0 6px 12px rgba(0,0,0,.2);font-size:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
 .round small{font-size:12px;font-weight:700;margin-top:4px}
@@ -266,7 +265,6 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
   <div id="res"><div class="stat-row" id="stores"></div><div class="duck-stat-line"><div class="stat-row" id="base-stats"></div><button type="button" id="duck-wallet-shortcut" data-home-service="wallet" aria-label="กระเป๋าเพชร"><i class="ic ic-coin" aria-hidden="true"></i><b>กระเป๋า</b></button></div></div>
   <button id="btn-sound" class="round" aria-label="ตั้งค่า">⚙️</button>
 </div>
-<div id="corner-space" aria-hidden="true"></div>
 <div id="home-ui" data-content-version="__DUCK_BASE_VERSION__">
   <div class="home-actions">
     <div class="dock">
@@ -315,11 +313,10 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 /* Corner HUD flush to the screen edges: one even gap, and per-corner cutout insets from the app */
 :root{--safe-lt:var(--safe-l);--safe-lb:var(--safe-l);--safe-rt:var(--safe-r);--safe-rb:var(--safe-r);--edge:6px}
 #status-cluster{top:calc(var(--edge) + var(--safe-t));left:calc(var(--edge) + var(--safe-lt))}
-#corner-space{right:var(--safe-rt)}
-/* Wrap resource groups before they reach the reserved Android banner slot. */
+/* Keep the resource groups inside the display cutouts. */
 @media (orientation:landscape) and (min-width:560px) and (min-height:280px){
   body:has(#home-ui:not([hidden])) #status-cluster{
-    max-width:calc(100% - 336px - var(--safe-lt) - var(--safe-rt) - 2 * var(--edge));
+    max-width:calc(100% - var(--safe-lt) - var(--safe-rt) - 2 * var(--edge));
     align-items:flex-start
   }
   body:has(#home-ui:not([hidden])) #status-cluster #res{min-width:min-content}
@@ -500,7 +497,7 @@ body.flight-hud #btn-sound{visibility:hidden}
 .raid-choice.player-choice{background-image:url(assets/scout-balloon.webp)}
 .raid-choice b{font-size:clamp(18px,3vw,24px)}
 .raid-choice small{opacity:1;color:#fff2c4;font-size:12px}
-/* Base commands share a baseline. The upper right stays available for the native banner. */
+/* Base commands share a baseline. */
 .home-actions{position:fixed;left:calc(var(--edge) + var(--safe-lb));bottom:calc(var(--edge) + var(--safe-b));display:flex;align-items:end;gap:8px;pointer-events:none}
 .home-actions button{pointer-events:auto}
 #home-ui .home-actions .dock,.home-actions .duck-home-tools{position:static;gap:4px}
@@ -633,8 +630,6 @@ if (document.documentElement.classList.contains('language-reentry')) {
     sessionStorage.removeItem('duck.languageRetry');
     setTimeout(() => {
       document.documentElement.classList.remove('language-reentry');
-      bannerVisible = null;
-      syncHomeBanner();
     }, Math.max(0, 700 - performance.now()));
   };
   // Count only the three blocking scripts served from the installed Duck patch.

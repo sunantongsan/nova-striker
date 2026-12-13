@@ -728,8 +728,7 @@
   else window.addEventListener('load', () => setTimeout(openPurchase, 350), {once:true});
   window.addEventListener('online', openPurchase);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { bannerVisible = null; syncHomeBanner(); }
-    else { openPurchase(); restoreGameAds(); }
+    if (!document.hidden) { openPurchase(); restoreGameAds(); }
   });
   restoreGameAds();
 })();

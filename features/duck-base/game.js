@@ -3566,27 +3566,6 @@ function costTag(r, n) {
   var balance = r === 'coin' && window.duckAvailable ? window.duckAvailable() : D.res[r];
   return '<span class="cost' + (balance !== null && balance < n ? ' short' : '') + '">' + icon(r) + fmt(n) + (r === 'coin' ? duckText(' เพชร') : '') + '</span>';
 }
-var bannerVisible = null;
-function syncHomeBanner() {
-  var ads = window.DuckAds;
-  if (!ads) return;
-  var corner = typeof ads.cornerBanner === 'function';
-  var visible = corner && screen === 'home' && !SCOUT_EL && !!D.name && !document.hidden &&
-    !window.duckViewingPanel && !document.querySelector('dialog[open],.diamond-notice,.pop-back');
-  if (visible) {
-    var slot=$('corner-space').getBoundingClientRect();
-    var occupied=function(el) {
-      var r=el.getBoundingClientRect();
-      return r.width>0 && r.height>0 && r.left<slot.right && r.right>slot.left && r.top<slot.bottom && r.bottom>slot.top;
-    };
-    visible=!occupied($('status-cluster')) && !Array.from(document.querySelectorAll('#status-cluster button,#sheet.open,#panel.open,#tut.show,.tut-ring,.tut-hand')).some(occupied);
-  }
-  if (visible === bannerVisible) return;
-  bannerVisible = visible;
-  if (corner) ads.cornerBanner(visible);
-  else if (ads.bannerLayoutAllowed) ads.bannerLayoutAllowed(false);
-}
-window.addEventListener('resize', syncHomeBanner);
 // A WebView can return to the base while Android still remembers the previous raid.
 var adRestoreFrame = 0;
 function restoreGameAds() {
@@ -3594,8 +3573,6 @@ function restoreGameAds() {
   adRestoreFrame = requestAnimationFrame(function () {
     adRestoreFrame = 0;
     if (document.hidden || window.duckViewingPanel) return;
-    bannerVisible = null;
-    syncHomeBanner();
     // Each battle(false) makes Android request ads again; send it only when ads may still be paused.
     if (adsBattleState !== false && navigator.onLine !== false && !window.duckAdResult && (screen === 'home' || (screen === 'raid' && R && R.over))) {
       adsBattle(false);
@@ -3610,11 +3587,11 @@ function closeSheet() {
   if (screen === 'raid' && R && R.over && $('sheet').classList.contains('open')) {
     screen = 'home'; goHome(); return;
   }
- $('sheet').classList.remove('open'); $('sheet').innerHTML = ''; syncHomeBanner(); }
+ $('sheet').classList.remove('open'); $('sheet').innerHTML = ''; }
 function openSheet(title, body) {
   var s = $('sheet'), old = s.querySelector('.sheet-body'), keep = s.classList.contains('open') && s.dataset.title === title ? (old ? old.scrollTop : 0) : 0;   // refreshing the same sheet keeps its scroll
   s.dataset.title = title; s.innerHTML = ''; var head = h('div', 'sheet-head', '<b>' + title + '</b>'); var x = h('button', 'x', '✕'); x.onclick = closeSheet; head.appendChild(x);
-  s.appendChild(head); var b = h('div', 'sheet-body'); s.appendChild(b); body(b); s.classList.add('open'); b.scrollTop = keep; syncHomeBanner();
+  s.appendChild(head); var b = h('div', 'sheet-body'); s.appendChild(b); body(b); s.classList.add('open'); b.scrollTop = keep;
 }
 
 // ---------- HUD ----------
@@ -3835,7 +3812,6 @@ function hud() {
   if (window.duckRefreshTotal) window.duckRefreshTotal();
   var catalog = $('sheet').querySelector('.base-catalog');
   if (catalog) refreshBuildCatalog(catalog);
-  syncHomeBanner();
   hudText($('army-count'),armyUsed() + '/' + armySpace());
 }
 
@@ -4142,7 +4118,6 @@ function refreshPlaceButton() {
   $('confirm-text').textContent = valid ? duckText('ลากเพื่อเลือกที่วาง ') + B[placing.k].name : '✕ ' + duckText('วางตรงนี้ไม่ได้');
 }
 function setMode(m) {
-  syncHomeBanner();
   var bar = $('confirm'); bar.hidden = m !== 'place';
   var wall = m === 'place' && placing.k === 'wall';
   bar.classList.toggle('wall-line', wall);
@@ -5464,12 +5439,12 @@ function basePreview(el, base, zoom) {
 window.addEventListener('resize',function () { if (SCOUT_EL && SCOUT_EL.redrawPreview) SCOUT_EL.redrawPreview(); });
 
 var SCOUT_EL = null, SCOUT_TOKEN = 0;
-function scoutClose() { SCOUT_TOKEN++; if (SCOUT_EL) { SCOUT_EL.remove(); SCOUT_EL = null; syncHomeBanner(); } dirty = true; }
+function scoutClose() { SCOUT_TOKEN++; if (SCOUT_EL) { SCOUT_EL.remove(); SCOUT_EL = null; } dirty = true; }
 function scoutFrame(cls) {
   if (SCOUT_EL) SCOUT_EL.remove();
   SCOUT_EL = h('div', 'scout-screen ' + cls); SCOUT_EL.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
   var home = h('button', 'btn scout-home', '↩ ' + duckText('กลับฐาน')); home.onclick = scoutClose; SCOUT_EL.appendChild(home);
-  document.body.appendChild(SCOUT_EL); syncHomeBanner(); return SCOUT_EL;
+  document.body.appendChild(SCOUT_EL); return SCOUT_EL;
 }
 function scoutLoading(text) {
   var el = scoutFrame('loading'); el.appendChild(h('div', 'scout-wait', '<span class="scout-spin"></span>' + text));
@@ -5848,7 +5823,7 @@ function askBaseName() {
     if (!writeSave()) {
       D.name = ''; $('base-name-error').textContent = duckText('พื้นที่บันทึกไม่พอ'); return;
     }
-    dialog.close(); bootRaids(); syncHomeBanner();
+    dialog.close(); bootRaids();
     if (window.duckLinkNamedBase) window.duckLinkNamedBase();
   };
   dialog.showModal();
