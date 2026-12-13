@@ -44,15 +44,17 @@
     59,
     60,
     61,
-    62
+    62,
+    63,
+    64
   ],
-  "contentVersion": 276,
+  "contentVersion": 277,
   "label": "0.4.15-duck-account",
   "maxBytes": 67108864,
   "titan342": true,
   "duckBase": {
     "nativeVersion": 53,
-    "contentVersion": 103,
+    "contentVersion": 104,
     "compatibleNativeVersions": [
       54,
       55,
@@ -62,7 +64,9 @@
       59,
       60,
       61,
-      62
+      62,
+      63,
+      64
     ]
   }
 }

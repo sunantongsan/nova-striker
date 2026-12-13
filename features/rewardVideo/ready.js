@@ -95,11 +95,9 @@
    if (entry && (!entry.receipt || !videoAvailable())) {
     if (!button.hasAttribute('data-wait-video')) button.setAttribute('data-wait-video',button.innerHTML);
     button.disabled = true;
-    var message = entry.message || rewardFailure254('unavailable',mt251('กำลังเตรียมวิดีโอ…','Preparing video…'));
-    if (o.kind === 'checkin') {
-     var amount = checkinState233.video395 || (dailyCheckinAmount(checkinState233.streak % 7 + 1) * 3);
-     message = 'x3 = ' + amount + ' NOVA · ' + message;
-    }
+    var message = o.kind === 'checkin'
+     ? mt251('×3 · รอวิดีโอ', '×3 · Waiting for video')
+     : entry.message || rewardFailure254('unavailable',mt251('กำลังเตรียมวิดีโอ…','Preparing video…'));
     if (button.textContent !== message) button.textContent = message;
    } else if (button.hasAttribute('data-wait-video')) {
     button.innerHTML = button.getAttribute('data-wait-video');

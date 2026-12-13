@@ -2697,15 +2697,15 @@ function dailyCalendarHTML340(){
   var status=guest288?mt251('กรุณาเข้าสู่ระบบเพื่อเช็คอิน','Sign in to check in'):
    busy?mt251('กำลังตรวจสิทธิ์เช็คอิน…','Checking daily eligibility…'):
    !video?mt251('วิดีโอยังไม่พร้อม รับรางวัลปกติได้เลย','Video unavailable. You can claim the regular reward.'):'';
-  buttons='<button class="wide green" '+(busy?'disabled':'')+' onclick="Game.checkinFree395()">'+mt251('เช็คอิน รับ ','Check in: ')+normal+' NOVA</button>'+
-   '<button class="wide gold395" '+(busy||!video?'disabled':'')+' onclick="Game.checkin()">'+mt251('ดูวิดีโอ รับ x3 = ','Watch video: x3 = ')+triple+' NOVA</button>';
+  buttons='<button class="wide green" '+(busy?'disabled':'')+' onclick="Game.checkinFree395()">'+mt251('รับ ','Claim ')+normal+' NOVA</button>'+
+   '<button class="wide gold395" '+(busy||!video?'disabled':'')+' onclick="Game.checkin()">'+mt251('วิดีโอ ×3 · ','Video ×3 · ')+triple+' NOVA</button>';
   if(status) buttons+='<small role="status">'+status+'</small>';
   if(warBusy&&!guest288){
    clearTimeout(dailyWaitTimer340);
    dailyWaitTimer340=setTimeout(refreshWaitingCalendar340,500);
   }
  }
- return '<section class="daily-card340 checkin237"'+(warBusy&&!guest288&&(!c||!c.claimed||expired)?' data-checkin-wait':'')+'><div class="daily-title340"><img src="assets/checkin-calendar-340.webp" alt=""><div><h2>'+mt251('เช็คอินรายวัน','Daily check-in')+'</h2><p>'+mt251('เลือกได้วันละ 1 แบบ: 10 NOVA หรือดูวิดีโอ x3 = 30 • วันที่ 7 ติดต่อกัน: 100 หรือวิดีโอ 300','Pick one a day: 10 NOVA, or a video for x3 = 30 • Day 7 in a row: 100, or 300 with a video')+'</p></div></div><div class="daily-week340 checkin-grid237">'+Array.from({length:7},function(_,i){var n=i+1,done=n<day||(c&&c.claimed&&n===day);return '<div class="daily-day340 '+(n===day?'today340 ':'')+(done?'done340':'')+'"><small>'+mt251('วันที่ ','Day ')+n+'</small><b>'+dailyCheckinAmount(n)+'</b><span>NOVA</span><small>🎬 '+(dailyCheckinAmount(n)*3)+'</small>'+(done?'<i>✓</i>':'')+'</div>';}).join('')+'</div>'+buttons+'<small>'+mt251('เริ่มวันใหม่เวลา 00:00 น. ประเทศไทย','New day at 00:00 Thailand time')+'</small></section>';
+ return '<section class="daily-card340 checkin237"'+(warBusy&&!guest288&&(!c||!c.claimed||expired)?' data-checkin-wait':'')+'><div class="daily-title340"><img src="assets/checkin-calendar-340.webp" alt=""><div><h2>'+mt251('เช็คอินรายวัน','Daily check-in')+'</h2><p>'+mt251('เลือกรับได้วันละครั้ง','Choose one reward per day')+'</p></div></div><div class="daily-week340 checkin-grid237">'+Array.from({length:7},function(_,i){var n=i+1,done=n<day||(c&&c.claimed&&n===day);return '<div class="daily-day340 '+(n===day?'today340 ':'')+(done?'done340':'')+'"><small>'+mt251('วันที่ ','Day ')+n+'</small><b>'+dailyCheckinAmount(n)+'</b><span>NOVA</span><small>🎬 '+(dailyCheckinAmount(n)*3)+'</small>'+(done?'<i>✓</i>':'')+'</div>';}).join('')+'</div>'+buttons+'<small>'+mt251('เริ่มวันใหม่เวลา 00:00 น. ประเทศไทย','New day at 00:00 Thailand time')+'</small></section>';
 }
 checkinPanel233=function(){return welcomePanel247()+dailyCalendarHTML340()+'<button class="wide" onclick="Game.legacyBalance339()">'+mt251('รับยอด NOVA เดิมที่ยังไม่เคลม','Recover previous unclaimed NOVA')+'</button>';};
 var treasury340=treasury;treasury=function(){if(dailyView340)open(dailyCalendarHTML340());else treasury340();};

@@ -127,6 +127,26 @@ html.duck-services #app #modal#modal:has(.store348) .novaHead360 h2 {color:#6240
   html.duck-services #app #modal#modal .storeGrid348 {grid-template-columns:repeat(2,minmax(0,1fr))!important}
   html.duck-services #app #modal#modal .daily-week340 {grid-template-columns:repeat(4,minmax(0,1fr))!important}
 }
+/* The two claims share one row even on short split-screen displays. */
+html.duck-services #app #modal#modal .novaContent360 > .daily-card340 {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:stretch;
+}
+html.duck-services #app #modal#modal .novaContent360 > .daily-card340 > :not(button) {grid-column:1/-1}
+html.duck-services #app #modal#modal .novaContent360 > .daily-card340 > .daily-title340 {display:none!important}
+html.duck-services #app #modal#modal .novaContent360 > .daily-card340 > button {
+  width:100%!important;min-width:0!important;min-height:44px!important;margin:0!important;
+  padding:4px!important;font-size:clamp(12px,2.5vw,16px)!important;line-height:1.15!important;
+}
+html.duck-services #app #modal#modal .novaContent360 > .daily-card340 > .daily-week340 {margin:0!important}
+@media (orientation:landscape) {
+  html.duck-services #app #modal#modal .novaContent360 > .daily-card340 > .daily-week340 {
+    grid-template-columns:repeat(7,minmax(0,1fr))!important;
+  }
+}
+@media (max-height:360px) {
+  html.duck-services #app #modal#modal .novaContent360 > .daily-card340 .daily-day340 {padding:3px 1px!important}
+  html.duck-services #app #modal#modal .novaContent360 > .daily-card340 .daily-day340 span {display:none}
+}
 /* Keep the account controls grouped on short landscape screens. */
 html.duck-services #app #modal#modal .novaContent360:has(>button[onclick="Game.cloudLogin()"]) {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:12px!important;
