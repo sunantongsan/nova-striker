@@ -49,7 +49,9 @@ function boot(legacy=false) {
 }
 for(const kind of ['checkin','speed']){
  const g=boot(),button=g.open(kind);
- assert(button.disabled);g.tap(kind);assert.equal(g.shows.length,0);
+ assert(button.disabled);
+ if(kind==='checkin') assert.match(button.textContent,/รอวิดีโอ|Waiting for video/);
+ g.tap(kind);assert.equal(g.shows.length,0);
  g.prepared(kind);assert(button.disabled);assert.equal(g.shows.length,0);
  g.cached(true);assert(!button.disabled);
  const before=g.calls.length;

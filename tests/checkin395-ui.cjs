@@ -31,7 +31,7 @@ a.s.NovaAds={rewardTest248(){},acknowledgeTest248(){}};
 a.s.test232.pollNow();G.openDaily340();reply({...ck({day:'2026-11-16',streak:2}),test_checkin248:true});html=a.el('modal').innerHTML;assert(/class="wide gold395" +onclick/.test(html)&&html.includes('30 NOVA')&&html.includes('checkinFree395'));
 G.checkin();assert.equal(a.requests.at(-1).p.checkin_test248,'prepare','video check-in uses demo video');
 // 398: day 7 buttons.
-a.s.test232.pollNow();G.openDaily340();reply({...ck({day:'2026-11-17',streak:6,next_reward:100,video395:300,ad_bonus395:300}),test_checkin248:true});html=a.el('modal').innerHTML;assert(html.includes('รับ 100 NOVA')||html.includes('Check in: 100 NOVA'));assert(html.includes('300 NOVA'));
+a.s.test232.pollNow();G.openDaily340();reply({...ck({day:'2026-11-17',streak:6,next_reward:100,video395:300,ad_bonus395:300}),test_checkin248:true});html=a.el('modal').innerHTML;assert.match(html,/onclick="Game\.checkinFree395\(\)">[^<]*100 NOVA<\/button>/);assert(html.includes('300 NOVA'));
 assert.equal(a.errors.length,0,JSON.stringify(a.errors));
 console.log('PASS checkin395 UI: free 10 button, x3 video offer, one choice per day, replay safety');
 
