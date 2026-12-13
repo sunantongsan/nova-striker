@@ -1,8 +1,8 @@
-name: Nova Duck 0.4.23 Play update
+name: Nova Duck 0.4.24 Play update
 on:
   workflow_dispatch:
   push:
-    branches: [release/nova-duck-61]
+    branches: [release/nova-duck-62]
 permissions: {contents: write}
 jobs:
   bundle:
@@ -57,17 +57,17 @@ jobs:
           key="$RUNNER_TEMP/nova-upload"
           trap 'rm -f "$key"' EXIT
           printf %s "$KEYSTORE_B64" | base64 --decode > "$key"
-          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Nova-Duck-0.4.23-61.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
-          jarsigner -verify Nova-Duck-0.4.23-61.aab
-          sha256sum Nova-Duck-0.4.23-61.aab > SHA256SUMS
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Nova-Duck-0.4.24-62.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify Nova-Duck-0.4.24-62.aab
+          sha256sum Nova-Duck-0.4.24-62.aab > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: Nova-Duck-0.4.23-61
+          name: Nova-Duck-0.4.24-62
           path: |
-            Nova-Duck-0.4.23-61.aab
+            Nova-Duck-0.4.24-62.aab
             SHA256SUMS
           if-no-files-found: error
       - name: Keep signed build in a draft for device testing
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create nova-duck423-play-61 Nova-Duck-0.4.23-61.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Nova Duck 0.4.23 (61)' --notes 'Includes patch 103 and consent-aware rewarded and banner requests.'
+        run: gh release create nova-duck424-play-62 Nova-Duck-0.4.24-62.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Nova Duck 0.4.24 (62)' --notes 'Includes patch 103 and silent ad eligibility checks at startup and during gameplay.'
