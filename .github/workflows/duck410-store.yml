@@ -70,4 +70,4 @@ jobs:
       - name: Keep signed build in a draft for device testing
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create nova-duck425-play-63 Nova-Duck-0.4.25-63.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Nova Duck 0.4.25 (63)' --notes 'Banner + rewarded only (no interstitial), backoff retries, no forced child/non-personalized ads, Meta bidding for all non-minors, anonymous ad funnel counters, Duck patch 104.'
+        run: gh release create nova-duck425-play-63-r2 Nova-Duck-0.4.25-63.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Nova Duck 0.4.25 (63) r2 - no age prompt' --notes 'Banner + rewarded only (no interstitial), backoff retries, no age prompt and no forced child/non-personalized ads, Meta bidding for all players, anonymous ad funnel counters, Duck patch 104.'

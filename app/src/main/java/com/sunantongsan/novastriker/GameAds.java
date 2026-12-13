@@ -34,21 +34,10 @@ final class GameAds {
     private final android.os.Handler adHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable rewardRetry = this::preloadReward;
     private boolean privacyFormOpen, consentAttemptFinished, currentConsent;
-    private boolean adult;
-    private boolean knownMinor;
-    private android.app.AlertDialog ageDialog;
-    private final SharedPreferences cmpPrefs;
-    private static final String AGE_GROUP = "adAgeGroup";
-    // Where privacy law applies, the UMP/TCF consent string already tells AdMob and Meta what
-    // they may do. Only players who said they are under 18 get non-personalized requests.
+    // The Play listing already sets the audience age, so the game never asks players for theirs.
+    // Where privacy law applies, Google's UMP/TCF consent string tells AdMob and Meta what they may do.
     private AdRequest mediationRequest() {
-        AdRequest.Builder request = new AdRequest.Builder();
-        if (knownMinor) {
-            Bundle extras = new Bundle();
-            extras.putString("npa", "1");
-            request.addNetworkExtrasBundle(AdMobAdapter.class, extras);
-        }
-        return request.build();
+        return new AdRequest.Builder().build();
     }
     private boolean bannerAllowed;
     private long bannerRetryAt;
@@ -340,62 +329,26 @@ final class GameAds {
     GameAds(MainActivity activity) {
         this.activity = activity;
         prefs = activity.getSharedPreferences("ads", 0);
-        cmpPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(activity);
         consent = UserMessagingPlatform.getConsentInformation(activity);
         stats = new AdStats(prefs);
     }
     void begin() {
-        startConsent(prefs.getString(AGE_GROUP, "unspecified"), false);
-    }
-    private void askAge() {
-        if (destroyed || ageDialog != null) return;
-        android.widget.EditText input = new android.widget.EditText(activity);
-        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        input.setSingleLine(true);
-        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(3)});
-        input.setSaveEnabled(false);
-        input.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
-        input.setHint(R.string.ad_age_hint);
-        ageDialog = new android.app.AlertDialog.Builder(activity)
-                .setTitle(R.string.ad_age_title).setMessage(R.string.ad_age_message).setView(input)
-                .setPositiveButton(android.R.string.ok, null)
-                .setNegativeButton(R.string.ad_age_skip, (d, w) -> startConsent("unspecified", false))
-                .setOnCancelListener(d -> startConsent("unspecified", false))
-                .setOnDismissListener(d -> ageDialog = null).create();
-        ageDialog.show();
-        ageDialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String value = input.getText().toString().trim();
-            if (!value.matches("[0-9]{1,3}") || Integer.parseInt(value) > 120) {
-                input.setError(activity.getString(R.string.ad_age_hint));
-                return;
-            }
-            String band = Integer.parseInt(value) >= 18 ? "adult" : "minor";
-            ageDialog.dismiss();
-            startConsent(band, "adult".equals(band));
-        });
-    }
-    private void startConsent(String band, boolean openSettingsAfterUpdate) {
-        prefs.edit().putString(AGE_GROUP, band).apply();
-        adult = "adult".equals(band);
-        knownMinor = "minor".equals(band);
         consentAttemptFinished = false;
         currentConsent = false;
-        RequestConfiguration.Builder configuration = MobileAds.getRequestConfiguration().toBuilder()
-                .setMaxAdContentRating(knownMinor ? RequestConfiguration.MAX_AD_CONTENT_RATING_G
-                        : RequestConfiguration.MAX_AD_CONTENT_RATING_PG)
-                .setTagForChildDirectedTreatment(knownMinor ? RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE
-                        : RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_UNSPECIFIED);
-        MobileAds.setRequestConfiguration(configuration.build());
-        requestConsent(openSettingsAfterUpdate);
+        MobileAds.setRequestConfiguration(MobileAds.getRequestConfiguration().toBuilder()
+                .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_PG)
+                .setTagForChildDirectedTreatment(RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_UNSPECIFIED)
+                .build());
+        requestConsent(false);
     }
     void deliverGameEvents() {
         deliverTest248();
         deliverPending();
     }
     private boolean enabled() { return !destroyed && !privacyFormOpen; }
-    // Only a player opening privacy settings can launch a consent or age form.
+    // The privacy button only exists where the law requires it (e.g. EU/UK); Thai players never see it.
     @JavascriptInterface public boolean privacyRequired() {
-        return "unspecified".equals(prefs.getString(AGE_GROUP, "")) || consent.getConsentStatus() == ConsentInformation.ConsentStatus.REQUIRED
+        return consent.getConsentStatus() == ConsentInformation.ConsentStatus.REQUIRED
                 || consent.getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
     }
     @JavascriptInterface public void settings() {
@@ -407,12 +360,6 @@ final class GameAds {
             waitingReward=null; rewardCacheExpiresAt=0; rewardReady=null; generation++; clearBanner();
             currentConsent = false;
             consentAttemptFinished = false;
-            if ("unspecified".equals(prefs.getString(AGE_GROUP, ""))
-                    && consent.getConsentStatus() != ConsentInformation.ConsentStatus.OBTAINED) {
-                privacyFormOpen = false;
-                askAge();
-                return;
-            }
             openPrivacyForm();
         });
     }
@@ -434,9 +381,7 @@ final class GameAds {
         if (!enabled()) return;
         consentRetryAt = 0;
         adHandler.removeCallbacks(consentRetry);
-        ConsentRequestParameters.Builder params = new ConsentRequestParameters.Builder();
-        if (adult || knownMinor) params.setTagForUnderAgeOfConsent(knownMinor);
-        consent.requestConsentInfoUpdate(activity, params.build(),
+        consent.requestConsentInfoUpdate(activity, new ConsentRequestParameters.Builder().build(),
             () -> {
                 if (destroyed) return;
                 if (openSettingsAfterUpdate && foreground && privacyRequired()) openPrivacyForm();
@@ -469,8 +414,7 @@ final class GameAds {
         if (!consentAttemptFinished || !enabled() || !adsPermitted()) return;
         if (initialized) { if (sdkReady) load(); return; }
         initialized=true;
-        // Meta bids for everyone except players who said they are under 18.
-        if (knownMinor) MobileAds.disableMediationAdapterInitialization(activity);
+        // Meta and other mediation adapters bid for every player.
         new Thread(() -> MobileAds.initialize(activity, status -> activity.runOnUiThread(() -> { sdkReady = true; load(); }))).start();
     }
     private void load() {
@@ -485,7 +429,7 @@ final class GameAds {
     private void done() { if (!destroyed) activity.adFinished(); }
     void resume() { foreground=true; scheduleConsentRetry(); preloadReward(); resumeBanner(); }
     void pause() { stats.flush(); if (waitingReward != null) rewardStatus("closed"); waitingReward=null; foreground=false; adHandler.removeCallbacks(consentRetry); adHandler.removeCallbacks(rewardRetry); adHandler.removeCallbacks(bannerRetry); if(banner!=null) banner.pause(); activity.showBanner(null); }
-    void destroy() { destroyed=true; if (ageDialog != null) ageDialog.dismiss(); adHandler.removeCallbacksAndMessages(null); generation++; stats.flush(); rewardCacheExpiresAt=0; rewardReady=null; clearBanner(); }
+    void destroy() { destroyed=true; adHandler.removeCallbacksAndMessages(null); generation++; stats.flush(); rewardCacheExpiresAt=0; rewardReady=null; clearBanner(); }
 }
 
 
