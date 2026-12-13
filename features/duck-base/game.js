@@ -3596,7 +3596,8 @@ function restoreGameAds() {
     if (document.hidden || window.duckViewingPanel) return;
     bannerVisible = null;
     syncHomeBanner();
-    if (navigator.onLine !== false && !window.duckAdResult && (screen === 'home' || (screen === 'raid' && R && R.over))) {
+    // Each battle(false) makes Android request ads again; send it only when ads may still be paused.
+    if (adsBattleState !== false && navigator.onLine !== false && !window.duckAdResult && (screen === 'home' || (screen === 'raid' && R && R.over))) {
       adsBattle(false);
     }
     refreshVideoButtons();
@@ -4384,7 +4385,8 @@ function raidPreload() {
     } });
   preload(files);
 }
-function adsBattle(on) { try { if (window.DuckAds && window.DuckAds.battle) window.DuckAds.battle(on); } catch (e) {} }   // no ad loading while a raid runs (older apps lack it)
+var adsBattleState = null;   // null = unknown after a reload; Android may still hold the last raid
+function adsBattle(on) { adsBattleState = !!on; try { if (window.DuckAds && window.DuckAds.battle) window.DuckAds.battle(on); } catch (e) {} }   // no ad loading while a raid runs (older apps lack it)
 function enterRaid(n, online) { adsBattle(true); clearFx(); startRaid(n, online); raidPreload(); screen = 'raid'; sfx('horn'); selectBuilding(null); centerCamera(); raidBar(); hud(); dirty = true; }
 function heroThumb(k) {
   return 'background-image:url(assets/p_' + U[k].art + '.webp);background-size:cover;background-position:center';

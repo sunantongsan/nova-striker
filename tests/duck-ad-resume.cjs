@@ -9,7 +9,8 @@ const context = {
   screen: 'home', R: null, document: {hidden:false}, navigator: {onLine:true},
   requestAnimationFrame: fn => pending.push(fn),
   syncHomeBanner: () => calls.push('banner'),
-  adsBattle: active => calls.push(active),
+  adsBattleState: null,
+  adsBattle: active => { context.adsBattleState = !!active; calls.push(active); },
   refreshVideoButtons: () => calls.push('video')
 };
 vm.runInNewContext(source.slice(source.indexOf('var adRestoreFrame'),source.indexOf('function closeSheet()')),context);
@@ -20,10 +21,14 @@ function resume() {
   return calls.splice(0);
 }
 assert.deepEqual(resume(), ['banner',false,'video']);
+// Ads already running: focus/panel/online returns must not trigger new Android ad requests.
+assert.deepEqual(resume(), ['banner','video']);
+context.adsBattleState=true;
 context.screen='raid'; context.R={over:false};
 assert.deepEqual(resume(), ['banner','video']);
 context.R.over=true;
 assert.deepEqual(resume(), ['banner',false,'video']);
+context.adsBattleState=null;
 context.screen='home'; context.window.duckAdResult=()=>{};
 assert.deepEqual(resume(), ['banner','video']);
 context.window.duckAdResult=null; context.navigator.onLine=false;
@@ -34,4 +39,5 @@ context.window.duckViewingPanel=false; context.document.hidden=true;
 assert.deepEqual(resume(), []);
 context.document.hidden=false;
 assert.deepEqual(resume(), ['banner',false,'video']);
+assert.deepEqual(resume(), ['banner','video']);
 console.log('PASS Duck ad lifecycle recovery');
