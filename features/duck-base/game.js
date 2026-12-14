@@ -2283,7 +2283,6 @@ function drawBuilding(b, scene) {
     if (scene === D && (b.k === 'honeypump' || b.k === 'veggieblender' || b.k === 'syrupstove') &&
         b.lv > 0 && !b.up && (b.stock || 0) < tankCapacity(b)) drawProducerMotion(b, c, art, squash);
   }
-  if (b.up) drawScaffold(b, c);
 
   if (b.max && b.hp < b.max * .5) smoke(c, b);
 }
@@ -2548,14 +2547,91 @@ function paintWallStrip(list, start, end, scene) {
   ctx.drawImage(cached.image,pos.x+cached.left*ratio,pos.y+cached.top*ratio,cached.image.width*ratio,cached.image.height*ratio);
   return true;
 }
-function drawScaffold(b, c) {
-  if (jobBoostEnd(b.up) > now()) return;
-  var p = toScreen(c.x, c.y), left = b.up.until - now(), tot = b.up.until - b.up.start, k = clamp(1 - left / tot, 0, 1);
-  var w = 60, x = p.x - w / 2, y = p.y - cam.s * 2.2;
-  ctx.fillStyle = 'rgba(20,40,60,.75)'; roundRect(x - 4, y - 18, w + 8, 26, 8); ctx.fill();
-  ctx.fillStyle = '#ffe36b'; roundRect(x, y, w * k, 5, 3); ctx.fill();
-  var carpenter = img('duck_carpenter.webp');
-  if (ready(carpenter)) ctx.drawImage(carpenter, p.x - 12, y - 26, 24, 24);
+// The atlas uses the map's 48.6-degree camera. The points are the rendered
+// positions of the torch tip in each 192px cell, so sparks follow the wing.
+var welderTipX = [149,146,142,140,139,142,146,149];
+var welderTipY = [142,147,149,148,143,138,136,137];
+function drawWelder(p, size, id, time) {
+  var crew = img('welder_crew.webp');
+  if (!ready(crew)) return;
+  var still = producerMotionPreference && producerMotionPreference.matches;
+  var phase = (time / 1680 + (id % 13) / 13) % 1;
+  var frame = still ? 2 : Math.floor(phase * 8);
+  var width = clamp(cam.s * 1.36, 20, 98);
+  // Stand at the near-left face, with the torch pointing into the foundation.
+  var x = p.x - size * cam.s * .32 - width * .68;
+  var y = p.y + size * cam.s * .25 - width * .71;
+  ctx.drawImage(crew, frame % 4 * 192, Math.floor(frame/4) * 192, 192, 192, x, y, width, width);
+  if (!still && frame >= 5) return;
+  var tipX = x + width * welderTipX[frame]/192, tipY = y + width * welderTipY[frame]/192;
+  ctx.save(); ctx.translate(tipX, tipY); ctx.scale(width/48, width/48);
+  ctx.fillStyle = 'rgba(77,221,255,.44)';
+  ctx.beginPath(); ctx.arc(0,0,3.8,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#f2ffff'; ctx.beginPath(); ctx.arc(0,0,1.8,0,Math.PI*2); ctx.fill();
+  if (!still) {
+    ctx.lineWidth = 1.25; ctx.lineCap = 'round';
+    for (var i = 0; i < 5; i++) {
+      var age = (phase * 3 + i * .37) % 1, angle = -2.68 + i * .63;
+      var dx = Math.cos(angle), dy = Math.sin(angle), r = 2 + age * 11;
+      ctx.strokeStyle = i % 2 ? '#ffffca' : '#75edff'; ctx.globalAlpha = 1 - age;
+      ctx.beginPath(); ctx.moveTo(dx*r,dy*r+age*age*4);
+      ctx.lineTo(dx*(r+2.7),dy*(r+2.7)+age*age*4); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function constructionTime(ms) {
+  var seconds = Math.max(0, Math.ceil(ms/1000)), hours = Math.floor(seconds/3600);
+  var minutes = Math.floor(seconds/60) % 60;
+  return (hours ? hours + ':' + String(minutes).padStart(2,'0') : minutes) + ':' + String(seconds%60).padStart(2,'0');
+}
+function constructionRoof(b, p) {
+  var d = B[b.k], art = d.turret ? ART.turrets[d.turret] : ART.buildings[d.art];
+  var stage = levelArt(b.lv, art.stages);
+  return p.y - cam.s * (stage.ay / stage.ppu) * (stage.fit || art.fit || 1) * .90 - 6;
+}
+function paintHourglass(x,y) {
+  ctx.save(); ctx.translate(x,y);
+  ctx.lineWidth=1.4; ctx.strokeStyle='#276d70'; ctx.fillStyle='#e2ffff';
+  ctx.beginPath(); ctx.moveTo(-5,-7); ctx.quadraticCurveTo(-5,-3,-1,0);
+  ctx.quadraticCurveTo(-5,3,-5,7); ctx.lineTo(5,7); ctx.quadraticCurveTo(5,3,1,0);
+  ctx.quadraticCurveTo(5,-3,5,-7); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#ea9c28'; ctx.beginPath(); ctx.moveTo(-3,-4); ctx.lineTo(3,-4); ctx.lineTo(0,-.3); ctx.fill();
+  ctx.fillRect(-.55,-1,1.1,6); ctx.beginPath(); ctx.moveTo(-3.8,6); ctx.lineTo(0,3.3); ctx.lineTo(3.8,6); ctx.fill();
+  ctx.strokeStyle='#78572f'; ctx.lineWidth=3.7; ctx.lineCap='round';
+  for (var i=-1;i<=1;i+=2) {
+    ctx.beginPath(); ctx.moveTo(-5,i*7); ctx.lineTo(5,i*7); ctx.stroke();
+  }
+  ctx.strokeStyle='#ffdb78'; ctx.lineWidth=1.8;
+  for (var j=-1;j<=1;j+=2) {
+    ctx.beginPath(); ctx.moveTo(-5,j*7-.45); ctx.lineTo(5,j*7-.45); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawConstructionTimers(jobs, time) {
+  ctx.save();
+  var fontSize=clamp(cam.s*.38,12,17);
+  ctx.font='bold '+fontSize+'px monospace'; ctx.lineJoin='round'; ctx.lineWidth=3;
+  ctx.textAlign='left'; ctx.textBaseline='middle';
+  var placed=[];
+  jobs.sort(function(a,b){return b.y-a.y || a.x-b.x;});
+  jobs.forEach(function (item) {
+    var text=constructionTime(item.end-time);
+    var width=ctx.measureText(text).width+18, x=item.x-width/2, y=item.y;
+    // Keep adjacent crews' clocks readable, nearest roofs get the lowest row.
+    var overlap;
+    do {
+      overlap=placed.find(function (other) {
+        return x<other.right+2 && x+width>other.left-2 && Math.abs(y-other.y)<19;
+      });
+      if (overlap) y=overlap.y-19;
+    } while (overlap);
+    placed.push({left:x,right:x+width,y:y});
+    paintHourglass(x+7,y);
+    ctx.strokeStyle='#344d50'; ctx.fillStyle='#fff9dc';
+    ctx.strokeText(text,x+17,y+.5); ctx.fillText(text,x+17,y+.5);
+  });
+  ctx.restore();
 }
 // ---------- smoke: soft billowing puffs that rise, drift, grow, lighten and fade ----------
 function puffTexture(rgb, seed) {
@@ -3672,7 +3748,10 @@ function positionBoostClocks() {
   boostClocks.forEach(function (button,b) {
     button.tileX=b.x; button.tileY=b.y;
     var p=tankPosition(b);
-    if (B[b.k].make) p.x+=29; // Leave room to collect a full tank.
+    if (jobBoostEnd(b.up) > now()) {
+      var c=center(b); p=toScreen(c.x,c.y);
+      p.x+=cam.s*B[b.k].size*.32; p.y+=cam.s*B[b.k].size*.25;
+    } else if (B[b.k].make) p.x+=29; // Leave room to collect a full tank.
     button.hidden=p.x < -18 || p.y < -18 || p.x > view.w+18 || p.y > view.h+18;
     if (!button.hidden) button.style.transform='translate('+Math.round(p.x)+'px,'+Math.round(p.y)+'px)';
   });
@@ -5751,7 +5830,7 @@ function draw(dt, terrainScale) {
   FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' || (gesture && gesture.pinch) ? 'low' : 'medium';
   drawGround(terrainScale);
   if (screen === 'raid' && R) drawFieldMarks();
-  var sc = scene(), list = [];
+  var sc = scene(), list = [], constructionJobs = [];
   if (screen === 'home' && !moving) selection().forEach(function (b) { tileDiamond(b.x, b.y, B[b.k].size, 'rgba(255,255,255,.18)', 'rgba(255,255,255,.75)'); });
   // a defense that is tapped, being placed or moved shows how far it reaches: faint ring on the grass (and the mortar's blind spot)
   if (screen === 'home') { var rings = []; if (placing) rings.push(placing); if (moving) moving.items.forEach(function (i) { rings.push({ k: i.b.k, x: i.x, y: i.y }); }); else if (selected) rings.push(selected);
@@ -5797,6 +5876,10 @@ function draw(dt, terrainScale) {
     // Includes turret attachments, adjacent wall links, and placement wobble.
     var margin = (B[b.k].turret ? 12 : B[b.k].wall ? 3 : 9) * cam.s;
     if (pos.x < -margin || pos.y < -margin || pos.x > view.w + margin || pos.y > view.h + margin) return;
+    if (screen === 'home' && !b.movingPreview && !B[b.k].wall && b.up && b.up.until > renderTime) {
+      list.push({d:b.x+b.y+s*1.58, f:function () { drawWelder(pos,s,b.id,renderTime); }});
+      constructionJobs.push({x:pos.x,y:constructionRoof(b,pos),end:b.up.until});
+    }
     if (b.k === 'wall' && !b.preview && !b.movingPreview &&
         renderTime-(b.pop || 0) >= 700 && renderTime-(b.hitAt || 0) >= 250) {
       list.push({d:b.x+b.y+1, wall:b}); return;
@@ -5838,6 +5921,7 @@ function draw(dt, terrainScale) {
     tileDiamond(placing.x, placing.y, size, null, valid ? '#28f884' : '#ff4b50');
   }
   drawSmoke(dt || 0);
+  if (constructionJobs.length) drawConstructionTimers(constructionJobs,renderTime);
   if (screen === 'raid' && R) {
     R.buildings.forEach(function (b) { if (!b.dead && b.hp < b.max && b.k !== 'wall') { var c = center(b); hpBar(c.x, c.y, B[b.k].size * 1.3, b.hp / b.max, '#7be36a'); } });
     if (R.manual && R.commandMark && !R.commandMark.dead && renderTime < R.commandMarkUntil) {
