@@ -2547,10 +2547,13 @@ function paintWallStrip(list, start, end, scene) {
   ctx.drawImage(cached.image,pos.x+cached.left*ratio,pos.y+cached.top*ratio,cached.image.width*ratio,cached.image.height*ratio);
   return true;
 }
-// The atlas uses the map's 48.6-degree camera. The points are the rendered
-// positions of the torch tip in each 192px cell, so sparks follow the wing.
-var welderTipX = [149,146,142,140,139,142,146,149];
-var welderTipY = [142,147,149,148,143,138,136,137];
+// Projected torch tips for the four welding directions in the 144px atlas cells.
+var welderTips = [
+  [[133,94],[131,98],[131,100],[130,99],[131,96],[132,92],[134,89],[134,90]],
+  [[63,133],[61,134],[56,132],[51,128],[49,123],[51,121],[56,123],[61,129]],
+  [[11,80],[13,81],[13,76],[14,68],[13,62],[12,61],[10,65],[10,73]],
+  [[81,41],[83,45],[88,45],[93,40],[95,35],[93,31],[88,31],[83,35]]
+];
 // Bake the glow and hot core once; every active torch shares the same texture.
 var weldGlow = null;
 function weldGlowTexture() {
@@ -2573,18 +2576,42 @@ function weldGlowTexture() {
   weldGlow = image;
   return image;
 }
-function drawWelder(p, size, id, time) {
-  var crew = img('welder_crew.webp');
-  if (!ready(crew)) return;
+// Clockwise travel in map coordinates, starting at the leftmost screen corner.
+// Even atlas rows face the building, odd rows follow one edge of the footprint.
+var welderCorners = [
+  {x:-1,y: 1,weld:0,walk:1}, {x: 1,y: 1,weld:6,walk:7},
+  {x: 1,y:-1,weld:4,walk:5}, {x:-1,y:-1,weld:2,walk:3}
+];
+function welderPose(b, size, time) {
   var still = producerMotionPreference && producerMotionPreference.matches;
-  var phase = (time / 1680 + (id % 13) / 13) % 1;
-  var frame = still ? 2 : Math.floor(phase * 8);
-  var width = clamp(cam.s * 1.36, 20, 98);
-  // Stand at the near-left face, with the torch pointing into the foundation.
-  var x = p.x - size * cam.s * .32 - width * .68;
-  var y = p.y + size * cam.s * .25 - width * .71;
-  ctx.drawImage(crew, frame % 4 * 192, Math.floor(frame/4) * 192, 192, 192, x, y, width, width);
-  var tipX = x + width * welderTipX[frame]/192, tipY = y + width * welderTipY[frame]/192;
+  var weldMs = 2600, extent = size * .46 + .17;
+  var travelMs = 2 * extent * 660, legMs = weldMs + travelMs;
+  // Old saves can lack start. Both routes are derived without mutating the job.
+  var elapsed = Math.max(0,time - (b.up.start || 0));
+  var leg = still ? 0 : Math.floor(elapsed / legMs) % 4;
+  var local = still ? 0 : elapsed % legMs;
+  var corner = welderCorners[leg], next = welderCorners[(leg+1)%4];
+  var walking = local >= weldMs;
+  var progress = walking ? (local-weldMs)/travelMs : 0;
+  var phase = walking ? (local-weldMs)%540/540 : (local/1680+(b.id%13)/13)%1;
+  return {
+    x:b.x+size/2+extent*(corner.x+(next.x-corner.x)*progress),
+    y:b.y+size/2+extent*(corner.y+(next.y-corner.y)*progress),
+    dir:walking ? corner.walk : corner.weld, walking:walking, still:still,
+    phase:phase, frame:still ? 2 : Math.floor(phase*8)
+  };
+}
+function drawWelder(pose) {
+  var crew = img('welder_route.webp');
+  if (!ready(crew)) return;
+  var p = toScreen(pose.x,pose.y), width = clamp(cam.s * 1.36,20,98);
+  var cell = 144, frame = pose.frame;
+  var x = p.x - width * 72/cell, y = p.y - width * 106/cell;
+  ctx.drawImage(crew, frame*cell, pose.dir*cell, cell,cell, x,y,width,width);
+  if (pose.walking) return;
+  var tip = welderTips[pose.dir/2][frame];
+  var tipX = x + width * tip[0]/cell, tipY = y + width * tip[1]/cell;
+  var still = pose.still, phase = pose.phase;
   // Keep the arc legible in phone screen pixels even at the map's widest zoom.
   var radius = clamp(width * .44,21,42);
   var heat = still ? 1 : .92 + .08 * Math.cos(phase * Math.PI * 2);
@@ -5899,7 +5926,8 @@ function draw(dt, terrainScale) {
     var margin = (B[b.k].turret ? 12 : B[b.k].wall ? 3 : 9) * cam.s;
     if (pos.x < -margin || pos.y < -margin || pos.x > view.w + margin || pos.y > view.h + margin) return;
     if (screen === 'home' && !b.movingPreview && !B[b.k].wall && b.up && b.up.until > renderTime) {
-      list.push({d:b.x+b.y+s*1.58, f:function () { drawWelder(pos,s,b.id,renderTime); }});
+      var worker = welderPose(b,s,renderTime);
+      list.push({d:worker.x+worker.y+.02, f:function () { drawWelder(worker); }});
       constructionJobs.push({x:pos.x,y:constructionRoof(b,pos),end:b.up.until});
     }
     if (b.k === 'wall' && !b.preview && !b.movingPreview &&
