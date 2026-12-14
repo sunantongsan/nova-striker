@@ -2551,6 +2551,28 @@ function paintWallStrip(list, start, end, scene) {
 // positions of the torch tip in each 192px cell, so sparks follow the wing.
 var welderTipX = [149,146,142,140,139,142,146,149];
 var welderTipY = [142,147,149,148,143,138,136,137];
+// Bake the glow and hot core once; every active torch shares the same texture.
+var weldGlow = null;
+function weldGlowTexture() {
+  if (weldGlow) return weldGlow;
+  var image = document.createElement('canvas');
+  image.width = image.height = 96;
+  var g = image.getContext('2d');
+  var halo = g.createRadialGradient(48,48,0,48,48,48);
+  halo.addColorStop(0,'#ffffff');
+  halo.addColorStop(.16,'#edffff');
+  halo.addColorStop(.30,'rgba(86,247,255,.96)');
+  halo.addColorStop(.49,'rgba(22,176,255,.74)');
+  halo.addColorStop(.73,'rgba(36,124,254,.38)');
+  halo.addColorStop(1,'rgba(60,150,255,0)');
+  g.fillStyle = halo; g.fillRect(0,0,96,96);
+  g.translate(48,48); g.rotate(-.22); g.fillStyle = '#f7ffff';
+  g.beginPath(); g.moveTo(0,-33); g.lineTo(4,-5); g.lineTo(26,0); g.lineTo(4,4);
+  g.lineTo(0,27); g.lineTo(-4,4); g.lineTo(-31,0); g.lineTo(-4,-5);
+  g.closePath(); g.fill();
+  weldGlow = image;
+  return image;
+}
 function drawWelder(p, size, id, time) {
   var crew = img('welder_crew.webp');
   if (!ready(crew)) return;
@@ -2562,20 +2584,20 @@ function drawWelder(p, size, id, time) {
   var x = p.x - size * cam.s * .32 - width * .68;
   var y = p.y + size * cam.s * .25 - width * .71;
   ctx.drawImage(crew, frame % 4 * 192, Math.floor(frame/4) * 192, 192, 192, x, y, width, width);
-  if (!still && frame >= 5) return;
   var tipX = x + width * welderTipX[frame]/192, tipY = y + width * welderTipY[frame]/192;
-  ctx.save(); ctx.translate(tipX, tipY); ctx.scale(width/48, width/48);
-  ctx.fillStyle = 'rgba(77,221,255,.44)';
-  ctx.beginPath(); ctx.arc(0,0,3.8,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#f2ffff'; ctx.beginPath(); ctx.arc(0,0,1.8,0,Math.PI*2); ctx.fill();
+  // Keep the arc legible in phone screen pixels even at the map's widest zoom.
+  var radius = clamp(width * .44,21,42);
+  var heat = still ? 1 : .92 + .08 * Math.cos(phase * Math.PI * 2);
+  ctx.save(); ctx.translate(tipX, tipY); ctx.scale(radius * heat, radius * heat);
+  ctx.drawImage(weldGlowTexture(),-1,-1,2,2);
   if (!still) {
-    ctx.lineWidth = 1.25; ctx.lineCap = 'round';
-    for (var i = 0; i < 5; i++) {
-      var age = (phase * 3 + i * .37) % 1, angle = -2.68 + i * .63;
-      var dx = Math.cos(angle), dy = Math.sin(angle), r = 2 + age * 11;
-      ctx.strokeStyle = i % 2 ? '#ffffca' : '#75edff'; ctx.globalAlpha = 1 - age;
-      ctx.beginPath(); ctx.moveTo(dx*r,dy*r+age*age*4);
-      ctx.lineTo(dx*(r+2.7),dy*(r+2.7)+age*age*4); ctx.stroke();
+    ctx.lineCap = 'round'; ctx.lineWidth = .085;
+    for (var i = 0; i < 6; i++) {
+      var age = (phase * 2 + i * .37) % 1, angle = -2.88 + i * .57;
+      var dx = Math.cos(angle), dy = Math.sin(angle), r = .30 + age * .82;
+      ctx.strokeStyle = i % 2 ? '#ffe782' : '#e2ffff'; ctx.globalAlpha = 1 - age;
+      ctx.beginPath(); ctx.moveTo(dx*r,dy*r+age*age*.22);
+      ctx.lineTo(dx*(r+.21),dy*(r+.21)+age*age*.22); ctx.stroke();
     }
   }
   ctx.restore();
