@@ -718,33 +718,47 @@ function heroWake(k) {
   if (!pay('coin', cost)) return false;
   D.heroRest[k] = 0; writeSave(); return true;
 }
-// One permanent entitlement per completed lab level. Only the spend counters need saving.
-var LAB_KITS = ['slingshot','boxtower','carrottower','mortar','watergun','chili','flamecrew'];
-function labKit(level) { return LAB_KITS[(level-1)%LAB_KITS.length]; }
-function defenseKits(k) {
-  var index = LAB_KITS.indexOf(k);
-  if (index < 0) return 0;
-  var lab = D.buildings.find(function (b) { return b.k === 'lab'; });
-  var earned = lab ? Math.floor((lab.lv + LAB_KITS.length - 1 - index) / LAB_KITS.length) : 0;
-  return Math.max(0,earned-((D.usedDefenseKits && D.usedDefenseKits[k]) || 0));
+var AID_CAPACITY=2;
+var AID_SHOP={
+  balm:{name:'น้ำผึ้งปฐมพยาบาล',icon:'🍯',price:40,unit:'s',hint:'ฟื้นพลังเป็ดในวง'},
+  decoy:{name:'เป็ดยางล่อเป้า',icon:'🦆',price:55,unit:'HP',hint:'ล่อให้ป้อมยิงเป็ดยาง'},
+  pepper:{name:'น้ำยาพริกไฟ',icon:'🌶️',price:70,unit:'s',hint:'เพิ่มความเร็วเดินและโจมตีในวง'},
+  ice:{name:'ไข่น้ำแข็ง',icon:'🧊',price:90,unit:'s',hint:'หยุดยิงหนึ่งป้อม'},
+  crackers:{name:'ฝนประทัดถล่มกำแพง',icon:'🧨',price:110,unit:'⚔',hint:'ทำลายกำแพงได้ถึงสามช่อง'},
+  cola:{name:'โคล่าเพิ่มพลัง',icon:'🥤',price:140,unit:'s',hint:'ตีแรงขึ้นและกระโดดข้ามกำแพงในวง'}
+};
+function labLevel() {
+  var lab=D.buildings.find(function(b){return b.k==='lab';});
+  return lab ? lab.lv : 0;
 }
-function chargeBuilding(k,level) {
-  if (defenseKits(k)) {
-    var used=D.usedDefenseKits || (D.usedDefenseKits={});
-    used[k]=(used[k] || 0)+1;
-    return {kit:true,kind:k};
+function aidRank(k) { return (D.aidRanks||{})[k] || 1; }
+function equippedAids() { return (D.aidBag||[]).map(function(key){return {key:key,rank:aidRank(key)};}); }
+function aidPrice(k,upgrade) { return AID_SHOP[k].price*(upgrade ? 8*aidRank(k) : 1); }
+function aidTransaction(k,upgrade,expectedRank) {
+  if(!Object.hasOwn(AID_SHOP,k) || AID_KEYS.indexOf(k)>=labLevel() || expectedRank!==aidRank(k)) return false;
+  var bag=D.aidBag||(D.aidBag=[]), ranks=D.aidRanks||(D.aidRanks={});
+  if(upgrade ? expectedRank>=3 : bag.length>=AID_CAPACITY) return false;
+  var price=aidPrice(k,upgrade);
+  if(!pay('syrup',price)) return false;
+  if(upgrade) ranks[k]=expectedRank+1; else bag.push(k);
+  if(!writeSave()) {
+    if(upgrade) ranks[k]=expectedRank; else bag.pop();
+    D.res.syrup+=price; toast(duckText('พื้นที่บันทึกไม่พอ')); return false;
   }
+  sfx('train'); hud(); return true;
+}
+
+function chargeBuilding(k,level) {
   var res=B[k].res, amount=bCost(k,level);
   return pay(res,amount) ? {res:res,amount:amount} : null;
 }
 function refundBuilding(charge) {
-  if (charge.kit) D.usedDefenseKits[charge.kind]--;
-  else D.res[charge.res]+=charge.amount;
+  D.res[charge.res]+=charge.amount;
   toast(duckText('พื้นที่บันทึกไม่พอ'));
 }
 function constructionPrice(k,lv) {
   if (k==='workshop' && lv===1) return costTag('coin',BUILDER_PRICES[D.builders+1] || 0);
-  return defenseKits(k) ? '🧰 '+duckText('ชุดป้องกัน')+' ×1' : costTag(B[k].res,bCost(k,lv));
+  return costTag(B[k].res,bCost(k,lv));
 }
 function creditExistingBarn(d,b) {
   if (!b.lv || b.workerCredited) return;
@@ -801,7 +815,7 @@ function homeTick() {
       from=Math.max(from,b.up.until);
       b.lv=b.up.to; delete b.up; baseChanged(); b.pop=t;
       if (b.k==='workshop') creditExistingBarn(D,b);
-      toast(B[b.k].name + duckText(' เลเวล ') + b.lv + duckText(' เสร็จแล้ว!') + (b.k==='lab' ? ' · 🧰 '+B[labKit(b.lv)].name : '')); builtFx(b); buzz('success'); dirty=true;
+      toast(B[b.k].name + duckText(' เลเวล ') + b.lv + duckText(' เสร็จแล้ว!') + (b.k==='lab' && b.lv<=AID_KEYS.length ? ' · '+duckText(AID_SHOP[AID_KEYS[b.lv-1]].name) : '')); builtFx(b); buzz('success'); dirty=true;
     }
     if (!B[b.k].make || !b.lv) return;
     if (b.up) { updateTankMarker(b); return; }
@@ -1225,10 +1239,92 @@ function catBase(n) {
   return { level: n, buildings: list, loot: loot, cats: cats };
 }
 
+var AID_KEYS = ['balm','decoy','pepper','ice','crackers','cola'];
+var AID_STATS = {balm:[5,6,7], decoy:[400,500,600], pepper:[4,5,6], ice:[2,2.5,3], crackers:[650,780,910], cola:[6,7,8]};
+var AID_RADIUS = 3;
+function prepareAidRaid(pack) {
+  R.aidPack = (pack || []).map(function (slot) { return {key:slot.key, rank:slot.rank}; });
+  R.aidZones = [];
+  R.aidClock = 0;
+}
+function aidTargets(key,x,y) {
+  var walls = key === 'crackers';
+  if (!walls && key !== 'ice') return [];
+  var target = R.buildings.find(function (b) {
+    return !b.dead && (walls ? b.k === 'wall' : B[b.k].kind === 'defense') &&
+      x >= b.x && y >= b.y && x < b.x+B[b.k].size && y < b.y+B[b.k].size;
+  });
+  if (!target) return [];
+  if (!walls) return [target];
+  function adjacent(dx) {
+    return R.buildings.filter(function (b) { return !b.dead && b.k === 'wall' &&
+      (dx ? b.y === target.y && Math.abs(b.x-target.x) === 1 : b.x === target.x && Math.abs(b.y-target.y) === 1); });
+  }
+  var horizontal=adjacent(true), vertical=adjacent(false);
+  return [target].concat(horizontal.length >= vertical.length ? horizontal : vertical);
+}
+function castAid(key,x,y) {
+  if (R.over || !Number.isFinite(x) || !Number.isFinite(y) || x<0 || y<0 || x>=MAP || y>=MAP) return false;
+  var index=R.aidPack.findIndex(function(slot){return slot.key===key;});
+  if(index<0) return false;
+  var targets=aidTargets(key,x,y);
+  if ((key==='ice' || key==='crackers') && !targets.length) return false;
+  var value=AID_STATS[key][R.aidPack[index].rank-1];
+  R.aidPack.splice(index,1); R.started=true;
+  if(key==='crackers') {
+    targets.forEach(function(b){ damage(b,value,null); R.fx.push({t:'boom',x:b.x+.5,y:b.y+.5,life:.6,max:.6,size:1}); });
+    sfx('cracker'); return true;
+  }
+  if(key==='ice') {
+    var tower=targets[0], c=center(tower);
+    tower.frozenUntil=Math.max(tower.frozenUntil||0,R.aidClock+value);
+    x=c.x; y=c.y;
+  }
+  var zone={key:key,x:x,y:y,until:R.aidClock+(key==='decoy'?15:value)};
+  if(key==='decoy') {
+    zone.decoy=true; zone.hp=value; zone.max=value; zone.kind='fork'; zone.side='duck';
+  }
+  R.aidZones.push(zone); return true;
+}
+function tickAid(dt) {
+  R.aidClock+=dt;
+  if(!R.aidZones.length) return;
+  R.aidZones=R.aidZones.filter(function(z){return !z.dead && z.until>R.aidClock;});
+}
+function troopAid(t,dt) {
+  var previousCola=!!t.cola;
+  t.peppered=false; t.cola=false;
+  if(t.side!=='duck') return;
+  for(var z of R.aidZones) {
+    if(Math.hypot(t.x-z.x,t.y-z.y)>AID_RADIUS) continue;
+    if(z.key==='balm') t.hp=Math.min(t.max,t.hp+t.max*.065*dt);
+    else if(z.key==='pepper') t.peppered=true;
+    else if(z.key==='cola') t.cola=true;
+  }
+  if(previousCola!==t.cola){ t.path=null; t.wall=null; }
+}
+function jumpAidWall(t,wall) {
+  if (!t.cola || !wall || wall.dead || Math.hypot(t.x-wall.x-.5,t.y-wall.y-.5)>1.65) return false;
+  var dx=wall.x+.5-t.x,dy=wall.y+.5-t.y;
+  var sx=Math.abs(dx)>=Math.abs(dy) ? (Math.sign(dx)||1):0, sy=sx?0:(Math.sign(dy)||1);
+  var x=wall.x+sx,y=wall.y+sy;
+  if (x<0 || x>=MAP || y<0 || y>=MAP || grid()[y*MAP+x]) return false;
+  t.jump={x:t.x,y:t.y,toX:x+.5,toY:y+.5,progress:0}; t.wall=null; t.path=null;
+  return true;
+}
+function advanceAidJump(t,dt) {
+  var j=t.jump;
+  j.progress=Math.min(1,j.progress+dt/.42);
+  t.x=j.x+(j.toX-j.x)*j.progress; t.y=j.y+(j.toY-j.y)*j.progress;
+  t.face=Math.atan2(j.toY-j.y,j.toX-j.x); t.moving=true;
+  if(j.progress===1) t.jump=null;
+}
+
 function startRaid(n, online) {
   var base = online || catBase(n);
   R = { level: n, buildings: base.buildings.map(function (b) { var hp = bHp(b.k, b.lv); return Object.assign({}, b, { hp: hp, max: hp, cool: 0, aim: Math.PI * .75, dead: false }); }),
         routeCache: new Map(), groundRevision: 0, troops: [], shots: [], fx: [], time: 180, deployed: 0, over: false, result: null, taken: { honey: 0, veggie: 0, syrup: 0 }, army: Object.assign({}, D.army), pick: null };
+  prepareAidRaid(online ? online.aids : equippedAids());
   R.nextDuck = 0;
   R.fitnessVersion = online ? online.fitnessVersion : 2;
   R.fitness = (online ? online.fitness : D.fitnessRanks) || {};
@@ -1326,19 +1422,19 @@ function grid() {
 }
 function findPath(t, target, range) {
   var sx = clamp(Math.floor(t.x), 0, MAP - 1), sy = clamp(Math.floor(t.y), 0, MAP - 1);
-  var key = (sy * MAP + sx) + ':' + target.id + ':' + range;
+  var key = (sy * MAP + sx) + ':' + target.id + ':' + range + (t.cola ? ':cola' : '');
   if (!R.routeCache.has(key)) {
     if (R.pathBudget !== undefined && R.pathBudget <= 0) return undefined;   // enough searches this frame: ask again next frame (a big crowd re-routing at once used to freeze the game)
     if (R.pathBudget !== undefined) R.pathBudget--;
     if (R.routeCache.size >= 512) R.routeCache.clear();
-    R.routeCache.set(key, searchPath(sx, sy, target, range));
+    R.routeCache.set(key, searchPath(sx, sy, target, range, false, t.cola));
   }
   var route = R.routeCache.get(key);
   return route && route.slice(); // troops advance independently through shared waypoints
 }
 var NDX = [1, -1, 0, 0, 1, 1, -1, -1], NDY = [0, 0, 1, -1, 1, -1, 1, -1], PATHBUF = null;
 function wallBand(b) { return Math.ceil(b.hp / b.max * 4); }   // walls cost less to cross as they crumble, in 4 steps
-function searchPath(sx, sy, target, range, toUnit) {
+function searchPath(sx, sy, target, range, toUnit, jumping) {
   var g = grid(), N = MAP * MAP;
   if (!PATHBUF || PATHBUF.n !== N) PATHBUF = { n: N, cost: new Float32Array(N), prev: new Int32Array(N), done: new Uint8Array(N) };
   var cost = PATHBUF.cost.fill(1e9), prev = PATHBUF.prev.fill(-1), done = PATHBUF.done.fill(0), hk = [], hn = [];   // binary heap of (cost, cell)
@@ -1354,7 +1450,7 @@ function searchPath(sx, sy, target, range, toUnit) {
     for (var d = 0; d < 8; d++) {
       var nx = cx + NDX[d], ny = cy + NDY[d]; if (nx < 0 || ny < 0 || nx >= MAP || ny >= MAP) continue;
       var n = ny * MAP + nx, occ = g[n], step = d < 4 ? 1 : 1.414;
-      if (occ) { var ob = R.buildings[occ - 1]; if (ob === target) continue; if (ob.k !== 'wall') continue; if (!toUnit) step += 6 + ob.max * wallBand(ob) / 4 / 60; }
+      if (occ) { var ob = R.buildings[occ - 1]; if (ob === target) continue; if (ob.k !== 'wall') continue; if (!toUnit && !(jumping && R.aidZones.some(function(z){ return z.key==='cola' && Math.hypot(nx+.5-z.x,ny+.5-z.y)<=AID_RADIUS; }))) step += 6 + ob.max * wallBand(ob) / 4 / 60; }
       if (d >= 4 && (g[cy * MAP + nx] && R.buildings[g[cy * MAP + nx] - 1].k !== 'wall' || g[ny * MAP + cx] && R.buildings[g[ny * MAP + cx] - 1].k !== 'wall')) continue;
       if (cost[c] + step < cost[n]) { cost[n] = cost[c] + step; prev[n] = c; push(n, cost[n]); }
     }
@@ -1391,6 +1487,7 @@ function chooseTarget(t) {
 }
 function damage(target, amount, from) {
   if (target.dead) return;
+  if (target.decoy) { target.hp=Math.max(0,target.hp-amount); target.dead=!target.hp; return; }
   if (from && U[from.kind] && U[from.kind].wallBonus && target.k === 'wall') amount *= U[from.kind].wallBonus;
   if (from && U[from.kind] && U[from.kind].resBonus && target.k && /store|make/.test(B[target.k].kind)) amount *= U[from.kind].resBonus;
   var band = target.k === 'wall' ? wallBand(target) : 0;
@@ -1428,7 +1525,9 @@ function shoot(from, to, kind, dmg, splash, speed, sx, sy, sz) {
 }
 function troopTick(t, dt) {
   if (t.dead) return;
-  t.cool -= dt; t.moving = false;
+  troopAid(t,dt);
+  t.cool -= dt * (t.peppered ? 1.4 : 1); t.moving = false;
+  if (t.jump) return advanceAidJump(t,dt);
   if (t.pend && (t.pend.left -= dt) <= 0) {
     var pd = t.pend; t.pend = null;
     if (pd.kind === 'kingMark') {
@@ -1472,6 +1571,7 @@ function troopTick(t, dt) {
 function groundApproach(t,u,dt) {
   if (!t.target || t.target.dead) { t.target = chooseTarget(t); t.path = t.target ? findPath(t, t.target, u.range) : null; t.wall = null; }
   if (!t.target) return;
+  if (jumpAidWall(t,t.wall)) return;
   if (t.wall && !t.wall.dead) { if (u.heal) return; t.face = Math.atan2(center(t.wall).y - t.y, center(t.wall).x - t.x); return attack(t, t.wall, u); }
   if (t.wall && t.wall.dead) { t.wall = null; t.path = findPath(t, t.target, u.range); }
   if (rectDist(t.x, t.y, t.target) <= u.range + .12) { if (u.heal) return; var c = center(t.target); t.face = Math.atan2(c.y - t.y, c.x - t.x); return attack(t, t.target, u); }
@@ -1529,6 +1629,7 @@ function spawnAround(t, kind, n, r) { // witch's ducklings, the fan's little fan
 }
 function step(t, x, y, speed, dt) {
   var dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy); if (d < 1e-3) return;
+  if (t.peppered) speed *= 1.4;
   if (t.fast > (R.now || battleClock())) speed *= 1.4;
   var m = Math.min(d, speed * dt); t.x += dx / d * m; t.y += dy / d * m; t.moving = true; t.face = Math.atan2(dy, dx); t.walk = (t.walk || 0) + m;
 }
@@ -1539,6 +1640,7 @@ function attack(t, target, u) {
   if (t.side === 'duck' && Math.random() < .45) sfx(CRY[t.kind] || 'quack');   // a war cry with the swing (the sound system keeps the crowd from getting noisy)
   if (t.side === 'duck' && ATK_SFX[t.kind]) sfx(ATK_SFX[t.kind]);
   var dmg = t.side === 'cat' ? (t.guardDamage || u.dmg) : Math.round(uDmg(t.kind, t.lv) * battleFitnessFactor(t.fitness, .12));
+  if (t.cola) dmg *= 1.35;
   if (t.rage) dmg *= 1.5;
   if (t.side === 'duck') {
     if (t.fast > T) dmg *= t.invis > T ? 2 : 1.4;
@@ -1621,10 +1723,15 @@ function toasterFacing(b) {
   return b.aim !== undefined && Math.cos(b.aim) - Math.sin(b.aim) > 0 ? -1 : 1;
 }
 function turretTick(b, dt) {
-  var d = B[b.k]; if (d.kind !== 'defense' || b.dead) return; b.cool -= dt;
+  var d = B[b.k]; if (d.kind !== 'defense' || b.dead || b.frozenUntil>R.aidClock) return; b.cool -= dt;
   var c = center(b), lv = b.lv, range = d.range, r2 = range * range, m2 = (d.minRange || 0) * (d.minRange || 0), target = null, best = 1e9, T = R.now || battleClock(), ducks = R.ducks || R.troops;
   for (var i = 0; i < ducks.length; i++) { var o = ducks[i]; if (o.dead || o.side !== 'duck' || o.under || o.invis > T) continue; var air = !!U[o.kind].air; if (air ? !d.air : !d.ground) continue;
     var dx = o.x - c.x, dy = o.y - c.y, dd = dx * dx + dy * dy; if (dd <= r2 && dd >= m2 && dd < best) { best = dd; target = o; } }
+  for (var zone of R.aidZones) {
+    if (!zone.decoy || zone.dead) continue;
+    var distance=(zone.x-c.x)**2+(zone.y-c.y)**2;
+    if (distance>=m2 && distance<=r2) { target=zone; break; }
+  }
   if (!target) { b.press = 0; b.winding = false; return; }
   var want = Math.atan2(target.y - c.y, target.x - c.x), diff = Math.atan2(Math.sin(want - b.aim), Math.cos(want - b.aim));
   b.aim += clamp(diff, -6 * dt, 6 * dt);
@@ -1642,6 +1749,9 @@ function turretTick(b, dt) {
   }
   if (b.cool <= 0 && Math.abs(diff) < .35) {
     b.cool = d.rate; b.fire = T; signalHqDefense(T); sfx(TURRET_SFX[b.k] || 'shot');
+    if (target.decoy) {
+      shoot(b,target,'pebble',grow(d.dmg,lv,1.17),0,10,c.x,c.y,1.3); return;
+    }
     if (d.shot === 'flamefan') {
       b.winding = false; b.press = 0;
       var dxAim = Math.cos(b.aim), dyAim = Math.sin(b.aim), arcCos = Math.cos(Math.PI / 8);
@@ -1756,6 +1866,7 @@ function raidTick(dt) {
   if (!R || R.over) return;
   if (R.online) R.tick++;
   if (R.started || R.online) R.time -= dt;
+  tickAid(dt);
   R.now = battleClock(); R.pathBudget = 6;   // one clock read per frame; at most 6 new route searches per frame
   // bodies stay ~2 s for the fall-and-dissolve, then leave the list so a 360-duck raid doesn't keep looping over the fallen
   if (R.troops.length > 40 && (!R.pruneAt || R.now > R.pruneAt)) { R.pruneAt = R.now + 500; R.troops = R.troops.filter(function (t) { return !t.dead || R.now - (t.deadAt || 0) < 2200; }); }
@@ -2832,6 +2943,7 @@ function drawKingStream() {
 function drawTroop(t, projected) {
   var u = t.side === 'cat' ? CATS[t.kind] : t.side === 'hero' ? HEROES[t.kind] : U[t.kind], a = ART.troops[u.art], L = ART.troopLayout; if (!a) return;
   if (t.under) return drawTunnel(t);
+  if(t.jump) projected=toScreen(t.x,t.y,1.4*Math.sin(Math.PI*t.jump.progress));
   var raid = screen === 'raid', compact = raid ? img(raidTroopFile(a)) : null;
   var im = raid && (crowdedRaid || cam.s <= 64) && !(compact.complete && !compact.naturalWidth) ? compact : img(a.file);
   if (!ready(im)) { if (!ready(compact)) return; im = compact; }
@@ -3407,7 +3519,7 @@ function assemblyStep(t) {
     var level = (b.lv>1 ? (b.lv-1) + ' → ' : '') + b.lv;
     var label = B[b.k].name + ' · ' + duckText('เลเวล ') + level;
     if (b.k==='hq') label += ' · 🎖️ +2';
-    if (b.k==='lab') label += ' · 🧰 '+B[labKit(b.lv)].name;
+    if (b.k==='lab' && AID_KEYS[b.lv-1]) label += ' · '+duckText(AID_SHOP[AID_KEYS[b.lv-1]].name);
     if (b.k==='workshop' && b.lv===1) label += ' · '+duckText('ช่างเป็ด')+' +1';
     if (upgrade && upgrade.same) label += '   HP ' + fmt(bHp(b.k,b.lv-1)) + ' → ' + fmt(bHp(b.k,b.lv));
     overlay.setAttribute('aria-label', label);
@@ -3992,7 +4104,7 @@ var BUILDING_BRIEF = {
   camp: duckText('เป็ดที่ฝึกเสร็จจะมาพักที่ค่ายนี้ ทหารแต่ละชนิดใช้พื้นที่ต่างกัน ถ้าค่ายเต็ม ให้ขยายค่ายเพื่อพากองทัพที่ใหญ่ขึ้นออกบุก'),
   barracks: duckText('อยากได้ทหารเพิ่ม ให้เปิดกองทัพแล้วเลือกเป็ดเข้าคิวฝึก อัปเกรดลานฝึกเพื่อปลดล็อกเป็ดชนิดใหม่ และเผื่อที่ในค่ายพักไว้รับทหารด้วย'),
   fitness: duckText('ฝึกทหารชนิดที่เลือกเพื่อเพิ่มพลังโจมตีและพลังชีวิตถาวร เลเวลฟิตเนสกำหนดจำนวนชนิดที่ฝึกพร้อมกันและขั้นสูงสุดที่ฝึกได้'),
-  lab: duckText('ทุกครั้งที่ห้องทดลองสร้างหรืออัปเกรดเสร็จ จะได้รับชุดป้องกันตามเลเวล เมื่อสร้างหรืออัปเกรดป้อมชนิดนั้น เกมจะใช้หนึ่งชุดแทนค่าทรัพยากร ใช้ช่างและเวลาตามปกติ'),
+  lab: duckText('อัปเกรดห้องทดลองเพื่อปลดล็อกของช่วยรบ ใช้น้ำแดงซื้อและวิจัยสูตร'),
   herohall: duckText('แตะอนุสาวรีย์เพื่อดูสกิลและเวลาพักฟื้นของผู้นำ อัปเกรดบ้านเป็ดเพื่อปลดล็อกผู้นำ และอัปเกรดอนุสาวรีย์เพื่อให้ผู้นำแข็งแกร่งขึ้นตอนบุก'),
   workshop: duckText('จ่ายเพชรสร้างโรงนาหลังใหม่ แล้วช่างเป็ดจะเข้ามาช่วยก่อสร้างทันทีหลังละหนึ่งตัว มีช่างรวมได้สูงสุด 7 ตัว'),
   slingshot: duckText('หนังสติ๊กยิงก้อนหินใส่ทหารภาคพื้นดินทีละตัว วางหลังกำแพงให้มีเวลายิงระหว่างที่ศัตรูตีทางเข้า อัปเกรดแล้วหินแต่ละนัดแรงขึ้น'),
@@ -4019,9 +4131,7 @@ function showBuildingBrief(b) {
   speech.appendChild(h('small', 'brief-speaker', duckText('ผู้พันเป็ด')));
   speech.appendChild(heading); message.textContent = BUILDING_BRIEF[b.k]; speech.appendChild(message);
   if (b.k === 'lab' && b.lv > 0) {
-    var kits = LAB_KITS.filter(function (k) { return defenseKits(k) > 0; });
-    var stock = kits.map(function (k) { return B[k].name + ' ×' + defenseKits(k); });
-    speech.appendChild(h('p', 'brief-stat', '🧰 ' + duckText('ชุดป้องกัน') + ' · ' + (stock.join(', ') || '0')));
+    speech.appendChild(h('p','brief-stat',duckText('ของช่วยรบ')+' '+Math.min(b.lv,6)+'/6'));
   }
   if (b.k === 'camp' && b.lv > 0) {
     var places = campSpace(b.lv);
@@ -4058,8 +4168,8 @@ function selectBuilding(b, keepGroup) {
   if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + duckText(' · ระยะ ') + d.range + (d.air && d.ground ? duckText(' · ยิงพื้น+อากาศ') : d.air ? duckText(' · ยิงอากาศ') : ''));
   if (b.k==='workshop') info.push('🔨 '+duckText('ช่างเป็ด')+' '+D.builders+'/7');
   if (b.k==='lab' && b.lv) {
-    info.push('🧰 '+duckText('ชุดป้องกัน')+' ×'+LAB_KITS.reduce(function (sum,k) { return sum+defenseKits(k); },0));
-    if (b.lv<MAX_LV) info.push('Lv.'+(b.lv+1)+' → 🧰 '+B[labKit(b.lv+1)].name);
+    info.push(duckText('ของช่วยรบ')+' '+Math.min(b.lv,6)+'/6');
+    if (b.lv<6) info.push('Lv.'+(b.lv+1)+' → '+duckText(AID_SHOP[AID_KEYS[b.lv]].name));
   }
   if (d.kind === 'camp') info.push(duckText('จุทหาร ') + campSpace(b.lv));
   if (b.k === 'carrottower' && b.lv > 0) info.push('🥕 ×' + (b.lv+1) + (b.lv>=5 ? ' 🔥' : ''));
@@ -4120,6 +4230,9 @@ function selectBuilding(b, keepGroup) {
       if (open && rest) { var wk = h('button', 'btn gold', duckText('ปลุกทันที ') + costTag('coin', coinsFor(rest))); wk.onclick = function () { duckConfirm(duckText('ปลุก') + U[k].name + duckText('ทันที'), coinsFor(heroRest(k)), function () { if (heroWake(k)) { selectBuilding(b, true); hud(); } }); }; cell.appendChild(wk); }
       hl.appendChild(cell); });
     p.appendChild(hl); }
+  if (b.k === 'lab' && b.lv > 0) {
+    var research=h('button','btn green',duckText('วิจัยสูตร')); research.onclick=function(){aidMenu(true);}; row.appendChild(research);
+  }
   if (b.k === 'fitness' && b.lv > 0) {
     var fitness = h('button', 'btn green', duckText('ฝึกความแข็งแกร่ง'));
     fitness.onclick = function () { fitnessMenu(b); }; row.appendChild(fitness);
@@ -4181,7 +4294,7 @@ function buildAvailability(k, have, level, busy) {
   if (k==='workshop') return D.builders >= 7 || have >= limit ? {reason:duckText('ครบแล้ว')} : {};
   if (have >= limit) return {reason:duckText('ครบแล้ว')};
   if (d.time > 0 && busy >= D.builders) return {reason:duckText('เป็ดช่างไม่ว่าง')};
-  if (!defenseKits(k) && !canPay(d.res, bCost(k, 1))) return {reason:RES[d.res].name + ' ' + duckText('ไม่พอ')};
+  if (!canPay(d.res, bCost(k, 1))) return {reason:RES[d.res].name + ' ' + duckText('ไม่พอ')};
   return {};
 }
 function refreshBuildCatalog(body) {
@@ -4332,7 +4445,7 @@ function refreshArmyMenu(body) {
     if (!heads[job.k]) heads[job.k] = job;
     queued[job.k] = (queued[job.k] || 0) + 1;
   });
-  hudText(body.querySelector('.army-head b'), duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace());
+  hudText(body.querySelector('.army-head b'), duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace()+' · '+duckText('ของช่วยรบ')+' '+(D.aidBag||[]).length+'/2');
   var guiding = D.tut === 4 || D.tut === 5;
   body.querySelector('.training-raid').hidden = D.tut !== 5;
   var price = armyFinishPrice(time, D.recruitSerial), boosted = D.armyBoostUntil > time;
@@ -4428,11 +4541,82 @@ function fitnessMenu(b) {
     body.appendChild(grid);
   });
 }
+function aidArrow(title,action) {
+  var button=h('button','aid-arrow','⬆');
+  button.type='button'; button.setAttribute('aria-label',duckText('อัปเกรด ')+title);
+  button.onclick=action; return button;
+}
+function upgradePrompt(name,stats,reason,price,confirm) {
+  popCard('pop-spend',function(card){
+    card.append(h('div','pop-title',name),h('p','pop-what',stats));
+    var row=h('div','pop-btns'), back=h('button','btn',duckText('กลับ'));
+    back.onclick=popClose; row.appendChild(back);
+    if(reason) card.appendChild(h('p','note',reason));
+    else {
+      var ok=h('button','btn green',duckText('ยืนยันอัปเกรด')+' '+costTag('syrup',price));
+      ok.disabled=!canPay('syrup',price); ok.onclick=function(){popClose();confirm();}; row.appendChild(ok);
+    }
+    card.appendChild(row);
+  });
+}
+function troopUpgrade(k) {
+  var u=U[k],rank=fitnessRank(k),job=fitnessJob(k),gyms=D.buildings.filter(function(b){return b.k==='fitness';});
+  var gym=gyms.find(function(b){return !b.up && b.lv>rank && fitnessBusy(b)<b.lv;});
+  var reason=job ? fitnessTimer(job) : rank>=5 ? duckText('เลเวลสูงสุด') :
+    (u.unlock||1)>barracksLv() ? duckText('อัปเกรดลานฝึกเป็ดก่อน') :
+    !gym ? duckText(gyms.some(function(b){return !b.up && b.lv>rank;})?'ช่องฝึกเต็ม':'อัปเกรดฟิตเนสก่อน') : '';
+  var stats=(u.heal?'✚ ':'⚔ ')+fitnessStat(u.heal||u.dmg,rank,5)+' · ♥ '+fitnessStat(u.hp,rank,5);
+  upgradePrompt(u.name,stats+(reason?'':' · ⏱ '+clock(fitnessDuration(k))),reason,fitnessCost(k),function(){
+    if(fitnessRank(k)===rank && startFitness(gym,k)){armyMenu(); hud();}
+  });
+}
+function aidTabs(body,aids) {
+  var nav=h('div','aid-tabs');
+  [[duckText('ทหาร'),armyMenu],[duckText('ของช่วยรบ'),function(){aidMenu(false);}]].forEach(function(entry,i){
+    var button=h('button','btn'+(Number(aids)===i?' green':''),entry[0]);
+    button.setAttribute('aria-pressed',String(Number(aids)===i)); button.onclick=entry[1]; nav.appendChild(button);
+  });
+  body.appendChild(nav);
+}
+function aidMenu(fromLab) {
+  openSheet(fromLab?B.lab.name:duckText('ของช่วยรบ'),function(body){
+    body.classList.add('army-catalog'); if(!fromLab) aidTabs(body,true);
+    var bag=D.aidBag||[], heading=h('div','aid-stock');
+    heading.append(h('b','',duckText('ของช่วยรบ')+' '+bag.length+'/'+AID_CAPACITY),
+      h('span','',bag.map(function(k){return AID_SHOP[k].icon;}).join(' ')), h('b','',icon('syrup')+' '+fmt(D.res.syrup)));
+    body.appendChild(heading);
+    var grid=h('div','cards');
+    AID_KEYS.forEach(function(k,i){
+      var item=AID_SHOP[k], rank=aidRank(k), locked=labLevel()<=i;
+      var name=duckText(item.name),values=AID_STATS[k],reason=locked?B.lab.name+' Lv.'+(i+1):'';
+      var card=h('div','card aid-product'+(locked?' aid-locked':''));
+      var art=h('span','aid-art',item.icon),title=h('b','',name);
+      var upgrade=function(){
+        upgradePrompt(name,duckText(item.hint)+' · '+values[rank-1]+(rank<3?' → '+values[rank]:'')+' '+item.unit,
+          reason || (rank>=3?duckText('เลเวลสูงสุด'):''),aidPrice(k,true),function(){
+            if(aidTransaction(k,true,rank)) aidMenu(fromLab);
+          });
+      };
+      card.append(art,aidArrow(name,upgrade),title,h('small','',locked?'🔒 '+reason:'Lv.'+rank+' · '+values[rank-1]+' '+item.unit));
+      if(!fromLab){
+        var buy=h('button','aid-buy',duckText('ซื้อและพก')+' '+costTag('syrup',item.price));
+        buy.disabled=locked || bag.length>=AID_CAPACITY;
+        buy.onclick=function(){if(aidTransaction(k,false,rank)) aidMenu(false);}; card.appendChild(buy);
+      }else{
+        var research=h('button','aid-buy',duckText('วิจัยสูตร')); research.onclick=upgrade; card.appendChild(research);
+      }
+      grid.appendChild(card);
+    });
+    body.appendChild(grid);
+  });
+}
+
 function armyMenu() {
   var existing = $('sheet').querySelector('.army-head'), level = barracksLv();
   if (existing && existing.dataset.level === String(level)) { refreshArmyMenu(existing.parentNode); return; }
   openSheet(duckText('กองทัพเป็ด'), function (body) {
     body.classList.add('army-catalog');
+    aidTabs(body,false);
     var heading = h('div','army-head','<b></b>');
     heading.dataset.level = level; body.appendChild(heading);
     var trainingRaid = h('button','btn green training-raid',duckText('พาเป็ดไปบุก'));
@@ -4464,7 +4648,7 @@ function armyMenu() {
         '<span class="training-track" title="' + duckText('กำลังฝึก') + '" hidden><i></i></span></span><b>' + u.name + '</b>' +
         (locked ? duckText('<small>ลานฝึกเลเวล ') + u.unlock + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + ' · ⏱<span class="recruit-seconds"></span>' + duckText('ว.</small>'));
       card.onclick = function () { if (locked) { toast(duckText('อัปเกรดลานฝึกเป็ดเป็นเลเวล ') + u.unlock); return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
-      grid.appendChild(card);
+      var wrap=h('div','troop-wrap');wrap.append(card,aidArrow(u.name,function(){troopUpgrade(k);}));grid.appendChild(wrap);
     });
     body.appendChild(grid); refreshArmyMenu(body);
   });
@@ -4526,7 +4710,64 @@ function heroThumb(k) {
 }
 // An ordinary drop only changes one count. Rebuild when a card disappears
 // or a hero changes state, which also refreshes the automatically selected card.
+function aimAid(x,y) {
+  var key=R.aidPick, targets=aidTargets(key,x,y);
+  if(x<0||x>=MAP||y<0||y>=MAP) return;
+  if((key==='ice'||key==='crackers')&&!targets.length) {R.aidAim=null;raidBar();toast(duckText(AID_SHOP[key].hint));return;}
+  var aim=R.aidAim;
+  if(!aim || Math.hypot(aim.x-x,aim.y-y)>1) {
+    R.aidAim={x:x,y:y}; raidBar(); return;
+  }
+  releaseAid();
+}
+function releaseAid(){
+  var aim=R.aidAim, key=R.aidPick;
+  if(!aim || !key || R.over) return;
+  var bag=D.aidBag||[], index=bag.indexOf(key);
+  if(index<0 || !R.aidPack.some(function(s){return s.key===key;})) return;
+  if((key==='ice'||key==='crackers') && !aidTargets(key,aim.x,aim.y).length){R.aidAim=null;raidBar();return;}
+  var oldAttack=D.playerAttack, event={t:R.tick,aid:key,x:aim.x,y:aim.y};
+  bag.splice(index,1);
+  if(R.online) D.playerAttack={id:oldAttack.id,events:R.events.concat(event),ticks:R.tick};
+  if(!writeSave()){
+    bag.splice(index,0,key); D.playerAttack=oldAttack; toast(duckText('พื้นที่บันทึกไม่พอ')); return;
+  }
+  castAid(key,aim.x,aim.y); if(R.online) R.events.push(event);
+  R.aidPick=null; R.aidAim=null; raidBar();
+}
+function aidRaidCards(bar){
+  AID_KEYS.forEach(function(key){
+    var count=R.aidPack.reduce(function(n,s){return n+Number(s.key===key);},0);
+    if(!count) return;
+    var item=AID_SHOP[key], selected=key===R.aidPick;
+    var button=h('button','tcard aid-raid'+(selected?' on':''),'<span class="cnt">×'+count+'</span><b>'+item.icon+'</b><small>'+duckText(item.name)+'</small>');
+    button.onclick=function(){if(R.manual) toggleRaidHand();R.aidPick=selected?null:key;R.aidAim=null;raidBar();}; bar.appendChild(button);
+  });
+  if(R.aidPick){
+    var ok=h('button','btn green',duckText(R.aidAim?'ใช้ตรงนี้':'แตะจุดบนแผนที่'));
+    ok.disabled=!R.aidAim;ok.onclick=releaseAid;bar.appendChild(ok);
+  }
+}
+function drawAidZones() {
+  function mark(z,preview) {
+    var p=toScreen(z.x,z.y), key=z.key, color={balm:'#ffcc37',decoy:'#ffd32a',pepper:'#ff694f',ice:'#91efff',crackers:'#ff874d',cola:'#e87ddd'}[key];
+    ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;
+    if(!preview || (key!=='crackers'&&key!=='ice')){
+      var radius=key==='decoy'||key==='ice'?1:AID_RADIUS;
+      var edge=toScreen(z.x+radius,z.y+radius), side=toScreen(z.x+radius,z.y-radius);
+      ctx.beginPath();ctx.ellipse(p.x,p.y,Math.abs(side.x-p.x)/Math.SQRT2,Math.abs(edge.y-p.y)/Math.SQRT2,0,0,Math.PI*2);
+      ctx.globalAlpha=.24;ctx.fill();ctx.globalAlpha=.9;ctx.stroke();
+    }
+    if(preview) aidTargets(key,z.x,z.y).forEach(function(b){tileDiamond(b.x,b.y,B[b.k].size,'#ffad6577','#fff6bd');});
+    ctx.globalAlpha=1;ctx.font=Math.max(16,cam.s*.38)+'px sans-serif';ctx.textAlign='center';ctx.fillText(AID_SHOP[key].icon,p.x,p.y);
+    ctx.restore();
+  }
+  R.aidZones.forEach(function(z){mark(z,false);});
+  if(R.aidAim) mark({key:R.aidPick,x:R.aidAim.x,y:R.aidAim.y},true);
+}
+
 function dropTroop(x, y) {
+  if(R.aidPick) {aimAid(x,y); return;}
   var k = R.pick;
   if (!deploy(x, y)) return;
   if (R.pick === k && R.pickedCount) R.pickedCount.textContent = 'x' + R.army[k];
@@ -4561,7 +4802,7 @@ function sendRaidOrder(target, squad) {
 }
 function toggleRaidHand() {
   if (!R || R.over || !R.online || R.online.commandVersion !== 1) return;
-  cancelCommandBox(); stream = null; R.manual = !R.manual;
+  cancelCommandBox(); stream = null; R.manual = !R.manual; R.aidAim=null; R.aidPick=null;
   if (!R.manual) {
     if (R.troops.some(function (t) { return !t.dead && t.focus && !t.focus.dead; })) sendRaidOrder(0);
     R.troops.forEach(function (t) { t.selected = false; });
@@ -4642,18 +4883,19 @@ function raidBar() {
   refreshCommandButton();
   R.pickedCount = null;
   var bar = $('troops'); bar.innerHTML = '';
+  aidRaidCards(bar);
   HERO_KEYS.forEach(function (k) {
     var hs = R.heroes[k]; if (!hs) return; var u = U[k], dead = hs.unit && hs.unit.dead, st = hs.state === 'ready' ? (R.pick === k ? ' on' : '') : dead || hs.used ? ' off' : ' skill';
     var lab = hs.state === 'ready' ? 'Lv' + hs.lv : dead ? '💫' : hs.used ? '✓' : duckText('⚡สกิล');
     var c = h('button', 'tcard hero' + st, '<span class="cnt">' + lab + '</span><span class="portrait" style="' + heroThumb(k) + '"></span>' + (u.crown ? '<span class="crown">👑</span>' : '<span class="crown">🎖</span>') + '<small>' + u.name + '</small>');
-    c.onclick = function () { if (hs.state === 'ready') { R.pick = k; raidBar(); } else if (heroSkill(k)) raidBar(); }; bar.appendChild(c);
+    c.onclick = function () { if (hs.state === 'ready') { R.aidPick=null; R.aidAim=null; R.pick = k; raidBar(); } else if (heroSkill(k)) raidBar(); }; bar.appendChild(c);
   });
   Object.keys(R.army).forEach(function (k) {
     if (!(R.army[k] > 0) && R.pick !== k) return;
     var c = h('button', 'tcard' + (R.pick === k ? ' on' : '') + (R.army[k] > 0 ? '' : ' off'), '<span class="cnt">x' + (R.army[k] || 0) + '</span><span class="portrait" style="--troop-portrait:url(assets/p_' + U[k].art + '.webp)"></span><small>' + U[k].name + '</small>');
     c.dataset.rank = R.fitness[k] || 0;
     if (R.pick === k) R.pickedCount = c.querySelector('.cnt');
-    c.onclick = function () { if (R.army[k] > 0) { R.pick = k; raidBar(); } }; bar.appendChild(c);
+    c.onclick = function () { if (R.army[k] > 0) { R.aidPick=null; R.aidAim=null; R.pick = k; raidBar(); } }; bar.appendChild(c);
   });
 }
 function raidHud() {
@@ -5671,7 +5913,7 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{guardVersion:1,carrotVersion:2,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
@@ -5738,7 +5980,7 @@ input.press = function (w, e) {
   }
   if (screen === 'home' && placing) { var o = placing, s = B[placing.k].size; return w.x >= o.x - .5 && w.x <= o.x + s + .5 && w.y >= o.y - .5 && w.y <= o.y + s + .5; }
   if (screen === 'home' && (selected || moving)) return startDrag(w);
-  if (screen === 'raid' && R && !R.over && R.pick && canDeploy(w.x,w.y)) { stream = { x: w.x, y: w.y, next: now() + 350 }; return true; }
+  if (screen === 'raid' && R && !R.over && !R.aidPick && R.pick && canDeploy(w.x,w.y)) { stream = { x: w.x, y: w.y, next: now() + 350 }; return true; }
   return false;
 };
 var stream = null;
@@ -5821,7 +6063,7 @@ function frame(t) {
         if (left && selected.up) hudText(left, clock(selected.up.until-now()));
         var b = selected, def = B[b.k], funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
         // Refresh a selected panel only when its price, timer, level or availability changes.
-        var key = [b.id,b.lv,hqLv(),defenseKits(b.k),b.k==='lab' && JSON.stringify(D.usedDefenseKits),b.up && coinsFor(b.up.until-now()),b.boost > now(),jobBoostEnd(b.up) > now(),
+        var key = [b.id,b.lv,hqLv(),b.up && coinsFor(b.up.until-now()),b.boost > now(),jobBoostEnd(b.up) > now(),
           def.make && Math.floor(b.stock || 0),def.make && fillCoins(def.make),D.res[def.res] >= bCost(b.k,b.lv+1),funds,
           def.kind==='hero' && HERO_KEYS.map(function(k){return Math.ceil(heroRest(k)/1000);}).join(','),
           group && group.length, b.k==='wall' && Math.floor(D.res[def.res])].join('|');
@@ -5878,7 +6120,7 @@ function rangeRing(b) {
 function draw(dt, terrainScale) {
   FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' || (gesture && gesture.pinch) ? 'low' : 'medium';
   drawGround(terrainScale);
-  if (screen === 'raid' && R) drawFieldMarks();
+  if (screen === 'raid' && R) {drawFieldMarks();drawAidZones();}
   var sc = scene(), list = [], constructionJobs = [];
   if (screen === 'home' && !moving) selection().forEach(function (b) { tileDiamond(b.x, b.y, B[b.k].size, 'rgba(255,255,255,.18)', 'rgba(255,255,255,.75)'); });
   // a defense that is tapped, being placed or moved shows how far it reaches: faint ring on the grass (and the mortar's blind spot)

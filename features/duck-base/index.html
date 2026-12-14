@@ -256,6 +256,16 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 .visiting .scout-next{bottom:calc(var(--edge) + var(--safe-b))}.visiting .scout-zoom{bottom:calc(54px + var(--safe-b))}
 .scout-go:active,.scout-next:active{transform:translateY(3px) scale(.97)}
 </style>
+<style>
+.aid-tabs,.aid-stock{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.aid-stock{justify-content:space-between;color:#34574c}
+.aid-tabs .btn,.aid-buy{padding:4px 12px;font:inherit;font-weight:700}
+.troop-wrap,.aid-product{position:relative;min-width:0}.troop-wrap>.troop{width:100%;height:100%}
+.aid-arrow{position:absolute;inset-inline-end:1px;top:1px;min-width:32px;height:32px;padding:0;border:2px solid #fff7d5;border-radius:11px;background:linear-gradient(#82ce79,#29784f);color:white;font:bold 20px/1 sans-serif;box-shadow:0 2px 3px #586e5140;z-index:2}
+.troop-wrap .queued-count{right:30px}
+.aid-art,.aid-raid>b{font-size:29px;line-height:1.3}.aid-product.aid-locked .aid-art{filter:grayscale(1)}
+.aid-buy{border:1px solid #aec2a2;border-radius:8px;background:#f2f7d9;color:#284f36;font-size:12px}.aid-buy:disabled{opacity:.65}
+#troops .aid-raid{background:#f8ebcb}#troops .aid-raid small{white-space:normal;line-height:1.05}
+</style>
 </head>
 <body>
 <div id="language-loading" role="status" aria-live="polite"><div class="load-status"><span>กำลังโหลดแพตช์ฐาน</span><progress max="3" aria-hidden="true"></progress><button id="language-load-retry" type="button" class="btn" hidden>ลองอีกครั้ง</button></div></div>
