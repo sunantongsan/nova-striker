@@ -1243,6 +1243,7 @@ function startRaid(n, online) {
     R.tick = 0; R.events = []; R.stepTime = 0; R.rand = rng(online.seed);
   }
   var hq = R.buildings.find(function (b) { return b.k === 'hq'; });
+  R.headquarters = hq;
   if (online && online.baseGuard===1 && hq) spawnBaseColonel(hq);
   base.cats.forEach(function (k, i) { var c = CATS[k], sp = freeSpot(hq.x + 1.5, hq.y + 1.5, 2.2 + i * .6, i); R.troops.push({ side: 'cat', kind: k, x: sp.x, y: sp.y, hp: c.hp, max: c.hp, cool: 0, home: { x: hq.x + 1.5, y: hq.y + 1.5 }, dir: 2 }); });
   R.heroes = {}; HERO_KEYS.forEach(function (k) { if (heroOpen(k) && !heroRest(k)) R.heroes[k] = { state: 'ready', lv: hallLv() }; });
@@ -1533,6 +1534,7 @@ function step(t, x, y, speed, dt) {
 }
 function attack(t, target, u) {
   if (t.cool > 0) return; var T = R.now || battleClock(); t.cool = u.rate; t.atk = T;
+  if (t.side === 'cat') signalHqDefense(T);
   if (t.kind === 'fork' || u.hero) t.strikeFace = t.face;
   if (t.side === 'duck' && Math.random() < .45) sfx(CRY[t.kind] || 'quack');   // a war cry with the swing (the sound system keeps the crowd from getting noisy)
   if (t.side === 'duck' && ATK_SFX[t.kind]) sfx(ATK_SFX[t.kind]);
@@ -1639,7 +1641,7 @@ function turretTick(b, dt) {
     if (b.press < .38) return;
   }
   if (b.cool <= 0 && Math.abs(diff) < .35) {
-    b.cool = d.rate; b.fire = T; sfx(TURRET_SFX[b.k] || 'shot');
+    b.cool = d.rate; b.fire = T; signalHqDefense(T); sfx(TURRET_SFX[b.k] || 'shot');
     if (d.shot === 'flamefan') {
       b.winding = false; b.press = 0;
       var dxAim = Math.cos(b.aim), dyAim = Math.sin(b.aim), arcCos = Math.cos(Math.PI / 8);
@@ -2232,6 +2234,28 @@ function drawProducerMotion(b, c, art, squash) {
   }
   ctx.restore();
 }
+// The headquarters signals friendly defensive attacks without adding a combat event or damage.
+function signalHqDefense(time) {
+  var b = R.headquarters;
+  if (b && !b.dead && (!b.defenseSignalAt || time - b.defenseSignalAt >= 1400)) b.defenseSignalAt = time;
+}
+function hqActionFile(level) { return 'hq_action_' + clamp(level || 1, 1, MAX_LV) + '.webp'; }
+function drawHqAction(b, c, frame) {
+  var sheet = img(hqActionFile(b.lv));
+  if (!ready(sheet)) return false;
+  var art = levelArt(b.lv, ART.buildings.hq.stages), cell = sheet.naturalWidth / 4;
+  var p = toScreen(c.x, c.y), k = cam.s / art.ppu;
+  ctx.drawImage(sheet, (frame % 4) * cell, Math.floor(frame / 4) * cell, cell, cell,
+    p.x - art.ax * k, p.y - art.ay * k, art.w * k, art.h * k);
+  return true;
+}
+function hqCombatFrame(b) {
+  if (producerMotionPreference && producerMotionPreference.matches) return 0;
+  var t = R.now || battleClock(), hit = t - b.hitAt, firing = t - b.defenseSignalAt;
+  if (hit >= 0 && hit < 525) return hit < 125 ? 5 : hit < 292 ? 6 : 7;
+  if (firing >= 0 && firing < 450) return firing < 125 ? 1 : firing < 290 ? 2 : 3;
+  return 0;
+}
 function drawFallingBuilding(b, elapsed) {
   var c = center(b), p = toScreen(c.x, c.y), q = Math.min(1, elapsed / 480);
   var fall = q * q, lean = (b.id % 2 ? 1 : -1) * .21 * fall;
@@ -2246,11 +2270,16 @@ function drawFallingBuilding(b, elapsed) {
 function drawBuilding(b, scene) {
   var d = B[b.k], s = d.size, c = { x: b.x + s / 2, y: b.y + s / 2 };
   if (d.wall) return drawWall(b, scene);
+  if (b.dead && b.k === 'hq' && drawHqAction(b, c, 15)) {
+    if (b.deadAt) smoulder(c, b);
+    return;
+  }
   if (b.dead) { var art = d.turret ? null : ART.buildings[d.art].rubble; if (art) sprite(art, c.x, c.y); else drawTurret(b, c, true); if (b.deadAt) smoulder(c, b); return; }
   if (d.turret) drawTurret(b, c, false, scene === D && screen === 'home');
   else {
     var art = levelArt(b.lv, ART.buildings[d.art].stages), squash = wobble(b);
-    sprite(art, c.x, c.y, { squash: squash, alpha: b.lv === 0 ? .55 : 1 });
+    var frame = b.k === 'hq' && scene === R && hqCombatFrame(b);
+    if (!frame || !drawHqAction(b, c, frame)) sprite(art, c.x, c.y, { squash: squash, alpha: b.lv === 0 ? .55 : 1 });
     if (scene === D && (b.k === 'honeypump' || b.k === 'veggieblender' || b.k === 'syrupstove') &&
         b.lv > 0 && !b.up && (b.stock || 0) < tankCapacity(b)) drawProducerMotion(b, c, art, squash);
   }
@@ -4354,6 +4383,7 @@ function raidPreload() {
       var turret = levelArt(b.lv, ART.turrets[d.turret].stages);
       files.push(turret.file, turret.pedestal);
     } else if (d.art && ART.buildings[d.art]) {
+      if (b.k === 'hq') files.push(hqActionFile(b.lv));
       var ab = ART.buildings[d.art]; files.push(levelArt(b.lv, ab.stages).file); if (ab.rubble) files.push(ab.rubble.file);
     } else if (d.wall) {
       var wall = WALL_ART[clamp(b.lv || 1, 1, MAX_LV)]; Object.keys(wall).forEach(function (key) { files.push(wall[key].file); });
@@ -5747,9 +5777,17 @@ function draw(dt, terrainScale) {
   var renderTime = now();
   sc.buildings.forEach(function (b) {
     if (!b.dead || b.k === 'wall') return;
-    ctx.globalAlpha = .62; drawBuilding(b, sc); ctx.globalAlpha = 1;
     var elapsed = renderTime - b.fallStarted;
-    if (elapsed >= 0 && elapsed < 480) {
+    if (b.k === 'hq' && elapsed >= 0 && elapsed < 1320 && R && !R.over &&
+        !(producerMotionPreference && producerMotionPreference.matches)) {
+      var fallFrame = 8 + Math.min(6, Math.floor(elapsed / 170));
+      list.push({ d: b.x + b.y + B.hq.size, f: function () {
+        if (!drawHqAction(b, center(b), fallFrame)) drawFallingBuilding(b, Math.min(elapsed, 479));
+      } });
+      return;
+    }
+    ctx.globalAlpha = .62; drawBuilding(b, sc); ctx.globalAlpha = 1;
+    if (b.k !== 'hq' && elapsed >= 0 && elapsed < 480) {
       list.push({ d: b.x + b.y + B[b.k].size, f: function () { drawFallingBuilding(b, elapsed); } });
     }
   });
