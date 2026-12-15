@@ -3867,31 +3867,40 @@ var boostClocks = new Map(), clockCamX, clockCamY, clockScale, clockWidth, clock
 function buildingBoost(b, time) {
   if (jobBoostEnd(b.up) > time) return 'build';
   if (B[b.k].make && !b.up && producerBoostUntil(b) > time && (b.stock || 0) < tankCapacity(b)) return 'producer';
-  if (b.k === 'barracks' && D.armyBoostUntil > time) return 'army';
   if (b.k === 'barracks' && D.queue.some(function (job) {
     return jobBoostEnd(job) > time && (job.yard === b.id || (job.yard == null && b === D.buildings.find(function (item) { return item.k === 'barracks'; })));
   })) return 'army';
-  if (b.k === 'fitness' && (D.fitnessJobs || []).some(function (j) { return j.gym === b.id && jobBoostEnd(j) > time; })) return 'gym';
+  if (b.k === 'fitness') {
+    var jobs = (D.fitnessJobs || []).filter(function (j) { return j.gym === b.id && j.until > time; });
+    if (jobs.some(function (j) { return jobBoostEnd(j) > time; })) return 'gym';
+    if (jobs.length) return 'fitness';
+  }
   if (b.k === 'herohall' && HERO_KEYS.some(function (k) { return heroBoostEnd(k) > time; })) return 'hero';
   return '';
 }
 function syncBoostClocks() {
   var time = now();
   D.buildings.forEach(function (b) {
-    if (!buildingBoost(b, time)) return;
+    var mode = buildingBoost(b, time);
+    if (!mode) return;
     var existing = boostClocks.get(b);
+    if (existing && existing.dataset.mode !== mode) {
+      existing.remove(); boostClocks.delete(b); existing = null;
+    }
     if (existing) {
       existing.boostSeen = time;
       if (existing.tileX !== b.x || existing.tileY !== b.y) clockScale = 0;
       return;
     }
-    var button = h('button', 'boost-clock', '<i aria-hidden="true"></i>');
-    button.type = 'button'; button.setAttribute('aria-label', B[b.k].name + ' ×3');
+    var training = mode === 'fitness';
+    var button = h('button', 'boost-clock', training ? '⏳' : '<i aria-hidden="true"></i>');
+    button.dataset.mode = mode;
+    button.type = 'button'; button.setAttribute('aria-label', B[b.k].name + ' · ' + (training ? duckText('กำลังฝึก') : '×3'));
     button.onclick = function () {
       var mode = buildingBoost(b, now());
       if (!mode || screen !== 'home' || moving || placing) return;
       if (mode === 'army') armyMenu();
-      else if (mode === 'gym') fitnessMenu(b);
+      else if (mode === 'gym' || mode === 'fitness') fitnessMenu(b);
       else selectBuilding(b);
     };
     clockScale = 0;
@@ -4450,7 +4459,7 @@ function refreshArmyMenu(body) {
   body.querySelector('.training-raid').hidden = D.tut !== 5;
   var price = armyFinishPrice(time, D.recruitSerial), boosted = D.armyBoostUntil > time;
   body.querySelector('.army-video').hidden = guiding || !price || boosted;
-  body.querySelector('.army-boost-active').hidden = guiding || !boosted;
+  body.querySelector('.army-boost-active').hidden = guiding || !price || !boosted;
   var finish = body.querySelector('.army-finish');
   finish.hidden = guiding || !price;
   if (price) {
@@ -4518,7 +4527,8 @@ function fitnessMenu(b) {
     head.appendChild(h('small', '', ' · ⚔ ♥ ×2 → ×6'));
     body.appendChild(head);
     var grid = h('div', 'cards'), yard = barracksLv();
-    Object.keys(U).forEach(function (k) {
+    var active = new Set((D.fitnessJobs || []).filter(function (j) { return j.gym === b.id; }).map(function (j) { return j.k; }));
+    Object.keys(U).sort(function (a, c) { return Number(active.has(c)) - Number(active.has(a)); }).forEach(function (k) {
       var u = U[k]; if (u.hidden || (u.unlock || 1) > yard) return;
       var rank = fitnessRank(k), job = fitnessJob(k), cost = fitnessCost(k);
       var blocked = job || b.up || rank >= b.lv || fitnessBusy(b) >= b.lv;
@@ -4561,13 +4571,17 @@ function upgradePrompt(name,stats,reason,price,confirm) {
 }
 function troopUpgrade(k) {
   var u=U[k],rank=fitnessRank(k),job=fitnessJob(k),gyms=D.buildings.filter(function(b){return b.k==='fitness';});
+  if (job) {
+    var assigned = gyms.find(function (b) { return b.id === job.gym; });
+    if (assigned) { fitnessMenu(assigned); return; }
+  }
   var gym=gyms.find(function(b){return !b.up && b.lv>rank && fitnessBusy(b)<b.lv;});
   var reason=job ? fitnessTimer(job) : rank>=5 ? duckText('เลเวลสูงสุด') :
     (u.unlock||1)>barracksLv() ? duckText('อัปเกรดลานฝึกเป็ดก่อน') :
     !gym ? duckText(gyms.some(function(b){return !b.up && b.lv>rank;})?'ช่องฝึกเต็ม':'อัปเกรดฟิตเนสก่อน') : '';
   var stats=(u.heal?'✚ ':'⚔ ')+fitnessStat(u.heal||u.dmg,rank,5)+' · ♥ '+fitnessStat(u.hp,rank,5);
   upgradePrompt(u.name,stats+(reason?'':' · ⏱ '+clock(fitnessDuration(k))),reason,fitnessCost(k),function(){
-    if(fitnessRank(k)===rank && startFitness(gym,k)){armyMenu(); hud();}
+    if(fitnessRank(k)===rank && startFitness(gym,k)){fitnessMenu(gym); hud();}
   });
 }
 function aidTabs(body,aids) {
@@ -4708,32 +4722,22 @@ function enterRaid(n, online) { adsBattle(true); clearFx(); startRaid(n, online)
 function heroThumb(k) {
   return 'background-image:url(assets/p_' + U[k].art + '.webp);background-size:cover;background-position:center';
 }
-// An ordinary drop only changes one count. Rebuild when a card disappears
-// or a hero changes state, which also refreshes the automatically selected card.
-function aimAid(x,y) {
-  var key=R.aidPick, targets=aidTargets(key,x,y);
-  if(x<0||x>=MAP||y<0||y>=MAP) return;
-  if((key==='ice'||key==='crackers')&&!targets.length) {R.aidAim=null;raidBar();toast(duckText(AID_SHOP[key].hint));return;}
-  var aim=R.aidAim;
-  if(!aim || Math.hypot(aim.x-x,aim.y-y)>1) {
-    R.aidAim={x:x,y:y}; raidBar(); return;
-  }
-  releaseAid();
-}
-function releaseAid(){
-  var aim=R.aidAim, key=R.aidPick;
-  if(!aim || !key || R.over) return;
+function releaseAid(x,y) {
+  var key=R.aidPick;
+  if(!key || R.over || !Number.isFinite(x) || !Number.isFinite(y) || x<0 || y<0 || x>=MAP || y>=MAP) return;
   var bag=D.aidBag||[], index=bag.indexOf(key);
   if(index<0 || !R.aidPack.some(function(s){return s.key===key;})) return;
-  if((key==='ice'||key==='crackers') && !aidTargets(key,aim.x,aim.y).length){R.aidAim=null;raidBar();return;}
-  var oldAttack=D.playerAttack, event={t:R.tick,aid:key,x:aim.x,y:aim.y};
+  if((key==='ice'||key==='crackers') && !aidTargets(key,x,y).length) {
+    toast(duckText(AID_SHOP[key].hint)); return;
+  }
+  var oldAttack=D.playerAttack, event={t:R.tick,aid:key,x:x,y:y};
   bag.splice(index,1);
   if(R.online) D.playerAttack={id:oldAttack.id,events:R.events.concat(event),ticks:R.tick};
   if(!writeSave()){
     bag.splice(index,0,key); D.playerAttack=oldAttack; toast(duckText('พื้นที่บันทึกไม่พอ')); return;
   }
-  castAid(key,aim.x,aim.y); if(R.online) R.events.push(event);
-  R.aidPick=null; R.aidAim=null; raidBar();
+  castAid(key,x,y); if(R.online) R.events.push(event);
+  R.aidPick=null; raidBar();
 }
 function aidRaidCards(bar){
   AID_KEYS.forEach(function(key){
@@ -4741,33 +4745,26 @@ function aidRaidCards(bar){
     if(!count) return;
     var item=AID_SHOP[key], selected=key===R.aidPick;
     var button=h('button','tcard aid-raid'+(selected?' on':''),'<span class="cnt">×'+count+'</span><b>'+item.icon+'</b><small>'+duckText(item.name)+'</small>');
-    button.onclick=function(){if(R.manual) toggleRaidHand();R.aidPick=selected?null:key;R.aidAim=null;raidBar();}; bar.appendChild(button);
+    button.onclick=function(){if(R.manual) toggleRaidHand();R.aidPick=selected?null:key;raidBar();}; bar.appendChild(button);
   });
-  if(R.aidPick){
-    var ok=h('button','btn green',duckText(R.aidAim?'ใช้ตรงนี้':'แตะจุดบนแผนที่'));
-    ok.disabled=!R.aidAim;ok.onclick=releaseAid;bar.appendChild(ok);
-  }
 }
 function drawAidZones() {
-  function mark(z,preview) {
+  R.aidZones.forEach(function(z) {
     var p=toScreen(z.x,z.y), key=z.key, color={balm:'#ffcc37',decoy:'#ffd32a',pepper:'#ff694f',ice:'#91efff',crackers:'#ff874d',cola:'#e87ddd'}[key];
     ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;
-    if(!preview || (key!=='crackers'&&key!=='ice')){
-      var radius=key==='decoy'||key==='ice'?1:AID_RADIUS;
-      var edge=toScreen(z.x+radius,z.y+radius), side=toScreen(z.x+radius,z.y-radius);
-      ctx.beginPath();ctx.ellipse(p.x,p.y,Math.abs(side.x-p.x)/Math.SQRT2,Math.abs(edge.y-p.y)/Math.SQRT2,0,0,Math.PI*2);
-      ctx.globalAlpha=.24;ctx.fill();ctx.globalAlpha=.9;ctx.stroke();
-    }
-    if(preview) aidTargets(key,z.x,z.y).forEach(function(b){tileDiamond(b.x,b.y,B[b.k].size,'#ffad6577','#fff6bd');});
+    var radius=key==='decoy'||key==='ice'?1:AID_RADIUS;
+    var edge=toScreen(z.x+radius,z.y+radius), side=toScreen(z.x+radius,z.y-radius);
+    ctx.beginPath();ctx.ellipse(p.x,p.y,Math.abs(side.x-p.x)/Math.SQRT2,Math.abs(edge.y-p.y)/Math.SQRT2,0,0,Math.PI*2);
+    ctx.globalAlpha=.24;ctx.fill();ctx.globalAlpha=.9;ctx.stroke();
     ctx.globalAlpha=1;ctx.font=Math.max(16,cam.s*.38)+'px sans-serif';ctx.textAlign='center';ctx.fillText(AID_SHOP[key].icon,p.x,p.y);
     ctx.restore();
-  }
-  R.aidZones.forEach(function(z){mark(z,false);});
-  if(R.aidAim) mark({key:R.aidPick,x:R.aidAim.x,y:R.aidAim.y},true);
+  });
 }
 
+// An ordinary drop only changes one count. Rebuild when a card disappears
+// or a hero changes state, which also refreshes the automatically selected card.
 function dropTroop(x, y) {
-  if(R.aidPick) {aimAid(x,y); return;}
+  if(R.aidPick) {releaseAid(x,y); return;}
   var k = R.pick;
   if (!deploy(x, y)) return;
   if (R.pick === k && R.pickedCount) R.pickedCount.textContent = 'x' + R.army[k];
@@ -4802,7 +4799,7 @@ function sendRaidOrder(target, squad) {
 }
 function toggleRaidHand() {
   if (!R || R.over || !R.online || R.online.commandVersion !== 1) return;
-  cancelCommandBox(); stream = null; R.manual = !R.manual; R.aidAim=null; R.aidPick=null;
+  cancelCommandBox(); stream = null; R.manual = !R.manual; R.aidPick=null;
   if (!R.manual) {
     if (R.troops.some(function (t) { return !t.dead && t.focus && !t.focus.dead; })) sendRaidOrder(0);
     R.troops.forEach(function (t) { t.selected = false; });
@@ -4885,17 +4882,17 @@ function raidBar() {
   var bar = $('troops'); bar.innerHTML = '';
   aidRaidCards(bar);
   HERO_KEYS.forEach(function (k) {
-    var hs = R.heroes[k]; if (!hs) return; var u = U[k], dead = hs.unit && hs.unit.dead, st = hs.state === 'ready' ? (R.pick === k ? ' on' : '') : dead || hs.used ? ' off' : ' skill';
+    var hs = R.heroes[k]; if (!hs) return; var u = U[k], dead = hs.unit && hs.unit.dead, st = hs.state === 'ready' ? (!R.aidPick && R.pick === k ? ' on' : '') : dead || hs.used ? ' off' : ' skill';
     var lab = hs.state === 'ready' ? 'Lv' + hs.lv : dead ? '💫' : hs.used ? '✓' : duckText('⚡สกิล');
     var c = h('button', 'tcard hero' + st, '<span class="cnt">' + lab + '</span><span class="portrait" style="' + heroThumb(k) + '"></span>' + (u.crown ? '<span class="crown">👑</span>' : '<span class="crown">🎖</span>') + '<small>' + u.name + '</small>');
-    c.onclick = function () { if (hs.state === 'ready') { R.aidPick=null; R.aidAim=null; R.pick = k; raidBar(); } else if (heroSkill(k)) raidBar(); }; bar.appendChild(c);
+    c.onclick = function () { if (hs.state === 'ready') { R.aidPick=null; R.pick = k; raidBar(); } else if (heroSkill(k)) raidBar(); }; bar.appendChild(c);
   });
   Object.keys(R.army).forEach(function (k) {
     if (!(R.army[k] > 0) && R.pick !== k) return;
-    var c = h('button', 'tcard' + (R.pick === k ? ' on' : '') + (R.army[k] > 0 ? '' : ' off'), '<span class="cnt">x' + (R.army[k] || 0) + '</span><span class="portrait" style="--troop-portrait:url(assets/p_' + U[k].art + '.webp)"></span><small>' + U[k].name + '</small>');
+    var c = h('button', 'tcard' + (!R.aidPick && R.pick === k ? ' on' : '') + (R.army[k] > 0 ? '' : ' off'), '<span class="cnt">x' + (R.army[k] || 0) + '</span><span class="portrait" style="--troop-portrait:url(assets/p_' + U[k].art + '.webp)"></span><small>' + U[k].name + '</small>');
     c.dataset.rank = R.fitness[k] || 0;
     if (R.pick === k) R.pickedCount = c.querySelector('.cnt');
-    c.onclick = function () { if (R.army[k] > 0) { R.aidPick=null; R.aidAim=null; R.pick = k; raidBar(); } }; bar.appendChild(c);
+    c.onclick = function () { if (R.army[k] > 0) { R.aidPick=null; R.pick = k; raidBar(); } }; bar.appendChild(c);
   });
 }
 function raidHud() {

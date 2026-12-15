@@ -175,3 +175,21 @@ console.log('Army-wide video, existing boost, parallel lanes, queued price, late
 ctx.D.queue=[{id:20,k:'fork',until:time+65000},{id:21,k:'sling',until:time+30000},{id:22,k:'fork',until:time+135000}];
 assert.equal(ctx.armyFinishPrice(time,22),5); // 65 s + 30 s + 70 s, rounded per unit.
 assert.equal(ctx.armyFinishPrice(time+65000,22),2);
+
+vm.runInNewContext(source.slice(source.indexOf('function buildingBoost('),source.indexOf('function syncBoostClocks(')),ctx);
+const yard = {id:3,k:'barracks',lv:1};
+ctx.B = {barracks:{},fitness:{}};
+Object.assign(ctx.D, {buildings:[yard,gym,other],armyBoostUntil:time+hour,res:{coin:10},fitnessJobs:[]});
+ctx.D.queue = [{id:23,k:'fork',until:time+3000,boostUntil:time+3000}];
+assert.equal(ctx.buildingBoost(yard,time),'army');
+assert.ok(ctx.finishArmyTraining(23,1));
+assert.equal(ctx.D.queue.length,0);
+assert.equal(ctx.buildingBoost(yard,time),'');
+assert.equal(ctx.D.armyBoostUntil,time+hour);
+ctx.D.fitnessJobs.push({k:'fork',gym:gym.id,rank:1,until:time+60000});
+assert.equal(ctx.buildingBoost(gym,time),'fitness');
+assert.equal(ctx.buildingBoost(other,time),'');
+assert.ok(ctx.boostJob(ctx.D.fitnessJobs[0]));
+assert.equal(ctx.buildingBoost(gym,time),'gym');
+assert.equal(ctx.buildingBoost(gym,time+60000),'');
+console.log('Idle yard hides its clock after gem finish and assigned gym shows active upgrades.');
