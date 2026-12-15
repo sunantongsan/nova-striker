@@ -3932,8 +3932,7 @@ function tankPosition(b) {
   p.y-=cam.s*1.7+12;
   return p;
 }
-// Producer tank full: a round "tap to collect" bubble while the storage has room; when the storage is also full
-// nothing can be collected, so the bubble becomes an orange "เต็ม" tag (the producer has already stopped moving).
+// The pickup bubble becomes a sealed jar when the store has no space for a transfer.
 var STORAGE_FULL_LINE='ผู้พัน: คลังเต็มแล้ว ใช้หรืออัปเกรดคลังก่อนนะทหาร';
 function tankMode(b) {
   if (!(b.stock>=tankCapacity(b))) return '';
@@ -3959,9 +3958,9 @@ function updateTankMarker(b) {
     $('tank-markers').appendChild(button); fullTanks.set(b,button); tankCamera=null;
   }
   button.dataset.mode=mode;
-  button.classList.toggle('tank-full',mode==='full');
+  button.dataset.resource=kind;
   if (mode==='full') {
-    button.innerHTML='<span class="tank-tag">'+duckText('เต็ม')+'</span>';
+    button.innerHTML='<span class="tank-seal" aria-hidden="true"><i class="tank-glass"></i><i class="tank-lid"></i><i class="tank-glint"></i><i class="tank-pause"></i></span>';
     button.setAttribute('aria-label',RES[kind].name+' '+duckText('คลังเต็มแล้ว'));
   } else {
     button.innerHTML='<span class="tank-bubble">'+icon(kind)+'</span>';
@@ -4069,7 +4068,7 @@ function hud() {
     if (!visible) return;
     var cap = capacity(r);
     var full = cap > 0 && D.res[r] >= cap;
-    hudText(pill.amount,fmt(D.res[r])); hudText(pill.cap,full ? duckText('เต็ม') : '/' + fmt(cap));
+    hudText(pill.amount,fmt(D.res[r])); hudText(pill.cap,'/' + fmt(cap));
     if (pill.full !== full) { pill.full = full; pill.node.classList.toggle('full', full); }
     var percent = Math.min(100,Math.round(D.res[r] / cap * 100));
     if (pill.percent !== percent) { pill.percent = percent; pill.bar.style.width = percent + '%'; }
