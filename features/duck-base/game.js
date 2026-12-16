@@ -21,21 +21,25 @@ var canvas = $('world'), ctx = canvas.getContext('2d');
 var cam = { x: 0, y: 0, s: 40 };                         // s = screen px per world unit (one tile edge)
 var view = { w: 800, h: 400, dpr: 1 };
 var crowdedRaid = false;
-var scenePixelRatio = 2, slowSceneFrames = 0, fastSceneFrames = 0;
-function tuneSceneResolution(frameMs) {
-  if (screen !== 'raid' && (screen !== 'home' || D.buildings.length < 64)) {
-    slowSceneFrames = fastSceneFrames = 0;
-    if (scenePixelRatio !== 2) { scenePixelRatio = 2; fit(); }
-    return;
-  }
-  if (document.hidden || frameMs <= 0 || frameMs > 250 || (window.devicePixelRatio || 1) <= 1) return;
-  slowSceneFrames = frameMs > 25 ? slowSceneFrames+1 : Math.max(0,slowSceneFrames-1);
-  fastSceneFrames = frameMs < 19 ? fastSceneFrames+1 : 0;
-  if (slowSceneFrames >= 8 && scenePixelRatio > 1) {
-    scenePixelRatio = Math.max(1, scenePixelRatio-.5); slowSceneFrames = fastSceneFrames = 0; fit();
-  } else if (fastSceneFrames >= 1800 && scenePixelRatio < 2) {
-    scenePixelRatio += .5; slowSceneFrames = fastSceneFrames = 0; fit();
-  }
+// Picture quality is the player's choice, saved on this phone: low draws at 1x and 20 fps when idle,
+// medium at 1.5x, high at 2x (the original look). A first launch picks by the phone's memory.
+var QUALITY_KEY = 'duckwar.quality';
+var QUALITY = { low: {ratio: 1, idleFps: 20}, mid: {ratio: 1.5, idleFps: 30}, high: {ratio: 2, idleFps: 30} };
+var quality = (function () {
+  try { var saved = localStorage.getItem(QUALITY_KEY); if (QUALITY[saved]) return saved; } catch (e) {}
+  var memory = navigator.deviceMemory || 4;
+  return memory <= 2 ? 'low' : memory <= 4 ? 'mid' : 'high';
+})();
+var scenePixelRatio = QUALITY[quality].ratio;
+function tuneSceneResolution() {
+  var ratio = QUALITY[quality].ratio;
+  if (scenePixelRatio !== ratio) { scenePixelRatio = ratio; fit(); }
+}
+function setQuality(level) {
+  if (!QUALITY[level]) return;
+  quality = level;
+  try { localStorage.setItem(QUALITY_KEY, level); } catch (e) {}
+  tuneSceneResolution(); dirty = true;
 }
 function fit() {
   if (screen === 'raid' && R && R.finalFrameDrawn) return; // Resizing the bitmap would erase the held frame.
@@ -827,11 +831,12 @@ function homeTick() {
   var pending = 0;
   for (var i = 0; i < D.queue.length; i++) {
     var job = D.queue[i];
-    if (job.until > t) { D.queue[pending++] = job; continue; }
+    // Training is instant now: troops still queued from an older version join the camp right away.
     D.army[job.k] = (D.army[job.k] || 0) + 1;
   }
   if (pending < D.queue.length) {
-    D.queue.length = pending; nextHudTick = 0; dirty = true; sfx('quack');
+    // Boosted training finishes troops in quick bursts; the frame loop refreshes the HUD at most every 0.6 s for them.
+    D.queue.length = pending; troopsArrived = true; dirty = true; sfx('quack');
   }
 }
 function canPay(r, n) { return D.res[r] >= n; }
@@ -894,15 +899,10 @@ function train(k) {
   var time = now();
   finishFitness(time);
   if (!pay(u.res, recruitCost(k))) return;
-  var start = time;
-  for (var i = D.queue.length - 1; i >= 0; i--) {
-    if (D.queue[i].k === k) { start = Math.max(time, D.queue[i].until); break; }
-  }
-  var workMs = recruitSeconds(k) * 1000;
-  var job = {id:++D.recruitSerial, k:k, workMs:workMs, until:workDeadline(start, workMs, D.armyBoostUntil)};
-  if (D.armyBoostUntil > start) job.boostUntil = Math.min(job.until, D.armyBoostUntil);
+  // Clash-style: a troop joins the camp the moment it is paid for. No training queue, no timer, no speed-up.
+  D.army[k] = (D.army[k] || 0) + 1;
   if (D.tut === 4 && k === 'fork') D.tutorialLastRecruit = time;
-  D.queue.push(job); writeSave(); sfx('train'); buzz('light'); return true;
+  writeSave(); sfx('train'); buzz('light'); return true;
 }
 function fitnessRank(k) { return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
 // Index by completed rank for recruitment, or by the target rank for a gym job.
@@ -2862,14 +2862,29 @@ function hpBar(x, y, z, k, color) {
 // Until a copy is ready the original is drawn.
 var SHEETS = {}, SHEETQ = [], TILE_W = 2048;
 function sheetLevel(need) { return need <= .5 ? .5 : need <= .75 ? .75 : 1; }
+var GPU_SAFE = 4096;
 function sheetFor(im, cw, ch, need) {
   var level = sheetLevel(need), key = im.src + '@' + level, sh = SHEETS[key];
   if (sh && sh.done) return sh;
+  // A full-size copy of a sheet the GPU can already hold only doubled its memory (the colonel's is 45 MB).
+  // Draw such a sheet directly and drop the smaller copies made while zoomed out.
+  if (level === 1 && im.naturalWidth && im.naturalWidth <= GPU_SAFE && im.naturalHeight <= GPU_SAFE) {
+    dropSheets(im, null); return null;
+  }
+  // Zooming out keeps a sharper copy that is already made instead of building, then freeing, another.
+  for (var l0 in { '1': 1, '.75': 1 }) { var big = SHEETS[im.src + '@' + Number(l0)]; if (big && big.done && big.level > level) return big; }
   if (!sh) { sh = SHEETS[key] = { im: im, level: level, cw: Math.max(1, Math.round(cw * level)), ch: Math.max(1, Math.round(ch * level)), scw: cw, sch: ch,
       cols: 0, dirs: 0, rows: [], next: 0, done: false };
     sh.per = Math.max(1, Math.floor(TILE_W / sh.cw)); SHEETQ.push(sh); }
   for (var l in { '.5': 1, '.75': 1, '1': 1 }) { var o = SHEETS[im.src + '@' + Number(l)]; if (o && o.done) return o; }   // another size of this sheet while the right one is made
   return null;
+}
+function dropSheets(im, keep) {
+  Object.keys(SHEETS).forEach(function (k) {
+    var o = SHEETS[k]; if (o === keep || o.im !== im) return;
+    if (!o.done) { var at = SHEETQ.indexOf(o); if (at >= 0) SHEETQ.splice(at, 1); }
+    delete SHEETS[k];
+  });
 }
 function sheetWork(rows) { // build a few sheet rows per frame
   while (rows-- > 0 && SHEETQ.length) {
@@ -2883,8 +2898,7 @@ function sheetWork(rows) { // build a few sheet rows per frame
     } catch (e) { tiles = null; }
     sh.rows[d] = tiles;
     if (!tiles) { SHEETQ.shift(); delete SHEETS[sh.im.src + '@' + sh.level]; continue; }
-    if (sh.next >= sh.dirs) { sh.done = true; SHEETQ.shift();
-      Object.keys(SHEETS).forEach(function (k) { var o = SHEETS[k]; if (o !== sh && o.im === sh.im && o.done) delete SHEETS[k]; }); }   // free the other sizes
+    if (sh.next >= sh.dirs) { sh.done = true; SHEETQ.shift(); dropSheets(sh.im, sh); }   // free the other sizes
   }
 }
 // Prepacked raid sheets use eight directional rows of 90 by 96 pixel cells.
@@ -3867,9 +3881,6 @@ var boostClocks = new Map(), clockCamX, clockCamY, clockScale, clockWidth, clock
 function buildingBoost(b, time) {
   if (jobBoostEnd(b.up) > time) return 'build';
   if (B[b.k].make && !b.up && producerBoostUntil(b) > time && (b.stock || 0) < tankCapacity(b)) return 'producer';
-  if (b.k === 'barracks' && D.queue.some(function (job) {
-    return jobBoostEnd(job) > time && (job.yard === b.id || (job.yard == null && b === D.buildings.find(function (item) { return item.k === 'barracks'; })));
-  })) return 'army';
   if (b.k === 'fitness') {
     var jobs = (D.fitnessJobs || []).filter(function (j) { return j.gym === b.id && j.until > time; });
     if (jobs.some(function (j) { return jobBoostEnd(j) > time; })) return 'gym';
@@ -4448,34 +4459,16 @@ function updateTrainingBar(track, job, time) {
   track.animation = track.firstElementChild.animate(frames, {duration:remaining, fill:'forwards'});
 }
 function refreshArmyMenu(body) {
-  var heads = Object.create(null), queued = Object.create(null), time = now();
-  D.queue.forEach(function (job) {
-    if (!heads[job.k]) heads[job.k] = job;
-    queued[job.k] = (queued[job.k] || 0) + 1;
-  });
   hudText(body.querySelector('.army-head b'), duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace()+' · '+duckText('ของช่วยรบ')+' '+(D.aidBag||[]).length+'/2');
   var guiding = D.tut === 4 || D.tut === 5;
   body.querySelector('.training-raid').hidden = D.tut !== 5;
-  var price = armyFinishPrice(time, D.recruitSerial), boosted = D.armyBoostUntil > time;
-  body.querySelector('.army-video').hidden = guiding || !price || boosted;
-  body.querySelector('.army-boost-active').hidden = guiding || !price || !boosted;
-  var finish = body.querySelector('.army-finish');
-  finish.hidden = guiding || !price;
-  if (price) {
-    var funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
-    var coin = finish.querySelector('.cost');
-    hudText(coin.querySelector('b'), fmt(price));
-    coin.classList.toggle('short', funds !== null && funds < price);
-  }
+  var full = armyUsed() >= armySpace();
   body.querySelectorAll('.troop').forEach(function (card) {
-    var k = card.dataset.k, cost = card.querySelector('.cost'), job = heads[k];
-    var owned = D.army[k] || 0, pending = queued[k] || 0, end = jobBoostEnd(job);
-    var readyCount = card.querySelector('.owned-count'), queueCount = card.querySelector('.queued-count');
-    readyCount.hidden = !owned; queueCount.hidden = !pending;
+    var k = card.dataset.k, cost = card.querySelector('.cost');
+    var owned = D.army[k] || 0, readyCount = card.querySelector('.owned-count');
+    readyCount.hidden = !owned;
     hudText(readyCount, '×' + owned);
-    hudText(queueCount, (end > time ? '⚡' : '') + '+' + pending);
-    card.classList.toggle('training-now', !!job);
-    updateTrainingBar(card.querySelector('.training-track'), job || null, time);
+    card.classList.toggle('camp-full', full || armyUsed() + U[k].space > armySpace());
     var rank = String(fitnessRank(k));
     if (card.dataset.rank !== rank) {
       card.dataset.rank = rank;
@@ -4483,10 +4476,7 @@ function refreshArmyMenu(body) {
         hudText(cost.querySelector('.recruit-price'), fmt(recruitCost(k)));
       }
     }
-    if (cost) {
-      hudText(card.querySelector('.recruit-seconds'), String(recruitSeconds(k)));
-      cost.classList.toggle('short', D.res[U[k].res] < recruitCost(k));
-    }
+    if (cost) cost.classList.toggle('short', D.res[U[k].res] < recruitCost(k));
   });
 }
 function fitnessStat(base, rank, limit) {
@@ -4637,29 +4627,14 @@ function armyMenu() {
     var actions = h('div','training-actions');
     heading.appendChild(actions);
     actions.appendChild(trainingRaid);
-    var video = videoButton(hourVideoLabel(), 'army-video');
-    video.onclick = function () {
-      speedWithVideo(boostArmyTraining, function () { if (body.isConnected) refreshArmyMenu(body); hud(); });
-    };
-    var active = h('span','army-boost-active','⚡ ×3');
-    var finish = h('button','btn gold army-finish', duckText('เสร็จทั้งกอง') + ' <span class="cost">' + icon('coin') + '<b></b></span>');
-    finish.onclick = function () {
-      var throughId = D.recruitSerial, price = armyFinishPrice(now(), throughId);
-      if (!price) return;
-      duckConfirm(duckText('เสร็จทั้งกอง'), price, function () {
-        if (finishArmyTraining(throughId, price)) { if (body.isConnected) refreshArmyMenu(body); hud(); }
-      });
-    };
-    actions.append(video, active, finish);
     var grid = h('div', 'cards');
     Object.keys(U).forEach(function (k) {
       if (U[k].hidden) return;
       var u = U[k], locked = (u.unlock || 1) > level, card = h('button', 'card troop' + (locked ? ' off' : ''));
       card.dataset.k = k;
       card.innerHTML = '<span class="training-picture"><span class="portrait" style="--troop-portrait:url(assets/p_' + u.art + '.webp)"></span>' +
-        '<span class="owned-count" title="' + duckText('ค่ายพัก') + '" hidden></span><span class="queued-count" title="' + duckText('คิวฝึก') + '" hidden></span>' +
-        '<span class="training-track" title="' + duckText('กำลังฝึก') + '" hidden><i></i></span></span><b>' + u.name + '</b>' +
-        (locked ? duckText('<small>ลานฝึกเลเวล ') + u.unlock + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + ' · ⏱<span class="recruit-seconds"></span>' + duckText('ว.</small>'));
+        '<span class="owned-count" title="' + duckText('ค่ายพัก') + '" hidden></span></span><b>' + u.name + '</b>' +
+        (locked ? duckText('<small>ลานฝึกเลเวล ') + u.unlock + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + '</small>');
       card.onclick = function () { if (locked) { toast(duckText('อัปเกรดลานฝึกเป็ดเป็นเลเวล ') + u.unlock); return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
       var wrap=h('div','troop-wrap');wrap.append(card,aidArrow(u.name,function(){troopUpgrade(k);}));grid.appendChild(wrap);
     });
@@ -5052,6 +5027,16 @@ function soundMenu() {
     var a = h('button', 'btn ' + (SND.on ? 'green' : ''), (SND.on ? '🔊' : '🔇') + duckText(' เสียงเอฟเฟกต์ ') + (SND.on ? duckText('เปิด') : duckText('ปิด'))); a.onclick = function () { setSound(!SND.on); soundMenu(); sfx('quack'); };
     var m = h('button', 'btn ' + (SND.music ? 'green' : ''), duckText('🎵 เพลง ') + (SND.music ? duckText('เปิด') : duckText('ปิด'))); m.onclick = function () { setMusic(!SND.music); soundMenu(); };
     row.appendChild(a); row.appendChild(m); body.appendChild(row);
+    var picture = h('div', 'p-row sound-row quality-row');
+    picture.appendChild(h('b', 'quality-label', duckText('🖼️ ความละเอียดภาพ')));
+    [['low', 'ต่ำ'], ['mid', 'กลาง'], ['high', 'สูง']].forEach(function (option) {
+      var pick = h('button', 'btn' + (quality === option[0] ? ' green' : ''), duckText(option[1]));
+      pick.setAttribute('aria-pressed', String(quality === option[0]));
+      pick.onclick = function () { setQuality(option[0]); soundMenu(); };
+      picture.appendChild(pick);
+    });
+    body.appendChild(picture);
+    body.appendChild(h('p', 'note quality-note', duckText('ต่ำ = ลื่นและประหยัดแรม · สูง = ภาพคมที่สุด สำหรับเครื่องแรง')));
     var gr = h('div', 'p-row sound-row'), gb = h('button', 'btn', duckText('🌳 พื้นแผนที่: ') + GROUNDS[D.ground || 0].name); gb.onclick = function () { groundPicker(false); }; gr.appendChild(gb);
     if (window.DuckAds && window.DuckAds.privacyRequired && window.DuckAds.privacyRequired()) {
       var privacy = h('button', 'btn', duckText('ความเป็นส่วนตัวของโฆษณา'));
@@ -5944,6 +5929,7 @@ function finishPlayerRaid() {
 // Nova Duck — start-up, the main loop, and what taps do on each screen.
 var raidFramePaused = false, resultButtonTimer = null;
 var nextTutorialTick = 0, nextIdleDraw = 0, idleDrawElapsed = 0;
+var troopsArrived = false, troopHudAt = 0;
 var last = 0, nextEconomyTick = 0, nextCollectionTick = 0, nextHudTick = 0, nextBaseSave = 0, lastPanelKey = null;
 function scene() { return screen === 'raid' ? R : D; }
 function buildingAt(w, list) {
@@ -6021,12 +6007,13 @@ function frame(t) {
   requestAnimationFrame(frame);
   if (window.duckViewingPanel) { endAssembly(); last=t; return; }
   updatePinch();
-  tuneSceneResolution(t-last);
+  tuneSceneResolution();
   var dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
   if (screen === 'raid' && R && R.over && t >= nextHudTick) { nextHudTick=t+1000; refreshVideoButtons(); }
   if (screen === 'home') {
     if (!SCOUT_EL && !document.hidden) colonelTick(dt);
     if (t >= nextEconomyTick) { homeTick(); nextEconomyTick = t + 200; }
+    if (troopsArrived && t >= troopHudAt) { troopsArrived = false; troopHudAt = t + 600; nextHudTick = 0; }
     if (t >= nextCollectionTick) {
       nextCollectionTick=t+5000;
       collectTanks(D.buildings,false);
@@ -6095,7 +6082,7 @@ function frame(t) {
     if (idleHome && t < nextIdleDraw-1) idleDrawElapsed+=dt;
     else {
       draw(dt+idleDrawElapsed); idleDrawElapsed=0;
-      if (idleHome) nextIdleDraw=Math.max(t, (nextIdleDraw || t)+1000/30);
+      if (idleHome) nextIdleDraw=Math.max(t, (nextIdleDraw || t)+1000/QUALITY[quality].idleFps);
     }
     if (screen === 'raid' && R.over) {
       R.finalFrameDrawn = true;
