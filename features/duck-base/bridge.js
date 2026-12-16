@@ -622,6 +622,7 @@ window.addEventListener('focus', syncRaidWakeLock);
     "นาที": ["min", "mnt", "min", "min", "मिनट", "分钟", "分鐘", "分", "د"],
     "ชม.": ["h", "j", "h", "h", "घं.", "小时", "小時", "時間", "س"],
     "วัน": ["d", "hr", "d", "d", "दिन", "天", "天", "日", "ي"],
+    "🔜 เร็วๆ นี้: ขอทหารและส่งทหารให้เพื่อน": ["🔜 Coming soon: request and donate troops", "🔜 Segera hadir: minta dan kirim pasukan", "🔜 Próximamente: pedir y donar tropas", "🔜 Em breve: pedir e doar tropas", "🔜 जल्द आ रहा है: सैनिक माँगें और भेजें", "🔜 即将推出：请求和捐赠士兵", "🔜 即將推出：請求和捐贈士兵", "🔜 近日公開：援軍の要請と寄付", "🔜 قريبًا: طلب الجنود وإرسالهم"],
     "บันทึกภาษาไม่ได้ กรุณาตรวจพื้นที่จัดเก็บแล้วลองอีกครั้ง": ["Could not save the language. Check device storage and try again.", "Gagal menyimpan bahasa. Periksa penyimpanan dan coba lagi.", "No se pudo guardar el idioma. Revisa el almacenamiento e inténtalo de nuevo.", "Não foi possível salvar o idioma. Confira o armazenamento e tente novamente.", "भाषा सहेजी नहीं गई। स्टोरेज जाँचकर फिर कोशिश करें।", "无法保存语言设置，请检查存储空间后重试。", "無法保存語言設定，請檢查儲存空間後重試。", "言語を保存できません。端末の空き容量を確認して再試行してください。", "تعذّر حفظ اللغة. تحقّق من مساحة التخزين وحاول مجددا."]
   };
   const storageKey = 'duck.language';

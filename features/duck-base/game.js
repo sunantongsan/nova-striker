@@ -5878,6 +5878,7 @@ function allyWindow() {
       b.onclick = function () { allyTab = t[0]; allyWindow(); }; row.appendChild(b);
     });
     body.appendChild(row);
+    body.appendChild(allyText('div', 'ally-soon', duckText('🔜 เร็วๆ นี้: ขอทหารและส่งทหารให้เพื่อน')));
     if (allyTab === 'mine') allyProfile(body, ALLY, true);
     else if (allyTab === 'create') allyCreate(body);
     else allyList(body, allyTab === 'search');
