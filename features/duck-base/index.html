@@ -255,6 +255,49 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 }
 .visiting .scout-next{bottom:calc(var(--edge) + var(--safe-b))}.visiting .scout-zoom{bottom:calc(54px + var(--safe-b))}
 .scout-go:active,.scout-next:active{transform:translateY(3px) scale(.97)}
+/* alliance (พันธมิตร) */
+#sheet .ally{display:flex;flex-direction:column;gap:8px}
+.ally .ally-intro{margin:0}
+.ally-tabs{display:flex;gap:6px}
+.ally-tabs button{flex:1;font:inherit;font-size:14px;padding:7px 6px;border-radius:14px;border:2px solid #fff;background:#f0e2c2;color:var(--ink)}
+.ally-tabs button.on{background:var(--blue);color:#fff;box-shadow:0 3px 0 #2f86c9}
+.ally-search{display:flex;gap:6px}
+.ally-search input{flex:1;min-width:0;font:inherit;font-size:15px;padding:8px 12px;border-radius:14px;border:2px solid #e2cfa4;background:#fff;color:var(--ink)}
+.ally-list,.ally-members{display:flex;flex-direction:column;gap:6px}
+.ally-card,.ally-head,.ally-member{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:8px 10px;box-shadow:0 2px 0 #e7d3a8}
+.ally-info{flex:1;min-width:0;display:flex;flex-direction:column}
+.ally-info b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ally-info small{opacity:.75;font-size:12px}
+.ally-badge{flex:none;display:inline-grid;place-items:center;width:38px;height:42px;font-size:21px;border-radius:12px 12px 19px 19px;border:3px solid #fff;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.ally-badge.big{width:48px;height:54px;font-size:27px}
+.ally-badges{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.ally-badges button{background:transparent;border:3px solid transparent;border-radius:16px;padding:2px}
+.ally-badges button.on{border-color:var(--blue);background:#e3f3ff}
+.ally-make{align-self:center;min-width:60%}
+.ally-mission{background:#fff8dc;border:2px solid #ffe08a;border-radius:16px;padding:6px 10px;display:flex;flex-direction:column;gap:4px}
+.ally-mission .note{margin:0;font-size:11px}
+.ally-mission b{font-size:14px}
+.ally-bar{position:relative;height:20px;border-radius:10px;background:#f0e2c2;overflow:hidden}
+.ally-bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#ffe27a,#ffb428);border-radius:10px}
+.ally-bar span{position:relative;display:block;text-align:center;font-size:13px;line-height:20px;font-weight:600}
+.ally-top{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.ally-top>.ally-head{flex:1 1 220px;min-width:0}
+.ally-top>.ally-mission{flex:1.4 1 260px;min-width:0}
+.ally-talk{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px;flex:none}
+@media (max-aspect-ratio:1/1){.ally-talk{grid-template-columns:1fr}}
+.ally-chat{background:#fff;border-radius:16px;padding:8px 10px;height:max(150px,min(42vh,300px));overflow-y:auto;display:flex;flex-direction:column;gap:5px;box-shadow:inset 0 2px 0 #f1e4c6;flex:none}
+.ally-msg{align-self:flex-start;max-width:86%;background:#eef6ff;border-radius:4px 14px 14px 14px;padding:4px 10px;font-size:14px}
+.ally-msg.mine{align-self:flex-end;background:#e2f7d6;border-radius:14px 4px 14px 14px}
+.ally-msg b{display:block;font-size:11px;opacity:.7}
+.ally-event{align-self:center;font-size:12px;opacity:.6;text-align:center}
+.ally-presets{display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start;height:max(150px,min(42vh,300px));overflow-y:auto}
+.ally-presets button{font:inherit;font-size:13px;padding:5px 10px;border-radius:14px;border:2px solid #fff;background:#ffeec7;color:var(--ink);box-shadow:0 2px 0 #e3c27a}
+.ally-member b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.ally-member small{font-size:12px;opacity:.75;white-space:nowrap}
+.ally-member.me{background:#e2f7d6}
+.ally-member .dot{flex:none;width:10px;height:10px;border-radius:50%;background:#c9c2b0}
+.ally-member .dot.on{background:#4fcf3a}
+.ally-leave{align-self:center;opacity:.8}
 </style>
 <style>
 .aid-tabs,.aid-stock{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.aid-stock{justify-content:space-between;color:#34574c}

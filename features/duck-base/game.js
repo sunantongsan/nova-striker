@@ -489,6 +489,9 @@ var fitnessStages = Array.from({length:5}, function (_, i) {
 });
 fitnessStages.byLevel = [null].concat(fitnessStages);
 ART.buildings.fitness = {stages:fitnessStages, rubble:ART.buildings.barracks.rubble};
+var allianceStages = [{file:'b_alliance_1.webp', ax:192, ay:240, w:384, h:384, ppu:80}];
+allianceStages.byLevel = [null].concat(allianceStages);
+ART.buildings.alliance = {stages:allianceStages, rubble:ART.buildings.camp.rubble};
 // The save key 'mortar' is also used by existing buildings and queued upgrades.
 var TOASTER_LEVELS = 20;
 var toasterStages = Array.from({ length: TOASTER_LEVELS }, function (_, i) {
@@ -559,6 +562,7 @@ var B = {
   watergun:      { name: duckText('ป้อมวาฬพ่นฟ้า'), size: 2, turret: 'watergun',  hp: 600, res: 'honey', cost: 22000, time: 60, kind: 'defense', range: 9, dmg: 60, rate: 1, shot: 'water', air: true, unlock: 4, max: [0, 0, 0, 1, 1, 2, 2, 3] },
   chili:         { name: duckText('ป้อมมังกรพริก'),       size: 2, turret: 'chili',      hp: 650, res: 'honey', cost: 40000, time: 90, kind: 'defense', range: 5, dmg: 40, rate: 0.55, shot: 'chili', ground: true, air: true, unlock: 6, max: [0, 0, 0, 0, 0, 1, 1, 2] },
   flamecrew:     { name: duckText('ป้อมเป็ดพ่นไฟ'), size: 2, turret: 'flamecrew', hp: 720, res: 'honey', cost: 32000, time: 90, kind: 'defense', range: 4.2, dmg: 55, rate: 1.15, shot: 'flamefan', ground: true, unlock: 7, max: [0, 0, 0, 0, 0, 0, 1, 1, 2] },
+  alliance:      { name: duckText('รังพันธมิตร'), size: 3, art: 'alliance', hp: 1000, res: 'honey', cost: 0, time: 0, kind: 'alliance', unlock: 3, free: true, max: [0, 0, 1, 1, 1, 1, 1, 1] },
   wall:          { name: duckText('กำแพง'),               size: 1, wall: true,           hp: 300, res: 'honey', cost: 50, time: 0, kind: 'wall', max: [0, 25, 50, 75, 100, 125, 150, 175] }
 };
 Object.keys(B).forEach(function (k) { B[k].key = k; });
@@ -579,6 +583,7 @@ function bMaxLv(k, hqLv) {
   if (k === 'carrottower') return clamp(hqLv - 2 + Number(hqLv >= 10) + Number(hqLv >= 15), 0, MAX_LV);
   if (k === 'fitness') return Math.min(5, hqLv);
   if (k === 'mortar' && hqLv >= MAX_LV) return TOASTER_LEVELS;
+  if (B[k].free) return 1;   // given, not built: the alliance nest has one level for now
   return k === 'hq' ? MAX_LV : Math.min(MAX_LV, hqLv + (B[k].kind === 'wall' ? 0 : 1)); }
 
 // Troops. size = housing space; time = training seconds; pref: what they go for first.
@@ -829,6 +834,7 @@ function homeTick() {
     updateTankMarker(b);
   });
   finishFitness(t);
+  giveAllianceNest();
   var pending = 0;
   for (var i = 0; i < D.queue.length; i++) {
     var job = D.queue[i];
@@ -1915,6 +1921,7 @@ function endRaid() {
   R.result = {cat:true, stars:score, newStars:gained, pct:R.pct || 0, got:got, coins:gained, medalsEarned:gained};
   R.result.noticeKey = 'cat-' + now();
   grantCatLoot(R.result, 1);
+  allianceEarn(score);
   writeSave();
   interruptGesture(); tutHide(); canvas.inert = true; $('raid-ui').inert = true; adsBattle(false);
   showResult();
@@ -4147,6 +4154,7 @@ window.addEventListener('pointercancel', releasePanelTouch, true);
 window.addEventListener('blur', function () { panelTouches.clear(); });
 // The colonel describes the mechanics available in this version of the base.
 var BUILDING_BRIEF = {
+  alliance: duckText('รังนี้เป็นบ้านของพันธมิตร แตะรังเพื่อเข้าร่วมหรือตั้งพันธมิตร คุยกับเพื่อนด้วยข้อความด่วน และช่วยกันเก็บดาวจากการบุกเพื่อทำภารกิจประจำวันรับรางวัล'),
   hq: duckText('บ้านเป็ดคือศูนย์กลางของฐานเรา อัปเกรดบ้านเพื่อปลดล็อกอาคาร เพิ่มจำนวนที่สร้างได้ และขยายที่เก็บน้ำผึ้งกับ cola'),
   honeypump: duckText('ผึ้งงานจะส่งน้ำผึ้งเข้าคลังให้เอง เอาไว้สร้างบ้านเป็ดและป้อมป้องกัน อัปเกรดโรงสกัดเพื่อให้ได้น้ำผึ้งต่อชั่วโมงมากขึ้น'),
   veggieblender: duckText('โรงผลิตส่ง cola เข้าคลัง เอาไปฝึกเป็ดส้อมหรือสร้างค่ายพักได้ ถ้าใช้ cola บ่อย อัปเกรดโรงผลิตให้ผลิตเร็วขึ้นนะทหาร!'),
@@ -4226,7 +4234,8 @@ function selectBuilding(b, keepGroup) {
   }
   if (d.kind === 'camp') info.push(duckText('จุทหาร ') + campSpace(b.lv));
   if (b.k === 'carrottower' && b.lv > 0) info.push('🥕 ×' + (b.lv+1) + (b.lv>=5 ? ' 🔥' : ''));
-  info.push('♥ ' + fmt(bHp(b.k, Math.max(1, b.lv))));
+  if (!d.free) info.push('♥ ' + fmt(bHp(b.k, Math.max(1, b.lv))));
+  else info.push(duckText('🤝 พันธมิตรสูงสุด 10 คน'));
   p.appendChild(h('div', 'p-info', info.join(' · ')));
   var row = h('div', 'p-row');
   if (b.k === 'wall' && count('wall') < maxCount('wall', hqLv())) {
@@ -4246,6 +4255,7 @@ function selectBuilding(b, keepGroup) {
   } else if ((!group || group.length < 2) && b.lv < bMaxLv(b.k, hqLv())) {
     var u = h('button', 'btn green', duckText('อัปเกรด ') + constructionPrice(b.k,b.lv+1) + (d.time ? '<small>⏱ ' + clock(bTime(b.k, b.lv + 1) * 1000) + '</small>' : ''));
     u.onclick = function () { if (upgradeBuilding(b)) { selectBuilding(b); hud(); } }; row.appendChild(u);
+  } else if (d.free) { /* given by the colonel: nothing to upgrade */
   } else if (b.k !== 'wall') row.appendChild(h('span', 'note', b.k === 'hq' || (b.k === 'fitness' && b.lv === 5) ? duckText('เลเวลสูงสุด') : duckText('อัปเกรดบ้านเป็ดเพื่อปลดล็อกเลเวลถัดไป')));
   if (b.k === 'wall') {
     if (group && group.length > 1) {
@@ -4291,6 +4301,7 @@ function selectBuilding(b, keepGroup) {
     fitness.onclick = function () { fitnessMenu(b); }; row.appendChild(fitness);
   }
   if (d.kind === 'train' || d.kind === 'camp') { var a = h('button', 'btn', duckText('🪖 กองทัพ')); a.onclick = armyMenu; row.appendChild(a); }
+  if (d.kind === 'alliance') { var al = h('button', 'btn green', duckText('🤝 พันธมิตร')); al.onclick = allianceMenu; row.appendChild(al); }
   p.appendChild(row); p.appendChild(h('div', 'note drag-hint', duckText('✋ แตะค้างแล้วลากเพื่อย้าย') + (group && group.length > 1 ? duckText('ทั้งแถว') : ''))); p.classList.add('open');
   if (fresh && b.k !== 'herohall') keepClearOfPanel(b);
 }
@@ -4395,7 +4406,7 @@ function buildMenu() {
     if (D.tut !== 2) filters.appendChild(hire);
     body.appendChild(filters);
     Object.keys(B).forEach(function (k) {
-      var d = B[k]; if (k === 'hq' || (D.tut === 2 && k !== 'slingshot')) return;
+      var d = B[k]; if (k === 'hq' || d.free || (D.tut === 2 && k !== 'slingshot')) return;
       var card = h('button', 'card');
       card.dataset.k = k;
       card.dataset.group = d.wall || d.turret ? 2 : d.make || d.kind === 'store' ? 0 : 1;
@@ -5467,6 +5478,7 @@ function tutTick() {
     } else tutHide();
     return;
   }
+  if (!TIP && allianceTourTick()) return;
   if (!TIP && screen === 'home' && !sheetOpen() && !placing && !moving) TIP = TIPS.find(function (t) { return !D.tips[t.id] && (t.any || !selected) && t.when(); }) || null;
   if (!TIP || screen !== 'home' || sheetOpen()) { tutHide(); return; }
   if (TIP.any && !TIP.when()) { TIP = null; tutHide(); return; }   // the panel it talks about was closed
@@ -5514,7 +5526,7 @@ function snapshotBase() {
   var raidBarn=hqLv()>=4 && D.buildings.find(function(b){return b.k==='workshop' && b.lv>0;});
   return { name: D.name, ground: D.ground || 0, gyms: D.buildings.filter(function (b) { return b.k === 'fitness' && b.lv > 0; }).map(function (b) {
     return {id:b.id, k:b.k, x:b.x, y:b.y, lv:b.lv};
-  }), layout: D.buildings.filter(function (b) { return b.lv > 0 && b.k !== 'fitness' && (b.k!=='workshop' || b===raidBarn); }).map(function (b) {
+  }), layout: D.buildings.filter(function (b) { return b.lv > 0 && b.k !== 'fitness' && !B[b.k].free && (b.k!=='workshop' || b===raidBarn); }).map(function (b) {
     return { id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv };
   }), res: { honey: Math.floor(D.res.honey), veggie: Math.floor(D.res.veggie), syrup: Math.floor(D.res.syrup) }, seq: D.defenseSeq || 0 };
 }
@@ -5634,6 +5646,7 @@ function settlePending() {
     if (typeof award.medals === 'number') D.medals = award.medals;
     award.raidId = pending.id;
     if (screen === 'home' && pending.projected) award.showAtHome = true;
+    allianceEarn(award.stars);
     D.lastPlayerResult = award; delete D.playerAttack; writeSave(); hud();
     if (screen === 'raid' && R && R.over && R.online) { R.result=award; showResult(); }
     if (screen === 'home' && !award.showAtHome) toast(duckText('ยืนยันผลบุกแล้ว · ')+award.stars+duckText(' ดาว · เหรียญกล้าหาญผ่านศึก +')+(award.medalsEarned || 0)+duckText(' · เพชร +')+award.coins);
@@ -5750,6 +5763,256 @@ function medalLeaderboard() {
       raidButton(body,duckText('ลองอีกครั้ง'),medalLeaderboard);
     });
   });
+}
+// ---------- alliances (พันธมิตร) ----------
+// The colonel gives every base an alliance nest at HQ 3 and shows where it stands once.
+// Chat uses preset messages only; the server stores the message number.
+var ALLY_PRESETS = ['สวัสดีทุกคน! 👋', 'สู้ๆ นะ! 💪', 'บุกได้ดีมาก! ⭐', 'ขอบคุณนะ 🙏', 'ไปบุกฐานแมวกัน! 🐱', 'ภารกิจใกล้เสร็จแล้ว!',
+  'ฝันดีนะ 🌙', 'อรุณสวัสดิ์ ☀️', 'ก้าบ ก้าบ! 🦆', 'ยินดีต้อนรับ! 🎉', 'ช่วยเก็บดาวภารกิจด้วยนะ', 'เดี๋ยวกลับมานะ',
+  'อัปเกรดบ้านเป็ดแล้ว! 🏠', 'ขอโทษนะ 😅', '555 😂', 'เยี่ยมไปเลย! 👍'];
+var ALLY_BADGES = [['🦆','#ffd25a'],['🥚','#9fd3f2'],['⭐','#c8b6f5'],['🔥','#ff9a6b'],['🌊','#6cc4f0'],['🍯','#f6c453'],
+  ['🛡️','#8fd68a'],['👑','#ffb3c7'],['🌙','#a8a3f0'],['🌸','#ffc2e0'],['⚡','#ffe07a'],['🍀','#9ee39a']];
+var ALLY_TITLE = duckText('🤝 พันธมิตร');
+var NEST_TOUR = null, nestRetryAt = 0, allyTab = 'chat', allyPoll = 0, allyBusy = false, allyView = 'list';
+function allianceNest() { return D.buildings.find(function (b) { return b.k === 'alliance'; }); }
+function giveAllianceNest() {
+  if (D.tut !== 'done' || hqLv() < 3 || now() < nestRetryAt || allianceNest()) return;
+  var c = hqCenter(), spot = nearestBuildSpot('alliance', {x:c.x + 2.5, y:c.y + 2.5});
+  if (!spot) { nestRetryAt = now() + 60000; return; }
+  D.buildings.push({id:D.next++, k:'alliance', x:spot.x, y:spot.y, lv:1, pop:now()});
+  if (!D.allianceTour) D.allianceTour = 'new';
+  baseChanged(); writeSave(); dirty = true;
+}
+// The first time: glide the camera to the nest, then the colonel explains it.
+function allianceTourTick() {
+  var nest = allianceNest();
+  if (!nest || D.allianceTour !== 'new') return false;
+  if (screen !== 'home' || sheetOpen() || placing || moving || window.duckViewingPanel || SCOUT_EL || !D.name || activeDiamondNotice) {
+    if (NEST_TOUR && !NEST_TOUR.glide) { NEST_TOUR = null; tutHide(); }
+    return false;
+  }
+  if (!NEST_TOUR) {
+    selectBuilding(null);
+    var size = B.alliance.size, focus = toWorld(view.w / 2, view.h * .42);
+    NEST_TOUR = {glide:true, start:performance.now(), from:{x:focus.x, y:focus.y, s:cam.s},
+      to:{x:nest.x + size / 2, y:nest.y + size / 2}, s:clamp(Math.min(view.w / 8.5, view.h / 11), cam.s, 64)};
+    tutHide(); sfx('colonel'); return true;
+  }
+  if (NEST_TOUR.glide) { tutHide(); return true; }
+  tutShow(duckText('🎉 รังพันธมิตรเปิดแล้ว! ผู้พันตั้งรังให้ฟรีตรงนี้ แตะรังเพื่อเข้าร่วมพันธมิตร คุยกับเพื่อน และช่วยกันเก็บดาวจากการบุกเพื่อทำภารกิจประจำวันรับรางวัล'),
+    duckText('ไปดูพันธมิตร!'), finishAllianceTour, false);
+  tutPoint(bRect(nest));
+  return true;
+}
+function allianceGlide(t) {
+  var T = NEST_TOUR, k = Math.min(1, (t - T.start) / 1700), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  var fx = T.from.x + (T.to.x - T.from.x) * e, fy = T.from.y + (T.to.y - T.from.y) * e;
+  cam.s = T.from.s + (T.s - T.from.s) * e;
+  cam.x = -(fx - fy) * H * cam.s;
+  cam.y = view.h * .42 - view.h / 2 - (fx + fy) * H * ISO * cam.s;
+  dirty = true;
+  if (k >= 1) { T.glide = false; var nest = allianceNest(); if (nest) nest.pop = now(); sfx('quack'); buzz('success'); nextTutorialTick = 0; }
+}
+function finishAllianceTour() {
+  D.allianceTour = 'done'; NEST_TOUR = null; writeSave(); tutHide(); allianceMenu();
+}
+// Alliance requests share the raid queue, after the base snapshot is on the server.
+function allianceCall(op, data) {
+  return raidQueue(function () {
+    return syncBase(false).catch(function () {}).then(function () { return raidCall(op, data || {}); });
+  });
+}
+function allyOpen() { return sheetOpen() && $('sheet').dataset.title === ALLY_TITLE; }
+function allySheet(fill) { openSheet(ALLY_TITLE, function (body) { body.classList.add('ally'); fill(body); }); }
+function allyError(e) {
+  if (e && e.userMessage) return duckText(e.message);
+  if (e && e.message === 'offline') return duckText('พันธมิตรต้องต่ออินเทอร์เน็ต');
+  if (e && e.message === 'update') return duckText('กรุณาอัปเดตแอปผ่าน Google Play เพื่อใช้พันธมิตร');
+  return duckText('เชื่อมต่อพันธมิตรไม่ได้ กรุณาลองใหม่');
+}
+function allyFail(e) {
+  allyBusy = false;
+  if (!allyOpen()) return;
+  allySheet(function (body) { raidLine(body, allyError(e)); raidButton(body, duckText('ลองอีกครั้ง'), allianceMenu); });
+}
+function allianceMenu() {
+  if (hqLv() < 3) { toast(duckText('พันธมิตรเปิดเมื่อบ้านเป็ดเลเวล 3')); return; }
+  allySheet(function (body) { raidLine(body, duckText('กำลังเปิดรังพันธมิตร…')); });
+  allianceCall('allianceState').then(allyShow, allyFail);
+}
+function allyRun(op, data, then) {
+  if (allyBusy) return; allyBusy = true;
+  allianceCall(op, data).then(function (v) { allyBusy = false; if (then) then(v); allyShow(v); }, function (e) {
+    allyBusy = false; toast(allyError(e)); sfx('error');
+  });
+}
+function allyBadge(n, big) {
+  var b = ALLY_BADGES[n] || ALLY_BADGES[0], el = h('span', 'ally-badge' + (big ? ' big' : ''));
+  el.textContent = b[0]; el.style.background = b[1]; return el;
+}
+function allyText(tag, cls, text) { var el = h(tag, cls); el.textContent = text; return el; }
+function allyShow(v) {
+  clearTimeout(allyPoll);
+  if (!v) return;
+  var id = v.alliance ? v.alliance.id : null;
+  if ((D.allianceId || null) !== id) { D.allianceId = id; if (!id) D.allianceStars = 0; writeSave(); }
+  if (!allyOpen()) return;
+  if (v.alliance) {
+    allySheet(function (body) { allyHome(body, v.alliance); });
+    allyPoll = setTimeout(function () {
+      if (allyOpen() && !allyBusy && !document.hidden) allianceCall('allianceState').then(allyShow, function () {});
+    }, 15000);
+  } else allySheet(function (body) { allyView === 'create' ? allyCreate(body) : allyBrowse(body); });
+}
+function allyTabs(body, tabs, current, pick) {
+  var row = h('div', 'ally-tabs');
+  tabs.forEach(function (t) {
+    var b = h('button', t[0] === current ? 'on' : '', duckText(t[1]));
+    b.onclick = function () { pick(t[0]); }; row.appendChild(b);
+  });
+  body.appendChild(row);
+}
+function allyBrowse(body) {
+  body.appendChild(h('p', 'note ally-intro', duckText('เข้าร่วมพันธมิตรเพื่อคุยกับเพื่อนและทำภารกิจประจำวันด้วยกัน (สูงสุด 10 คน)')));
+  allyTabs(body, [['list', '🔎 หาพันธมิตร'], ['create', '🏳️ ตั้งพันธมิตร']], 'list', function (t) { allyView = t; allyShow({none:true}); });
+  var search = h('div', 'ally-search'), input = h('input'); input.maxLength = 20; input.placeholder = duckText('ค้นหาชื่อพันธมิตร');
+  var go = h('button', 'btn blue', '🔍'); search.appendChild(input); search.appendChild(go); body.appendChild(search);
+  var list = h('div', 'ally-list'); body.appendChild(list);
+  function load() {
+    list.innerHTML = ''; list.appendChild(allyText('p', 'note', duckText('กำลังโหลด…')));
+    allianceCall('allianceList', {q:input.value.trim()}).then(function (v) {
+      list.innerHTML = '';
+      if (!v.list.length) list.appendChild(allyText('p', 'note', duckText('ไม่พบพันธมิตร')));
+      v.list.forEach(function (a) {
+        var card = h('div', 'ally-card'), info = h('div', 'ally-info');
+        card.appendChild(allyBadge(a.badge));
+        info.appendChild(allyText('b', '', a.name));
+        info.appendChild(allyText('small', '', '👥 ' + a.count + '/' + a.max + ' · ' + duckText('บ้านเป็ด') + ' Lv ' + a.lo + '–' + a.hi));
+        card.appendChild(info);
+        var join = h('button', 'btn green', duckText('เข้าร่วม'));
+        join.disabled = a.count >= a.max;
+        join.onclick = function () { allyRun('allianceJoin', {id:a.id}, function () { allyTab = 'chat'; sfx('quack'); }); };
+        card.appendChild(join); list.appendChild(card);
+      });
+    }, function (e) { list.innerHTML = ''; list.appendChild(allyText('p', 'note', allyError(e))); });
+  }
+  go.onclick = load; input.onkeydown = function (e) { if (e.key === 'Enter') load(); };
+  load();
+}
+function allyCreate(body) {
+  allyTabs(body, [['list', '🔎 หาพันธมิตร'], ['create', '🏳️ ตั้งพันธมิตร']], 'create', function (t) { allyView = t; allyShow({none:true}); });
+  var badge = 0, name = h('input'); name.maxLength = 20; name.placeholder = duckText('ชื่อพันธมิตร');
+  body.appendChild(allyText('p', 'note', duckText('ตั้งชื่อและเลือกตราของพันธมิตร')));
+  var field = h('div', 'ally-search'); field.appendChild(name); body.appendChild(field);
+  var grid = h('div', 'ally-badges');
+  ALLY_BADGES.forEach(function (_, i) {
+    var b = h('button', i === badge ? 'on' : ''); b.appendChild(allyBadge(i, true));
+    b.onclick = function () { badge = i; Array.from(grid.children).forEach(function (c, j) { c.className = j === i ? 'on' : ''; }); };
+    grid.appendChild(b);
+  });
+  body.appendChild(grid);
+  var make = h('button', 'btn green ally-make', duckText('ตั้งพันธมิตร (ฟรี)'));
+  make.onclick = function () {
+    var text = name.value.trim();
+    if (text.length < 2) { toast(duckText('ตั้งชื่อพันธมิตรอย่างน้อย 2 ตัวอักษร')); return; }
+    allyRun('allianceCreate', {name:text, badge:badge}, function () { allyView = 'list'; allyTab = 'chat'; sfx('quack'); });
+  };
+  body.appendChild(make);
+}
+function allyLine(m) {
+  if (m.kind === 'msg') {
+    var line = h('div', 'ally-msg' + (m.mine ? ' mine' : ''));
+    line.appendChild(allyText('b', '', m.mine ? duckText('คุณ') : m.name));
+    line.appendChild(allyText('span', '', duckText(ALLY_PRESETS[m.msg] || '…')));
+    return line;
+  }
+  var said = m.kind === 'join' ? ' เข้าร่วมพันธมิตร' : m.kind === 'create' ? ' ตั้งพันธมิตรนี้' : ' ออกจากพันธมิตร';
+  return allyText('div', 'ally-event', (m.mine ? duckText('คุณ') : m.name) + duckText(said));
+}
+function allyHome(body, a) {
+  var head = h('div', 'ally-head'), info = h('div', 'ally-info');
+  head.appendChild(allyBadge(a.badge, true));
+  info.appendChild(allyText('b', '', a.name));
+  var online = a.members.filter(function (m) { return m.online; }).length;
+  info.appendChild(allyText('small', '', '👥 ' + a.members.length + '/' + a.max + ' · 🟢 ' + online + ' ' + duckText('ออนไลน์')));
+  head.appendChild(info);
+  var top = h('div', 'ally-top'); top.appendChild(head); body.appendChild(top);
+  var ms = a.mission, mission = h('div', 'ally-mission');
+  mission.appendChild(allyText('b', '', duckText('⭐ ภารกิจวันนี้: เก็บดาวจากการบุกรวมกัน')));
+  var bar = h('div', 'ally-bar'), fill = h('i'); fill.style.width = Math.round(100 * ms.stars / ms.goal) + '%'; bar.appendChild(fill);
+  bar.appendChild(allyText('span', '', ms.stars + '/' + ms.goal)); mission.appendChild(bar);
+  if (ms.done && !ms.claimed) {
+    var claim = h('button', 'btn gold', duckText('🎁 รับรางวัลภารกิจ'));
+    claim.onclick = function () {
+      if (allyBusy) return; allyBusy = true;
+      allianceCall('allianceClaim').then(function (v) {
+        allyBusy = false;
+        var before = {honey:D.res.honey, veggie:D.res.veggie, syrup:D.res.syrup};
+        adjustResources({honey:v.reward.honey, veggie:v.reward.veggie, syrup:v.reward.syrup}, 1);
+        var got = {}; ['honey','veggie','syrup'].forEach(function (k) { got[k] = Math.floor(D.res[k]) - Math.floor(before[k]); });
+        writeSave(); hud(); sfx('coin'); buzz('success');
+        toast(duckText('ได้รับรางวัลพันธมิตร: ') + lootText(got));
+        return allianceCall('allianceState').then(allyShow);
+      }).catch(function (e) { allyBusy = false; toast(allyError(e)); });
+    };
+    mission.appendChild(claim);
+  } else mission.appendChild(allyText('small', 'note', ms.claimed ? duckText('✓ รับรางวัลวันนี้แล้ว · ภารกิจใหม่เริ่มเที่ยงคืน') :
+    duckText('ดาวจากการบุกฐานแมวและฐานผู้เล่นของทุกคนนับรวมกัน')));
+  top.appendChild(mission);
+  allyTabs(body, [['chat', '💬 แชท'], ['members', '👥 สมาชิก']], allyTab, function (t) { allyTab = t; allySheet(function (b) { allyHome(b, a); }); });
+  if (allyTab === 'members') {
+    var list = h('div', 'ally-members');
+    a.members.slice().sort(function (x, y) { return (y.role === 'leader') - (x.role === 'leader') || y.medals - x.medals; }).forEach(function (m, i) {
+      var row = h('div', 'ally-member' + (m.id === 'me' ? ' me' : ''));
+      row.appendChild(allyText('i', 'dot' + (m.online ? ' on' : ''), ''));
+      row.appendChild(allyText('b', '', (m.role === 'leader' ? '👑 ' : '') + (m.id === 'me' ? m.name + ' ' + duckText('(คุณ)') : m.name)));
+      row.appendChild(allyText('small', '', '🏠 ' + m.hq + ' · 🎖️ ' + fmt(m.medals)));
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+    var leave = h('button', 'btn ally-leave', duckText('ออกจากพันธมิตร'));
+    leave.onclick = function () {
+      popCard('pop-ally', function (card) {
+        card.appendChild(h('div', 'pop-title', duckText('ออกจากพันธมิตรนี้?')));
+        card.appendChild(allyText('p', 'pop-what', a.name));
+        var row = h('div', 'pop-btns'), no = h('button', 'btn', duckText('ยกเลิก')), ok = h('button', 'btn green', duckText('ยืนยัน'));
+        no.onclick = function () { popClose(); sfx('tap'); };
+        ok.onclick = function () { popClose(); allyView = 'list'; allyRun('allianceLeave'); };
+        row.appendChild(no); row.appendChild(ok); card.appendChild(row);
+      });
+    };
+    body.appendChild(leave);
+  } else {
+    var chat = h('div', 'ally-chat');
+    if (!a.chat.length) chat.appendChild(allyText('div', 'ally-event', duckText('ยังไม่มีข้อความ ทักทายเพื่อนในพันธมิตรเลย!')));
+    a.chat.forEach(function (m) { chat.appendChild(allyLine(m)); });
+    var talk = h('div', 'ally-talk'); talk.appendChild(chat); body.appendChild(talk);
+    var presets = h('div', 'ally-presets');
+    ALLY_PRESETS.forEach(function (text, i) {
+      var b = allyText('button', '', duckText(text));
+      b.onclick = function () { allyRun('allianceChat', {msg:i}, function () { sfx('quack'); }); };
+      presets.appendChild(b);
+    });
+    talk.appendChild(presets);
+    requestAnimationFrame(function () { chat.scrollTop = chat.scrollHeight; });
+  }
+}
+// Raid stars count toward the daily mission. They wait on the phone until the server takes them.
+function allianceEarn(stars) {
+  if (!stars || !D.allianceId) return;
+  D.allianceStars = Math.min(45, (D.allianceStars || 0) + stars);
+  setTimeout(flushAllianceStars, 2500);
+}
+function flushAllianceStars() {
+  var n = Math.min(3, D.allianceStars || 0);
+  if (!n || !D.allianceId) return;
+  if (screen === 'raid' && R && !R.over) { setTimeout(flushAllianceStars, 30000); return; }
+  raidQueue(function () { return raidCall('allianceStars', {stars:n}); }).then(function (v) {
+    D.allianceStars = Math.max(0, (D.allianceStars || 0) - n);
+    if (v.none) { D.allianceId = null; D.allianceStars = 0; }
+    writeSave();
+    if (D.allianceStars) setTimeout(flushAllianceStars, 400);
+  }, function () { setTimeout(flushAllianceStars, 60000); });
 }
 function defenseMenu() {
   D.defenseUnread = false; writeSave();
@@ -6046,6 +6309,7 @@ function frame(t) {
   if (screen === 'raid' && R && R.over && t >= nextHudTick) { nextHudTick=t+1000; refreshVideoButtons(); }
   if (screen === 'home') {
     if (!SCOUT_EL && !document.hidden) colonelTick(dt);
+    if (NEST_TOUR && NEST_TOUR.glide) allianceGlide(t);
     if (t >= nextEconomyTick) { homeTick(); nextEconomyTick = t + 200; }
     if (troopsArrived && t >= troopHudAt) { troopsArrived = false; troopHudAt = t + 600; nextHudTick = 0; }
     if (t >= nextCollectionTick) {
@@ -6362,7 +6626,7 @@ function showDiamondNotice() {
 // New building types (by duck-house level) and new troops (by training-ground level), announced once each.
 function unlockKeys() {
   var keys = [], lv = hqLv(), bl = barracksLv();
-  Object.keys(B).forEach(function (k) { if (k !== 'hq' && maxCount(k, lv) > 0) keys.push('b:' + k); });
+  Object.keys(B).forEach(function (k) { if (k !== 'hq' && !B[k].free && maxCount(k, lv) > 0) keys.push('b:' + k); });
   Object.keys(U).forEach(function (k) { if (!U[k].hidden && !U[k].hero && (U[k].unlock || 1) <= bl && bl > 0) keys.push('u:' + k); });
   HERO_KEYS.forEach(function (k) { if (heroOpen(k)) keys.push('h:' + k); });
   return keys;
