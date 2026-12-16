@@ -24,7 +24,7 @@ var crowdedRaid = false;
 // Picture quality is the player's choice, saved on this phone: low draws at 1x and 20 fps when idle,
 // medium at 1.5x, high at 2x (the original look). A first launch picks by the phone's memory.
 var QUALITY_KEY = 'duckwar.quality';
-var QUALITY = { low: {ratio: 1, idleFps: 20}, mid: {ratio: 1.5, idleFps: 30}, high: {ratio: 2, idleFps: 30} };
+var QUALITY = { low: {ratio: 1, idleFps: 20}, mid: {ratio: 1.5, idleFps: 30}, high: {ratio: 2, idleFps: 60} };
 var quality = (function () {
   try { var saved = localStorage.getItem(QUALITY_KEY); if (QUALITY[saved]) return saved; } catch (e) {}
   var memory = navigator.deviceMemory || 4;
@@ -1949,10 +1949,14 @@ function drawGround(terrainScale) {
   var ratio = cam.s / cache.scale, dpr = view.dpr, theme = groundTheme();
   var sx = view.w / 2 + cache.x + mx - (view.w / 2 + cam.x) / ratio;
   var sy = view.h / 2 + cache.y + my - (view.h / 2 + cam.y) / ratio;
-  var repaint = cache.w !== view.w || cache.h !== view.h || cache.mx !== mx || cache.my !== my ||
-    cache.dpr !== dpr || cache.theme !== theme || (!zooming && scale !== cache.scale) ||
-    ratio > 2 || sx < 0 || sy < 0 || sx + view.w / ratio > cache.w + 2 * mx ||
+  var layoutChanged = cache.w !== view.w || cache.h !== view.h || cache.mx !== mx || cache.my !== my ||
+    cache.dpr !== dpr || cache.theme !== theme;
+  var outside = ratio > 2 || sx < 0 || sy < 0 || sx + view.w / ratio > cache.w + 2 * mx ||
     sy + view.h / ratio > cache.h + 2 * my;
+  // Repainting the terrain takes several frames on a phone. While a pinch or wheel zoom is running,
+  // stretch the bitmap already made (any edge it does not cover shows the outer colour) and repaint once, sharp, after the zoom.
+  var stretch = zooming && !layoutChanged && cache.scale && image.width > 0 && outside && !(screen === 'raid' && R && !R.over && R.pick);
+  var repaint = layoutChanged || (!zooming && scale !== cache.scale) || (outside && !stretch);
   var raid = screen === 'raid' && R && !R.over && R.pick ? R : null;
   var flash = !!(raid && raid.redFlash && now() - raid.redFlash < 700);
   var overlayChanged = raid && (repaint || raid !== cache.raid || flash !== cache.flash || raid.groundRevision !== cache.revision);
@@ -1987,7 +1991,17 @@ function drawGround(terrainScale) {
   }
   cache.raid = raid;
   if (!raid) cache.overlay = null;
+  if (stretch) { drawGroundStretched(image, sx, sy, ratio, dpr, theme); return; }
   ctx.drawImage(raid ? cache.overlay : image, sx*dpr, sy*dpr, view.w*dpr/ratio, view.h*dpr/ratio, 0, 0, view.w, view.h);
+}
+// Copy only the part of the terrain bitmap that exists; the rest of the screen gets the theme's outer colour.
+function drawGroundStretched(image, sx, sy, ratio, dpr, theme) {
+  ctx.fillStyle = GROUNDS[theme].outer[1]; ctx.fillRect(0, 0, view.w, view.h);
+  var iw = image.width / dpr, ih = image.height / dpr;
+  var x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(iw, sx + view.w / ratio), y1 = Math.min(ih, sy + view.h / ratio);
+  if (x1 <= x0 || y1 <= y0) return;
+  ctx.drawImage(image, x0 * dpr, y0 * dpr, (x1 - x0) * dpr, (y1 - y0) * dpr,
+    (x0 - sx) * ratio, (y0 - sy) * ratio, (x1 - x0) * ratio, (y1 - y0) * ratio);
 }
 function paintDeployZone(c, raid, flash) {
   var red = flash ? 'rgba(255,60,60,.24)' : 'rgba(255,80,80,.12)', enc = enclosed();
