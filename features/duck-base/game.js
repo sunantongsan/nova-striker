@@ -24,7 +24,8 @@ var crowdedRaid = false;
 // Picture quality is the player's choice, saved on this phone: low draws at 1x and 20 fps when idle,
 // medium at 1.5x, high at 2x (the original look). A first launch picks by the phone's memory.
 var QUALITY_KEY = 'duckwar.quality';
-var QUALITY = { low: {ratio: 1, idleFps: 20}, mid: {ratio: 1.5, idleFps: 30}, high: {ratio: 2, idleFps: 60} };
+var QUALITY = { low: {ratio: 1, idleFps: 20, raidCameraMs: 50, crowdRatio: 1}, mid: {ratio: 1.5, idleFps: 30, raidCameraMs: 33, crowdRatio: 1},
+  high: {ratio: 2, idleFps: 60, raidCameraMs: 0, crowdRatio: 1.5} };
 var quality = (function () {
   try { var saved = localStorage.getItem(QUALITY_KEY); if (QUALITY[saved]) return saved; } catch (e) {}
   var memory = navigator.deviceMemory || 4;
@@ -43,7 +44,7 @@ function setQuality(level) {
 }
 function fit() {
   if (screen === 'raid' && R && R.finalFrameDrawn) return; // Resizing the bitmap would erase the held frame.
-  var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(crowdedRaid ? 1 : scenePixelRatio, window.devicePixelRatio || 1);
+  var r = {width:canvas.clientWidth,height:canvas.clientHeight}; view.dpr = Math.min(crowdedRaid ? Math.min(scenePixelRatio, QUALITY[quality].crowdRatio) : scenePixelRatio, window.devicePixelRatio || 1);
   view.w = r.width; view.h = r.height;
   var width = Math.round(r.width * view.dpr), height = Math.round(r.height * view.dpr);
   if (canvas.width !== width) canvas.width = width;
@@ -1859,9 +1860,28 @@ function advanceRaid(dt) {
   if (!R.online) return raidTick(dt);
   if (Date.now() >= R.online.localDeadline) return endRaid();
   R.stepTime += dt;
-  while (!R.over && R.stepTime >= .05) { R.stepTime -= .05; raidTick(.05); }
+  while (!R.over && R.stepTime >= .05) { R.stepTime -= .05; rememberRaidPositions(); raidTick(.05); }
 }
-function battleClock() { return R && R.online ? R.online.startedAt + R.tick * 50 : now(); }
+// Online raids step every 50 ms. Drawing each step as it lands made troops jump 20 times a second;
+// the screen now shows the moment between the last two steps. The simulation itself is unchanged.
+var renderFraction = null;
+function battleClock() { return R && R.online ? R.online.startedAt + (R.tick + (renderFraction || 0)) * 50 : now(); }
+function rememberRaidPositions() {
+  R.troops.forEach(function (t) { t.lastX = t.x; t.lastY = t.y; });
+  (R.shots || []).forEach(function (s) { s.lastX = s.x; s.lastY = s.y; s.lastZ = s.z; });
+}
+function blendRaidPositions(alpha) {
+  var moved = [];
+  function blend(o, z) {
+    if (o.lastX === undefined || Math.abs(o.x - o.lastX) + Math.abs(o.y - o.lastY) > 2) return;
+    moved.push([o, o.x, o.y, o.z]);
+    o.x = o.lastX + (o.x - o.lastX) * alpha; o.y = o.lastY + (o.y - o.lastY) * alpha;
+    if (z && o.lastZ !== undefined) o.z = o.lastZ + (o.z - o.lastZ) * alpha;
+  }
+  R.troops.forEach(function (t) { blend(t, false); });
+  (R.shots || []).forEach(function (s) { blend(s, true); });
+  return moved;
+}
 function raidTick(dt) {
   if (!R || R.over) return;
   if (R.online) R.tick++;
@@ -5866,8 +5886,8 @@ function scoutShow(base,visiting) {
     var back=h('button','btn scout-next',duckText('กลับไปดูอันดับ'));
     back.onclick=function () { scoutClose(); medalLeaderboard(); }; el.appendChild(back);
   } else {
-    var type = typeof base.isBot === 'boolean' ? '<small>' + duckText(base.isBot ? 'ฐานบอท' : 'ฐานผู้เล่น') + '</small>' : '';
-    details.appendChild(h('div', 'scout-card', type + '<b>' + escapeText(base.name) + duckText('</b><small>🏠 บ้านเป็ดเลเวล ') + base.hq + ' · 🎖️ ' + fmt(base.medals || 0) + duckText('<br>20% = 1 ★ = 1 เพชร</small>')));
+    // Every opponent is shown the same way, by name, level and medals; the card never says whether a base is a bot.
+    details.appendChild(h('div', 'scout-card', '<b>' + escapeText(base.name) + duckText('</b><small>🏠 บ้านเป็ดเลเวล ') + base.hq + ' · 🎖️ ' + fmt(base.medals || 0) + duckText('<br>20% = 1 ★ = 1 เพชร</small>')));
     details.appendChild(h('div', 'scout-loot', duckText('<small>ปล้นได้สูงสุด</small>') + ['honey', 'veggie', 'syrup'].map(function (r) { return '<span>' + icon(r) + ' ' + fmt((base.loot || {})[r] || 0) + '</span>'; }).join('')));
     var next = h('button', 'btn scout-next', duckText('ค้นหาถัดไป ▶')); next.onclick = findBase; el.appendChild(next);
     var go = h('button', 'scout-go', duckText('⚔ บุก!')); go.onclick = function () { scoutClose(); beginPlayerRaid(base); }; el.appendChild(go);
@@ -6002,7 +6022,7 @@ function drawMovingCamera(t, dt, raid) {
   var panning = gesture && !gesture.pinch;
   if (raid && image && image.raid === raid) dt += image.pendingDt;
   if (!image || image.raid !== raid || (!raid && image.wallPlan !== (placing && placing.plan)) || image.w !== view.w || image.h !== view.h ||
-      (raid ? t - image.time >= (raid.deployed ? 50 : 110) : !panning && t - image.time >= 300) ||
+      (raid ? t - image.time >= (raid.deployed ? QUALITY[quality].raidCameraMs : 110) : !panning && t - image.time >= 300) ||
       (panning && image.nativeScale !== cam.s) || ratio > 1.85 || Math.abs(dx) > (ratio - 1) * view.w / 2 ||
       Math.abs(dy) > (ratio - 1) * view.h / 2) {
     ratio = raid ? RAID_PAN_PADDING : panning ? HOME_PAN_PADDING : 1.25; dx = dy = 0;
@@ -6115,6 +6135,16 @@ function rangeRing(b) {
   ctx.restore(); dirty = true;
 }
 function draw(dt, terrainScale) {
+  if (!(screen === 'raid' && R && R.online && !R.over)) return drawScene(dt, terrainScale);
+  var alpha = clamp((R.stepTime || 0) / .05, 0, 1), moved = blendRaidPositions(alpha);
+  renderFraction = alpha - 1;   // the blended moment sits between the previous step and the current one
+  try { return drawScene(dt, terrainScale); }
+  finally {
+    renderFraction = null;
+    moved.forEach(function (m) { m[0].x = m[1]; m[0].y = m[2]; if (m[3] !== undefined) m[0].z = m[3]; });
+  }
+}
+function drawScene(dt, terrainScale) {
   FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' || (gesture && gesture.pinch) ? 'low' : 'medium';
   drawGround(terrainScale);
   if (screen === 'raid' && R) {drawFieldMarks();drawAidZones();}
