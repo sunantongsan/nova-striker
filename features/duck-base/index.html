@@ -313,6 +313,35 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 .ally-member .hq{font-size:12px;opacity:.75;white-space:nowrap}
 .ally-member .medal{min-width:66px;text-align:center;font-size:13px;font-weight:600;background:#fff1c7;border-radius:10px;padding:2px 6px;white-space:nowrap}
 .ally-leave{opacity:.85;font-size:13px}
+.ally-desc{font-size:12px;opacity:.75;font-style:italic}
+.ally-bar.small{height:16px}.ally-bar.small span{font-size:11px;line-height:16px}
+button.ally-member{width:100%;font:inherit;color:var(--ink);text-align:left;border:0}
+.ally-member .gift{font-size:11px;opacity:.7;white-space:nowrap}
+.ally-menu{display:flex;flex-direction:column;gap:6px;min-width:240px}
+.ally-kick{background:linear-gradient(#ff9b8a,#ff6b5a);color:#fff;border-color:#fff}
+.ally-settings{display:flex;flex-direction:column;gap:8px}
+.ally-group{display:flex;flex-direction:column;gap:5px;background:#fff;border-radius:14px;padding:8px 10px;box-shadow:0 2px 0 #e7d3a8}
+.ally-chips{display:flex;flex-wrap:wrap;gap:5px}
+.ally-chips button{font:inherit;font-size:13px;padding:5px 10px;border-radius:14px;border:2px solid #f0e2c2;background:#fffaf0;color:var(--ink)}
+.ally-chips button.on{background:var(--blue);border-color:#fff;color:#fff;box-shadow:0 2px 0 #2f86c9}
+.ally-step{display:flex;align-items:center;gap:12px}.ally-step b{min-width:52px;text-align:center;font-size:16px}
+.ally-step .btn{min-width:44px;padding:4px 10px}
+.ally-save{align-self:center;min-width:50%}
+.ad-nest{display:flex;align-items:center;gap:6px;margin:6px 8px 0;background:#fff;border-radius:12px;padding:4px 6px 4px 10px;box-shadow:0 2px 0 #e7d3a8}
+.ad-nest-troops{flex:1;min-width:0;display:flex;align-items:center;gap:4px;overflow:hidden;font-size:13px;white-space:nowrap}
+.ad-ask{padding:4px 10px;font-size:13px;white-space:nowrap}
+.ally-troop{position:relative;flex:none;width:28px;height:28px;border-radius:8px;background:#eef6ff var(--troop-portrait) center/contain no-repeat}
+.ally-troop i{position:absolute;right:-3px;bottom:-4px;font-style:normal;font-size:9px;font-weight:700;background:#fff;border-radius:6px;padding:0 2px}
+.ally-req{align-self:stretch;display:flex;flex-direction:column;gap:4px;background:#fff8dc;border:2px solid #ffe08a;border-radius:14px;padding:6px 10px}
+.ally-req.mine{background:#eef9e6;border-color:#b6e59c}
+.ally-req .top{display:flex;justify-content:space-between;gap:6px}.ally-req .top b{font-size:12px;color:#2f86c9}.ally-req .top small{font-size:10px;opacity:.5}
+.ally-req .ask{font-size:13px;font-weight:600}.ally-req .done{font-size:11px;opacity:.65}
+.ally-req .btn{padding:4px 10px;font-size:13px;align-self:flex-start}
+.ally-req .row{display:flex;gap:6px}
+.ally-req.join{background:#eef6ff;border-color:#bfe0ff}
+.ally-donate{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:min(560px,86vw);max-height:46vh;overflow-y:auto}
+.ally-donate .tcard{position:relative}
+.tcard.ally-troops .ally-portrait{display:grid;place-items:center;font-size:30px;background:linear-gradient(#bfe6ff,#7cc7ff);border-radius:12px}
 #ally-tab{position:fixed;left:var(--safe-l);top:50%;z-index:27;width:40px;height:74px;margin-top:-37px;border:3px solid #fff;border-left:0;border-radius:0 20px 20px 0;
  background:linear-gradient(#7cc7ff,#3d9be6);color:#fff;box-shadow:0 4px 0 #2a78b8,0 6px 12px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;transition:left .22s ease}
 #ally-tab[hidden]{display:none}
