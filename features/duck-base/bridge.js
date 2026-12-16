@@ -606,6 +606,22 @@ window.addEventListener('focus', syncRaidWakeLock);
     "รับรางวัลวันนี้แล้ว": ["Today’s reward already claimed", "Hadiah hari ini sudah diambil", "Ya reclamaste el premio de hoy", "Prêmio de hoje já resgatado", "आज का इनाम पहले ही ले लिया", "今日奖励已领取", "今日獎勵已領取", "今日の報酬は受け取り済みです", "تم استلام مكافأة اليوم بالفعل"],
     "กรุณาซิงก์ฐานก่อน": ["Please sync your base first", "Sinkronkan markas dulu", "Sincroniza tu base primero", "Sincronize sua base primeiro", "पहले अपना ठिकाना सिंक करें", "请先同步基地", "請先同步基地", "先に基地を同期してください", "زامن قاعدتك أولًا"],
     "🤝 พันธมิตรสูงสุด 10 คน": ["🤝 Alliances hold up to 10 members", "🤝 Aliansi maksimal 10 anggota", "🤝 Alianzas de hasta 10 miembros", "🤝 Alianças com até 10 membros", "🤝 गठबंधन में अधिकतम 10 सदस्य", "🤝 联盟最多10人", "🤝 聯盟最多10人", "🤝 同盟は最大10人", "🤝 التحالف يضم حتى 10 أعضاء"],
+    "🏠 พันธมิตรของฉัน": ["🏠 My Alliance", "🏠 Aliansiku", "🏠 Mi alianza", "🏠 Minha aliança", "🏠 मेरा गठबंधन", "🏠 我的联盟", "🏠 我的聯盟", "🏠 マイ同盟", "🏠 تحالفي"],
+    "🔎 ค้นหาพันธมิตร": ["🔎 Search", "🔎 Cari", "🔎 Buscar", "🔎 Buscar", "🔎 खोजें", "🔎 搜索联盟", "🔎 搜尋聯盟", "🔎 同盟を探す", "🔎 بحث"],
+    "⭐ แนะนำ": ["⭐ Suggested", "⭐ Rekomendasi", "⭐ Sugeridas", "⭐ Sugeridas", "⭐ सुझाए गए", "⭐ 推荐", "⭐ 推薦", "⭐ おすすめ", "⭐ مقترحة"],
+    "‹ กลับ": ["‹ Back", "‹ Kembali", "‹ Volver", "‹ Voltar", "‹ वापस", "‹ 返回", "‹ 返回", "‹ 戻る", "‹ رجوع"],
+    "สมาชิก": ["Members", "Anggota", "Miembros", "Membros", "सदस्य", "成员", "成員", "メンバー", "الأعضاء"],
+    "ออกจากพันธมิตรเดิมก่อนจึงเข้าร่วมใหม่ได้": ["Leave your current alliance first", "Keluar dari aliansi sekarang dulu", "Primero sal de tu alianza actual", "Saia da aliança atual primeiro", "पहले मौजूदा गठबंधन छोड़ें", "请先退出当前联盟", "請先退出目前的聯盟", "先に今の同盟を抜けてください", "غادر تحالفك الحالي أولًا"],
+    "👑 หัวหน้า": ["👑 Leader", "👑 Ketua", "👑 Líder", "👑 Líder", "👑 लीडर", "👑 首领", "👑 首領", "👑 リーダー", "👑 القائد"],
+    "เลือกตราพันธมิตร": ["Pick a badge", "Pilih lambang", "Elige un emblema", "Escolha um emblema", "बैज चुनें", "选择徽章", "選擇徽章", "バッジを選ぶ", "اختر شعارًا"],
+    "แชทพันธมิตร": ["Alliance chat", "Obrolan aliansi", "Chat de la alianza", "Chat da aliança", "गठबंधन चैट", "联盟聊天", "聯盟聊天", "同盟チャット", "دردشة التحالف"],
+    "ยังไม่มีพันธมิตร เข้าร่วมเพื่อคุยกับเพื่อนและทำภารกิจด้วยกัน": ["No alliance yet. Join one to chat with friends and do missions together.", "Belum ada aliansi. Gabung untuk mengobrol dan menjalankan misi bersama.", "Aún no tienes alianza. Únete para chatear y hacer misiones juntos.", "Ainda sem aliança. Entre numa para conversar e fazer missões juntos.", "अभी कोई गठबंधन नहीं। दोस्तों से बात करने और साथ मिशन करने के लिए जुड़ें।", "还没有联盟。加入后可以和朋友聊天、一起做任务。", "還沒有聯盟。加入後可以和朋友聊天、一起做任務。", "まだ同盟がありません。参加して仲間と話し、一緒にミッションをしよう。", "لا يوجد تحالف بعد. انضم للدردشة مع الأصدقاء وأداء المهام معًا."],
+    "ข้อมูลพันธมิตร": ["Alliance info", "Info aliansi", "Info de la alianza", "Info da aliança", "गठबंधन जानकारी", "联盟信息", "聯盟資訊", "同盟情報", "معلومات التحالف"],
+    "⭐ ภารกิจ": ["⭐ Mission", "⭐ Misi", "⭐ Misión", "⭐ Missão", "⭐ मिशन", "⭐ 任务", "⭐ 任務", "⭐ ミッション", "⭐ المهمة"],
+    "เมื่อกี้": ["just now", "baru saja", "ahora", "agora", "अभी", "刚刚", "剛剛", "たった今", "الآن"],
+    "นาที": ["min", "mnt", "min", "min", "मिनट", "分钟", "分鐘", "分", "د"],
+    "ชม.": ["h", "j", "h", "h", "घं.", "小时", "小時", "時間", "س"],
+    "วัน": ["d", "hr", "d", "d", "दिन", "天", "天", "日", "ي"],
     "บันทึกภาษาไม่ได้ กรุณาตรวจพื้นที่จัดเก็บแล้วลองอีกครั้ง": ["Could not save the language. Check device storage and try again.", "Gagal menyimpan bahasa. Periksa penyimpanan dan coba lagi.", "No se pudo guardar el idioma. Revisa el almacenamiento e inténtalo de nuevo.", "Não foi possível salvar o idioma. Confira o armazenamento e tente novamente.", "भाषा सहेजी नहीं गई। स्टोरेज जाँचकर फिर कोशिश करें।", "无法保存语言设置，请检查存储空间后重试。", "無法保存語言設定，請檢查儲存空間後重試。", "言語を保存できません。端末の空き容量を確認して再試行してください。", "تعذّر حفظ اللغة. تحقّق من مساحة التخزين وحاول مجددا."]
   };
   const storageKey = 'duck.language';

@@ -255,7 +255,7 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 }
 .visiting .scout-next{bottom:calc(var(--edge) + var(--safe-b))}.visiting .scout-zoom{bottom:calc(54px + var(--safe-b))}
 .scout-go:active,.scout-next:active{transform:translateY(3px) scale(.97)}
-/* alliance (พันธมิตร) */
+/* alliance (พันธมิตร): window from the nest, chat drawer from the left edge */
 #sheet .ally{display:flex;flex-direction:column;gap:8px}
 .ally .ally-intro{margin:0}
 .ally-tabs{display:flex;gap:6px}
@@ -263,41 +263,88 @@ body:has(#tut.show):has(.tut-ring[style*="block"]) .tut-dim{display:none}
 .ally-tabs button.on{background:var(--blue);color:#fff;box-shadow:0 3px 0 #2f86c9}
 .ally-search{display:flex;gap:6px}
 .ally-search input{flex:1;min-width:0;font:inherit;font-size:15px;padding:8px 12px;border-radius:14px;border:2px solid #e2cfa4;background:#fff;color:var(--ink)}
-.ally-list,.ally-members{display:flex;flex-direction:column;gap:6px}
-.ally-card,.ally-head,.ally-member{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:8px 10px;box-shadow:0 2px 0 #e7d3a8}
+.ally-list{display:flex;flex-direction:column;gap:6px}
+.ally-card{display:flex;align-items:center;gap:10px;width:100%;font:inherit;color:var(--ink);text-align:left;background:#fff;border:0;border-radius:16px;padding:8px 12px;box-shadow:0 2px 0 #e7d3a8}
+.ally-card:active{transform:translateY(1px)}
 .ally-info{flex:1;min-width:0;display:flex;flex-direction:column}
 .ally-info b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ally-info small{opacity:.75;font-size:12px}
+.ally-count{font-size:14px;font-weight:600;background:#eef6ff;border-radius:10px;padding:2px 8px;white-space:nowrap}
+.ally-go{font-size:26px;line-height:1;opacity:.4}
+.ally-back{align-self:flex-start;font:inherit;font-size:14px;border:0;background:transparent;color:#2f86c9;padding:0 4px}
 .ally-badge{flex:none;display:inline-grid;place-items:center;width:38px;height:42px;font-size:21px;border-radius:12px 12px 19px 19px;border:3px solid #fff;box-shadow:0 2px 0 rgba(0,0,0,.18)}
-.ally-badge.big{width:48px;height:54px;font-size:27px}
+.ally-badge.big{width:46px;height:52px;font-size:26px}
+.ally-badge.huge{width:58px;height:66px;font-size:33px;border-width:4px;border-radius:16px 16px 28px 28px}
+.ally-page{display:grid;grid-template-columns:minmax(170px,.8fr) minmax(0,2fr);gap:10px;align-items:start}
+@media (max-aspect-ratio:1/1){.ally-page{grid-template-columns:1fr}}
+.ally-side{display:flex;flex-direction:column;align-items:center;gap:6px;position:sticky;top:0;background:#fff;border-radius:18px;padding:12px 10px;box-shadow:0 2px 0 #e7d3a8;text-align:center}
+.ally-side .btn,.ally-actions{width:100%}
+.ally-actions{display:flex;flex-direction:column;gap:4px;align-items:center}
+.ally-actions .note{margin:0;font-size:11px}
+.ally-side .ally-search{width:100%}
+.ally-side .ally-search input{width:100%;text-align:center}
+.ally-side .note{margin:0;font-size:11px}
+.ally-title{font-size:18px;word-break:break-word}
+.ally-stats{width:100%;display:flex;flex-direction:column;gap:3px}
+.ally-stat{display:flex;justify-content:space-between;gap:6px;font-size:13px;background:#fbf4e3;border-radius:9px;padding:3px 8px}
+.ally-main{display:flex;flex-direction:column;gap:7px;min-width:0}
+.ally-label{font-size:14px}
 .ally-badges{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .ally-badges button{background:transparent;border:3px solid transparent;border-radius:16px;padding:2px}
 .ally-badges button.on{border-color:var(--blue);background:#e3f3ff}
-.ally-make{align-self:center;min-width:60%}
 .ally-mission{background:#fff8dc;border:2px solid #ffe08a;border-radius:16px;padding:6px 10px;display:flex;flex-direction:column;gap:4px}
-.ally-mission .note{margin:0;font-size:11px}
 .ally-mission b{font-size:14px}
+.ally-mission .note{margin:0;font-size:11px}
 .ally-bar{position:relative;height:20px;border-radius:10px;background:#f0e2c2;overflow:hidden}
 .ally-bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#ffe27a,#ffb428);border-radius:10px}
 .ally-bar span{position:relative;display:block;text-align:center;font-size:13px;line-height:20px;font-weight:600}
-.ally-top{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
-.ally-top>.ally-head{flex:1 1 220px;min-width:0}
-.ally-top>.ally-mission{flex:1.4 1 260px;min-width:0}
-.ally-talk{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px;flex:none}
-@media (max-aspect-ratio:1/1){.ally-talk{grid-template-columns:1fr}}
-.ally-chat{background:#fff;border-radius:16px;padding:8px 10px;height:max(150px,min(42vh,300px));overflow-y:auto;display:flex;flex-direction:column;gap:5px;box-shadow:inset 0 2px 0 #f1e4c6;flex:none}
-.ally-msg{align-self:flex-start;max-width:86%;background:#eef6ff;border-radius:4px 14px 14px 14px;padding:4px 10px;font-size:14px}
-.ally-msg.mine{align-self:flex-end;background:#e2f7d6;border-radius:14px 4px 14px 14px}
-.ally-msg b{display:block;font-size:11px;opacity:.7}
-.ally-event{align-self:center;font-size:12px;opacity:.6;text-align:center}
-.ally-presets{display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start;height:max(150px,min(42vh,300px));overflow-y:auto}
-.ally-presets button{font:inherit;font-size:13px;padding:5px 10px;border-radius:14px;border:2px solid #fff;background:#ffeec7;color:var(--ink);box-shadow:0 2px 0 #e3c27a}
-.ally-member b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
-.ally-member small{font-size:12px;opacity:.75;white-space:nowrap}
+.ally-members{display:flex;flex-direction:column;gap:4px}
+.ally-member{display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;padding:5px 10px;box-shadow:0 2px 0 #eadbb8}
+.ally-member:nth-child(even){background:#fdf8ec}
 .ally-member.me{background:#e2f7d6}
-.ally-member .dot{flex:none;width:10px;height:10px;border-radius:50%;background:#c9c2b0}
+.ally-member .rank{width:20px;text-align:center;font-weight:700;opacity:.55}
+.ally-member .dot{flex:none;width:9px;height:9px;border-radius:50%;background:#c9c2b0}
 .ally-member .dot.on{background:#4fcf3a}
-.ally-leave{align-self:center;opacity:.8}
+.ally-member .who{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.ally-member .who b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ally-member .who small{font-size:11px;opacity:.65}
+.ally-member .who small.lead{opacity:1;color:#c77d00;font-weight:600}
+.ally-member .hq{font-size:12px;opacity:.75;white-space:nowrap}
+.ally-member .medal{min-width:66px;text-align:center;font-size:13px;font-weight:600;background:#fff1c7;border-radius:10px;padding:2px 6px;white-space:nowrap}
+.ally-leave{opacity:.85;font-size:13px}
+#ally-tab{position:fixed;left:var(--safe-l);top:50%;z-index:27;width:40px;height:74px;margin-top:-37px;border:3px solid #fff;border-left:0;border-radius:0 20px 20px 0;
+ background:linear-gradient(#7cc7ff,#3d9be6);color:#fff;box-shadow:0 4px 0 #2a78b8,0 6px 12px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;transition:left .22s ease}
+#ally-tab[hidden]{display:none}
+#ally-tab .ic{font-size:20px;line-height:1}
+#ally-tab .arrow{font-style:normal;font-size:14px;line-height:1;transition:transform .22s}
+#ally-tab.open{left:calc(var(--safe-l) + min(46vw,390px))}
+#ally-tab.open .arrow{transform:scaleX(-1)}
+#ally-tab .dot{position:absolute;top:-5px;right:-5px;width:14px;height:14px;border-radius:50%;background:#ff4d4d;border:2px solid #fff}
+#ally-tab .dot[hidden]{display:none}
+#ally-drawer{position:fixed;left:0;top:0;bottom:0;z-index:27;width:min(46vw,390px);padding-left:var(--safe-l);background:var(--cream);border-right:3px solid #fff;
+ box-shadow:6px 0 18px rgba(0,0,0,.25);display:flex;flex-direction:column;transform:translateX(calc(-100% - var(--safe-l) - 10px));transition:transform .22s ease;visibility:hidden}
+#ally-drawer.open{transform:none;visibility:visible}
+.ad-head{display:flex;align-items:center;gap:8px;padding:calc(6px + var(--safe-t)) 8px 6px;background:linear-gradient(#7cc7ff,#4aa8f0);color:#fff}
+.ad-name{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;background:none;border:0;color:#fff;font:inherit;text-align:left;padding:0}
+.ad-name b{font-size:16px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+.ad-name small{font-size:11px;opacity:.95}
+.ad-info{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.25);font-size:16px}
+.ad-mission{position:relative;margin:6px 8px 0;height:24px;border-radius:12px;background:#f0e2c2;border:2px solid #fff;overflow:hidden;padding:0;font:inherit;color:var(--ink)}
+.ad-mission i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#ffe27a,#ffb428)}
+.ad-mission span{position:relative;display:block;text-align:center;font-size:12px;font-weight:600;line-height:20px}
+.ad-chat{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px 10px}
+.ally-msg{align-self:flex-start;max-width:90%;background:#fff;border-radius:4px 14px 14px 14px;padding:4px 10px 5px;font-size:14px;box-shadow:0 1px 0 #e7d3a8}
+.ally-msg.mine{align-self:flex-end;background:#e2f7d6;border-radius:14px 4px 14px 14px}
+.ally-msg .top{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.ally-msg .top b{font-size:12px;color:#2f86c9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ally-msg.mine .top b{color:#3d9a2a}
+.ally-msg .top small{font-size:10px;opacity:.5;white-space:nowrap}
+.ally-event{align-self:center;font-size:11px;opacity:.6;text-align:center;background:rgba(0,0,0,.04);border-radius:10px;padding:1px 8px}
+.ad-presets{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);justify-content:start;gap:6px;overflow-x:auto;padding:7px 8px calc(7px + var(--safe-b));background:#f3e6c8;border-top:2px solid #fff;scrollbar-width:none}
+.ad-presets::-webkit-scrollbar{display:none}
+.ad-presets button{font:inherit;font-size:13px;padding:6px 11px;border-radius:16px;border:2px solid #fff;background:#fff;color:var(--ink);box-shadow:0 2px 0 #e3c27a;white-space:nowrap}
+.ad-presets button:active{transform:translateY(2px);box-shadow:none}
+.ad-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
 </style>
 <style>
 .aid-tabs,.aid-stock{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.aid-stock{justify-content:space-between;color:#34574c}
