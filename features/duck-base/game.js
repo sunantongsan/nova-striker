@@ -5858,7 +5858,8 @@ function medalLeaderboard() {
 // ---------- alliances (พันธมิตร) ----------
 // Laid out like the classic clan screens: a chat drawer slides in from the left edge of the base,
 // and the nest opens the alliance window (my alliance, search, create).
-// Chat uses preset messages only; the server stores the message number.
+// Players type their own chat lines. Helper ducks answer with these lines (the server stores their number);
+// the list is never shown as buttons.
 var ALLY_PRESETS = ['สวัสดีทุกคน! 👋', 'สู้ๆ นะ! 💪', 'บุกได้ดีมาก! ⭐', 'ขอบคุณนะ 🙏', 'ไปบุกฐานแมวกัน! 🐱', 'ภารกิจใกล้เสร็จแล้ว!',
   'ฝันดีนะ 🌙', 'อรุณสวัสดิ์ ☀️', 'ก้าบ ก้าบ! 🦆', 'ยินดีต้อนรับ! 🎉', 'ช่วยเก็บดาวภารกิจด้วยนะ', 'เดี๋ยวกลับมานะ',
   'อัปเกรดบ้านเป็ดแล้ว! 🏠', 'ขอโทษนะ 😅', '555 😂', 'เยี่ยมไปเลย! 👍'];
@@ -5867,6 +5868,8 @@ var ALLY_BADGES = [['🦆','#ffd25a'],['🥚','#9fd3f2'],['⭐','#c8b6f5'],['�
 var ALLY_TITLE = duckText('🤝 พันธมิตร');
 var NEST_TOUR = null, nestRetryAt = 0, allyPoll = 0, allyBusy = false, allyTab = 'mine';
 var ALLY = null, allyDrawerEl = null, allyTabEl = null, allyNextPeek = 0, ALLY_PICK = '__ally';
+var allyTopEl = null, allyChatEl = null, allyInputRow = null, allyInputEl = null, allyLineMenu = 0, allySending = false;
+function allyHidden(who) { return !!who && (D.allyHidden || []).indexOf(who) >= 0; }
 var ALLY_DESCS = ['ยินดีต้อนรับทุกคน เล่นสนุกด้วยกัน!', 'ช่วยกันส่งทหารและทำภารกิจทุกวัน', 'เน้นบุกฐานผู้เล่น เก็บเหรียญกล้าหาญ', 'เล่นชิลๆ ไม่กดดัน',
   'ออนไลน์ทุกวัน ช่วยกันเต็มที่', 'มือใหม่ยินดีต้อนรับ ถามได้เลย', 'สายฟาร์มทรัพยากร อัปเกรดฐาน', 'ทีมคนไทย เล่นกันเป็นกันเอง'];
 var ALLY_TYPES = { open: '🔓 เปิดรับทุกคน', request: '✋ ต้องขอเข้าร่วม', closed: '🔒 ปิดรับสมาชิก' };
@@ -6247,12 +6250,31 @@ function allyDrawerBuild() {
   allyTabEl.setAttribute('aria-label', duckText('แชทพันธมิตร'));
   allyTabEl.onclick = function () { sfx('tap'); allyDrawer(!allyDrawerEl.classList.contains('open')); };
   allyDrawerEl.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  // The typing row stays put between refreshes so a half-typed line and the keyboard survive each poll.
+  allyTopEl = h('div', 'ad-top'); allyChatEl = h('div', 'ad-chat');
+  allyInputRow = h('form', 'ad-input'); allyInputRow.setAttribute('autocomplete', 'off');
+  allyInputEl = h('input'); allyInputEl.type = 'text'; allyInputEl.maxLength = 120; allyInputEl.enterKeyHint = 'send';
+  allyInputEl.placeholder = duckText('พิมพ์ข้อความ…'); allyInputEl.setAttribute('aria-label', duckText('พิมพ์ข้อความ…'));
+  var send = h('button', 'btn green', duckText('ส่ง')); send.type = 'submit';
+  allyInputRow.appendChild(allyInputEl); allyInputRow.appendChild(send);
+  allyInputRow.onsubmit = function (e) { e.preventDefault(); allySend(); };
+  allyDrawerEl.appendChild(allyTopEl); allyDrawerEl.appendChild(allyInputRow); allyDrawerEl.appendChild(allyChatEl);
   home.appendChild(allyDrawerEl); home.appendChild(allyTabEl);
+}
+function allySend() {
+  var text = allyInputEl.value.replace(/\s+/g, ' ').trim();
+  if (!text || allySending || !ALLY) return;
+  allySending = true;
+  allianceCall('allianceChat', {text:text}).then(function (v) {
+    allySending = false; allyInputEl.value = ''; sfx('quack'); allyState(v);
+    if (allyChatEl) allyChatEl.scrollTop = allyChatEl.scrollHeight;
+  }, function (e) { allySending = false; toast(allyError(e)); sfx('error'); });
 }
 function allyDrawer(open) {
   if (!allyDrawerEl) { if (!open) return; allyDrawerBuild(); }
   if (!open && !allyDrawerEl.classList.contains('open')) return;
   allyDrawerEl.classList.toggle('open', open); allyTabEl.classList.toggle('open', open);
+  if (!open && allyInputEl && document.activeElement === allyInputEl) allyInputEl.blur();
   clearTimeout(allyPoll);
   if (!open) { allyTabTick(); return; }
   selectBuilding(null);
@@ -6266,9 +6288,10 @@ function allyDrawer(open) {
 }
 function allyDrawerFill() {
   if (!allyDrawerEl || !allyDrawerEl.classList.contains('open')) return;
-  var box = allyDrawerEl, keep = box.querySelector('.ad-chat'), atBottom = !keep || keep.scrollTop + keep.clientHeight >= keep.scrollHeight - 30;
-  var keepTop = keep ? keep.scrollTop : 0, presetsOld = box.querySelector('.ad-presets'), presetLeft = presetsOld ? presetsOld.scrollLeft : 0;
-  box.innerHTML = '';
+  var box = allyTopEl, chat = allyChatEl, fresh = !chat.childNodes.length;
+  var atBottom = fresh || chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 30, keepTop = chat.scrollTop;
+  box.innerHTML = ''; chat.innerHTML = '';
+  allyInputRow.hidden = chat.hidden = !ALLY; box.classList.toggle('grow', !ALLY);
   var head = h('div', 'ad-head');
   if (!ALLY) {
     head.appendChild(allyText('b', 'ad-name', duckText('🤝 พันธมิตร'))); box.appendChild(head);
@@ -6300,9 +6323,8 @@ function allyDrawerFill() {
     ask.onclick = function () { allyRun('allianceRequest', {}, function () { sfx('quack'); }); };
     nestRow.appendChild(ask); box.appendChild(nestRow);
   }
-  var chat = h('div', 'ad-chat');
-  if (!ALLY.chat.length) chat.appendChild(allyText('div', 'ally-event', duckText('ยังไม่มีข้อความ ทักทายเพื่อนในพันธมิตรเลย!')));
   ALLY.chat.forEach(function (m) {
+    if (m.kind === 'msg' && !m.mine && allyHidden(m.who)) return;
     var who = m.mine ? duckText('คุณ') : m.name;
     if (m.kind === 'request' && m.req) { chat.appendChild(allyRequestCard(m)); return; }
     if (m.kind === 'joinreq') { chat.appendChild(allyJoinCard(m)); return; }
@@ -6313,18 +6335,30 @@ function allyDrawerFill() {
     }
     var line = h('div', 'ally-msg' + (m.mine ? ' mine' : '')), top = h('div', 'top');
     top.appendChild(allyText('b', '', who)); top.appendChild(allyText('small', '', allyAgo(m.at)));
-    line.appendChild(top); line.appendChild(allyText('span', '', duckText(ALLY_PRESETS[m.msg] || '…')));
+    line.appendChild(top);
+    line.appendChild(allyText('span', 'say', m.text != null ? m.text : duckText(ALLY_PRESETS[m.msg] || '…')));
+    if (!m.mine && m.who) {
+      // Tap a friend's line to report it or hide that member's messages on this phone.
+      line.classList.add('tap');
+      line.onclick = function () { allyLineMenu = allyLineMenu === m.seq ? 0 : m.seq; allyDrawerFill(); };
+      if (allyLineMenu === m.seq) {
+        var acts = h('div', 'acts');
+        var rep = h('button', '', duckText('🚩 รายงาน')), hide = h('button', '', duckText('🚫 ซ่อนข้อความคนนี้'));
+        rep.onclick = function (e) {
+          e.stopPropagation(); allyLineMenu = 0;
+          allianceCall('allianceReport', {seq:m.seq}).then(function () { toast(duckText('ส่งรายงานแล้ว ขอบคุณที่ช่วยดูแลแชท')); allyDrawerFill(); },
+            function (err) { toast(allyError(err)); allyDrawerFill(); });
+        };
+        hide.onclick = function (e) {
+          e.stopPropagation(); allyLineMenu = 0;
+          D.allyHidden = (D.allyHidden || []).concat([m.who]).slice(-50); writeSave();
+          toast(duckText('ซ่อนข้อความของผู้เล่นนี้แล้ว')); allyDrawerFill(); allyTabTick();
+        };
+        acts.appendChild(rep); acts.appendChild(hide); line.appendChild(acts);
+      }
+    }
     chat.appendChild(line);
   });
-  box.appendChild(chat);
-  var presets = h('div', 'ad-presets');
-  ALLY_PRESETS.forEach(function (text, i) {
-    var b = allyText('button', '', duckText(text));
-    b.onclick = function () { allyRun('allianceChat', {msg:i}, function () { sfx('quack'); }); };
-    presets.appendChild(b);
-  });
-  box.appendChild(presets);
-  presets.scrollLeft = presetLeft;
   chat.scrollTop = atBottom ? chat.scrollHeight : keepTop;
 }
 // The edge tab shows once the nest is there; a dot means new messages since the drawer was last open.
@@ -6335,7 +6369,7 @@ function allyTabTick() {
   allyTabEl.hidden = false;
   if (D.allianceNestSpent) flushNestSpend();
   var open = allyDrawerEl.classList.contains('open'), seen = D.allianceSeen || 0;
-  var unread = !!ALLY && ALLY.chat.some(function (m) { return m.seq > seen && !m.mine && (m.kind === 'msg' || m.kind === 'request' || m.kind === 'joinreq'); });
+  var unread = !!ALLY && ALLY.chat.some(function (m) { return m.seq > seen && !m.mine && (m.kind === 'msg' ? !allyHidden(m.who) : m.kind === 'request' || m.kind === 'joinreq'); });
   allyTabEl.querySelector('.dot').hidden = !unread || open;
   // A quiet look for new messages every 90 s while on the base and in an alliance.
   if (D.allianceId && !open && !document.hidden && Date.now() >= allyNextPeek && navigator.onLine !== false) {
