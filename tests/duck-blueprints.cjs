@@ -7,7 +7,7 @@ var ART={buildings:stub(),turrets:stub(),walls:{},troops:{}},MAP=64,TEST=false,w
 `+['02-data','03-home','04-battle','08-field'].map(section).join('')+`
 var failure=false,writeSave=()=>!failure,sfx=()=>{},toast=()=>{},buzz=()=>{},hud=()=>{},baseChanged=()=>{},builtFx=()=>{};
 `+game.slice(game.indexOf('function kitSave('),game.indexOf('function kitLab('))+`
-var giveAllianceNest=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,kitRecruit,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
+var giveAllianceNest=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {towerBuildQuote,bCost,bTime,kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,kitRecruit,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
 `)();
 const {kitPrice,kitInstall,kitStats,kitLevel,kitRecruit,kitImpact,kitStatus}=engine;
 const d=engine.newGame();engine.set(d);
@@ -68,3 +68,13 @@ for(const key of ['powerLv','rangeLv']){
  assert(!engine.specStart(tower,key,7,true));
 }
 assert.deepEqual([30,60,75,120,150,240,270,360,420].map(x=>engine.buildVideoTime(x*60000)/60000),[0,10,15,30,40,90,120,210,270]);
+// Rebuilding from the catalog and placing from the forge share a fresh, full-price quote.
+for(let hq=5;hq<=15;hq++){
+ data.buildings[0].lv=hq;
+ const light=[0,0,4,0],cheap=engine.towerBuildQuote(light),heavy=engine.towerBuildQuote([1,2,8,8]);
+ assert.equal(cheap.amount,engine.bCost('slingshot',1)+kitPrice(light,true,hq));
+ assert.equal(cheap.ms,Math.ceil(cheap.amount*3/10000)*60000);
+ assert(heavy.amount>cheap.amount&&heavy.ms>cheap.ms);
+ assert.deepEqual(engine.towerBuildQuote([0,5,4,0]),cheap);
+ if(hq===5||hq===10||hq===15)console.log(hq,cheap,heavy);
+}
