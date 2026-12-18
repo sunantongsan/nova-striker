@@ -415,6 +415,58 @@ button.ally-member{width:100%;font:inherit;color:var(--ink);text-align:left;bord
 #sheet .aid-tabs{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
 #sheet .nd-works{overflow-y:auto}
 </style>
+<style>#ndlab{position:fixed;inset:0;z-index:9500;display:grid;grid-template-rows:13% 71% 16%;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);color:#243f61;background:#54b7ec;font:bold clamp(11px,3.1vh,20px)/1.16 system-ui,sans-serif;isolation:isolate;touch-action:none}
+#ndlab *{box-sizing:border-box;min-width:0}
+#ndlab button,#ndlab select{font:inherit;color:inherit;background:linear-gradient(#fff,#fff0c7);border:1px solid #c49046;box-shadow:0 2px 0 #aa6629;outline-offset:-3px;border-radius:2.2vh;padding:.6vh 1.3vh;cursor:pointer;white-space:normal}
+#ndlab button:active{transform:translateY(2px);box-shadow:none}
+#ndlab .lime,#ndlab .blue,#ndlab .amber{color:white;text-shadow:0 1px 2px #143b65;border:2px solid white}
+#ndlab .lime{background:linear-gradient(#9ada37,#47b62a);box-shadow:0 3px #338021}
+#ndlab .blue{background:linear-gradient(#58cffa,#1484e5);box-shadow:0 3px #116bae}
+#ndlab .amber{background:linear-gradient(#ffcb49,#fe8d13);box-shadow:0 3px #c56615}
+#ndlab .bar{display:flex;align-items:center;gap:1vw;padding:0 1.3vw;background:linear-gradient(#70dfff,#158ce5);border-bottom:2px solid white;z-index:2}
+#ndlab .bar strong{font-size:1.25em;flex:1;text-shadow:0 2px #24609e;color:white}
+#ndlab .bar button{min-height:8.5vh}
+#ndlab .bar .exit{border-radius:50%;background:#f95b4a;color:white;border:2px solid white;aspect-ratio:1;padding:0;font-size:1.35em}
+#ndlab .bench{position:relative;display:grid;grid-template-columns:28% 44% 28%;padding:1.4vh 1vw;min-height:0;overflow:hidden}
+#ndlab .stage{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#ndlab .panelkit{background:linear-gradient(#fffcf1,#ffe6b1);border:2px solid white;border-radius:3vh;padding:1.4vh;box-shadow:0 3px 0 #bb7b39,0 4px 12px #4c260770;min-height:0;display:flex;flex-direction:column;gap:1.25vh;align-items:stretch;text-align:center}
+#ndlab .parts{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);flex:1;gap:1.4vh 1vh;min-height:0}
+#ndlab .parts button{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:0;padding:.4vh;touch-action:none}
+#ndlab .parts canvas{height:10vh;width:100%;object-fit:contain;pointer-events:none}
+#ndlab .parts .locked canvas{filter:grayscale(.85);opacity:.57}
+#ndlab .parts small{font-size:.82em;color:#975012}
+#ndlab .parts .on,#ndlab .on{background:#e7ffbb;border-color:#58b12c;box-shadow:0 0 0 1px #80c82a,0 2px #518621}
+#ndlab .tabs{display:flex;gap:.48vw;justify-content:center}
+#ndlab .tabs button{flex:1;padding:.6vh .1vw;height:8vh;font-size:.94em}
+#ndlab .tabs canvas{height:6vh;width:100%;object-fit:contain}
+#ndlab .socket{display:flex;justify-content:center;align-items:flex-end;padding-bottom:.5vh;gap:.55vw}
+#ndlab .socket button{min-height:8vh;min-width:9vw}
+#ndlab .hint{color:white;position:absolute;top:1.6vh;left:29%;width:42%;text-align:center;background:#163858dd;border:1px solid #aeeaff;border-radius:3vh;padding:1.1vh .6vw;pointer-events:none}
+#ndlab .stat{flex:1;border-radius:1.6vh;background:#fffdf1;padding:.85vh;display:flex;flex-direction:column;justify-content:center;gap:.8vh;min-height:0}
+#ndlab .stat b{font-size:1.12em;color:#107dba}
+#ndlab .swatches{display:flex;gap:.4vw;justify-content:center}
+#ndlab .swatches button{height:min(5.7vh,3.6vw);aspect-ratio:1;padding:0;border:2px solid #fff;border-radius:50%}
+#ndlab .swatches .on{outline:2px solid #075693;outline-offset:1px}
+#ndlab .foot{display:flex;align-items:center;justify-content:center;gap:1vw;padding:.8vh 1.3vw 1.6vh;background:linear-gradient(#fff9df,#f5cd89);border-top:3px solid #fff}
+#ndlab .foot button,#ndlab .foot select{flex:1;height:100%;font-size:1.1em}
+#ndlab .foot .main{flex:1.65}
+#ndlab .gallery{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);overflow:auto;touch-action:pan-y;gap:1.7vh 1vw;align-content:start;padding:1vh}
+#ndlab .gallery button{display:flex;flex-direction:column;align-items:center;gap:.4vh}
+#ndlab .gallery canvas{width:100%;height:19vh;object-fit:contain}
+#ndlab .rangeinfo{position:absolute;top:3%;left:3%;color:white;background:#163858ce;padding:1.1vh 1.4vw;border-radius:3vh;font-size:1.16em}
+#ndlab .ghost{position:fixed;z-index:8;width:18vh;height:16vh;pointer-events:none;filter:drop-shadow(0 3px 5px #07234499);transform:translate(-50%,-70%)}
+#ndlab .panelkit>button{min-height:7vh}
+#ndlab .panelkit>select{height:8vh}
+#ndlab .mini{font-size:.88em}
+#ndlab .kitmessage{position:absolute;left:24%;right:24%;bottom:17%;text-align:center;background:#14395df5;color:white;z-index:9;padding:1.6vh;border-radius:2vh;pointer-events:none}
+#ndlab .kitmessage:empty{display:none}
+#ndlab .tabs button.locked{display:flex;position:relative;align-items:center;overflow:hidden}
+#ndlab .tabs button.locked canvas{width:49%;filter:grayscale(.8);opacity:.65}
+#ndlab .tabs button.locked small{font-size:.8em;color:#83431b}
+#ndlab .tabs button canvas{pointer-events:none}
+#ndlab .tabs button.locked small{pointer-events:none}
+#ndlab .gallery button{touch-action:pan-y}
+</style>
 </head>
 <body>
 <div id="language-loading" role="status" aria-live="polite"><div class="load-status"><span>กำลังโหลดแพตช์ฐาน</span><progress max="3" aria-hidden="true"></progress><button id="language-load-retry" type="button" class="btn" hidden>ลองอีกครั้ง</button></div></div>
