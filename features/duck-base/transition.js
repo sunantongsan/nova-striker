@@ -295,7 +295,7 @@
       const sameTarget = purpose === pending.purpose && ((purpose === 'training' && target.gym === pending.target.gym && target.key === pending.target.key && target.id === pending.target.id && target.armyThrough === pending.target.armyThrough) ||
         (purpose === 'hero' && target.key === pending.target.key) ||
         (purpose === 'fill' && target.resource === pending.target.resource) ||
-        (purpose === 'building' && target.id === pending.target.id && target.map === pending.target.map && target.builderSlot === pending.target.builderSlot && target.x === pending.target.x && target.y === pending.target.y));
+        (purpose === 'building' && target.gear === pending.target.gear && target.slot === pending.target.slot && target.id === pending.target.id && target.map === pending.target.map && target.builderSlot === pending.target.builderSlot && target.x === pending.target.x && target.y === pending.target.y));
       if (!sameTarget && price <= localSpendable()) return useOnDevice(price);
       if (pending.applied) { toast(duckText('กำลังยืนยันรายการก่อนหน้า ลองอีกครั้งในอีกครู่')); openPurchase(); return false; }
       if (navigator.onLine === false) toast(duckText('มีรายการเดิมรออินเทอร์เน็ต เล่นฐานต่อได้'));
@@ -353,6 +353,8 @@
           cancelPlace(); selectBuilding(barn);
         }
       }
+    } else if (p.purpose === 'building' && target.gear != null) {
+      if (buyPart(target.gear,target.slot,p.price)) workMenu(D.buildings.find(b=>b.k===target.gear));
     } else if (p.purpose === 'building' && target.map != null) {
       if (FIELDS[target.map] && p.price === FIELDS[target.map].gems) buyField(target.map);
     } else if (p.purpose === 'building') {

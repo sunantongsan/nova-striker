@@ -565,9 +565,68 @@ var B = {
   alliance:      { name: duckText('รังพันธมิตร'), size: 3, art: 'alliance', hp: 1000, res: 'honey', cost: 12000, time: 3600, kind: 'alliance', unlock: 3, free: true, max: [0, 0, 1, 1, 1, 1, 1, 1] },
   wall:          { name: duckText('กำแพง'),               size: 1, wall: true,           hp: 300, res: 'honey', cost: 50, time: 0, kind: 'wall', max: [0, 25, 50, 75, 100, 125, 150, 175] }
 };
+// Honey economy v1. These tables are also evaluated by the field replay worker.
+var HONEY_CAP=[0,15000,35000,80000,180000,350000,600000,1000000,1800000,3000000,5000000,8000000,12000000,18000000,25000000,35000000];
+var HONEY_HQ=[0,1000,1800,5000,12000,27000,60000,120000,210000,400000,650000,1200000,2000000,3200000,5200000,8500000];
+var HONEY_RATE=[0,900,1800,2400,4000,4500,6000,6000,8000,8000,10000,12000,16000,20000,27500,35000];
+var HONEY_LIMIT=[0,900,3600,10800,27000,52650,94080,137200,215040,280800,396000,613800,1044000,1464000,2052000,2052000];
+var HONEY_SLOT=[0,24,24,34,38,58,65,85,124,160,236,310,453,598,792,792];
+var RETIRED=['veggieblender','syrupstove','honeyjar','veggiejar','syrupjar'];
+var AIR_LEVEL={balloon:1,plane:2,prop:3,kite:4,fan:5};
+B.honeypump.max=[2,2,3,3,4,4,5,5,6,6,7,7,8,8,8];
+B.barracks.name=duckText('ค่ายทหารบก');
+function factoryDef(k,name,unlock,cost,kind){
+  B[k]={name:duckText(name),size:2,art:k,hp:650,res:'honey',cost:cost,time:60,kind:kind,unlock:unlock,
+    max:Array.from({length:unlock},function(_,i){return +(i===unlock-1);})};
+}
+factoryDef('hangar','สนามบินทหาร',4,12000,'air');
+factoryDef('forge','โรงงานประดิษฐ์ป้อม',5,46800,'forge');
+factoryDef('studio','โรงงานประดิษฐ์ทหาร',5,52500,'studio');
+Object.keys(B).forEach(function(k){
+  if(RETIRED.includes(k)) {B[k].retired=true;B[k].max=0;}
+  else B[k].res='honey';
+});
+if(typeof ART!=='undefined')['forge','studio','hangar','barracks'].forEach(function(k){
+  var art={file:'nd_'+(k==='barracks'?'yard':k)+'.webp',ax:208,ay:272,w:416,h:416,ppu:133};
+  var stages=[art]; stages.byLevel=[null].concat(Array(15).fill(art));
+  ART.buildings[k]={stages:stages,rubble:ART.buildings.lab.rubble};
+});
+function bCost(k,lv){
+  var b=B[k];
+  if(k==='hq')return HONEY_HQ[Math.min(15,lv)];
+  if(b.retired)return originalCost(k,lv);
+  var tier=Math.min(15,Math.max(b.unlock||1,lv-(b.wall?0:1)));
+  if(k==='forge'||k==='studio'||k==='hangar')tier=Math.min(15,b.unlock+lv-1);
+  if(k==='honeypump')tier=lv;
+  if(k==='carrottower')tier=Math.min(15,lv+2);
+  if(k==='mortar'&&lv>15) return Math.round(HONEY_LIMIT[15]*(.5+.1*(lv-15)));
+  var fraction=b.wall?.018:k==='honeypump'?.10:k==='camp'?.30:k==='barracks'?.35:k==='mortar'?.5:1;
+  return Math.min(originalCost(k,lv),Math.round(HONEY_LIMIT[tier]*fraction));
+}
+function honeyBounty(b){
+  return b.k==='wall'||!b.lv||B[b.k].retired?0:Math.floor(bCost(b.k,b.lv)/20);
+}
+function bountyTotal(layout){return layout.reduce(function(n,b){return n+honeyBounty(b);},0);}
+function honeyValue(r){return Math.max(0,r.honey||0)+Math.max(0,r.veggie||0)+20*Math.max(0,r.syrup||0);}
+function stationLevel(k,list){return list.reduce(function(n,b){return b.k===k?Math.max(n,b.lv):n;},0);}
+function recruitOpen(k){
+  return AIR_LEVEL[k]?Math.max(D.legacyAir||0,stationLevel('hangar',D.buildings))>=AIR_LEVEL[k]:(U[k].unlock||1)<=barracksLv();
+}
+function recruitLock(k){return (AIR_LEVEL[k]?B.hangar.name:B.barracks.name)+' Lv.'+(AIR_LEVEL[k]||U[k].unlock||1);}
+function gearStats(k,n){
+  var tough=k==='forge'?n%2===1:n%2===0;
+  return {armor:tough?n+2:0,attack:tough?0:n+2};
+}
+function equipmentFor(list,model){
+  var out={};
+  ['forge','studio'].forEach(function(k){
+    var max=stationLevel(k,list), n=model&&model[k]&&model[k].slot;
+    if(max)out[k]=Number.isInteger(n)&&n>=1&&n<=Math.min(11,max)?n:1;
+  });return out;
+}
 Object.keys(B).forEach(function (k) { B[k].key = k; });
 function maxCount(k, hqLv) { var m = B[k].max; return typeof m === 'number' ? m : (m[Math.min(m.length, hqLv) - 1] || 0); }
-function bCost(k, lv) { var b = B[k];
+function originalCost(k, lv) { var b = B[k];
   if (k === 'carrottower' && lv > 5) return grow(bCost(k, 5), lv - 4, 1.52);
   // Later toaster upgrades must fit the five honey jars available at HQ 15.
   if (k === 'flamecrew') return grow(b.cost, lv, 1.42);
@@ -586,6 +645,10 @@ function bTime(k, lv) {
 }
 function bHp(k, lv) { return grow(B[k].hp, lv, 1.2); }
 function bMaxLv(k, hqLv) {
+  if(k==='forge'||k==='studio')return Math.max(0,hqLv-4);
+  if(k==='hangar')return Math.max(0,hqLv-3);
+  if(k==='honeypump')return hqLv;
+
   // HQ 10 and 15 each open two ranks so towers catch up with the house at 15.
   if (k === 'carrottower') return clamp(hqLv - 2 + Number(hqLv >= 10) + Number(hqLv >= 15), 0, MAX_LV);
   if (k === 'fitness') return Math.min(5, hqLv);
@@ -625,7 +688,7 @@ var U = {   // Clash counterpart in the comment; unlock = training-yard level
   duckling: { name: duckText('ลูกเป็ด'), art: 'fork', h: 0.55, space: 0, hp: 22, dmg: 6, rate: 1, range: 0.5, speed: 2.0, pref: 'any', hit: 'stab', hidden: true },
   fanlet:   { name: duckText('พัดลมจิ๋ว'), art: 'fan',  h: 0.75, space: 0, hp: 45, dmg: 9, rate: 1, range: 2, speed: 2.0, pref: 'any', hit: 'shot', air: true, hidden: true }
 };
-Object.keys(U).forEach(function (k) { U[k].key = k; });
+Object.keys(U).forEach(function (k) { U[k].key = k; if(!U[k].hidden)U[k].res='honey'; });
 // flyers cruise well above the rooftops (tiles of height), bobbing a little; they sink to the ground when shot down
 var AIR_ALT = { balloon: 2.5, plane: 1.9, prop: 2.1, kite: 2.9, fan: 2.3, fanlet: 1.5 };
 function airAlt(t) {
@@ -648,12 +711,43 @@ var RES = { honey: { name: duckText('น้ำผึ้ง'), color: '#ffc93a' }
 // Nova Duck — the home base: resources, building/upgrading with builder ducks, training, offline progress.
 var D = null;
 function newGame() {
-  var d = { v: 1, res: { honey: 1200, veggie: 1200, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, catStars: {}, medals: 0, name: '' };
+  var d = { v: 1, honeyVersion:1, res: { honey: 2400, veggie: 0, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, catStars: {}, medals: 0, name: '' };
   function add(k, x, y, lv) { d.buildings.push({ id: d.next++, k: k, x: x + 8, y: y + 8, lv: lv || 1 }); }   // laid out round the middle of the 40x40 map
-  add('hq', 10, 10); add('honeypump', 6, 9); add('veggieblender', 15, 10); add('honeyjar', 7, 13); add('veggiejar', 14, 14);
+  add('hq', 10, 10); add('honeypump', 6, 9); add('honeypump', 15, 10);
   add('camp', 5, 15); add('barracks', 10, 15);
   d.diamondNotices = []; // Opening balance is not earned in the first battle.
   d.army = { fork: 8 }; d.map = MAP;
+  return d;
+}
+// Convert only the pre-honey schema, including prepaid upgrades and uncollected output.
+// No increase to the diamond balance. Keep IDs and positions of all surviving buildings.
+function adoptHoney(d,at){
+  if(d.honeyVersion===1)return d;
+  var hq=stationLevel('hq',d.buildings), yard=stationLevel('barracks',d.buildings);
+  var pumps=d.buildings.filter(function(b){return b.k==='honeypump';});
+  var pool=pumps.concat(d.buildings.filter(function(b){return b.k==='veggieblender';}));
+  pool.sort(function(a,b){return ((b.up||{}).to||b.lv)-((a.up||{}).to||a.lv)||a.id-b.id;});
+  var keep=new Set(pool.slice(0,maxCount('honeypump',hq))),refund=0,stock=0;
+  var start=Math.min(at,Math.max(d.t||at,at-30*864e5));
+  d.legacyAir=Object.keys(AIR_LEVEL).reduce(function(m,k){return U[k].unlock<=yard||d.army[k]?Math.max(m,AIR_LEVEL[k]):m;},0);
+  d.buildings=d.buildings.filter(function(b){
+    if(!B[b.k].retired&&b.k!=='honeypump')return true;
+    var def=B[b.k], completed=b.up&&b.up.until<=at, level=completed?b.up.to:b.lv;
+    if(def.make){
+      var from=completed?Math.max(start,b.up.until):start;
+      var elapsed=b.up&&!completed?0:at-from+2*Math.max(0,Math.min(at,b.boost||0)-from);
+      var hourly=level?def.rate*Math.pow(1.4,level-1):0;
+      stock+=(def.make==='syrup'?20:1)*Math.min(Math.ceil(8*hourly),(b.stock||0)+hourly*elapsed/3600000);
+      b.stock=0;
+    }
+    if(keep.has(b)){b.k='honeypump';return true;}
+    for(var i=1;i<=((b.up||{}).to||b.lv);i++)refund+=originalCost(b.k,i);
+    return false;
+  });
+  // Settle only producers through this instant. Other job deadlines are absolute.
+  d.t=Math.max(d.t||0,at);
+  d.res.honey=Math.ceil(honeyValue(d.res)+stock+refund);d.res.veggie=0;d.res.syrup=0;
+  d.honeyVersion=1;d.honeyReceipt={refund:refund,stock:Math.floor(stock),at:at};
   return d;
 }
 function migrateSave(d) { // saves from the 24x24 map: move the base to the middle of the bigger one
@@ -710,13 +804,8 @@ function migrateSave(d) { // saves from the 24x24 map: move the base to the midd
 }
 function hqCenter() { var h = D.buildings.find(function (b) { return b.k === 'hq'; }); return h ? { x: h.x + 1.5, y: h.y + 1.5 } : { x: MAP / 2, y: MAP / 2 }; }
 function hqLv() { var h = D.buildings.find(function (b) { return b.k === 'hq'; }); return h ? h.lv : 1; }
-function capacity(r) {
-  if (r === 'coin') return Infinity;
-  var c = r === 'syrup' ? 0 : B.hq.store * Math.pow(1.4, hqLv() - 1);
-  D.buildings.forEach(function (b) { var d = B[b.k]; if (d.kind === 'store' && d.store === r && !(b.up && b.lv === 0)) c += d.cap * Math.pow(1.7, b.lv - 1); });   // grows fast enough that every duck-house level stays affordable
-  return Math.round(c);
-}
-function rate(b) { var d = B[b.k]; return d.rate * Math.pow(1.4, b.lv - 1); }   // per hour
+function capacity(r) { return r==='coin'?Infinity:r==='honey'?HONEY_CAP[hqLv()]:0; }
+function rate(b) {return HONEY_RATE[b.lv]||0;}
 function campSpace(lv) { return Math.round(B.camp.space * (1 + .25 * (lv - 1))); }
 function armySpace() { var s = 0; D.buildings.forEach(function (b) { if (B[b.k].kind === 'camp' && b.lv > 0) s += campSpace(b.lv); }); return s; }
 function armyUsed(withQueue) { var s = 0; Object.keys(D.army).forEach(function (k) { s += (D.army[k] || 0) * U[k].space; }); if (withQueue) D.queue.forEach(function (q) { s += U[q.k].space; }); return s; }
@@ -741,7 +830,7 @@ var AID_SHOP={
   pepper:{name:'น้ำยาพริกไฟ',icon:'🌶️',price:70,unit:'s',hint:'เพิ่มความเร็วเดินและโจมตีในวง'},
   ice:{name:'ไข่น้ำแข็ง',icon:'🧊',price:90,unit:'s',hint:'หยุดยิงหนึ่งป้อม'},
   crackers:{name:'ฝนประทัดถล่มกำแพง',icon:'🧨',price:110,unit:'⚔',hint:'ทำลายกำแพงได้ถึงสามช่อง'},
-  cola:{name:'โคล่าเพิ่มพลัง',icon:'🥤',price:140,unit:'s',hint:'ตีแรงขึ้นและกระโดดข้ามกำแพงในวง'}
+  cola:{name:'น้ำผึ้งเพิ่มพลัง',icon:'🍯',price:140,unit:'s',hint:'ตีแรงขึ้นและกระโดดข้ามกำแพงในวง'}
 };
 function labLevel() {
   var lab=D.buildings.find(function(b){return b.k==='lab';});
@@ -749,23 +838,24 @@ function labLevel() {
 }
 function aidRank(k) { return (D.aidRanks||{})[k] || 1; }
 function equippedAids() { return (D.aidBag||[]).map(function(key){return {key:key,rank:aidRank(key)};}); }
-function aidPrice(k,upgrade) { return AID_SHOP[k].price*(upgrade ? 8*aidRank(k) : 1); }
+function aidPrice(k,upgrade) { return 20*AID_SHOP[k].price*(upgrade ? 8*aidRank(k) : 1); }
 function aidTransaction(k,upgrade,expectedRank) {
   if(!Object.hasOwn(AID_SHOP,k) || AID_KEYS.indexOf(k)>=labLevel() || expectedRank!==aidRank(k)) return false;
   var bag=D.aidBag||(D.aidBag=[]), ranks=D.aidRanks||(D.aidRanks={});
   if(upgrade ? expectedRank>=3 : bag.length>=AID_CAPACITY) return false;
   var price=aidPrice(k,upgrade);
-  if(!pay('syrup',price)) return false;
+  if(!pay('honey',price)) return false;
   if(upgrade) ranks[k]=expectedRank+1; else bag.push(k);
   if(!writeSave()) {
     if(upgrade) ranks[k]=expectedRank; else bag.pop();
-    D.res.syrup+=price; toast(duckText('พื้นที่บันทึกไม่พอ')); return false;
+    D.res.honey+=price; toast(duckText('พื้นที่บันทึกไม่พอ')); return false;
   }
   sfx('train'); hud(); return true;
 }
 
-function chargeBuilding(k,level) {
+function chargeBuilding(k,level,discount) {
   var res=B[k].res, amount=bCost(k,level);
+  if(discount===true)amount=Math.ceil(amount/2);
   return pay(res,amount) ? {res:res,amount:amount} : null;
 }
 function refundBuilding(charge) {
@@ -882,13 +972,13 @@ function placeBuilding(k, x, y) {
   }
   baseChanged(); buzz('medium'); return b;
 }
-function upgradeBuilding(b) {
+function upgradeBuilding(b,discount) {
   if (B[b.k].make) homeTick();
   var to = b.lv + 1, d = B[b.k];
   if (b.up) return false;
   if (to > bMaxLv(b.k, hqLv())) { toast(b.k === 'hq' ? duckText('เลเวลสูงสุดแล้ว') : duckText('อัปเกรดบ้านเป็ดก่อน')); return false; }
   if (d.time > 0 && busyBuilders() >= D.builders) { toast(duckText('เป็ดช่างไม่ว่าง')); return false; }
-  var charge=chargeBuilding(b.k,to), oldPop=b.pop; if (!charge) return false;
+  var charge=chargeBuilding(b.k,to,discount), oldPop=b.pop; if (!charge) return false;
   var t = bTime(b.k, to);
   if (t > 0) {
     var start = now();
@@ -907,7 +997,7 @@ function finishNow(b) {
 }
 var BOOST_FACTOR = 3, BOOST_MS = 3600000;
 function train(k) {
-  var u = U[k]; if ((u.unlock || 1) > barracksLv()) { toast(duckText('อัปเกรดลานฝึกเป็ดก่อน')); return; }
+  var u = U[k]; if (!recruitOpen(k)) { toast(recruitLock(k)); return; }
   if (armyUsed(true) + u.space > armySpace()) { toast(duckText('ค่ายพักเต็ม')); return; }
   var time = now();
   finishFitness(time);
@@ -934,7 +1024,10 @@ var FITNESS_TIERS = [
   {cost:10, seconds:3.5, syrup:4000, minutes:60},
   {cost:12, seconds:4,   syrup:7000, minutes:120}
 ];
-function recruitCost(k) { return U[k].cost * FITNESS_TIERS[fitnessRank(k)].cost; }
+function recruitCost(k) {
+  var weights={sling:1.2,bomber:1.2,nurse:1.5,prop:1.2,chef:1.4,fan:1.4,witch:1.4,dog:1.5};
+  return Math.round(HONEY_SLOT[hqLv()]*U[k].space*(weights[k]||1)*(1+.12*fitnessRank(k)));
+}
 function recruitSeconds(k) { return 1.5 * Math.ceil(U[k].time * FITNESS_TIERS[fitnessRank(k)].seconds); }
 function gymWeight(k) {
   var u = U[k];
@@ -942,7 +1035,7 @@ function gymWeight(k) {
 }
 function fitnessCost(k) {
   var next = FITNESS_TIERS[fitnessRank(k) + 1];
-  return next ? 10 * Math.round(next.syrup * gymWeight(k) / 1000) : 0;
+  return next ? Math.min(HONEY_LIMIT[hqLv()],200 * Math.round(next.syrup * gymWeight(k) / 1000)) : 0;
 }
 function fitnessDuration(k) {
   var next = FITNESS_TIERS[fitnessRank(k) + 1];
@@ -953,8 +1046,8 @@ function fitnessBusy(b) { return (D.fitnessJobs || []).filter(function (job) { r
 function startFitness(b, k) {
   var u = U[k], rank = fitnessRank(k) + 1;
   if (b.k !== 'fitness' || !D.buildings.includes(b) || b.up || rank > b.lv || !u || u.hidden ||
-      (u.unlock || 1) > barracksLv() || fitnessJob(k) || fitnessBusy(b) >= b.lv) return false;
-  if (!pay('syrup', fitnessCost(k))) return false;
+      !recruitOpen(k) || fitnessJob(k) || fitnessBusy(b) >= b.lv) return false;
+  if (!pay('honey', fitnessCost(k))) return false;
   if (!D.fitnessJobs) D.fitnessJobs = [];
   D.fitnessJobs.push({gym:b.id, k:k, rank:rank, until:now() + fitnessDuration(k)});
   writeSave(); sfx('train'); return true;
@@ -1277,13 +1370,13 @@ function catBase(n) {
     }
     scatter(def[i], defenseLv, [3, 5.5]);
   }
-  ['honeyjar', 'veggiejar'].forEach(function (k) { for (var j = 0; j < Math.min(3, 1 + Math.floor(n / 3)); j++) scatter(k, lv(hq - 1), [2.5, 5]); });
-  if (hq >= 5) scatter('syrupjar', lv(hq - 2), [2, 4]);
+  ['honeypump'].forEach(function (k) { for (var j = 0; j < Math.min(3, 1 + Math.floor(n / 3)); j++) scatter(k, lv(hq - 1), [2.5, 5]); });
+  if (hq >= 5) scatter('forge', lv(hq - 2), [2, 4]);
   // wall ring around the core
   if (n >= 2) { var ring = n >= 6 ? 6 : 5, wl = clamp(Math.floor(n / 3) + 1, 1, MAX_LV);
     for (var t = -ring; t <= ring; t++) [[C + 1 + t, C + 1 - ring], [C + 1 + t, C + 2 + ring], [C + 1 - ring, C + 1 + t], [C + 2 + ring, C + 1 + t], [C + 2 + ring, C + 2 + ring]].forEach(function (p) { put('wall', p[0], p[1], wl); }); }
-  ['honeypump', 'veggieblender', 'honeypump', 'veggieblender', 'camp', 'barracks'].forEach(function (k, j) { if (j < 2 + Math.floor(n / 2)) scatter(k, lv(hq - 1), [7, 10]); });
-  var loot = { honey: 2500 + n * 1800, veggie: 2500 + n * 1800, syrup: n >= 8 ? n * 40 : 0 };
+  ['honeypump', 'camp', 'honeypump', 'barracks', 'camp', 'barracks'].forEach(function (k, j) { if (j < 2 + Math.floor(n / 2)) scatter(k, lv(hq - 1), [7, 10]); });
+  var loot = {honey:bountyTotal(list),veggie:0,syrup:0};
   var cats = n >= 3 ? [n >= 10 ? 'cat_king' : n >= 6 ? 'cat_pan' : 'cat_spatula'] : [];
   if (n >= 5) cats.push('cat_spatula');
   return { level: n, buildings: list, loot: loot, cats: cats };
@@ -1383,6 +1476,14 @@ function startRaid(n, online) {
     ['honey', 'veggie', 'syrup'].forEach(function (r) { var w = d.kind === 'hq' ? .15 : d.store === r ? 1 : d.make === r ? .25 : 0; share[r] += w; b.loot[r] = w; }); });
   holders.forEach(function (b) { ['honey', 'veggie', 'syrup'].forEach(function (r) { b.loot[r] = share[r] ? Math.round(base.loot[r] * b.loot[r] / share[r]) : 0; }); });
   R.lootTotal = base.loot;
+  if(!online||base.honeyVersion===1){
+    var gear=online?base.mods||{}:equipmentFor(D.buildings,D.gear);
+    R.armyGear=gear.studio?gearStats('studio',gear.studio):null;
+    R.towerGear=(online||FIELD_DRILL)&&gear.forge?gearStats('forge',gear.forge):null;
+    R.buildings.forEach(function(b){
+      delete b.loot;b.prize=FIELD_DRILL?0:honeyBounty(b);
+    });
+  }
   if (online) {
     R.online = online;
     R.army = Object.assign({}, online.army);
@@ -1539,6 +1640,10 @@ function chooseTarget(t) {
 }
 function damage(target, amount, from) {
   if (target.dead) return;
+  if(R.armyGear&&target.side==='duck'&&!target.decoy)amount*=1-R.armyGear.armor/100;
+  if(R.armyGear&&from&&from.side==='duck')amount*=1+R.armyGear.attack/100;
+  if(R.towerGear&&target.k&&B[target.k].kind==='defense')amount*=1-R.towerGear.armor/100;
+  if(R.towerGear&&from&&from.k&&B[from.k]&&B[from.k].kind==='defense')amount*=1+R.towerGear.attack/100;
   if (target.decoy) { target.hp=Math.max(0,target.hp-amount); target.dead=!target.hp; return; }
   if (from && U[from.kind] && U[from.kind].wallBonus && target.k === 'wall') amount *= U[from.kind].wallBonus;
   if (from && U[from.kind] && U[from.kind].resBonus && target.k && /store|make/.test(B[target.k].kind)) amount *= U[from.kind].resBonus;
@@ -1552,6 +1657,7 @@ function damage(target, amount, from) {
   if (target.hp <= 0) {
     target.hp = 0; target.dead = true; target.deadAt = battleClock();
     if (target.k) {
+      if(target.prize){R.taken.honey+=target.prize;target.prize=0;}
       R.occupancy = null; R.routeCache.clear(); R.groundRevision++;
       if (target.k !== 'wall') target.fallStarted = now();
       sfx(target.k === 'wall' ? 'wall' : 'crash'); var c2 = center(target); R.fx.push({ t: 'boom', x: c2.x, y: c2.y, life: .9, max: .9, size: B[target.k].size }); if (target.k !== 'wall') crashFx(c2.x, c2.y, B[target.k].size, target.k === 'hq'); else burst(c2.x, c2.y, .4, 6, 'dot', ['#b98552', '#e2c08a'], 2.4, 2.4, .5, 3.5); buzz(target.k === 'hq' ? 'heavy' : 'medium');
@@ -2062,11 +2168,8 @@ function grantCatLoot(result, multiplier) {
   D.res.coin += awards.coin;
   duckGain(awards.coin, result.noticeKey);
   D.catMedals = (D.catMedals || 0) + awards.medal;
-  ['honey','veggie','syrup'].forEach(function (key) {
-    var before = D.res[key];
-    D.res[key] += Math.min(result.got[key]*multiplier, Math.max(0, capacity(key)-before));
-    awards[key] = Math.floor(D.res[key]) - Math.floor(before);
-  });
+  awards.honey=honeyValue(result.got)*multiplier;
+  D.res.honey+=awards.honey;
   return awards;
 }
 
@@ -4113,7 +4216,7 @@ function tankPosition(b) {
   return p;
 }
 // The pickup bubble becomes a sealed jar when the store has no space for a transfer.
-var STORAGE_FULL_LINE='ผู้พัน: คลังเต็มแล้ว ใช้หรืออัปเกรดคลังก่อนนะทหาร';
+var STORAGE_FULL_LINE='ผู้พัน: คลังเต็มแล้ว ใช้หรืออัปเกรดบ้านเป็ดก่อนนะทหาร';
 function tankMode(b) {
   if (!(b.stock>=tankCapacity(b))) return '';
   var kind=B[b.k].make;
@@ -4228,7 +4331,7 @@ function hudText(element, text) {
 }
 function hud() {
   var stores = $('stores'), stats = $('base-stats');
-  ['honey', 'veggie', 'syrup'].forEach(function (r) {
+  ['honey'].forEach(function (r) {
     var pill = resourcePills[r], visible = r !== 'syrup' || hqLv() >= 5 || D.res.syrup > 0;
     if (!visible && !pill) return;
     if (!pill) {
@@ -4282,8 +4385,11 @@ window.addEventListener('pointercancel', releasePanelTouch, true);
 window.addEventListener('blur', function () { panelTouches.clear(); });
 // The colonel describes the mechanics available in this version of the base.
 var BUILDING_BRIEF = {
+  forge:duckText('ออกแบบชุดเสริมให้ป้อมทุกหลัง อัปเกรดโรงงานเพื่อปลดล็อกรุ่นใหม่'),
+  studio:duckText('เลือกชุดเสริมให้ทหารทั้งกอง ใช้ได้ทั้งทหารบกและอากาศ'),
+  hangar:duckText('อัปเกรดสนามบินเพื่อปลดล็อกทหารอากาศ ใช้พื้นที่ค่ายร่วมกับทหารบก'),
   alliance: duckText('รังนี้เป็นบ้านของพันธมิตร แตะรังเพื่อเข้าร่วมหรือตั้งพันธมิตร คุยกับเพื่อนด้วยข้อความด่วน และช่วยกันเก็บดาวจากการบุกเพื่อทำภารกิจประจำวันรับรางวัล'),
-  hq: duckText('บ้านเป็ดคือศูนย์กลางของฐานเรา อัปเกรดบ้านเพื่อปลดล็อกอาคาร เพิ่มจำนวนที่สร้างได้ และขยายที่เก็บน้ำผึ้งกับ cola'),
+  hq: duckText('บ้านเป็ดคือศูนย์กลางของฐานเรา อัปเกรดบ้านเพื่อปลดล็อกอาคาร เพิ่มจำนวนที่สร้างได้ และขยายที่เก็บน้ำผึ้ง รางวัลบุกสะสมเกินความจุได้'),
   honeypump: duckText('ผึ้งงานจะส่งน้ำผึ้งเข้าคลังให้เอง เอาไว้สร้างบ้านเป็ดและป้อมป้องกัน อัปเกรดโรงสกัดเพื่อให้ได้น้ำผึ้งต่อชั่วโมงมากขึ้น'),
   veggieblender: duckText('โรงผลิตส่ง cola เข้าคลัง เอาไปฝึกเป็ดส้อมหรือสร้างค่ายพักได้ ถ้าใช้ cola บ่อย อัปเกรดโรงผลิตให้ผลิตเร็วขึ้นนะทหาร!'),
   syrupstove: duckText('เตานี้เคี่ยวไซรัปไว้ฝึกหน่วยพิเศษอย่างเป็ดขี่หมู อัปเกรดเตาเพื่อเคี่ยวได้มากขึ้นต่อชั่วโมง และเตรียมโหลไซรัปไว้เก็บด้วย'),
@@ -4291,9 +4397,9 @@ var BUILDING_BRIEF = {
   veggiejar: duckText('cola จากโรงผลิตเก็บไว้ที่นี่ อัปเกรดโหลให้จุมากขึ้น จะได้สำรอง cola ไว้ฝึกกองทัพหรืออัปเกรดอาคาร'),
   syrupjar: duckText('โหลนี้รับไซรัปจากเตาเคี่ยว ยิ่งโหลใหญ่ก็ยิ่งเก็บไซรัปไว้ฝึกหน่วยพิเศษได้มาก อัปเกรดเมื่อเตาเคี่ยวจนคลังเต็มบ่อย ๆ'),
   camp: duckText('เป็ดที่ฝึกเสร็จจะมาพักที่ค่ายนี้ ทหารแต่ละชนิดใช้พื้นที่ต่างกัน ถ้าค่ายเต็ม ให้ขยายค่ายเพื่อพากองทัพที่ใหญ่ขึ้นออกบุก'),
-  barracks: duckText('อยากได้ทหารเพิ่ม ให้เปิดกองทัพแล้วเลือกเป็ดเข้าคิวฝึก อัปเกรดลานฝึกเพื่อปลดล็อกเป็ดชนิดใหม่ และเผื่อที่ในค่ายพักไว้รับทหารด้วย'),
+  barracks: duckText('อยากได้ทหารเพิ่ม ให้เปิดกองทัพแล้วแตะสร้างทหารได้ทันที อัปเกรดค่ายทหารบกเพื่อปลดล็อกเป็ดชนิดใหม่ และเผื่อที่ในค่ายพักไว้รับทหารด้วย'),
   fitness: duckText('ฝึกทหารชนิดที่เลือกเพื่อเพิ่มพลังโจมตีและพลังชีวิตถาวร เลเวลฟิตเนสกำหนดจำนวนชนิดที่ฝึกพร้อมกันและขั้นสูงสุดที่ฝึกได้'),
-  lab: duckText('อัปเกรดห้องทดลองเพื่อปลดล็อกของช่วยรบ ใช้น้ำแดงซื้อและวิจัยสูตร'),
+  lab: duckText('อัปเกรดห้องทดลองเพื่อปลดล็อกของช่วยรบ ใช้น้ำผึ้งซื้อและวิจัยสูตร'),
   herohall: duckText('แตะอนุสาวรีย์เพื่อดูสกิลและเวลาพักฟื้นของผู้นำ อัปเกรดบ้านเป็ดเพื่อปลดล็อกผู้นำ และอัปเกรดอนุสาวรีย์เพื่อให้ผู้นำแข็งแกร่งขึ้นตอนบุก'),
   workshop: duckText('จ่ายเพชรสร้างโรงนาหลังใหม่ แล้วช่างเป็ดจะเข้ามาช่วยก่อสร้างทันทีหลังละหนึ่งตัว มีช่างรวมได้สูงสุด 7 ตัว'),
   slingshot: duckText('หนังสติ๊กยิงก้อนหินใส่ทหารภาคพื้นดินทีละตัว วางหลังกำแพงให้มีเวลายิงระหว่างที่ศัตรูตีทางเข้า อัปเกรดแล้วหินแต่ละนัดแรงขึ้น'),
@@ -4348,6 +4454,7 @@ function selectBuilding(b, keepGroup) {
   help.setAttribute('aria-haspopup', 'dialog'); help.onclick = function () { showBuildingBrief(b); };
   title.appendChild(help); p.appendChild(title);
   var info = [];
+  if(b.k==='hq') info.push(icon('honey')+' '+fmt(capacity('honey'))+duckText(' · รางวัลเก็บเกินได้'));
   var boostEnd = b.up ? jobBoostEnd(b.up) : d.make && producerBoostUntil(b);
   if (boostEnd > now()) info.push(boostCountdown(boostEnd));
   if (b.up) info.push((b.up.boosted ? '⚡ ×3 · ' : '') + '⏱ <span class="build-left">' + clock(b.up.until-now()) + '</span>');
@@ -4383,6 +4490,17 @@ function selectBuilding(b, keepGroup) {
   } else if ((!group || group.length < 2) && b.lv < bMaxLv(b.k, hqLv())) {
     var u = h('button', 'btn green', duckText('อัปเกรด ') + constructionPrice(b.k,b.lv+1) + (d.time ? '<small>⏱ ' + clock(bTime(b.k, b.lv + 1) * 1000) + '</small>' : ''));
     u.onclick = function () { if (upgradeBuilding(b)) { selectBuilding(b); hud(); } }; row.appendChild(u);
+    if (typeof D.tut!=='number' && b.k!=='wall' && bCost(b.k,b.lv+1)>=1000){
+      var rank=b.lv, half=Math.ceil(bCost(b.k,rank+1)/2);
+      var sale=videoButton(duckText('▶ ลด 50%')+' '+costTag('honey',half));
+      sale.onclick=function(){
+        if(!canPay('honey',half)){toast(duckText('น้ำผึ้งไม่พอ'));return;}
+        if(busyBuilders()>=D.builders){toast(duckText('เป็ดช่างไม่ว่าง'));return;}
+        showRewardedVideo(function(ok){
+          if(ok&&D.buildings.includes(b)&&!b.up&&b.lv===rank&&upgradeBuilding(b,true)){selectBuilding(b);hud();}
+        });
+      };row.appendChild(sale);
+    }
   } else if (b.k !== 'wall') row.appendChild(h('span', 'note', b.k === 'hq' || (b.k === 'fitness' && b.lv === 5) ? duckText('เลเวลสูงสุด') : duckText('อัปเกรดบ้านเป็ดเพื่อปลดล็อกเลเวลถัดไป')));
   if (b.k === 'wall') {
     if (group && group.length > 1) {
@@ -4426,6 +4544,10 @@ function selectBuilding(b, keepGroup) {
   if (b.k === 'fitness' && b.lv > 0) {
     var fitness = h('button', 'btn green', duckText('ฝึกความแข็งแกร่ง'));
     fitness.onclick = function () { fitnessMenu(b); }; row.appendChild(fitness);
+  }
+  if (b.lv && ['forge','studio','hangar'].includes(b.k)) {
+    var menu=h('button','btn green',b.k==='hangar'?duckText('✈ ทหารอากาศ'):duckText('⚙ เลือกอุปกรณ์'));
+    menu.onclick=function(){if(b.k==='hangar')armyMenu(true);else workMenu(b);};row.appendChild(menu);
   }
   if (d.kind === 'train' || d.kind === 'camp') { var a = h('button', 'btn', duckText('🪖 กองทัพ')); a.onclick = armyMenu; row.appendChild(a); }
   if (d.kind === 'alliance') { var al = h('button', 'btn green', duckText('🤝 พันธมิตร')); al.onclick = allianceMenu; row.appendChild(al);
@@ -4534,7 +4656,7 @@ function buildMenu() {
     if (D.tut !== 2) filters.appendChild(hire);
     body.appendChild(filters);
     Object.keys(B).forEach(function (k) {
-      var d = B[k]; if (k === 'hq' || d.free || (D.tut === 2 && k !== 'slingshot')) return;
+      var d = B[k]; if (d.retired || k === 'hq' || d.free || (D.tut === 2 && k !== 'slingshot')) return;
       var card = h('button', 'card');
       card.dataset.k = k;
       card.dataset.group = d.wall || d.turret ? 2 : d.make || d.kind === 'store' ? 0 : 1;
@@ -4691,7 +4813,7 @@ function fitnessMenu(b) {
     var grid = h('div', 'cards'), yard = barracksLv();
     var active = new Set((D.fitnessJobs || []).filter(function (j) { return j.gym === b.id; }).map(function (j) { return j.k; }));
     Object.keys(U).sort(function (a, c) { return Number(active.has(c)) - Number(active.has(a)); }).forEach(function (k) {
-      var u = U[k]; if (u.hidden || (u.unlock || 1) > yard) return;
+      var u = U[k]; if (u.hidden || !recruitOpen(k)) return;
       var rank = fitnessRank(k), job = fitnessJob(k), cost = fitnessCost(k);
       var blocked = job || b.up || rank >= b.lv || fitnessBusy(b) >= b.lv;
       var ownJob = job && job.gym === b.id;
@@ -4702,7 +4824,7 @@ function fitnessMenu(b) {
       var reason = job ? fitnessTimer(job) :
         b.up ? duckText('กำลังสร้าง') : rank >= 5 ? duckText('เลเวลสูงสุด') :
         rank >= b.lv ? duckText('อัปเกรดฟิตเนสก่อน') : fitnessBusy(b) >= b.lv ? duckText('ช่องฝึกเต็ม') :
-        costTag('syrup', cost) + ' · ⏱ ' + clock(fitnessDuration(k));
+        costTag('honey', cost) + ' · ⏱ ' + clock(fitnessDuration(k));
       card.innerHTML = '<span class="n">Lv ' + rank + '</span><span class="portrait" style="--troop-portrait:url(assets/p_' +
         u.art + '.webp)"></span><b>' + u.name + '</b><small>' + (u.heal ? '✚ ' : '⚔ ') +
         fitnessStat(power, rank, b.lv) + ' · ♥ ' + fitnessStat(u.hp, rank, b.lv) + '</small><small class="fitness-status">' + reason + '</small>';
@@ -4725,8 +4847,8 @@ function upgradePrompt(name,stats,reason,price,confirm) {
     back.onclick=popClose; row.appendChild(back);
     if(reason) card.appendChild(h('p','note',reason));
     else {
-      var ok=h('button','btn green',duckText('ยืนยันอัปเกรด')+' '+costTag('syrup',price));
-      ok.disabled=!canPay('syrup',price); ok.onclick=function(){popClose();confirm();}; row.appendChild(ok);
+      var ok=h('button','btn green',duckText('ยืนยันอัปเกรด')+' '+costTag('honey',price));
+      ok.disabled=!canPay('honey',price); ok.onclick=function(){popClose();confirm();}; row.appendChild(ok);
     }
     card.appendChild(row);
   });
@@ -4739,7 +4861,7 @@ function troopUpgrade(k) {
   }
   var gym=gyms.find(function(b){return !b.up && b.lv>rank && fitnessBusy(b)<b.lv;});
   var reason=job ? fitnessTimer(job) : rank>=5 ? duckText('เลเวลสูงสุด') :
-    (u.unlock||1)>barracksLv() ? duckText('อัปเกรดลานฝึกเป็ดก่อน') :
+    !recruitOpen(k) ? recruitLock(k) :
     !gym ? duckText(gyms.some(function(b){return !b.up && b.lv>rank;})?'ช่องฝึกเต็ม':'อัปเกรดฟิตเนสก่อน') : '';
   var stats=(u.heal?'✚ ':'⚔ ')+fitnessStat(u.heal||u.dmg,rank,5)+' · ♥ '+fitnessStat(u.hp,rank,5);
   upgradePrompt(u.name,stats+(reason?'':' · ⏱ '+clock(fitnessDuration(k))),reason,fitnessCost(k),function(){
@@ -4748,18 +4870,18 @@ function troopUpgrade(k) {
 }
 function aidTabs(body,aids) {
   var nav=h('div','aid-tabs');
-  [[duckText('ทหาร'),armyMenu],[duckText('ของช่วยรบ'),function(){aidMenu(false);}]].forEach(function(entry,i){
-    var button=h('button','btn'+(Number(aids)===i?' green':''),entry[0]);
-    button.setAttribute('aria-pressed',String(Number(aids)===i)); button.onclick=entry[1]; nav.appendChild(button);
+  [[duckText('ทหารบก'),function(){armyMenu(false);}],[duckText('✈ ทหารอากาศ'),function(){armyMenu(true);}], [duckText('ของช่วยรบ'),function(){aidMenu(false);}]].forEach(function(entry,i){
+    var button=h('button','btn'+((aids?2:showAir?1:0)===i?' green':''),entry[0]);
+    button.setAttribute('aria-pressed',String((aids?2:showAir?1:0)===i)); button.onclick=entry[1]; nav.appendChild(button);
   });
-  body.appendChild(nav);
+  if(!aids)armyOffer(nav);body.appendChild(nav);
 }
 function aidMenu(fromLab) {
   openSheet(fromLab?B.lab.name:duckText('ของช่วยรบ'),function(body){
     body.classList.add('army-catalog'); if(!fromLab) aidTabs(body,true);
     var bag=D.aidBag||[], heading=h('div','aid-stock');
     heading.append(h('b','',duckText('ของช่วยรบ')+' '+bag.length+'/'+AID_CAPACITY),
-      h('span','',bag.map(function(k){return AID_SHOP[k].icon;}).join(' ')), h('b','',icon('syrup')+' '+fmt(D.res.syrup)));
+      h('span','',bag.map(function(k){return AID_SHOP[k].icon;}).join(' ')), h('b','',icon('honey')+' '+fmt(D.res.honey)));
     body.appendChild(heading);
     var grid=h('div','cards');
     AID_KEYS.forEach(function(k,i){
@@ -4775,7 +4897,7 @@ function aidMenu(fromLab) {
       };
       card.append(art,aidArrow(name,upgrade),title,h('small','',locked?'🔒 '+reason:'Lv.'+rank+' · '+values[rank-1]+' '+item.unit));
       if(!fromLab){
-        var buy=h('button','aid-buy',duckText('ซื้อและพก')+' '+costTag('syrup',item.price));
+        var buy=h('button','aid-buy',duckText('ซื้อและพก')+' '+costTag('honey',aidPrice(k,false)));
         buy.disabled=locked || bag.length>=AID_CAPACITY;
         buy.onclick=function(){if(aidTransaction(k,false,rank)) aidMenu(false);}; card.appendChild(buy);
       }else{
@@ -4787,14 +4909,105 @@ function aidMenu(fromLab) {
   });
 }
 
-function armyMenu() {
-  var existing = $('sheet').querySelector('.army-head'), level = barracksLv();
-  if (existing && existing.dataset.level === String(level)) { refreshArmyMenu(existing.parentNode); return; }
+// One permanent unlock per part, one equipped blueprint per factory.
+var WORK_PARTS={
+  forge:[duckText('ฐานเหล็ก'),duckText('ชุดเฟือง'),duckText('แผ่นเกราะ'),duckText('วงแหวนเร่งยิง'),duckText('เกราะสองชั้น'),duckText('กลไกยิงเร็ว'),duckText('ฐานปราการ'),duckText('แท่นหมุนคู่'),duckText('เกราะไทเทเนียม'),duckText('แกนพลาสมา'),duckText('ปราการทอง')],
+  studio:[duckText('ชุดลาดตระเวน'),duckText('เกราะเบา'),duckText('ชุดจู่โจม'),duckText('เกราะสนาม'),duckText('ชุดนินจา'),duckText('เกราะนักบิน'),duckText('ชุดสายฟ้า'),duckText('เกราะหนัก'),duckText('ชุดแม่นปืน'),duckText('เกราะจักรกล'),duckText('ชุดผู้พัน')]
+};
+function buyPart(k,n,price){
+  if(!['studio','forge'].includes(k)||!Number.isInteger(n)||n<2||n>11)return false;
+  var levels=D.gear&&D.gear[k], need=2*(n-1);
+  if(!levels||stationLevel(k,D.buildings)<n||price<=0||price!==25*(need-(levels.credits[n]||0)))return false;
+  var before=D.res.coin,pending=D.duckPurchase,spent=D.duckBudget&&D.duckBudget.spent;
+  if(window.duckFundAction&&!window.duckFundAction('building',price,{gear:k,slot:n}))return false;
+  if(!pay('coin',price))return false;
+  var prior=levels.slot,credits=levels.credits[n]||0;
+  levels.credits[n]=need;levels.slot=n;
+  if(!writeSave()){
+    levels.slot=prior;levels.credits[n]=credits;
+    if(pending===D.duckPurchase){D.res.coin=before;if(D.duckBudget)D.duckBudget.spent=spent;}else D.res.coin+=price;
+    toast(duckText('พื้นที่บันทึกไม่พอ'));return false;
+  }
+  baseChanged();hud();return true;
+}
+function workMenu(b) {
+  var k=b.k, isForge=k==='forge', model=D.gear||(D.gear={}), levels=model[k]||(model[k]={slot:1,credits:{}});
+  function refresh(){hud();workMenu(b);}
+  openSheet(B[k].name,function(body){
+    body.classList.add('nd-works');
+    var head=h('div','nd-head');
+    head.appendChild(h('img','nd-logo'));head.firstChild.src='assets/nd_'+k+'.webp';
+    head.appendChild(h('b','', 'Lv.'+b.lv+' · '+(isForge?duckText('เลือกชุดเสริมป้อมทุกหลัง'):duckText('เลือกชุดเสริมทหารทั้งกอง'))+'<br>'+WORK_PARTS[k][levels.slot-1]+' · '+gearCaption(k,levels.slot)));
+    var go=h('button','btn green',isForge?duckText('สร้างป้อม'):duckText('สร้างทหาร'));
+    go.onclick=function(){if(isForge){buildMenu();var tab=$('sheet').querySelector('[data-group="2"]');if(tab)tab.click();}else armyMenu();};
+    head.appendChild(go);body.appendChild(head);
+    var cards=h('div','nd-parts');body.appendChild(cards);
+    WORK_PARTS[k].forEach(function(name,i){
+      var n=i+1,remaining=Math.max(0,2*i-(levels.credits[n]||0)),locked=n>b.lv,chosen=n===levels.slot;
+      var card=h('div','nd-part'+(chosen?' nd-on':locked?' nd-lock':''),'<b>'+name+'</b><small>'+gearCaption(k,n)+'</small>');
+      cards.appendChild(card);
+      if(locked){card.appendChild(h('small','',duckText('🔒 โรงงาน Lv.')+n+duckText(' · บ้าน ')+(n+4)));return;}
+      function equip(paid){
+        var prior=levels.slot,credits=levels.credits[n]||0;
+        levels.credits[n]=i*2;levels.slot=n;
+        if(!writeSave()){levels.slot=prior;levels.credits[n]=credits;D.res.coin+=paid;toast(duckText('พื้นที่บันทึกไม่พอ'));return;}
+        baseChanged();refresh();
+      }
+      if(!remaining){var use=h('button','btn green',chosen?duckText('✓ ใช้อยู่'):duckText('ติดตั้ง'));use.disabled=chosen;use.onclick=function(){equip(0);};card.appendChild(use);return;}
+      var price=remaining*25,buy=h('button','btn gold','💎 '+price);
+      buy.onclick=function(){duckConfirm(name,price,function(){
+        if(2*i-(levels.credits[n]||0)!==remaining)return;
+        if(D.gear&&D.gear[k]===levels&&buyPart(k,n,price))refresh();
+      });};
+      var ad=videoButton('▶ '+(2*i-remaining)+'/'+(2*i));
+      ad.onclick=function(){showRewardedVideo(function(ok){
+        if(!ok||!D.gear||D.gear[k]!==levels||2*i-(levels.credits[n]||0)!==remaining)return;
+        if(remaining===1){equip(0);return;}
+        levels.credits[n]=2*i-remaining+1;
+        if(!writeSave()){levels.credits[n]--;toast(duckText('พื้นที่บันทึกไม่พอ'));return;}
+        refresh();
+      });};
+      card.append(buy,ad);
+    });
+  });
+}
+function gearCaption(k,n){
+  var gear=gearStats(k,n);
+  return (gear.armor?duckText('ลดความเสียหาย '):duckText('โจมตี +'))+(gear.armor||gear.attack)+'%';
+}
+function armyOffer(body){
+  if(typeof D.tut==='number')return;
+  var btn=videoButton(duckText('▶ ลด 50%'));
+  btn.onclick=function(){
+    var list=Object.keys(U).filter(function(k){return !U[k].hidden&&recruitOpen(k)&&!!U[k].air===showAir;});
+    openSheet(duckText('▶ ดูวิดีโอเพื่อสร้างทหารครึ่งราคา'),function(panel){
+      panel.appendChild(h('p','note',duckText('เลือกหนึ่งชนิดเพื่อเติมที่ว่างในค่าย ดูจบแล้วรับทันที')));
+      var grid=h('div','cards');panel.appendChild(grid);
+      list.forEach(function(k){
+        var n=Math.floor((armySpace()-armyUsed(true))/U[k].space), price=Math.ceil(recruitCost(k)*n/2);
+        var item=h('button','card','<b>'+U[k].name+' ×'+n+'</b><span class="portrait" style="--troop-portrait:url(assets/p_'+U[k].art+'.webp)"></span><small>▶ '+costTag('honey',price)+'</small>');
+        item.disabled=!n||!canPay('honey',price);
+        item.onclick=function(){var owner=D;showRewardedVideo(function(ok){
+          if(!ok||D!==owner||price!==Math.ceil(recruitCost(k)*n/2)||!recruitOpen(k)||armyUsed(true)+n*U[k].space>armySpace()||!pay('honey',price))return;
+          var old=D.army[k]||0;D.army[k]=old+n;
+          if(!writeSave()){D.army[k]=old;D.res.honey+=price;toast(duckText('พื้นที่บันทึกไม่พอ'));return;}
+          hud();armyMenu(showAir);
+        });};grid.appendChild(item);
+      });
+    });
+  };body.appendChild(btn);
+}
+
+var showAir=false;
+function armyMenu(air) {
+  showAir=air===true && typeof D.tut!=='number';
+  var existing = $('sheet').querySelector('.army-head'), level = barracksLv()+'-'+stationLevel('hangar',D.buildings)+'-'+hqLv();
+  if (existing && existing.dataset.air===String(showAir) && existing.dataset.level === String(level)) { refreshArmyMenu(existing.parentNode); return; }
   openSheet(duckText('กองทัพเป็ด'), function (body) {
     body.classList.add('army-catalog');
     aidTabs(body,false);
     var heading = h('div','army-head','<b></b>');
-    heading.dataset.level = level; body.appendChild(heading);
+    heading.dataset.air=String(showAir);heading.dataset.level = level; body.appendChild(heading);
     var trainingRaid = h('button','btn green training-raid',duckText('พาเป็ดไปบุก'));
     trainingRaid.onclick = enterTrainingRaid;
     var actions = h('div','training-actions');
@@ -4802,13 +5015,13 @@ function armyMenu() {
     actions.appendChild(trainingRaid);
     var grid = h('div', 'cards');
     Object.keys(U).forEach(function (k) {
-      if (U[k].hidden) return;
-      var u = U[k], locked = (u.unlock || 1) > level, card = h('button', 'card troop' + (locked ? ' off' : ''));
+      if (U[k].hidden||!!U[k].air!==showAir) return;
+      var u = U[k], locked = !recruitOpen(k), card = h('button', 'card troop' + (locked ? ' off' : ''));
       card.dataset.k = k;
       card.innerHTML = '<span class="training-picture"><span class="portrait" style="--troop-portrait:url(assets/p_' + u.art + '.webp)"></span>' +
         '<span class="owned-count" title="' + duckText('ค่ายพัก') + '" hidden></span></span><b>' + u.name + '</b>' +
-        (locked ? duckText('<small>ลานฝึกเลเวล ') + u.unlock + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + '</small>');
-      card.onclick = function () { if (locked) { toast(duckText('อัปเกรดลานฝึกเป็ดเป็นเลเวล ') + u.unlock); return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
+        (locked ? '<small>🔒 ' + recruitLock(k) + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + '</small>');
+      card.onclick = function () { if (locked) { toast(recruitLock(k)); return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
       var wrap=h('div','troop-wrap');wrap.append(card,aidArrow(u.name,function(){troopUpgrade(k);}));grid.appendChild(wrap);
     });
     body.appendChild(grid); refreshArmyMenu(body);
@@ -4821,7 +5034,7 @@ function enterTrainingRaid() {
   closeSheet(); enterRaid(1);
 }
 function catMenu() {
-  if (!armyUsed() && !HERO_KEYS.some(function (k) { return heroOpen(k) && !heroRest(k); })) { toast(duckText('ยังไม่มีทหาร ไปฝึกที่ลานฝึกเป็ดก่อน')); armyMenu(); return; }
+  if (!armyUsed() && !HERO_KEYS.some(function (k) { return heroOpen(k) && !heroRest(k); })) { toast(duckText('ยังไม่มีทหาร แตะเลือกทหารเพื่อสร้างได้ทันที')); armyMenu(); return; }
   openSheet(duckText('บุกฐานแมว'), function (body) {
     body.appendChild(h('p', 'note', duckText('เลือกด่าน ด่านต่อไปเปิดเมื่อได้อย่างน้อย 1 ดาว')));
     var grid = h('div', 'levels');
@@ -5065,8 +5278,8 @@ function raidHud() {
   var shown = Math.min(stars, R.starsLanded);
   var html = '<span class="stars">' + marks.slice(0, shown) + '<em>' + marks.slice(shown, stars).replace(/★/g, '<i>★</i>') + marks.slice(stars) + '</em></span><b>' + Math.floor((R.pct || 0) * 100) + '%</b>' +
     '<span>⏱ ' + clock(R.time * 1000) + '</span><span class="raid-loot">' +
-    '<span>' + icon('honey') + fmt(honey) + '</span><span>' + icon('veggie') + fmt(veggie) + '</span>' +
-    (R.lootTotal.syrup ? '<span>' + icon('syrup') + fmt(syrup) + '</span>' : '') + '</span>';
+    '<span>' + icon('honey') + fmt(honey) + '</span></span>';
+
   if (html !== R.hudHtml) { s.innerHTML = html; R.hudHtml = html; }
 }
 function flyRaidStar(raid, index, total) {
@@ -5153,10 +5366,10 @@ function battleReport(raid, result) {
       summary.lastElementChild.appendChild(h('span','tutorial-prize',' · 💎 +' + result.coins));
     var loot = h('div', 'battle-loot');
     var multiplier=result.bonusGranted ? 3 : 1;
-    ['honey','veggie','syrup','coin','medal'].forEach(function (key) {
+    ['honey','coin','medal'].forEach(function (key) {
       if (key==='coin' && result.cat && firstTutorialBattle) return; // Shown beside the stars.
       if (key==='medal' && !raid.online && !result.medalsEarned) return;
-      var base=key==='medal'?result.medalsEarned:key==='coin'?result.coins:result.got[key];
+      var base=key==='medal'?result.medalsEarned:key==='coin'?result.coins:honeyValue(result.got);
       var amount=Math.floor((base || 0)*multiplier);
       if (!amount && (key==='syrup' || key==='coin')) return;
       var name=key==='medal'?duckText('เหรียญกล้าหาญผ่านศึก'):RES[key].name;
@@ -5522,7 +5735,7 @@ var TUT_STEPS = [
 ];
 // one-time tips once the tutorial is over (each shown on the home screen when it first applies)
 var TIPS = [
-  { id: 'boost', any: true, when: function () { return selected && B[selected.k].kind === 'make' && selected.lv > 0 && !selected.up && !(producerBoostUntil(selected) > now()); }, at: function () { return tutQ('#panel .btn.video'); },
+  { id: 'boost', any: true, when: function () { return selected && B[selected.k].kind === 'make' && selected.lv > 0 && !selected.up && !(producerBoostUntil(selected) > now()); }, at: function () { return tutQ('#panel .boost .btn.video'); },
     say: hourVideoLabel() }
 ];
 
@@ -5676,14 +5889,14 @@ function raidQueue(fn) {
 function snapshotBase() {
   // The raid service supports one targetable workshop from HQ4. Other crew housing stays at home.
   var raidBarn=hqLv()>=4 && D.buildings.find(function(b){return b.k==='workshop' && b.lv>0;});
-  return { name: D.name, ground: D.ground || 0, gyms: D.buildings.filter(function (b) { return b.k === 'fitness' && b.lv > 0; }).map(function (b) {
+  return { honeyVersion:1, mods:equipmentFor(D.buildings,D.gear), name: D.name, ground: D.ground || 0, gyms: D.buildings.filter(function (b) { return b.k === 'fitness' && b.lv > 0; }).map(function (b) {
     return {id:b.id, k:b.k, x:b.x, y:b.y, lv:b.lv};
   }), layout: D.buildings.filter(function (b) { return b.lv > 0 && b.k !== 'fitness' && (b.k!=='workshop' || b===raidBarn); }).map(function (b) {
     return { id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv };
   }), res: { honey: Math.floor(D.res.honey), veggie: Math.floor(D.res.veggie), syrup: Math.floor(D.res.syrup) }, seq: D.defenseSeq || 0 };
 }
 function adjustResources(values, sign) {
-  ['honey','veggie','syrup'].forEach(function (k) { D.res[k] = clamp(D.res[k] + sign * values[k], 0, capacity(k)); });
+  D.res.honey=Math.max(0,D.res.honey+sign*honeyValue(values));
 }
 function receiveReports() {
   return raidCall('claimDefenseReports', { after: D.defenseSeq || 0 }).then(function (v) {
@@ -5752,9 +5965,7 @@ function queueRaidVideos(delay) {
           continue;
         }
         var earned={coin:response.coins*2,medal:response.coins*2};
-        ['honey','veggie','syrup'].forEach(function(k){
-          earned[k]=Math.floor(Math.min(capacity(k),D.res[k]+2*response.got[k]))-Math.floor(D.res[k]);
-        });
+        earned.honey=2*honeyValue(response.got);
         adjustResources(response.got,2); D.res.coin+=2*response.coins; D.medals=response.medals;
         duckGain(earned.coin, 'raid-' + id); delete earned.coin;
         delete D.raidVideoClaims[id];
@@ -5870,7 +6081,7 @@ function raidButton(body, label, fn, style) {
   var button = h('button', 'btn ' + (style || 'blue'), label); button.onclick = fn; body.appendChild(button); return button;
 }
 function raidLine(body,text) { var line=h('p','note'); line.textContent=text; body.appendChild(line); }
-function lootText(r) { return duckText('น้ำผึ้ง ')+fmt(r.honey)+' · cola '+fmt(r.veggie)+duckText(' · ไซรัป ')+fmt(r.syrup); }
+function lootText(r) {return duckText('น้ำผึ้ง ')+fmt(honeyValue(r));}
 function medalLeaderboard() {
   openSheet(duckText('อันดับเหรียญกล้าหาญผ่านศึก'),function (body) {
     body.classList.add('medal-board');
@@ -6644,7 +6855,7 @@ function scoutLoading(text) {
 function visitRankedBase(key) {
   closeSheet(); scoutLoading(duckText('กำลังโหลดฐาน…'));
   var token=++SCOUT_TOKEN;
-  raidCall('visitBase',{visitKey:key,fieldVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
+  raidCall('visitBase',{visitKey:key,honeyVersion:1,fieldVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
     if (token===SCOUT_TOKEN && screen==='home') scoutShow(base,true);
   }).catch(function () {
     if (token!==SCOUT_TOKEN || screen!=='home') return;
@@ -6665,7 +6876,7 @@ function scoutShow(base,visiting) {
   } else {
     // Every opponent is shown the same way, by name, level and medals; the card never says whether a base is a bot.
     details.appendChild(h('div', 'scout-card', '<b>' + escapeText(base.name) + duckText('</b><small>🏠 บ้านเป็ดเลเวล ') + base.hq + ' · 🎖️ ' + fmt(base.medals || 0) + duckText('<br>20% = 1 ★ = 1 เพชร</small>')));
-    details.appendChild(h('div', 'scout-loot', duckText('<small>ปล้นได้สูงสุด</small>') + ['honey', 'veggie', 'syrup'].map(function (r) { return '<span>' + icon(r) + ' ' + fmt((base.loot || {})[r] || 0) + '</span>'; }).join('')));
+    details.appendChild(h('div', 'scout-loot', duckText('<small>ปล้นได้สูงสุด</small>') + ['honey'].map(function (r) { return '<span>' + icon(r) + ' ' + fmt((base.loot || {})[r] || 0) + '</span>'; }).join('')));
     var next = h('button', 'btn scout-next', duckText('ค้นหาถัดไป ▶')); next.onclick = findBase; el.appendChild(next);
     var go = h('button', 'scout-go', duckText('⚔ บุก!')); go.onclick = function () { scoutClose(); beginPlayerRaid(base); }; el.appendChild(go);
   }
@@ -6680,7 +6891,7 @@ function findBase() {
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
   raidQueue(function () {
     if (!live()) return null;
-    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{fieldVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12)}); });
+    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{honeyVersion:1,fieldVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12)}); });
   }).then(function (base) {
     if (!base || !live()) return;
     raidSeen.push(base.id);
@@ -6705,7 +6916,7 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{honeyVersion:1,fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
@@ -6854,7 +7065,7 @@ function frame(t) {
         hudText(node, clock(Math.max(0, Number(node.dataset.speedEnd)-now())));
       });
       var armyHeading = $('sheet').querySelector('.army-head:not([data-fitness])');
-      if (armyHeading) armyMenu();
+      if (armyHeading) armyMenu(armyHeading.dataset.air==='true');
       if (selected && !moving) {
         var left = $('panel').querySelector('.build-left');
         if (left && selected.up) {
@@ -7169,7 +7380,7 @@ function showDiamondNotice() {
 function unlockKeys() {
   var keys = [], lv = hqLv(), bl = barracksLv();
   Object.keys(B).forEach(function (k) { if (k !== 'hq' && !B[k].free && maxCount(k, lv) > 0) keys.push('b:' + k); });
-  Object.keys(U).forEach(function (k) { if (!U[k].hidden && !U[k].hero && (U[k].unlock || 1) <= bl && bl > 0) keys.push('u:' + k); });
+  Object.keys(U).forEach(function (k) { if (!U[k].hidden && !U[k].hero && recruitOpen(k)) keys.push('u:' + k); });
   HERO_KEYS.forEach(function (k) { if (heroOpen(k)) keys.push('h:' + k); });
   return keys;
 }
@@ -7218,8 +7429,13 @@ function popTick() { // one card at a time, only on a quiet home screen and neve
 }
 function boot() {
   var savedBase = loadSave() || newGame(), saveMigrated = !!savedBase.speedUntil || savedBase.recruitSerial == null || savedBase.buildings.some(function (b) { return b.k==='workshop' && b.lv && !b.workerCredited; });
+  if(!savedBase.honeyVersion && loadSave()) {
+    try { localStorage.setItem(SAVE_KEY+'.beforeHoney',JSON.stringify(savedBase)); }
+    catch(e) {document.body.textContent=duckText('พื้นที่บันทึกไม่พอ');return;}
+    saveMigrated=true;
+  }
   D = migrateSave(savedBase);
-  if (saveMigrated) writeSave();
+  if (saveMigrated && !writeSave()) {document.body.textContent=duckText('พื้นที่บันทึกไม่พอ');return;}
   if (TEST && !D.testCoins) { D.res.coin = Math.max(D.res.coin, 1000000); D.testCoins = 1; }   // test builds: 1M duck coins for trying upgrades
   fit(); frameHomeBase(); homeTick(); hud();
   $('btn-build').onclick = function () { if (D.tut === 2) startPlacing('slingshot'); else buildMenu(); }; $('btn-army').onclick = armyMenu; $('btn-attack').onclick = attackMenu;
@@ -7499,7 +7715,7 @@ var FIELD_MOVED = null;
 newGame = (function (raw) { return function () { var d = raw(); d.buildings = spreadLayout(d.buildings, 0); d.map = FIELD_FORMAT; return d; }; })(newGame);
 migrateSave = (function (raw) { return function (d) {
   var old = d.map !== FIELD_FORMAT; if (old) { try { FIELD_MOVED = localStorage.getItem(SAVE_KEY); } catch (e) {} if (!d.map) d.buildings.forEach(function (b) { b.x += 8; b.y += 8; }); d.map = 40; }
-  d = raw(d);
+  d = adoptHoney(raw(d),now());
   if (old) { // a duck house of level 9 or more is given the golden kingdom and starts there
     var house = d.buildings.find(function (b) { return b.k === 'hq'; }), gift = !!house && house.lv >= FIELD_GIFT_HQ, to = gift ? 4 : 0;
     d.buildings = spreadLayout(d.buildings, to); d.map = FIELD_FORMAT; d.field = { cur: to, owned: gift ? [4] : [], ads: {}, layouts: {} }; delete d.guards; d.mapNews = gift ? 'gift' : 'map';
