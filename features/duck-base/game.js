@@ -573,10 +573,17 @@ function bCost(k, lv) { var b = B[k];
   if (k === 'flamecrew') return grow(b.cost, lv, 1.42);
   if (k === 'mortar' && lv > 8) return grow(grow(b.cost, 8, 1.9), lv - 7, 1.30);
   return b.wall ? grow(b.cost, lv, 2.1) : grow(b.cost, lv, 1.9); }
-function bTime(k, lv) { var b = B[k];
-  if (k === 'carrottower' && lv > 5) return grow(bTime(k, 5), lv - 4, 1.65);
-  if (k === 'mortar' && lv > 15) return bTime(k, 15) + (lv - 15) * 86400;
+function baseBuildSeconds(k, lv) { var b = B[k];
+  if (k === 'carrottower' && lv > 5) return grow(baseBuildSeconds(k, 5), lv - 4, 1.65);
+  if (k === 'mortar' && lv > 15) return baseBuildSeconds(k, 15) + (lv - 15) * 86400;
   return lv === 1 && b.kind !== 'hq' ? b.time : Math.round(b.time * Math.pow(2.2, lv - 1)); }
+// Apply the current house tier once, after all building-specific scaling.
+// Active jobs keep their stored deadlines even if the house levels up.
+function bTime(k, lv) {
+  var level = hqLv();
+  var percent = level <= 3 ? 100 : level <= 6 ? 110 : level <= 9 ? 120 : level <= 12 ? 140 : 160;
+  return baseBuildSeconds(k, lv) * percent / 100;
+}
 function bHp(k, lv) { return grow(B[k].hp, lv, 1.2); }
 function bMaxLv(k, hqLv) {
   // HQ 10 and 15 each open two ranks so towers catch up with the house at 15.
