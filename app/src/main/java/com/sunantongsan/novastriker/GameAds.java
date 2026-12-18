@@ -6,28 +6,25 @@ import android.webkit.JavascriptInterface;
 import com.google.android.gms.ads.*;
 import com.google.android.gms.ads.rewarded.*;
 import com.google.android.ump.*;
+import com.google.android.gms.ads.preload.PreloadCallbackV2;
+import com.google.android.gms.ads.preload.PreloadConfiguration;
 
 /** Banner and rewarded ads only (no interstitials). Rewarded ads only after an explicit tap. No reward on dismissal. */
 final class GameAds {
     private final MainActivity activity;
     private final SharedPreferences prefs;
     private final ConsentInformation consent;
-    // Only the UI thread owns SDK objects. WebView reads the volatile deadline.
-    private RewardedAd rewardReady, spare;
-    private long spareLoadedAt, fillAfter;
+    // SDK owns both slots. Only publish an availability snapshot to the WebView.
+    private volatile boolean cached;
     private boolean singleSlot, baseBusy = true;
-    private void advanceReward() {
-        rewardReady = spare;
-        rewardLoadedAt = spareLoadedAt;
-        spare = null;
-        rewardCacheExpiresAt = rewardReady == null ? 0 : rewardLoadedAt + REWARD_TTL_MS;
-    }
-    private void expireRewards(long now) {
-        while (rewardReady != null && now - rewardLoadedAt >= REWARD_TTL_MS) advanceReward();
-    }
+    private String preloadId;
+    private static final long REWARD_RETRY_MS = 30000L;
+    @JavascriptInterface public boolean rewardCached() { return !showing && cached; }
     void trimRewardCache() {
+        if (singleSlot || destroyed) return;
         singleSlot = true;
-        spare = null;
+        stopPreload();
+        preloadReward();
     }
     @JavascriptInterface public void baseBusy66(boolean busy) {
         activity.runOnUiThread(() -> {
@@ -37,35 +34,6 @@ final class GameAds {
             else preloadReward();
         });
     }
-    private boolean rewardLoading;
-    private int rewardAttempt, transientFailures;
-    private final Runnable rewardWatchdog = () -> {
-        if (!rewardLoading) return;
-        rewardAttempt++; // stale SDK callbacks must not overwrite a newer cached ad
-        rewardLoading = false;
-        recordRewardFailure("load", null);
-        finishRewardLoad();
-    };
-
-    private boolean endRewardAttempt(int attempt) {
-        if (attempt != rewardAttempt || !rewardLoading) return false;
-        adHandler.removeCallbacks(rewardWatchdog);
-        rewardLoading = false;
-        return true;
-    }
-
-    // Only transient SDK/network failures get an early retry. Never loop on no fill.
-    private long rewardDelay(AdError error) {
-        if (error == null || ("com.google.android.gms.ads".equals(error.getDomain()) &&
-                (error.getCode() == AdRequest.ERROR_CODE_INTERNAL_ERROR ||
-                 error.getCode() == AdRequest.ERROR_CODE_NETWORK_ERROR))) {
-            transientFailures = Math.min(6, transientFailures + 1);
-            return new long[]{0, 5000, 15000, 30000, 60000, 90000, 120000}[transientFailures];
-        }
-        transientFailures = 0;
-        return REWARD_RETRY_MS;
-    }
-
     // Only log adapter names and numeric failures. Exclude bid data, IDs and raw messages.
     private void logRewardAdapters(LoadAdError failure) {
         try {
@@ -78,16 +46,6 @@ final class GameAds {
             }
         } catch (RuntimeException ignored) { /* diagnostics cannot stop recovery */ }
     }
-    private long rewardLoadedAt;
-    // Read from the WebView bridge thread; SDK ad objects stay on the UI thread.
-    private volatile long rewardCacheExpiresAt;
-    @JavascriptInterface public boolean rewardCached() {
-        return !showing && SystemClock.elapsedRealtime() < rewardCacheExpiresAt;
-    }
-    private static final long REWARD_TTL_MS = 3500000L;
-    // Default for no fill and unclassified failures.
-    private static final long REWARD_RETRY_MS = 30000L;
-    private long rewardRetryAt, lastFailureAt;
     private final AdStats stats;
     private final android.os.Handler adHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable rewardRetry = this::preloadReward;
@@ -113,11 +71,6 @@ final class GameAds {
     private boolean duckBattle;
     @JavascriptInterface public void duckBattle(boolean active) {
         activity.runOnUiThread(() -> {
-            // A fresh foreground opportunity can shorten a long background backoff,
-            // never retry more often than the normal cooldown on repeated failures.
-            if (!active && transientFailures >= 4 && !rewardLoading && rewardReady == null) {
-                rewardRetryAt = Math.min(rewardRetryAt, lastFailureAt + REWARD_RETRY_MS);
-            }
             duckBattle = active;
             scheduleConsentRetry();
             if (active) {
@@ -130,14 +83,14 @@ final class GameAds {
         activity.runOnUiThread(() -> {
             if (destroyed) return;
             stats.count("reward", "tap");
-            expireRewards(SystemClock.elapsedRealtime());
-            if (!foreground || !enabled() || !adsPermitted() || showing || rewardReady == null) {
+            RewardedAd ad = foreground && enabled() && adsPermitted() && !showing
+                    ? takeRewardAndPreloadNext() : null;
+            if (ad == null) {
                 stats.count("reward", "tap_unavailable");
                 activity.duckRewardResult("unavailable");
                 preloadReward();
                 return;
             }
-            RewardedAd ad = takeRewardAndPreloadNext();
             boolean[] earned = {false};
             ad.setFullScreenContentCallback(new FullScreenContentCallback() {
                 @Override public void onAdImpression() { stats.count("reward", "impression"); }
@@ -171,11 +124,9 @@ final class GameAds {
             if (!prefs.getString("rewardPending", "").isEmpty()) { deliverPending(); return; }
             stats.count("reward", "tap");
             if (!enabled() || !adsPermitted()) { rewardStatus("disabled"); return; }
-            long now = SystemClock.elapsedRealtime();
-            expireRewards(now);
-            if (rewardReady == null) {
+            RewardedAd ad = takeRewardAndPreloadNext();
+            if (ad == null) {
                 stats.count("reward", "tap_unavailable");
-                if (now < rewardRetryAt) { rewardStatus("unavailable"); return; }
                 waitingReward = intent;
                 rewardStatus("loading");
                 if (sdkReady) preloadReward();
@@ -183,7 +134,6 @@ final class GameAds {
                 return;
             }
             waitingReward = null;
-            RewardedAd ad = takeRewardAndPreloadNext();
             ad.setServerSideVerificationOptions(new ServerSideVerificationOptions.Builder().setUserId(owner).setCustomData(intent).build());
             final boolean[] earned={false};
             ad.setFullScreenContentCallback(new FullScreenContentCallback(){
@@ -210,96 +160,88 @@ final class GameAds {
         boolean google = error != null && "com.google.android.gms.ads".equals(error.getDomain());
         rewardProblem = stage + "/" + (google ? "google" : "other") + "/" + (error == null ? -1 : error.getCode());
         stats.count("reward", "load".equals(stage) ? "failed" : "show_failed", error == null ? -1 : error.getCode());
-        long delay = "load".equals(stage) ? rewardDelay(error) : REWARD_RETRY_MS;
-        lastFailureAt = SystemClock.elapsedRealtime();
-        rewardRetryAt = lastFailureAt + delay;
-        scheduleReward(delay);
+        // Google backs off and retries loads. Never run a second loading loop.
     }
     private void finishRewardLoad() {
         boolean notify = waitingReward != null && foreground;
         waitingReward = null;
-        if (notify) rewardStatus(rewardReady != null ? "ready" : "unavailable");
+        if (notify) rewardStatus(cached ? "ready" : "unavailable");
     }
-    private void scheduleReward(long delay) {
+    private void stopPreload() {
         adHandler.removeCallbacks(rewardRetry);
-        if (foreground && !destroyed && !privacyFormOpen) adHandler.postDelayed(rewardRetry, delay);
+        String old = preloadId;
+        preloadId = null;
+        cached = false;
+        if (old != null) {
+            try { RewardedAdPreloader.destroy(old); }
+            catch (RuntimeException ignored) { android.util.Log.w("NovaReward", "Preloader cleanup failed"); }
+        }
+    }
+    private void refreshAvailable() {
+        try { cached = preloadId != null && RewardedAdPreloader.isAdAvailable(preloadId); }
+        catch (RuntimeException ignored) { cached = false; }
     }
     private RewardedAd takeRewardAndPreloadNext() {
-        RewardedAd current = rewardReady;
-        advanceReward();
-        // Start one replacement request before fullscreen playback pauses the host.
-        preloadReward();
-        showing = true;
-        return current;
+        if (preloadId == null || !consentAttemptFinished || privacyFormOpen) return null;
+        RewardedAd ad;
+        try { ad = RewardedAdPreloader.pollAd(preloadId); }
+        catch (RuntimeException ignored) {
+            recordRewardFailure("load", null);
+            stopPreload();
+            return null;
+        }
+        showing = ad != null;
+        refreshAvailable();
+        return ad;
     }
     private void preloadReward() {
-        long now = SystemClock.elapsedRealtime();
-        if (!consentAttemptFinished || !sdkReady || duckBattle || destroyed || privacyFormOpen || !foreground || !adsPermitted() || showing || rewardLoading) return;
-        if (baseBusy) return;
-        expireRewards(now);
-        boolean ready = rewardReady != null;
-        if (ready && (singleSlot || spare != null)) {
-            scheduleReward(rewardLoadedAt + REWARD_TTL_MS - now);
+        if (!consentAttemptFinished || !sdkReady || duckBattle || destroyed || privacyFormOpen ||
+                !foreground || !adsPermitted() || showing || baseBusy) return;
+        if (preloadId != null) {
+            refreshAvailable();
+            if (cached) finishRewardLoad();
             return;
         }
-        long nextLoad = ready ? Math.max(fillAfter, rewardRetryAt) : rewardRetryAt;
-        if (nextLoad > now) {
-            scheduleReward(nextLoad - now);
-            return;
-        }
-        if (ready) {
-            android.app.ActivityManager.MemoryInfo info = new android.app.ActivityManager.MemoryInfo();
-            activity.getSystemService(android.app.ActivityManager.class).getMemoryInfo(info);
-            if (info.lowMemory) {
-                trimRewardCache();
-                scheduleReward(rewardLoadedAt + REWARD_TTL_MS - now);
-                return;
-            }
-        }
-        rewardLoading = true;
-        final int attempt = ++rewardAttempt;
-        adHandler.postDelayed(rewardWatchdog, 90000L);
-        int gen = generation;
+        adHandler.removeCallbacks(rewardRetry);
         String unit = BuildConfig.DEBUG ? "ca-app-pub-3940256099942544/5224354917" : REWARD_UNIT;
-        stats.count("reward", "request");
+        final String id = java.util.UUID.randomUUID().toString();
+        preloadId = id;
         try {
-            RewardedAd.load(activity, unit, mediationRequest(), new RewardedAdLoadCallback() {
-                @Override public void onAdLoaded(RewardedAd ad) {
-                    if (!endRewardAttempt(attempt) || destroyed) return;
-                    if (gen != generation) { preloadReward(); return; }
-                    if (adsPermitted()) {
-                        transientFailures = 0;
-                        rewardRetryAt = 0;
-                        long loaded = SystemClock.elapsedRealtime();
-                        expireRewards(loaded);
-                        if (rewardReady == null) {
-                            rewardReady = ad;
-                            rewardLoadedAt = loaded;
-                            rewardCacheExpiresAt = loaded + REWARD_TTL_MS;
-                            fillAfter = loaded + 2500L;
-                        } else if (!singleSlot && spare == null) {
-                            spare = ad;
-                            spareLoadedAt = loaded;
-                        }
+            PreloadConfiguration config = new PreloadConfiguration.Builder(unit)
+                    .setAdRequest(mediationRequest()).setBufferSize(singleSlot ? 1 : 2).build();
+            if (RewardedAdPreloader.start(id, config, new PreloadCallbackV2() {
+                @Override public void onAdPreloaded(String key, ResponseInfo info) {
+                    adHandler.post(() -> {
+                        if (destroyed || !id.equals(preloadId)) return;
+                        refreshAvailable();
                         rewardProblem = "";
+                        stats.count("reward", "request");
                         stats.count("reward", "loaded");
-                        preloadReward();
-                    }
-                    finishRewardLoad();
+                        if (cached) finishRewardLoad();
+                    });
                 }
-                @Override public void onAdFailedToLoad(LoadAdError error) {
-                    if (!endRewardAttempt(attempt) || destroyed) return;
-                    if (gen != generation) { preloadReward(); return; }
-                    recordRewardFailure("load", error);
-                    logRewardAdapters(error);
-                    finishRewardLoad();
+                @Override public void onAdFailedToPreload(String key, AdError error) {
+                    adHandler.post(() -> {
+                        if (destroyed || !id.equals(preloadId)) return;
+                        refreshAvailable();
+                        stats.count("reward", "request");
+                        recordRewardFailure("load", error);
+                        if (error instanceof LoadAdError) logRewardAdapters((LoadAdError)error);
+                        if (cached) rewardProblem = "";
+                        finishRewardLoad();
+                    });
                 }
-            });
-        } catch (RuntimeException e) {
-            if (!endRewardAttempt(attempt)) return;
-            recordRewardFailure("load", null);
-            finishRewardLoad();
-        }
+                @Override public void onAdsExhausted(String key) {
+                    adHandler.post(() -> {
+                        if (!destroyed && id.equals(preloadId)) refreshAvailable();
+                    });
+                }
+            })) return;
+        } catch (RuntimeException ignored) { /* Only retry a failed SDK start. */ }
+        stopPreload();
+        recordRewardFailure("load", null);
+        finishRewardLoad();
+        adHandler.postDelayed(rewardRetry, REWARD_RETRY_MS);
     }
     // Explicit demo-ad path. It never emits a production rewarded/SSV callback.
     private boolean testLoading248;
@@ -443,7 +385,7 @@ final class GameAds {
             if (waitingReward != null) rewardStatus("closed");
             privacyFormOpen=true;
             adHandler.removeCallbacks(rewardRetry);
-            waitingReward=null; rewardCacheExpiresAt=0; rewardReady=null; spare=null; generation++; clearBanner();
+            waitingReward=null; stopPreload(); generation++; clearBanner();
             consentAttemptFinished = false;
             openPrivacyForm();
         });
@@ -514,7 +456,7 @@ final class GameAds {
     private void done() { if (!destroyed) activity.adFinished(); }
     void resume() { foreground=true; scheduleConsentRetry(); preloadReward(); resumeBanner(); }
     void pause() { stats.flush(); if (waitingReward != null) rewardStatus("closed"); waitingReward=null; foreground=false; adHandler.removeCallbacks(consentRetry); adHandler.removeCallbacks(rewardRetry); adHandler.removeCallbacks(bannerRetry); if(banner!=null) banner.pause(); activity.showBanner(null); }
-    void destroy() { destroyed=true; adHandler.removeCallbacksAndMessages(null); generation++; stats.flush(); rewardCacheExpiresAt=0; rewardReady=null; spare=null; clearBanner(); }
+    void destroy() { destroyed=true; adHandler.removeCallbacksAndMessages(null); generation++; stats.flush(); stopPreload(); clearBanner(); }
 }
 
 
