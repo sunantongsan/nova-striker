@@ -7,7 +7,7 @@ var ART={buildings:stub(),turrets:stub(),walls:{},troops:{}},MAP=64,TEST=false,w
 `+['02-data','03-home','04-battle','08-field'].map(section).join('')+`
 var failure=false,writeSave=()=>!failure,sfx=()=>{},toast=()=>{},buzz=()=>{},hud=()=>{},baseChanged=()=>{},builtFx=()=>{};
 `+game.slice(game.indexOf('function kitSave('),game.indexOf('function kitLab('))+`
-return {kitPrice,kitInstall,kitStats,kitLevel,kitRecruit,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
+var giveAllianceNest=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,kitRecruit,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
 `)();
 const {kitPrice,kitInstall,kitStats,kitLevel,kitRecruit,kitImpact,kitStatus}=engine;
 const d=engine.newGame();engine.set(d);
@@ -43,3 +43,28 @@ for(const id of [1,2,3,4,5,8]){
  assert.equal(ducks.filter(o=>o.hp<100).length,[2,8].includes(id)?3:1);
 }
 console.log('PASS workshop prices, slots, rollback, stale quotes, troop capacity, projectile effects and unlocks');
+assert(!game.includes('minimap'));
+assert.deepEqual([0,1,2,3,4,5,6,7,11].map(engine.kitCap),[0,2,3,4,5,6,7,7,7]);
+assert.equal(engine.cleanTowerName(' <พายุ> '),'พายุ');
+assert.equal(kitStats([0,0,4,0],true,1).range,9.1);
+assert.equal(kitStats(a,true,6).range,10.5);
+assert.equal(kitStats(a,true,6,{rangeLv:6}).range,14);
+assert.equal(kitStats(a,true,6,{powerLv:6}).power,1.5*kitStats(a,true,6).power);
+const data=engine.newGame();engine.set(data);
+const tower={k:'slingshot',kit:a,lv:2},other={...tower};
+data.buildings.push(tower,other,{k:'forge',lv:6},{k:'slingshot',lv:1});
+assert.equal(engine.kitCount(),2);assert.equal(engine.count('slingshot'),1);
+data.res.honey=2000000;
+engine.fail(true);assert(!engine.specStart(tower,'powerLv',2,true));assert.equal(data.res.honey,2000000);
+engine.fail(false);
+for(const key of ['powerLv','rangeLv']){
+ for(let rank=2;rank<=6;rank++){
+  const q=engine.specQuote(tower,key),before=data.res.honey;
+  assert(engine.specStart(tower,key,rank,true));assert.equal(before-data.res.honey,q.price/2);
+  assert.equal(tower.up.until-tower.up.start,q.minutes*60000);
+  assert(!engine.specStart(tower,key,rank,true));tower.up.until=Date.now()-2;engine.homeTick();
+  assert.equal(tower[key],rank);assert.equal(tower.lv,2);assert.equal(other[key],undefined);
+ }
+ assert(!engine.specStart(tower,key,7,true));
+}
+assert.deepEqual([30,60,75,120,150,240,270,360,420].map(x=>engine.buildVideoTime(x*60000)/60000),[0,10,15,30,40,90,120,210,270]);

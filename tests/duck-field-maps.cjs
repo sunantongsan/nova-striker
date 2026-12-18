@@ -15,7 +15,8 @@ FIELDS.forEach((m,f)=>{
   for(const p of m.points.concat(m.main)) assert(seen[Math.floor(p.y)*N+Math.floor(p.x)],m.name+' can be reached on foot');
   for(let hq=1;hq<=15;hq++){
     let id=1;const old=[];
-    for(const k of Object.keys(B)){const n=k==='hq'?1:Math.max(0,maxCount(k,hq)-(B[k].kind==='defense'?2:0));for(let i=0;i<n;i++)old.push({id:id++,k,x:1,y:1,lv:k==='hq'?hq:1,up:i?undefined:{to:2,until:9}});}
+    for(const k of Object.keys(B)){const n=k==='hq'?1:Math.max(0,maxCount(k,hq));for(let i=0;i<n;i++)old.push({id:id++,k,x:1,y:1,lv:k==='hq'?hq:1,up:i?undefined:{to:2,until:9}});}
+    if(hq>=5)for(let i=0;i<Math.min(7,hq-3);i++)old.push({id:id++,k:"slingshot",lv:1,x:1,y:1,kit:[0,0,4,0]});
     const now=spreadLayout(old,f),used=new Set(),load={};
     assert.deepEqual(now,spreadLayout(old,f),'the same on every device');
     assert.deepEqual(now.map(({id,k,lv,up})=>({id,k,lv,up})),old.map(({id,k,lv,up})=>({id,k,lv,up})),'nothing lost or changed');

@@ -701,9 +701,11 @@ function kitLevel(a,tower){
   if(a[0]<10||a[0]>12||a[1]<13||a[1]>15||a[2]<16||a[2]>18||!KIT_GUNS.includes(a[3]))return 99;
   return Math.max.apply(null,a.map(function(i){return KIT_NEED[i];}));
 }
-function kitStats(a,tower,lv){
+function kitCap(lv){return lv>0?Math.min(7,lv+1):0;}
+function kitRank(b,key){return b&&Number.isInteger(b[key])&&b[key]>=1&&b[key]<=6?b[key]:1;}
+function kitStats(a,tower,lv,b){
   var bonus=1+.025*(Math.min(11,Math.max(1,lv))-1);
-  return tower?{power:bonus*(a[3] ? .76:1.12),delay:a[0]?1.32:1.12,hp:a[0]?1.32:1,range:a[0]?7.5:6.5}:
+  return tower?{power:bonus*(a[3] ? .76:1.12)*(1+.1*(kitRank(b,"powerLv")-1)),delay:a[0]?1.32:1.12,hp:a[0]?1.32:1,range:((a[0]?105:91)+7*(kitRank(b,"rangeLv")-1))/10}:
     {power:bonus*(1+(a[0]===11 ? .30:0)+(a[1]===13 ? .15:0)),delay:1.7/(1+(a[0]===10 ? .15:0)+(a[1]===15 ? .1:0)+(a[2]===16 ? .20:0)),
       speed:1+(a[0]===12 ? .4:0)+(a[1]===14 ? .25:0)+(a[2]===17 ? .65:0),heal:a[2]===18?30:0};
 }
@@ -897,7 +899,28 @@ function creditExistingBarn(d,b) {
   d.builders=Math.min(7,d.builders+1); b.workerCredited=true;
 }
 function busyBuilders() { return D.buildings.filter(function (b) { return b.up; }).length; }
-function count(k) { return D.buildings.filter(function (b) { return b.k === k; }).length; }
+function kitCount(){return D.buildings.filter(function(b){return b.k==='slingshot'&&b.kit;}).length;}
+function kitFull(){return kitCount()>=kitCap(stationLevel('forge',D.buildings));}
+function cleanTowerName(v){return Array.from(String(v||'').replace(/[^\p{L}\p{M}\p{N} _.-]/gu,'').trim()).slice(0,18).join('');}
+function buildingName(b){return b.kit?(cleanTowerName(b.towerName)||kitText('ป้อมประดิษฐ์','Custom tower')):B[b.k].name;}
+function specLabel(key){return key==='powerLv'?kitText('พลังยิง','Power'):kitText('ระยะยิง','Range');}
+function specQuote(b,key){
+  var rank=kitRank(b,key), power=key==='powerLv';
+  if(!b.kit||(!power&&key!=='rangeLv')||rank>=6)return null;
+  return {next:rank+1,price:(power?[12000,30000,65000,130000,250000]:[15000,37500,80000,160000,300000])[rank-1],
+    minutes:(power?[30,60,120,240,360]:[30,75,150,270,420])[rank-1]};
+}
+function specStart(b,key,next,discount){
+  var q=specQuote(b,key);
+  if(!q||q.next!==next||!b.lv||b.up||!D.buildings.includes(b)||next>stationLevel('forge',D.buildings)+1)return false;
+  if(busyBuilders()>=D.builders){toast(duckText('เป็ดช่างไม่ว่าง'));return false;}
+  var cost=discount?q.price/2:q.price;
+  if(!pay('honey',cost))return false;
+  var t=now();b.up={to:b.lv,spec:key,next:next,start:t,until:t+q.minutes*60000};
+  if(!writeSave()){delete b.up;D.res.honey+=cost;return false;}
+  baseChanged();sfx('build');return true;
+}
+function count(k) { return D.buildings.filter(function (b) { return b.k === k && !(k==='slingshot'&&b.kit); }).length; }
 
 // Advance the base to the current time (also after the app was closed).
 // Each producer holds eight hours of normal output. Only a collection moves it to the shared store.
@@ -945,9 +968,17 @@ function homeTick() {
     var from=start;
     if (b.up && b.up.until<=t) {
       from=Math.max(from,b.up.until);
+      if(b.up.spec){
+        var key=b.up.spec,q=specQuote(b,key);
+        if(q&&q.next===b.up.next){
+          b[key]=q.next;b.pop=t;
+          toast(buildingName(b)+' · '+specLabel(key)+' Lv.'+q.next+duckText(' เสร็จแล้ว!'));builtFx(b);buzz('success');
+        }
+        delete b.up;baseChanged();dirty=true;return;
+      }
       b.lv=b.up.to; delete b.up; baseChanged(); b.pop=t;
       if (b.k==='workshop') creditExistingBarn(D,b);
-      toast(B[b.k].name + duckText(' เลเวล ') + b.lv + duckText(' เสร็จแล้ว!') + (b.k==='lab' && b.lv<=AID_KEYS.length ? ' · '+duckText(AID_SHOP[AID_KEYS[b.lv-1]].name) : '')); builtFx(b); buzz('success'); dirty=true;
+      toast(buildingName(b) + duckText(' เลเวล ') + b.lv + duckText(' เสร็จแล้ว!') + (b.k==='lab' && b.lv<=AID_KEYS.length ? ' · '+duckText(AID_SHOP[AID_KEYS[b.lv-1]].name) : '')); builtFx(b); buzz('success'); dirty=true;
     }
     if (!B[b.k].make || !b.lv) return;
     if (b.up) { updateTankMarker(b); return; }
@@ -977,10 +1008,11 @@ function footprintFree(k, x, y, ignoreId) {
   if (k === 'wall') { var tile = homeFootprints()[y*MAP+x]; return !tile || tile.id === ignoreId; }
   return !D.buildings.some(function (b) { if (b.id === ignoreId) return false; var t = B[b.k].size; return x < b.x + t && b.x < x + s && y < b.y + t && b.y < y + s; });
 }
-function placeBuilding(k, x, y, kit) {
+function placeBuilding(k, x, y, kit, towerName) {
   var d = B[k];
   if (k==='workshop') return hireBuilder(D.builders+1,{x:x,y:y});
-  if (count(k) >= maxCount(k, hqLv())) { toast(duckText('สร้างครบแล้ว อัปเกรดบ้านเป็ดเพื่อสร้างเพิ่ม')); return false; }
+  if(kit&&kitFull()){toast(kitText('ป้อมเต็มแล้ว · สูงสุด 7','Tower limit reached · max 7'));return false;}
+  if (!kit && count(k) >= maxCount(k, hqLv())) { toast(duckText('สร้างครบแล้ว อัปเกรดบ้านเป็ดเพื่อสร้างเพิ่ม')); return false; }
   if (!footprintFree(k, x, y)) { toast(duckText('วางตรงนี้ไม่ได้')); return false; }
   if (d.time > 0 && busyBuilders() >= D.builders) { toast(duckText('เป็ดช่างไม่ว่าง')); return false; }
   var charge;
@@ -995,7 +1027,7 @@ function placeBuilding(k, x, y, kit) {
     var start = now();
     b.up = {to:1, until:start + bTime(k, 1) * 1000, start:start};
   }
-  if(kit)b.kit=kit.slice();
+  if(kit){b.kit=kit.slice();b.towerName=cleanTowerName(towerName);}
   var tutorialSling = k==='slingshot' && D.tut===2, oldSling=D.tutorialSlingId;
   if (tutorialSling) D.tutorialSlingId=b.id;
   b.pop=now(); D.buildings.push(b);
@@ -1505,7 +1537,9 @@ function startRaid(n, online) {
   if(R.maker)R.makerStats=kitStats(R.maker,false,online?base.studioLevel:stationLevel('studio',D.buildings));
   R.buildings.forEach(function(b){
     if(!b.kit)return;
-    b.parts=kitStats(b.kit,true,stationLevel('forge',R.buildings));
+    b.parts=kitStats(b.kit,true,stationLevel('forge',R.buildings),b);
+    // Old battles were recorded before the 40% range bonus.
+    if(online&&base.specVersion!==1)b.parts.range=b.kit[0]?7.5:6.5;
     b.hp=b.max=Math.round(b.hp*b.parts.hp);
   });
   prepareAidRaid(online ? online.aids : equippedAids());
@@ -3919,7 +3953,7 @@ function assemblyStep(t) {
     var overlay = document.createElement('canvas');
     overlay.id = 'assembly-show';
     var level = (b.lv>1 ? (b.lv-1) + ' → ' : '') + b.lv;
-    var label = B[b.k].name + ' · ' + duckText('เลเวล ') + level;
+    var label = buildingName(b) + ' · ' + duckText('เลเวล ') + level;
     if (b.k==='hq') label += ' · 🎖️ +2';
     if (b.k==='lab' && AID_KEYS[b.lv-1]) label += ' · '+duckText(AID_SHOP[AID_KEYS[b.lv-1]].name);
     if (b.k==='workshop' && b.lv===1) label += ' · '+duckText('ช่างเป็ด')+' +1';
@@ -3987,7 +4021,7 @@ function assemblyStep(t) {
 // building finished: golden light pillar, gold rings, gold stars and pastel confetti shooting up (the toast names the new level)
 function builtFx(b, small) {
   var c = center(b), size = B[b.k].size || 1, n = small ? .35 : 1;
-  if (!small && !queueAssembly(b)) sfx('built');
+  if (!small && (b.kit || !queueAssembly(b))) sfx('built');
   b.builtAt = now();
   if (PARTS.length > PART_MAX - 70) PARTS.splice(0, 70);
   part({ k: 'beam', x: c.x, y: c.y, z: 0, vx: 0, vy: 0, vz: 0, life: small ? .8 : 1.8, age: 0, c: '#ffe27a', s: size * .75 });
@@ -4294,7 +4328,7 @@ function syncBoostClocks() {
     var training = mode === 'fitness';
     var button = h('button', 'boost-clock', training ? '⏳' : '<i aria-hidden="true"></i>');
     button.dataset.mode = mode;
-    button.type = 'button'; button.setAttribute('aria-label', B[b.k].name + ' · ' + (training ? duckText('กำลังฝึก') : '×3'));
+    button.type = 'button'; button.setAttribute('aria-label', buildingName(b) + ' · ' + (training ? duckText('กำลังฝึก') : '×3'));
     button.onclick = function () {
       var mode = buildingBoost(b, now());
       if (!mode || screen !== 'home' || moving || placing) return;
@@ -4537,10 +4571,10 @@ function showBuildingBrief(b) {
   var dialog = h('dialog', 'building-brief'), layout = h('div', 'brief-layout');
   var speech = h('div', 'brief-speech'), heading = h('h2'), message = h('p');
   var def = B[b.k], level = b.lv ? duckText('เลเวล ') + b.lv : duckText('กำลังสร้าง');
-  heading.id = 'building-brief-title'; heading.textContent = def.name + ' · ' + level;
+  heading.id = 'building-brief-title'; heading.textContent = buildingName(b) + ' · ' + level;
   dialog.setAttribute('aria-labelledby', heading.id);
   speech.appendChild(h('small', 'brief-speaker', duckText('ผู้พันเป็ด')));
-  speech.appendChild(heading); message.textContent = BUILDING_BRIEF[b.k]; speech.appendChild(message);
+  speech.appendChild(heading); message.textContent = b.kit?kitText('ปรับพลังและระยะยิงแยกแต่ละป้อม เปลี่ยนอาวุธได้โดยไม่เสียระดับที่อัปไว้','Tune each tower separately. Switching weapons keeps your upgrades.'):BUILDING_BRIEF[b.k]; speech.appendChild(message);
   if (b.k === 'lab' && b.lv > 0) {
     speech.appendChild(h('p','brief-stat',duckText('ของช่วยรบ')+' '+Math.min(b.lv,6)+'/6'));
   }
@@ -4564,9 +4598,9 @@ function selectBuilding(b, keepGroup) {
   }
   p.innerHTML = ''; if (!b) { p.classList.remove('open'); return; } var d = B[b.k];
   var lvTxt = b.lv ? duckText('เลเวล ') + b.lv : duckText('กำลังสร้าง');
-  var title = h('div', 'p-title', '<b>' + (b.kit?kitText('ป้อมประดิษฐ์','Custom tower'):d.name) + '</b><small>' + lvTxt + '</small>');
+  var title = h('div', 'p-title', '<b>' + buildingName(b) + '</b><small>' + lvTxt + '</small>');
   var help = h('button', 'building-help', '<span aria-hidden="true">!</span>');
-  help.setAttribute('aria-label', duckText('ผู้พันเป็ดอธิบาย') + d.name);
+  help.setAttribute('aria-label', duckText('ผู้พันเป็ดอธิบาย') + buildingName(b));
   help.setAttribute('aria-haspopup', 'dialog'); help.onclick = function () { showBuildingBrief(b); };
   title.appendChild(help); p.appendChild(title);
   var info = [];
@@ -4577,7 +4611,12 @@ function selectBuilding(b, keepGroup) {
   if (d.kind === 'make' && b.lv) info.push(icon(d.make) + ' ' + fmt(b.stock || 0) + '/' + fmt(tankCapacity(b)));
   if (d.kind === 'make') info.push(icon(d.make) + ' ' + fmt(rate(b) * (producerBoostUntil(b) > now() && !b.up ? BOOST_FACTOR : 1)) + duckText('/ชม.'));
   if (d.kind === 'store') info.push(duckText('จุ ') + icon(d.store) + ' ' + fmt(d.cap * Math.pow(1.7, b.lv - 1)));
-  if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + duckText(' · ระยะ ') + d.range + (d.air && d.ground ? duckText(' · ยิงพื้น+อากาศ') : d.air ? duckText(' · ยิงอากาศ') : ''));
+  if(b.k==='forge'&&b.lv)info.push(kitText('ป้อม ','Towers ')+kitCount()+'/'+kitCap(b.lv)+(b.lv<6?' → '+kitCap(b.lv+1):''));
+  if(b.kit){
+    var spec=kitStats(b.kit,true,stationLevel('forge',D.buildings),b);
+    if(b.up&&b.up.spec)info.push(specLabel(b.up.spec)+' → Lv.'+b.up.next);
+    info.push('⚔ '+towerPower(b,spec)+' · ◎ '+spec.range);
+  }else if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + duckText(' · ระยะ ') + d.range + (d.air && d.ground ? duckText(' · ยิงพื้น+อากาศ') : d.air ? duckText(' · ยิงอากาศ') : ''));
   if (b.k==='workshop') info.push('🔨 '+duckText('ช่างเป็ด')+' '+D.builders+'/7');
   if (b.k==='lab' && b.lv) {
     info.push(duckText('ของช่วยรบ')+' '+Math.min(b.lv,6)+'/6');
@@ -4602,7 +4641,7 @@ function selectBuilding(b, keepGroup) {
       sv.onclick = function () { watchBuildVideo(b, job); };
       row.classList.add('build-actions'); row.appendChild(sv);
     }
-    var f = h('button', 'btn gold', duckText('เสร็จทันที ') + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { duckConfirm(duckText('สร้าง') + B[b.k].name + duckText('ให้เสร็จทันที'), coinsFor(b.up.until - now()), function () { if (finishNow(b)) { selectBuilding(b); hud(); } }); }; row.appendChild(f);
+    var f = h('button', 'btn gold', duckText('เสร็จทันที ') + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { duckConfirm((b.up&&b.up.spec?specLabel(b.up.spec)+' ':duckText('สร้าง')) + buildingName(b) + duckText('ให้เสร็จทันที'), coinsFor(b.up.until - now()), function () { if (finishNow(b)) { selectBuilding(b); hud(); } }); }; row.appendChild(f);
   } else if ((!group || group.length < 2) && b.lv < bMaxLv(b.k, hqLv())) {
     var u = h('button', 'btn green', duckText('อัปเกรด ') + constructionPrice(b.k,b.lv+1) + (d.time ? '<small>⏱ ' + clock(bTime(b.k, b.lv + 1) * 1000) + '</small>' : ''));
     u.onclick = function () { if (upgradeBuilding(b)) { selectBuilding(b); hud(); } }; row.appendChild(u);
@@ -4666,6 +4705,10 @@ function selectBuilding(b, keepGroup) {
     menu.onclick=function(){if(b.k==='hangar')armyMenu(true);else kitLab(b);};row.appendChild(menu);
   }
   if(b.k==='slingshot'&&b.lv&&!b.up&&stationLevel('forge',D.buildings)){
+    if(b.kit){
+      var tune=h('button','btn green',kitText('⚡ พลัง / ระยะ','⚡ Power / range'));
+      tune.onclick=function(){towerTune(b);};row.prepend(tune);
+    }
     var custom=h('button','btn green',kitText('⚙ แต่งป้อม','⚙ Customize'));
     custom.onclick=function(){kitLab(D.buildings.find(function(o){return o.k==='forge'&&o.lv;}),b);};row.append(custom);
   }
@@ -4819,7 +4862,7 @@ function nearestBuildSpot(k, origin) {
 function refreshPlaceButton() {
   var valid = footprintFree(placing.k, placing.x, placing.y);
   $('btn-ok').disabled = !valid;
-  $('confirm-text').textContent = valid ? (placing.kit?kitText('ป้อมประดิษฐ์','Custom tower')+' 🍯 '+(bCost('slingshot',1)+kitPrice(placing.kit,true,hqLv())).toLocaleString('en-US'):duckText('ลากเพื่อเลือกที่วาง ') + B[placing.k].name) : '✕ ' + duckText('วางตรงนี้ไม่ได้');
+  $('confirm-text').textContent = valid ? (placing.kit?buildingName(placing)+' 🍯 '+(bCost('slingshot',1)+kitPrice(placing.kit,true,hqLv())).toLocaleString('en-US'):duckText('ลากเพื่อเลือกที่วาง ') + B[placing.k].name) : '✕ ' + duckText('วางตรงนี้ไม่ได้');
 }
 function setMode(m) {
   var bar = $('confirm'); bar.hidden = m !== 'place';
@@ -4843,7 +4886,7 @@ function confirmPlace() {
     });
     return;
   }
-  if (placing) { var b = placeBuilding(placing.k, placing.x, placing.y, placing.kit); if (!b) return;
+  if (placing) { var b = placeBuilding(placing.k, placing.x, placing.y, placing.kit, placing.towerName); if (!b) return;
     placing = null; selectBuilding(b); }
   setMode(null); hud();
 }
@@ -5139,11 +5182,12 @@ function kitSave(change){
   if(!writeSave()){undo();return false;}
   baseChanged();hud();return true;
 }
-function kitInstall(b,a,quoted){
+function kitInstall(b,a,quoted,name){
+  if(b&&!b.kit&&kitFull())return false;
   if(!b||b.k!=='slingshot'||!b.lv||b.up||!D.buildings.includes(b)||kitLevel(a,true)>stationLevel('forge',D.buildings))return false;
   var old=b.kit,price=old&&String(old)===String(a)?0:kitPrice(a,true,hqLv());
   if(price!==quoted||!pay('honey',price))return false;
-  return kitSave(function(){b.kit=a.slice();return function(){b.kit=old;D.res.honey+=price;};});
+  return kitSave(function(){var before=b.towerName;if(name!==undefined)b.towerName=cleanTowerName(name);b.kit=a.slice();return function(){b.towerName=before;b.kit=old;D.res.honey+=price;};});
 }
 function kitRecruit(a,quoted){
   if(kitLevel(a,false)>stationLevel('studio',D.buildings)||D.playerAttack||D.army.maker&&String(a)!==String(D.maker))return false;
@@ -5151,13 +5195,72 @@ function kitRecruit(a,quoted){
   if(quoted!==recruitCost('maker')||!train('maker')){D.maker=old;return false;}
   baseChanged();return true;
 }
+function towerInput(value){
+  var el=h('input');el.type='text';el.maxLength=18;el.value=cleanTowerName(value);
+  el.placeholder=kitText('✎ ตั้งชื่อป้อม','✎ Name tower');el.setAttribute('aria-label',el.placeholder);
+  el.style.cssText='min-width:0;width:19vw;height:8vh;max-height:42px;border:2px solid #58afe4;background:white;border-radius:12px;color:#145585;font:bold 16px sans-serif;padding:0 8px';
+  el.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')el.blur();};
+  return el;
+}
+function towerPower(b,stats){
+  var gear=gearStats('forge',equipmentFor(D.buildings,D.gear).forge);
+  var power=grow(B.slingshot.dmg,b.lv||1,1.17)*stats.power*(1+gear.attack/100);
+  return b.kit.slice(2).filter(Boolean).map(function(id){return Math.round(power*KIT_POWER[id])+(id===3?'×2':'');}).join(' + ');
+}
+function towerTune(b){
+  var tr=kitText,forge=stationLevel('forge',D.buildings),owner=D;
+  openSheet(buildingName(b)+' · Lv.'+b.lv,function(body){
+    body.style.cssText='display:flex;flex-direction:column;gap:1.6vh;padding:2vh 2vw;font-size:clamp(12px,3.6vh,19px)';
+    var line=h('div'),name=towerInput(b.towerName),save=h('button','btn',tr('บันทึกชื่อ','Save name'));
+    line.style.cssText='display:flex;align-items:center;gap:1vw';name.style.width='32vw';
+    save.onclick=function(){
+      if(owner!==D||!D.buildings.includes(b))return;
+      var old=b.towerName;
+      b.towerName=cleanTowerName(name.value);
+      if(!writeSave()){b.towerName=old;return;}
+      selectBuilding(b);towerTune(b);toast(buildingName(b)+' ✓');
+    };
+    line.append(name,save,h('b','','🍯 '+fmt(D.res.honey)));body.append(line);
+    ['powerLv','rangeLv'].forEach(function(key){
+      var power=key==='powerLv',q=specQuote(b,key),rank=kitRank(b,key),row=h('div');
+      row.style.cssText='display:grid;grid-template-columns:1.3fr 1fr 1.15fr;align-items:center;gap:1vw;background:#fff;border:2px solid #bde5ef;border-radius:16px;padding:1.3vh 1.2vw;color:#185782';
+      var stat=function(rank){
+        var o=Object.assign({},b);o[key]=rank;var stats=kitStats(b.kit,true,forge,o);
+        return power?towerPower(b,stats):stats.range;
+      };
+      row.append(h('div','','<b>'+(power?'⚔ ':'◎ ')+specLabel(key)+' Lv.'+rank+'</b><br>'+stat(rank)+(q?' → '+stat(q.next):'')));
+      body.append(row);
+      if(!q){row.append(h('b','',tr('สูงสุด','MAX')));return;}
+      var price=q.price.toLocaleString('en-US');
+      if(q.next>forge+1){row.append(h('b','','⏱ '+clock(q.minutes*60000)+'<br>🍯 '+price),h('b','','🔒 '+tr('โรงงาน','Forge')+' Lv.'+rank));return;}
+      function start(sale){
+        if(owner===D&&specStart(b,key,q.next,sale)){closeSheet();selectBuilding(b);hud();}
+      }
+      var payBtn=h('button','btn green',tr('อัปเกรด','Upgrade')+'<br>🍯 '+price);
+      payBtn.onclick=function(){start(false);};
+      row.append(payBtn);
+      row.firstChild.append(h('small','',' · ⏱ '+clock(q.minutes*60000)));
+      var ad=videoButton(tr('▶ ลด 50%','▶ Half price')+'<br>🍯 '+(q.price/2).toLocaleString('en-US'));
+      ad.onclick=function(){
+        if(!canPay('honey',q.price/2))return toast(duckText('น้ำผึ้งไม่พอ'));
+        if(busyBuilders()>=D.builders)return toast(duckText('เป็ดช่างไม่ว่าง'));
+        showRewardedVideo(function(ok){if(ok)start(true);else toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล'));});
+      };
+      row.append(ad);
+    });
+    body.querySelectorAll('button').forEach(function(el){el.style.cssText='justify-content:center;font-size:clamp(12px,4vh,16px);padding:1vh 1vw;min-height:36px;line-height:1.35';});
+    body.append(h('b','',tr('หลังเริ่มอัป ดูวิดีโอลด 30 นาที แล้วเร่ง ×3 นาน 1 ชม.','After starting, watch to skip 30 min and boost ×3 for 1 hour.')));
+  });
+}
+
 function kitLab(factory,selectedTower){
   if($('ndlab')||!factory||!factory.lv||screen!=='home')return;
   preload(['kit_arms.webp','kit_soldier.webp','kit_mount.webp']);
   closeSheet();selectBuilding(null);
   var owner=D,kind=factory.k,tower=kind==='forge',tr=kitText,slot=tower?2:3,tab=3;
-  var towers=D.buildings.filter(function(b){return b.k==='slingshot'&&b.lv&&!b.up;});
-  var target=selectedTower||towers.find(function(b){return !b.kit;})||towers[0]||null;
+  var full=tower&&kitFull(),towers=D.buildings.filter(function(b){return b.k==='slingshot'&&b.lv&&!b.up&&(!full||b.kit);});
+  if(full&&(!towers.length||selectedTower&&!selectedTower.kit))return toast(tr('ป้อมครบแล้ว รอช่างหรือเลือกป้อมประดิษฐ์เดิม','Limit reached. Wait or edit an existing custom tower.'));
+  var target=selectedTower||(full?towers[0]:null),draft=target&&target.towerName||'';
   var a=(selectedTower&&selectedTower.kit||!tower&&D.maker||tower&&target&&target.kit||(tower?[0,0,4,0]:[10,13,16,4])).slice();
   var focus=a[slot],mode='edit',stamp=0,drag=null,closeTimer,frame=0,trial=null,loading=false;
   var root=h('div','');root.id='ndlab';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');
@@ -5254,15 +5357,19 @@ function kitLab(factory,selectedTower){
       lastRecruit=performance.now();edit();note(tr('เข้าค่ายแล้ว ×','Recruited ×')+D.army.maker);return;
     }
     if(!target){
-      if(count('slingshot')>=maxCount('slingshot',hqLv()))return note(tr('ครบจำนวนแล้ว เลือกป้อมเดิม','Limit reached. Select a tower.'));
+      if(kitFull())return note(tr('ครบจำนวนแล้ว เลือกป้อมเดิม','Limit reached. Select a tower.'));
       if(busyBuilders()>=D.builders)return note(tr('เป็ดช่างไม่ว่าง','No free builders'));
-      close();startPlacing('slingshot');if(placing){placing.kit=a.slice();refreshPlaceButton();}dirty=true;return;
+      close();startPlacing('slingshot');if(placing){placing.kit=a.slice();placing.towerName=cleanTowerName(draft);var spot=nearestBuildSpot('slingshot',center(factory));if(spot)Object.assign(placing,spot);refreshPlaceButton();}dirty=true;return;
     }
-    if(!kitInstall(target,a,quote))return note(tr('ติดตั้งไม่ได้ ลองอีกครั้ง','Could not install'));
+    if(!kitInstall(target,a,quote,draft))return note(tr('ติดตั้งไม่ได้ ลองอีกครั้ง','Could not install'));
     close();centerCamera(cam.s,center(target));selectBuilding(target);sfx('build');toast(tr('ติดตั้งสำเร็จ','Installed'));
   }
   function edit(){
-    mode='edit';trial=null;header(tower?tr('ประกอบป้อม','Build a tower'):tr('ออกแบบทหาร','Design a duck'));
+    mode='edit';trial=null;header(tower?tr('ป้อม ','Tower ')+kitCount()+'/'+kitCap(factory.lv):tr('ออกแบบทหาร','Design a duck'));
+    if(tower){
+      var nameField=towerInput(draft);nameField.oninput=function(){draft=nameField.value;};
+      bar.insertBefore(nameField,bar.querySelector('strong').nextSibling);
+    }
     btn(bar,tr('พิมพ์เขียว','Plans'),function(){gallery(false);},'blue');
     bar.append(bar.querySelector('.exit'));
     var left=h('div','panelkit'),middle=h('div','socket'),right=h('div','panelkit');
@@ -5289,7 +5396,7 @@ function kitLab(factory,selectedTower){
     var grid=h('div','parts');left.append(grid);
     var choices=tower||tab===3?KIT_GUNS:[10+tab*3,11+tab*3,12+tab*3];
     choices.forEach(function(i){part(grid,i,false);});
-    var info=h('div','stat'),stats=kitStats(a,tower,factory.lv),base=tower?grow(B.slingshot.dmg,target?target.lv:1,1.17):75*(1+fitnessRank('maker'));
+    var info=h('div','stat'),stats=kitStats(a,tower,factory.lv,target),base=tower?grow(B.slingshot.dmg,target?target.lv:1,1.17):75*(1+fitnessRank('maker'));
     var boost=gearStats(kind,equipmentFor(D.buildings,D.gear)[kind]);base*=1+boost.attack/100;
     var power=a.slice(tower?2:3).filter(Boolean).map(function(id){return Math.round(base*stats.power*KIT_POWER[id])+(id===3?'×2':'');}).join(' + ');
     info.append(h('b','',kitName(focus)),h('span','',kitTip(focus)),h('span','','⚔ '+power+' · '+stats.delay.toFixed(2)+'s'));
@@ -5299,9 +5406,9 @@ function kitLab(factory,selectedTower){
     btn(foot,tr('บันทึกแบบ','Save design'),save);
     if(tower){
       var select=h('select','');select.setAttribute('aria-label',tr('เลือกป้อม','Select tower'));
-      towers.forEach(function(b,i){select.add(new Option(tr('ป้อม ','Tower ')+(i+1)+' · Lv.'+b.lv,String(i)));});
-      if(count('slingshot')<maxCount('slingshot',hqLv()))select.add(new Option(tr('+ วางใหม่','+ New tower'),'-1'));
-      select.value=String(towers.indexOf(target));select.onchange=function(){target=towers[+select.value]||null;edit();};foot.append(select);
+      towers.forEach(function(b,i){select.add(new Option((i+1)+'. '+buildingName(b)+' · Lv.'+b.lv,String(i)));});
+      if(!full)select.add(new Option(tr('+ วางใหม่','+ New tower'),'-1'));
+      select.value=String(towers.indexOf(target));select.onchange=function(){target=towers[+select.value]||null;draft=target&&target.towerName||"";if(target&&target.kit){a=target.kit.slice();focus=a[slot]||a[2];}edit();};foot.append(select);
     }
     btn(foot,tr('ทดลองยิง','Test fire'),range,'amber');
     var cost=price();
@@ -5361,7 +5468,7 @@ function kitLab(factory,selectedTower){
     mode='range';header(tr('สนามทดลอง · ฟรี','Free range'));
     var stat=h('div','rangeinfo');
     bench.append(stat);
-    var stats=kitStats(a,tower,factory.lv),gear=equipmentFor(D.buildings,D.gear)[kind];
+    var stats=kitStats(a,tower,factory.lv,target),gear=equipmentFor(D.buildings,D.gear)[kind];
     var power=(tower?grow(B.slingshot.dmg,target?target.lv:1,1.17):uDmg('maker',1)*(1+fitnessRank('maker')))*stats.power*(1+gearStats(kind,gear).attack/100);
     var targets=[{x:7,y:3},{x:8.5,y:2},{x:8.6,y:4}].map(function(p){return Object.assign(p,{hp:Math.round(power*7),max:Math.round(power*7)});});
     var sim={aidClock:0,now:0,fx:[],ducks:targets,cats:targets,buildings:[]},shots=[],next=0,auto=false,total=0,chosen=0;
@@ -5409,7 +5516,7 @@ function kitLab(factory,selectedTower){
         if(f.id===2)kitBeam(g,2,f.sx*120,f.sy*95-60,f.x*120,f.y*95-60,9,f.life/f.max);
         kitBurst(g,f.id,f.x*120,f.y*95-60,f.id===8?181:76,1-f.life/f.max);return true;
       });
-      stat.textContent=tr('ความเสียหาย ','Damage ')+Math.round(total)+' · '+tr('แตะเป้าเพื่อยิง','Tap a target');
+      stat.textContent=(tower?'◎ '+stats.range+' · ':'')+tr('ความเสียหาย ','Damage ')+Math.round(total)+' · '+tr('แตะเป้าเพื่อยิง','Tap a target');
     };
   }
   var last=0,loaded=false;
@@ -6397,10 +6504,10 @@ function raidQueue(fn) {
 function snapshotBase() {
   // The raid service supports one targetable workshop from HQ4. Other crew housing stays at home.
   var raidBarn=hqLv()>=4 && D.buildings.find(function(b){return b.k==='workshop' && b.lv>0;});
-  return { kitVersion:1,maker:D.maker,honeyVersion:1, mods:equipmentFor(D.buildings,D.gear), name: D.name, ground: D.ground || 0, gyms: D.buildings.filter(function (b) { return b.k === 'fitness' && b.lv > 0; }).map(function (b) {
+  return { kitVersion:1,specVersion:1,maker:D.maker,honeyVersion:1, mods:equipmentFor(D.buildings,D.gear), name: D.name, ground: D.ground || 0, gyms: D.buildings.filter(function (b) { return b.k === 'fitness' && b.lv > 0; }).map(function (b) {
     return {id:b.id, k:b.k, x:b.x, y:b.y, lv:b.lv};
   }), layout: D.buildings.filter(function (b) { return b.lv > 0 && b.k !== 'fitness' && (b.k!=='workshop' || b===raidBarn); }).map(function (b) {
-    return { kit:b.kit,id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv };
+    return { kit:b.kit,powerLv:b.powerLv,rangeLv:b.rangeLv,id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv };
   }), res: { honey: Math.floor(D.res.honey), veggie: Math.floor(D.res.veggie), syrup: Math.floor(D.res.syrup) }, seq: D.defenseSeq || 0 };
 }
 function adjustResources(values, sign) {
@@ -6690,7 +6797,7 @@ function giveAllianceNest() {
 function allianceTourTick() {
   var nest = allianceNest();
   if (!nest || D.allianceTour !== 'new') return false;
-  if (screen !== 'home' || sheetOpen() || placing || moving || window.duckViewingPanel || SCOUT_EL || !D.name || activeDiamondNotice) {
+  if (screen !== 'home' || sheetOpen() || placing || moving || selected || $('ndlab') || window.duckViewingPanel || SCOUT_EL || !D.name || activeDiamondNotice) {
     if (NEST_TOUR && !NEST_TOUR.glide) { NEST_TOUR = null; tutHide(); }
     return false;
   }
@@ -7363,7 +7470,7 @@ function scoutLoading(text) {
 function visitRankedBase(key) {
   closeSheet(); scoutLoading(duckText('กำลังโหลดฐาน…'));
   var token=++SCOUT_TOKEN;
-  raidCall('visitBase',{visitKey:key,kitVersion:1,honeyVersion:1,fieldVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
+  raidCall('visitBase',{visitKey:key,kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
     if (token===SCOUT_TOKEN && screen==='home') scoutShow(base,true);
   }).catch(function () {
     if (token!==SCOUT_TOKEN || screen!=='home') return;
@@ -7399,7 +7506,7 @@ function findBase() {
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
   raidQueue(function () {
     if (!live()) return null;
-    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{kitVersion:1,honeyVersion:1,fieldVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12)}); });
+    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12)}); });
   }).then(function (base) {
     if (!base || !live()) return;
     raidSeen.push(base.id);
@@ -7424,7 +7531,7 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{kitVersion:1,honeyVersion:1,fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
@@ -8319,7 +8426,7 @@ function areaOutline(mask, fill, line) { // tinted rows plus the border between 
 var STAGE_FIELDS = '000230121401303103043213210124302321323421020213241032132134';   // 4 = a siege on the big map; picked so each stage stays as hard as it was on the old map
 function stageField(n) { return +STAGE_FIELDS[n - 1] || 0; }
 catBase = (function (raw) { return function (n) {
-  if (FIELD_DRILL) return { level: 0, buildings: D.buildings.filter(function (b) { return b.lv > 0; }).map(function (b) { return { kit:b.kit,id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv }; }), loot: { honey: 0, veggie: 0, syrup: 0 }, cats: [] };
+  if (FIELD_DRILL) return { level: 0, buildings: D.buildings.filter(function (b) { return b.lv > 0; }).map(function (b) { return { kit:b.kit,powerLv:b.powerLv,rangeLv:b.rangeLv,id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv }; }), loot: { honey: 0, veggie: 0, syrup: 0 }, cats: [] };
   var base = raw(n), f = stageField(n), west = FIELDS[f].points.map(function (p, i) { return { i: i, u: p.x - p.y, v: Math.abs(p.x + p.y - FIELDS[f].size) }; }).sort(function (a, b) { return a.v - b.v || a.u - b.u; });
   base.buildings = spreadLayout(base.buildings, f, n <= 4 ? west[0].i : n < 10 ? west[Math.min(1, west.length - 1)].i : undefined); return base;
 }; })(catBase);
@@ -8470,7 +8577,7 @@ function waterGap(m, u, v) { // how far from the nearest shore, in uv units; neg
   var d = 1e9; m.rivers.forEach(function (r) { d = Math.min(d, Math.abs(u - r.at(v)) - r.half); }); m.lakes.forEach(function (l) { d = Math.min(d, (Math.hypot((u - l.u) / l.ru, (v - l.v) / l.rv) - 1) * Math.min(l.ru, l.rv)); }); return d; }
 GROUNDS.forEach(function (g) { g.stripes = 'rows'; });   // the checker pattern costs four times as much to paint on this many tiles
 var DECORS = [];
-fieldChanged = function () { DECOR = DECORS[FIELD_INDEX] || (DECORS[FIELD_INDEX] = {}); MINI = null; };
+fieldChanged = function () { DECOR = DECORS[FIELD_INDEX] || (DECORS[FIELD_INDEX] = {}); };
 // The land is painted in square tiles that are kept and reused. Painting the whole screen's land at once, as before, froze
 // the picture for a moment whenever the camera had moved far enough. Until a tile is ready a small picture of the whole map
 // shows in its place.
@@ -8701,8 +8808,7 @@ drawScene = (function (raw) { return function (dt, scale) {
   drawPower();
 }; })(drawScene);
 
-// ---------- minimap ----------
-var MINI = null;
+// ---------- terrain previews ----------
 function miniBase(w, terrain, snow) { terrain = terrain || TERRAIN; var MAP = Math.round(Math.sqrt(terrain.length));
   var c = document.createElement('canvas'), g = c.getContext('2d'), col = ['', '#58b9d8', '#8c8278', '#3f7a35', '#c08a52']; c.width = w; c.height = Math.round(w * ISO);
   function at(x, y) { return [(x - y + MAP) / (2 * MAP) * w, (x + y) / (2 * MAP) * c.height]; }
@@ -8711,23 +8817,11 @@ function miniBase(w, terrain, snow) { terrain = terrain || TERRAIN; var MAP = Ma
   for (var i = 0; i < MAP * MAP; i++) if (terrain[i]) { var x = i % MAP, y = i / MAP | 0; g.fillStyle = col[terrain[i]]; poly([[x, y], [x + 1.1, y], [x + 1.1, y + 1.1], [x, y + 1.1]]); }
   return { c: c, at: at };
 }
-function drawMini() {
-  if (document.hidden || !D || !window.duckReady) return; var el = $('minimap'), raid = screen === 'raid' && R;
-  el.hidden = !!(raid && R.over || SCOUT_EL || assembly || sheetOpen() || placing || typeof D.tut === 'number' || !D.name); $('btn-map').hidden = D.tut !== 'done'; $('btn-guard').hidden = D.tut !== 'done' || !postCap(hqLv()); if (!raid || R.over) $('rts-bar').hidden = true; if (el.hidden) return;
-  if (!MINI) MINI = miniBase(el.width, TERRAIN, GROUNDS[groundTheme()].snow);
-  var g = el.getContext('2d'), dot = function (x, y, r) { var q = MINI.at(x, y); g.fillRect(q[0] - r, q[1] - r, r * 2, r * 2); };
-  g.clearRect(0, 0, el.width, el.height); g.drawImage(MINI.c, 0, 0);
-  g.fillStyle = raid && !R.drill ? '#d8352a' : '#2c6fd0'; (raid ? R.buildings : D.buildings).forEach(function (b) { if (!b.dead) { var c = center(b); dot(c.x, c.y, b.k === 'wall' ? 1 : b.k === 'hq' ? 6 : 4); } });
-  g.fillStyle = raid && !R.drill ? '#7a1c14' : '#163f86'; if (raid) R.troops.forEach(function (u) { if (!u.dead && u.side === 'cat') dot(u.x, u.y, 2); }); else D.guards.forEach(function (q) { dot(q.x, q.y, 4); });
-  if (raid) { g.fillStyle = R.drill ? '#ff5a3a' : '#fff04a'; R.troops.forEach(function (u) { if (!u.dead && u.side === 'duck') dot(u.x, u.y, 2); }); }
-  var a = toWorld(0, 0), b = toWorld(view.w, 0), c = toWorld(view.w, view.h), d = toWorld(0, view.h); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); [a, b, c, d].forEach(function (p, i) { var q = MINI.at(p.x, p.y); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); g.stroke();
-}
 // Previews of other bases are painted on the map those bases use.
 scoutShow = (function (raw) { return function (base, visiting) { if (!base.field) { base.field = { v: 1, map: 0, guards: [] }; base.layout = spreadLayout(base.layout, 0); } raw(base, visiting); }; })(scoutShow);
 (function () {
   var css = document.createElement('style'); css.textContent =
     '#raid-hand{display:none!important}' +
-    '#minimap{position:fixed;z-index:3;right:calc(8px + var(--safe-r));top:calc(58px + var(--safe-t));width:112px;height:84px;touch-action:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}#minimap[hidden]{display:none}' +
     '.drill #troops,.guarding #home-ui{display:none!important}#btn-guard[hidden],#btn-map[hidden]{display:none}' +
     '#guard-bar{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(8px + var(--safe-b));display:flex;gap:6px;align-items:center;width:max-content;max-width:96vw;overflow-x:auto;padding:7px 10px;background:#fff7e6;border:2px solid #fff;border-radius:16px;box-shadow:0 3px 0 #d9b46a}#guard-bar[hidden]{display:none}#guard-bar .tcard{flex:none}#guard-bar .btn{flex:none;min-height:44px;margin:0}.guard-n{flex:none;font-size:13px;line-height:1.25;text-align:center}' +
     '.map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.map-card{height:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;text-align:center;justify-content:flex-start}.map-card.on{outline:3px solid #5fcf3d}.map-card.locked .map-pic{opacity:.6}.map-pic{width:100%;max-width:96px;height:auto;aspect-ratio:4/3;object-fit:contain}.map-card small{font-size:13px;line-height:1.25;min-height:2.4em}.map-go{margin-top:auto;padding:5px 14px;border-radius:12px;background:#3f9e28;color:#fff;font-weight:800;font-size:14px}.map-go.now{background:#5f786a}.map-grid .map-card{min-width:0}.map-buy{display:flex;gap:4px;justify-content:center;margin-top:auto}.map-buy .btn{margin:0 0 4px;padding:4px 8px;min-height:40px;font-size:13px;white-space:nowrap}' +
@@ -8738,9 +8832,6 @@ scoutShow = (function (raw) { return function (base, visiting) { if (!base.field
     '#rts-bar button{min-height:44px;min-width:104px;padding:0 12px;border:2px solid #fff;border-radius:14px;background:#fff5d9;box-shadow:0 2px 0 #ac9059;font-weight:800;font-size:15px;color:#184638}' +
     '#rts-bar button.sub{display:none}#rts-bar.on button.sub{display:block}#rts-order[aria-pressed=true]{background:#baf3d3;border-color:#25775b}';
   document.head.appendChild(css);
-  var mini = h('canvas'); mini.id = 'minimap'; mini.width = 224; mini.height = 168; mini.hidden = true; mini.setAttribute('aria-label', duckText('แผนที่ย่อ')); document.body.appendChild(mini);
-  function jump(e) { var r = mini.getBoundingClientRect(), u = (e.clientX - r.left) / r.width * 2 * MAP - MAP, v = (e.clientY - r.top) / r.height * 2 * MAP; centerCamera(cam.s, { x: clamp((v + u) / 2, 0, MAP), y: clamp((v - u) / 2, 0, MAP) }); dirty = true; drawMini(); }
-  mini.onpointerdown = function (e) { mini.setPointerCapture(e.pointerId); jump(e); }; mini.onpointermove = function (e) { if (e.buttons) jump(e); };
   var bar = h('div'); bar.id = 'rts-bar'; bar.hidden = true;
   bar.innerHTML = '<button class="sub" id="rts-auto">' + duckText('บุกเอง') + '</button><button class="sub" id="rts-all">' + duckText('ทั้งหมด') + '</button><button id="rts-order" aria-pressed="false"><span>✋ </span><span>' + duckText('สั่งทัพ') + '</span></button>'; document.body.appendChild(bar);
   var gb = h('div'); gb.id = 'guard-bar'; gb.hidden = true; document.body.appendChild(gb);
@@ -8749,7 +8840,7 @@ scoutShow = (function (raw) { return function (base, visiting) { if (!base.field
   $('rts-all').onclick = function () { ducksOut().forEach(function (t) { t.selected = true; }); refreshCommandButton(); dirty = true; };
   $('rts-auto').onclick = function () { var l = squad(); if (!l.length) l = ducksOut(); sendOrder(l, { cmd: 'auto' }); setManual(false); toast(duckText('เป็ดบุกเองแล้ว')); };
 })();
-setField(0); setInterval(drawMini, 250);
+setField(0);
 
 window.addEventListener('error', function (e) { window.duckError = String(e.message || e); });
 boot();
