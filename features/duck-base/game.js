@@ -4609,7 +4609,7 @@ function hud() {
   if (window.duckRefreshTotal) window.duckRefreshTotal();
   var catalog = $('sheet').querySelector('.base-catalog');
   if (catalog) refreshBuildCatalog(catalog);
-  $('btn-guard').hidden=typeof D.tut==='number';
+  $('btn-guard').hidden=$('btn-map').hidden=typeof D.tut==='number';
   hudText($('army-count'),armyUsed() + '/' + armySpace());
 }
 
