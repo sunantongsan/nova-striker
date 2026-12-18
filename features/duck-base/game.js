@@ -2954,7 +2954,7 @@ function drawConstructionTimers(jobs, time) {
       overlap=placed.find(function (other) {
         return x<other.right+2 && x+width>other.left-2 && Math.abs(y-other.y)<19;
       });
-      if (overlap) y=overlap.y-19;
+      if (overlap) y=overlap.y-19.5;   // a hair past the 19px test, or rounding can leave it overlapping forever
     } while (overlap);
     placed.push({left:x,right:x+width,y:y});
     paintHourglass(x+7,y);
