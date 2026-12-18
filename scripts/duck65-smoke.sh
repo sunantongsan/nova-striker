@@ -19,7 +19,7 @@ s=p.read_text().replace('ads.begin();','''ads.begin();
             public void run(){
                 if(ticks%10==0) ads.debugState();
                 if(ads.rewardCached() && ads.debugPrimed()){
-                    ads.debugState();android.util.Log.i("Duck67","DEMO_READY");
+                    ads.debugState();android.util.Log.i("Duck67","TWO_READY");
                     ads.showDuckRewarded();
                 }else if(++ticks<120) game.postDelayed(this,1000);
                 else android.util.Log.e("Duck67","DEMO_LOAD_TIMEOUT "+ads.rewardProblem254());
@@ -45,7 +45,7 @@ assert 'BuildConfig.DEBUG ? "ca-app-pub-3940256099942544/5224354917"' in s
 s=s.replace('stats.count("reward", "impression");','android.util.Log.i("Duck67","DEMO_IMPRESSION");')
 s=s.replace('earned[0] = true','earned[0] = markDemoEarned()')
 s=s.replace('final class GameAds {','''final class GameAds {
-    boolean debugPrimed(){return preloadId!=null && RewardedAdPreloader.getNumAdsAvailable(preloadId)>=(singleSlot?1:2);}
+    boolean debugPrimed(){return preloadId!=null && RewardedAdPreloader.getNumAdsAvailable(preloadId)>=2;}
     void debugState(){android.util.Log.i("Duck67","ready="+rewardCached()+" single="+singleSlot+" count="+(preloadId==null?0:RewardedAdPreloader.getNumAdsAvailable(preloadId))+" busy="+baseBusy+" memory="+activity.getSystemService(android.app.ActivityManager.class).getMemoryClass()+" battle="+duckBattle+" foreground="+foreground+" permit="+adsPermitted()+" problem="+rewardProblem);}
     private boolean markDemoEarned(){android.util.Log.i("Duck67","DEMO_EARNED"); android.app.Activity demo=activity.demoScreen; if(demo!=null)adHandler.postDelayed(()->{if(!demo.isFinishing() && demo==activity.demoScreen)demo.finish();},3500);return true;}''')
 assert 'earned[0] = markDemoEarned()' in s
@@ -61,7 +61,7 @@ printf 'avd.ini.encoding=UTF-8\npath=%s/duck.avd\ntarget=android-33\n' "$ANDROID
 echo 'vm.heapSize=384' >> "$ANDROID_AVD_HOME/duck.avd/config.ini"
 emu="$ANDROID_HOME/emulator/emulator"
 "$emu" -list-avds
-"$emu" -avd duck -no-window -no-boot-anim -gpu swiftshader -noaudio -no-snapshot -camera-back none -memory 4096 > /tmp/avd.log 2>&1 &
+"$emu" -avd duck -no-window -no-boot-anim -gpu swiftshader -noaudio -no-snapshot -camera-back none -memory 6144 > /tmp/avd.log 2>&1 &
 pid=$!
 trap 'tail -25 /tmp/avd.log; timeout 6 adb logcat -d -s Duck67 NovaReward Ads AndroidRuntime | tail -55; timeout 5 adb emu kill || true' EXIT
 for i in {1..100}; do
@@ -72,6 +72,8 @@ done
 timeout 5 adb shell input keyevent 82
 adb shell getprop dalvik.vm.heapgrowthlimit
 adb shell wm size 720x1280
+# Let boot-time pressure settle before testing the full two-slot buffer.
+sleep 15
 adb install app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.sunantongsan.novastriker/.MainActivity
 for i in {1..130}; do
