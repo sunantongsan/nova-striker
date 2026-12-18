@@ -7730,6 +7730,27 @@ writeSave = (function (raw) { return function () {
   if (!raw()) return false; FIELD_MOVED = null; return true;
 }; })(writeSave);
 
+// The base is shown only when it can be played: the welcome picture stays until the pictures are unpacked, the land around
+// the screen is painted and a few frames in a row have been quick. It never stays longer than seven seconds.
+var OPENING = (function () {
+  var el = document.createElement('div'); el.id = 'base-opening'; el.setAttribute('role', 'status');
+  el.style.cssText = 'position:fixed;inset:0;z-index:900;display:flex;flex-direction:column;justify-content:flex-end;background:#83c7e9 url(assets/welcome.webp) center/cover no-repeat;color:#fff;transition:opacity .25s;touch-action:none';
+  el.innerHTML = '<div style="padding:16px max(20px,5vw);background:linear-gradient(transparent,#183451e8);font:700 16px system-ui;text-align:center"><span></span><div style="margin:8px auto 0;width:min(460px,85%);height:10px;border-radius:5px;background:#ffffff55;overflow:hidden"><i style="display:block;height:100%;width:8%;background:#b8ef7d;border-radius:5px;transition:width .2s"></i></div></div>';
+  el.querySelector('span').textContent = duckText('กำลังเตรียมฐานเป็ด'); document.body.appendChild(el); return { el: el, bar: el.querySelector('i'), quick: 0, from: 0, last: 0, warm: false };
+})();
+function openBase() { var o = OPENING; if (!o) return; OPENING = null; o.el.style.opacity = '0'; o.el.style.pointerEvents = 'none'; setTimeout(function () { o.el.remove(); }, 300); last = performance.now(); dirty = true; }
+function openingTick(t) {
+  var o = OPENING; if (!o) return;
+  try {
+    if (!o.from) o.from = t; var list = Object.keys(IMG).map(function (k) { return IMG[k]; }), done = list.filter(function (i) { return i.complete && i.dec !== false; }).length, set = t - o.from > 250 && done === list.length && o.warm && !SHEETQ.length;
+    o.quick = set && t - o.last < 70 ? o.quick + 1 : 0; o.last = t; dirty = true;
+    o.bar.style.width = Math.round(8 + 80 * done / Math.max(1, list.length) + (o.warm ? 6 : 0) + Math.min(6, o.quick)) + '%';
+    if (o.quick >= 6 || t - o.from > 6000) return openBase();
+  } catch (e) { return openBase(); }
+  requestAnimationFrame(openingTick);
+}
+requestAnimationFrame(openingTick); setTimeout(openBase, 7000);
+
 // The first time a moved base opens, the screen goes dark and the colonel explains what happened.
 function mapNews() {
   var lines = [[duckText('ทหาร! ผู้พันอัปเดตเกมครั้งใหญ่ให้แล้ว'), duckText('สนามรบกว้างขึ้น และฐานของเจ้าย้ายมาครบทุกหลัง')],
@@ -7743,6 +7764,7 @@ function mapNews() {
   });
 }
 popTick = (function (raw) { return function () {
+  if (OPENING) return;
   if (D && D.mapNews && !POP_OPEN && screen === 'home' && !document.hidden && !window.duckViewingPanel && !document.querySelector('dialog[open]')) return mapNews();
   if (!(D && D.mapNews)) raw();
 }; })(popTick);
@@ -7966,8 +7988,8 @@ drawGround = function (want) {
     var mx = (i0 + i1) / 2, my = (j0 + j1) / 2; gaps.sort(function (a, b) { return Math.abs(a[0] - mx) + Math.abs(a[1] - my) - Math.abs(b[0] - mx) - Math.abs(b[1] - my); });
     var first = LAND.seen !== FIELD_INDEX + ':' + theme; if (first) { LAND.seen = FIELD_INDEX + ':' + theme; LAND.next = t0 + 4000; }   // a screen that has just opened is painted whole, while nothing moves yet
     do { var g = gaps.shift(); got.push([g[0], g[1], landTile(g[2], theme, s, g[0], g[1], px)]); } while (gaps.length && first); if (gaps.length) dirty = true;
-  } else if (!zooming && !(gesture && gesture.moved) && !(LAND.next > t0)) { LAND.next = t0 + 250; // then the ring just outside the screen, so a slow drag never meets a gap
-    ring: for (j = j0 - 1; j <= j1 + 1; j++) for (i = i0 - 1; i <= i1 + 1; i++) { key = head + i + ',' + j; if (LAND.tiles.has(key)) continue; landTile(key, theme, s, i, j, px); break ring; }
+  } else if (!zooming && !(gesture && gesture.moved) && (OPENING || !(LAND.next > t0))) { LAND.next = t0 + 250; if (OPENING) OPENING.warm = true; // then the ring just outside the screen, so a slow drag never meets a gap
+    ring: for (j = j0 - 1; j <= j1 + 1; j++) for (i = i0 - 1; i <= i1 + 1; i++) { key = head + i + ',' + j; if (LAND.tiles.has(key)) continue; landTile(key, theme, s, i, j, px); if (OPENING) { OPENING.warm = false; if (performance.now() - t0 < 12) continue; } break ring; }
   }
   if (gaps.length || i1 < i0) { ctx.fillStyle = GROUNDS[theme].outer[1]; ctx.fillRect(0, 0, view.w, view.h); ctx.drawImage(small.cv, ox + small.x * q, oy + small.y * q, 1280 * q, 960 * q); }
   function snap(v) { return Math.round(v * dpr) / dpr; }
