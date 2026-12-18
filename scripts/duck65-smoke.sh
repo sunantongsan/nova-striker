@@ -8,7 +8,8 @@ s=p.read_text().replace('ads.begin();','''ads.begin();
         if(BuildConfig.DEBUG) game.postDelayed(new Runnable(){
             int ticks=0;
             public void run(){
-                if(ads.rewardCached() && ads.debugPair()){
+                if(ticks%10==0) ads.debugState();
+                if(ads.rewardCached() && ads.debugPrimed()){
                     android.util.Log.i("Duck65","DEMO_READY");
                     ads.showDuckRewarded();
                 }else if(++ticks<120) game.postDelayed(this,1000);
@@ -20,7 +21,10 @@ s=s.replace('void duckRewardResult(String status) {','''void duckRewardResult(St
             android.util.Log.i("Duck65","RESULT "+status);
             if("earned".equals(status) && !demoRepeated) {
                 demoRepeated=true;
-                game.postDelayed(()->{ if(ads.rewardCached()) ads.showDuckRewarded(); },1200);
+                game.postDelayed(new Runnable(){int tick=0; public void run(){
+                    if(ads.rewardCached()){ads.debugState();ads.showDuckRewarded();}
+                    else if(++tick<90)game.postDelayed(this,1000);
+                }},1200);
             }
         }''')
 s=s.replace('private GameAds ads;', 'private GameAds ads; private boolean demoRepeated;')
@@ -32,7 +36,8 @@ assert 'BuildConfig.DEBUG ? "ca-app-pub-3940256099942544/5224354917"' in s
 s=s.replace('stats.count("reward", "impression");','android.util.Log.i("Duck65","DEMO_IMPRESSION");')
 s=s.replace('earned[0] = true','earned[0] = markDemoEarned()')
 s=s.replace('final class GameAds {','''final class GameAds {
-    boolean debugPair(){return spare!=null;}
+    boolean debugPrimed(){return spare!=null || singleSlot;}
+    void debugState(){android.util.Log.i("Duck65","ready="+rewardCached()+" single="+singleSlot+" spare="+(spare!=null)+" loading="+rewardLoading+" busy="+baseBusy+" memory="+activity.getSystemService(android.app.ActivityManager.class).getMemoryClass()+" battle="+duckBattle+" foreground="+foreground+" permit="+adsPermitted()+" problem="+rewardProblem);}
     private boolean markDemoEarned(){android.util.Log.i("Duck65","DEMO_EARNED");return true;}''')
 assert 'earned[0] = markDemoEarned()' in s
 p.write_text(s)
@@ -47,7 +52,7 @@ printf 'avd.ini.encoding=UTF-8\npath=%s/duck.avd\ntarget=android-33\n' "$ANDROID
 echo 'vm.heapSize=384' >> "$ANDROID_AVD_HOME/duck.avd/config.ini"
 emu="$ANDROID_HOME/emulator/emulator"
 "$emu" -list-avds
-"$emu" -avd duck -no-window -no-boot-anim -gpu swiftshader -noaudio -no-snapshot -camera-back none -memory 3072 > /tmp/avd.log 2>&1 &
+"$emu" -avd duck -no-window -no-boot-anim -gpu swiftshader -noaudio -no-snapshot -camera-back none -memory 4096 > /tmp/avd.log 2>&1 &
 pid=$!
 trap 'tail -25 /tmp/avd.log; timeout 6 adb logcat -d -s Duck65 NovaReward Ads AndroidRuntime | tail -55; timeout 5 adb emu kill || true' EXIT
 for i in {1..100}; do
@@ -56,12 +61,33 @@ for i in {1..100}; do
   sleep 2
 done
 timeout 5 adb shell input keyevent 82
+adb shell getprop dalvik.vm.heapgrowthlimit
+adb shell wm size 720x1280
 adb install app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.sunantongsan.novastriker/.MainActivity
-for i in {1..100}; do
+for i in {1..130}; do
   adb logcat -d -s Duck65 >/tmp/demo
+  if (( i%10==0 )); then tail -4 /tmp/demo; fi
   count=$(grep -c 'RESULT earned' /tmp/demo || true)
-  if [ "$(grep -c DEMO_EARNED /tmp/demo || true)" -gt "$count" ]; then adb shell input keyevent 4; fi
+  if [ "$(grep -c DEMO_EARNED /tmp/demo || true)" -gt "$count" ]; then
+    adb shell input keyevent 4
+    sleep 2
+    if [ "$(adb logcat -d -s Duck65 | grep -c 'RESULT earned' || true)" = "$count" ]; then
+      adb shell uiautomator dump /sdcard/close.xml >/dev/null 2>&1 || true
+      adb exec-out cat /sdcard/close.xml >/tmp/close.xml || true
+      python3 - <<'CLOSE'
+import re, subprocess, xml.etree.ElementTree as ET
+try: root=ET.parse('/tmp/close.xml')
+except Exception: exit()
+for n in root.iter('node'):
+    label=n.get('content-desc','') or n.get('text','')
+    if label.lower() in ('close','close ad','dismiss','close video') and n.get('enabled')=='true':
+        a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
+        subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+        break
+CLOSE
+    fi
+  fi
   if [ "$count" -eq 2 ]; then test "$(grep -c DEMO_IMPRESSION /tmp/demo)" -eq 2; cat /tmp/demo; exit 0; fi
   if grep -Eq 'DEMO_LOAD_TIMEOUT|RESULT closed|RESULT unavailable' /tmp/demo; then exit 1; fi
   sleep 2
