@@ -37,7 +37,7 @@ s=s.replace('void duckRewardResult(String status) {','''void duckRewardResult(St
             }
         }''')
 s=s.replace('private GameAds ads;', 'private GameAds ads; private boolean demoRepeated; android.app.Activity demoScreen;')
-assert 'DEMO_READY' in s
+assert 'TWO_READY' in s
 p.write_text(s)
 p=p.with_name('GameAds.java')
 s=p.read_text()
