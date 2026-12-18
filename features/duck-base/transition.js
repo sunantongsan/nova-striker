@@ -99,19 +99,55 @@
       }
     });
   }
+  const nameForm = $('base-name-form');
+  const nameButton = nameForm.querySelector('[type="submit"]');
+  const hint = $('base-name-hint');
+  function updateNameAction() {
+    const guest = baseOwner === 'guest' && navigator.onLine !== false;
+    const bonus = Date.now() < Date.parse('2027-02-01T00:00:00+07:00') ? '3,027' : '1,000';
+    nameButton.textContent = guest ? duckText('บันทึกชื่อและเชื่อม Google') : duckText('ยืนยันชื่อฐาน');
+    hint.hidden = false;
+    hint.textContent = guest ? '💎 ' + duckText('บัญชีใหม่ที่มีสิทธิ์รับ {n} เพชรอัตโนมัติ').replace('{n}',bonus)
+      : duckText('ใช้ชื่อนี้หรือแก้ไขได้');
+  }
+  updateNameAction();
+  window.addEventListener('online',updateNameAction);
+  window.addEventListener('offline',updateNameAction);
+  function offerLink() {
+    if (baseOwner !== 'guest' || !D.name || document.querySelector('.duck-link-offer')) return;
+    const card = h('aside','duck-link-offer');
+    addLinkButton(card);
+    const dismiss = h('button','btn','✕'); dismiss.setAttribute('aria-label',duckText('ปิด'));
+    dismiss.onclick = () => { D.linkOfferSeen = true; writeSave(); card.remove(); };
+    card.append(dismiss); $('home-ui').append(card);
+  }
+  function linkLater() {
+    offerLink();
+    toast(duckText(D.name ? 'บันทึกชื่อแล้ว เชื่อม Google เมื่อพร้อม' : 'ลองอีกครั้ง'), true);
+  }
   function startGoogleLink(button) {
     if (googleLink || window.duckViewingPanel || paymentOpen) return;
-    if (navigator.onLine === false) { toast(duckText('ยังติดต่อกระเป๋าไม่ได้ ลองอีกครั้งเมื่อมีเน็ต')); return; }
-    if (!writeSave()) { toast(duckText('พื้นที่บันทึกไม่พอ')); return; }
-    localStorage.setItem('duck.linkingGuest','1');
-    googleLink = {started:false};
+    if (navigator.onLine === false || !window.DuckHost) {
+      linkLater(); return;
+    }
+    if (!writeSave()) { offerLink(); toast(duckText('พื้นที่บันทึกไม่พอ')); return; }
+    try { localStorage.setItem('duck.linkingGuest','1'); }
+    catch (_) { offerLink(); toast(duckText('พื้นที่บันทึกไม่พอ')); return; }
+    const attempt = googleLink = {started:false};
     opener = button;
-    DuckHost.openPlayerPanel('account');
+    try { DuckHost.openPlayerPanel('account'); }
+    catch (_) { googleLink = null; localStorage.removeItem('duck.linkingGuest'); linkLater(); return; }
+    // If the host ignored a request during startup, unlock retry without interrupting Google.
+    setTimeout(() => {
+      if (googleLink !== attempt || attempt.started) return;
+      if (window.duckViewingPanel) { DuckHost.backToDucks(); return; }
+      googleLink = null; localStorage.removeItem('duck.linkingGuest'); linkLater();
+    }, 10000);
   }
   const googleEvents = {novaCloudEvent(event, message) {
     if (event === 'signed_in') DuckHost.backToDucks();
     else if (event === 'status' && message && message.message) {
-      toast(message.message);
+      toast(message.message, true);
       DuckHost.backToDucks();
     }
   }};
@@ -197,24 +233,16 @@
   }
   restoreWalletLabel();
   if (baseOwner === 'guest') {
-    $('base-name-form').querySelector('[type="submit"]').textContent =
-      duckText('ยืนยันชื่อฐาน') + ' · ' + duckText('เชื่อมด้วย Google');
-    window.duckLinkNamedBase = () => startGoogleLink($('btn-sound'));
+    window.duckLinkNamedBase = () => startGoogleLink(gear);
+    if (D.name && !D.linkOfferSeen) {
+      if (D.tut === 'done') offerLink();
+      else window.addEventListener('duck-tutorial-finished',offerLink,{once:true});
+    }
   }
-  if (baseOwner === 'guest' && D.name && !D.linkOfferSeen) {
-    const offer = () => {
-      if (!D.name) return;
-      D.linkOfferSeen = true; writeSave();
-      const card = h('aside','duck-link-offer');
-      addLinkButton(card);
-      const dismiss = h('button','btn','✕'); dismiss.setAttribute('aria-label',duckText('ปิด'));
-      dismiss.onclick = () => card.remove(); card.append(dismiss);
-      $('home-ui').append(card);
-    };
-    if (D.name && D.tut === 'done') offer();
-    else window.addEventListener('duck-tutorial-finished',offer,{once:true});
-  }
-
+  const justLinked = baseOwner !== 'guest' && sessionStorage.getItem('duck.justSignedIn') === baseOwner;
+  const noticeDeadline = Date.now() + 6000;
+  window.duckAwaitingLink = () => !!googleLink ||
+    (justLinked && !walletChecked && navigator.onLine !== false && Date.now() < noticeDeadline);
   // Earned and previously held DUCK are spent first. Only the unpaid part is debited
   // from the account. Client-provided rewards can never mint paid wallet currency.
   function openPurchase() {
@@ -415,7 +443,10 @@
     if (event === 'war' && data && data.owner === baseOwner && walletOwner() === baseOwner &&
         data.duck_linked === true && Number.isSafeInteger(data.test_gems) && data.test_gems >= 0) {
       const income = data.granted ? 1000 + (data.new_year_gift || 0) : newWalletIncome(data.test_gems);
-      duckGain(income);
+      if (justLinked && data.granted && income > 0) {
+        const local = (D.diamondNotices || []).reduce((sum,item) => sum + item.amount,0);
+        D.diamondNotices = [{amount:local + income,linkGift:income}];
+      } else duckGain(income);
       storeBalance(data.test_gems);
       walletChecked = true;
       D.linkBonusConfirmed = true;
@@ -642,7 +673,10 @@
   window.duckLoadPanel = function (entry, generation) {
     if (googleLink) {
       DuckHost.panelLoaded(generation,true);
-      if (!googleLink.started) { googleLink.started = true; NovaCloud.login(); }
+      if (!googleLink.started) {
+        googleLink.started = true;
+        try { NovaCloud.login(); } catch (_) { DuckHost.backToDucks(); }
+      }
       return;
     }
     if (raidAd) {
@@ -693,6 +727,7 @@
       clearTimeout(referralTimer); referral=false; referralId='';
       referralPanel.hidden=true; referralPanel.replaceChildren();
     }
+    const wasLink = !!googleLink;
     googleLink = null;
     const wasPayment = paymentOpen;
     budgetRequest = null; linkRequest = null;
@@ -706,11 +741,14 @@
     if (!wasPayment) {
       const owner = walletOwner() || 'guest';
       if (owner !== baseOwner) {
+        // Do not consume a guest notice while Android reloads the linked save.
+        window.duckViewingPanel = true;
         if (owner !== 'guest') sessionStorage.setItem('duck.justSignedIn', owner);
         return true;
       }
     }
     if (baseOwner === 'guest') localStorage.removeItem('duck.linkingGuest');
+    if (wasLink && baseOwner === 'guest') offerLink();
     restoreGameAds();
     window.duckRefreshTotal();
     if (!wasPayment) (opener && opener.isConnected ? opener : gear).focus();

@@ -42,6 +42,10 @@ window.addEventListener('focus', syncRaidWakeLock);
   const variants = ['en', 'id', 'es-419', 'pt-BR', 'hi', 'zh-Hans', 'zh-Hant', 'ja', 'ar'];
   const names = {th:'ไทย', en:'English', id:'Bahasa Indonesia', hi:'हिन्दी', 'es-419':'Español (Latinoamérica)', 'pt-BR':'Português (Brasil)', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ja:'日本語', ar:'العربية'};
   const messages = {
+    "บันทึกชื่อและเชื่อม Google": ["Save name and link Google", "Simpan nama dan tautkan Google", "Guardar nombre y vincular Google", "Salvar nome e conectar o Google", "नाम सेव करें और Google जोड़ें", "保存名称并关联 Google", "儲存名稱並連結 Google", "名前を保存してGoogleと連携", "احفظ الاسم واربط Google"],
+    "ใช้ชื่อนี้หรือแก้ไขได้": ["Keep or edit this name", "Gunakan atau edit nama ini", "Usa o edita este nombre", "Use ou edite este nome", "यह नाम रखें या बदलें", "可使用或修改此名称", "可使用或修改此名稱", "この名前は変更できます", "استخدم هذا الاسم أو عدّله"],
+    "บัญชีใหม่ที่มีสิทธิ์รับ {n} เพชรอัตโนมัติ": ["Eligible new accounts get {n} diamonds automatically", "Akun baru yang memenuhi syarat otomatis mendapat {n} berlian", "Las cuentas nuevas elegibles reciben {n} diamantes automáticamente", "Novas contas elegíveis recebem {n} diamantes automaticamente", "पात्र नए खातों को अपने आप {n} हीरे मिलते हैं", "符合条件的新账号自动获得 {n} 颗钻石", "符合資格的新帳號自動獲得 {n} 顆鑽石", "対象の新規アカウントにダイヤ{n}個を自動付与", "تحصل الحسابات الجديدة المؤهلة على {n} ماسة تلقائيًا"],
+    "บันทึกชื่อแล้ว เชื่อม Google เมื่อพร้อม": ["Name saved. Connect Google when ready", "Nama disimpan. Hubungkan Google saat siap", "Nombre guardado. Conecta Google cuando quieras", "Nome salvo. Conecte o Google quando quiser", "नाम सेव हो गया। तैयार होने पर Google से जुड़ें", "名称已保存，可稍后关联 Google", "名稱已儲存，可稍後連結 Google", "名前を保存しました。後でGoogleと連携できます", "تم حفظ الاسم. اربط Google عندما تكون جاهزًا"],
     "ทหาร": ["Troops", "Pasukan", "Tropas", "Tropas", "सैनिक", "部队", "部隊", "兵士", "القوات"],
     "ของช่วยรบ": ["Battle items", "Item tempur", "Objetos de combate", "Itens de combate", "युद्ध सामग्री", "战斗道具", "戰鬥道具", "戦闘アイテム", "أدوات القتال"],
     "ซื้อและพก": ["Buy & equip", "Beli & bawa", "Comprar y equipar", "Comprar e equipar", "खरीदें और रखें", "购买并携带", "購買並攜帶", "購入して装備", "شراء وتجهيز"],

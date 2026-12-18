@@ -169,7 +169,15 @@ body:has(#raid-ui[hidden]) #toast.hero-caption{visibility:hidden}
 html[dir="rtl"] .brief-speech::before{left:auto;right:-11px;transform:rotate(225deg)}
 html[dir="rtl"] .raid-choices .raid-choice,html[dir="rtl"] .battle-resource span{text-align:start}
 html[dir="rtl"] #stores,html[dir="rtl"] #base-stats,html[dir="rtl"] #army-count,html[dir="rtl"] #duck-wallet-shortcut b{direction:ltr;unicode-bidi:isolate}
-#base-name-form{display:grid;gap:7px}
+#base-name-form{display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
+#base-name-form button{height:auto;white-space:normal;line-height:1.2;min-height:42px}
+#base-name-hint{font-size:14px;text-align:center;line-height:1.3;color:#205b46;font-weight:700}
+@media(max-height:245px){
+  #base-naming{padding:5px 10px;max-height:98vh;width:min(520px,98vw)}
+  #base-name-form{gap:3px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #base-name-form label,#base-name-hint,#base-name-error{grid-column:1/-1}
+  #base-name-form button{font-size:14px;grid-column:2;grid-row:2}
+}
 .duck-language{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
 #base-name-form .duck-language,.duck-language{font:700 14px system-ui,sans-serif}
 .duck-language select{max-width:100%;min-height:36px;border:1px solid #bca77b;border-radius:8px;padding:3px 6px;background:#fffaf0;color:#363426;font:inherit}
@@ -426,10 +434,11 @@ button.ally-member{width:100%;font:inherit;color:var(--ink);text-align:left;bord
 <div id="sheet"></div>
 <dialog id="base-naming" aria-labelledby="base-name-label">
   <form id="base-name-form" novalidate>
-    <label id="base-name-label" for="base-name">🦆 ตั้งชื่อฐานเป็ดของคุณ</label>
-    <input id="base-name" dir="auto" type="text" maxlength="40" required autocomplete="off" enterkeyhint="done" placeholder="เช่น กองพันเป็ดริมน้ำ" aria-describedby="base-name-error">
+    <label id="base-name-label" for="base-name">🦆 ตั้งชื่อฐานเป็ดของคุณ ✎</label>
+    <input id="base-name" dir="auto" type="text" maxlength="40" required autocomplete="off" enterkeyhint="done" placeholder="เช่น กองพันเป็ดริมน้ำ" aria-describedby="base-name-hint base-name-error">
     <span id="base-name-error" role="alert"></span>
-    <button type="submit" class="btn green">ยืนยันชื่อฐาน</button>
+    <span id="base-name-hint" hidden></span>
+    <button autofocus type="submit" class="btn green">ยืนยันชื่อฐาน</button>
   </form>
 </dialog>
 <div id="toast"></div>
@@ -475,7 +484,7 @@ button.ally-member{width:100%;font:inherit;color:var(--ink);text-align:left;bord
 .duck-player-actions .btn {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:74px;margin:0;padding:5px 3px;border:1px solid #dcc28b;border-radius:13px;background:linear-gradient(#fffdf5,#f9ebc9);box-shadow:0 2px #cfb37c;color:#354f42;font-size:14px}
 .duck-player-actions img {width:36px;height:36px;object-fit:contain;filter:drop-shadow(0 1px 1px #8a6b3933)}
 .duck-new-year-gift img{width:auto;max-width:100%;height:auto;max-height:46dvh;border-radius:10px}
-.duck-link-offer{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto;white-space:nowrap;z-index:12}
+.duck-link-offer{position:absolute;bottom:calc(68px + var(--safe-b));left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto;white-space:nowrap;z-index:12}
 #duck-service-layer:not([hidden]) {position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:#293c395c}
 #duck-service-layer iframe {position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
 #duck-service-wait {position:relative;display:grid;gap:10px;justify-items:center;max-width:80vw;border:1px solid #d3b378;border-radius:16px;padding:15px 24px;background:#fff9e9;color:#344e43;box-shadow:0 3px #af9061}

@@ -6992,9 +6992,13 @@ function drawScene(dt, terrainScale) {
 }
 function askBaseName() {
   var dialog = $('base-naming'), form = $('base-name-form'), input = $('base-name');
+  // A suggested public name lets the player continue without opening the keyboard.
+  if (!input.value) input.value = 'NovaDuck-' + (10000 + Math.floor(Math.random() * 90000));
+  input.onclick = function () { input.select(); input.onclick = null; };
   dialog.oncancel = function (event) { event.preventDefault(); };
   form.onsubmit = function (event) {
     event.preventDefault();
+    if (!dialog.open || D.name) return;
     var name = input.value.trim();
     if (!name || name.length > 40) {
       $('base-name-error').textContent = duckText('กรุณาใส่ชื่อฐาน 1–40 ตัวอักษร'); input.focus(); return;
@@ -7002,6 +7006,11 @@ function askBaseName() {
     D.name = name;
     if (!writeSave()) {
       D.name = ''; $('base-name-error').textContent = duckText('พื้นที่บันทึกไม่พอ'); return;
+    }
+    // Combine the starter balance and first battle into a single visual notice only.
+    if (D.diamondNotices && D.diamondNotices.length > 1) {
+      D.diamondNotices = [{amount:D.diamondNotices.reduce(function (n, item) { return n + item.amount; }, 0)}];
+      writeSave();
     }
     dialog.close(); bootRaids();
     if (window.duckLinkNamedBase) window.duckLinkNamedBase();
@@ -7052,14 +7061,19 @@ window.duckCheckinDone = window.duckAccountGain;
 
 function showDiamondNotice() {
   if (activeDiamondNotice || !D || !D.name || !D.diamondNotices || !D.diamondNotices.length ||
+      window.duckViewingPanel || (window.duckAwaitingLink && window.duckAwaitingLink()) ||
       document.hidden || document.querySelector('dialog[open]') || screen !== 'home' ||
       D.lastPlayerResult && D.lastPlayerResult.showAtHome || document.querySelector('.battle-report')) return;
   var wallet = $('duck-wallet-shortcut');
-  var amount = D.diamondNotices[0].amount;
+  var notice = D.diamondNotices[0], amount = notice.amount;
   var layer = h('div','diamond-notice'), card = h('div','diamond-notice-card');
   var art = document.createElement('img'); art.src = 'assets/ic_coin.webp'; art.alt = '';
-  var text = duckText('คุณได้รับ {n} เพชร').replace('{n}',amount.toLocaleString(document.documentElement.lang));
+  var text = duckText('คุณได้รับ {n} เพชร').replace('{n}',(notice.linkGift || amount).toLocaleString(document.documentElement.lang));
   card.setAttribute('role','status'); card.append(art,h('strong','',duckText('ยินดีด้วย!')),h('span','',text));
+  if (notice.linkGift && window.duckAvailable) {
+    var balance = window.duckAvailable();
+    if (balance !== null) card.append(h('small','',duckText('ยอดรวมล่าสุด ') + balance.toLocaleString('en-US') + duckText(' เพชร')));
+  }
   layer.append(card);
   activeDiamondNotice = layer;
   document.body.append(layer); document.body.classList.add('diamond-arrival');
