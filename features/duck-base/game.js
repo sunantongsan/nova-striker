@@ -905,11 +905,18 @@ function train(k) {
   if (armyUsed(true) + u.space > armySpace()) { toast(duckText('ค่ายพักเต็ม')); return; }
   var time = now();
   finishFitness(time);
-  if (!pay(u.res, recruitCost(k))) return;
+  var cost = recruitCost(k), oldCount = D.army[k], oldRecruit = D.tutorialLastRecruit;
+  if (!pay(u.res, cost)) return;
   // Clash-style: a troop joins the camp the moment it is paid for. No training queue, no timer, no speed-up.
   D.army[k] = (D.army[k] || 0) + 1;
   if (D.tut === 4 && k === 'fork') D.tutorialLastRecruit = time;
-  writeSave(); sfx('train'); buzz('light'); return true;
+  if (writeSave() === false) {
+    D.res[u.res] += cost;
+    if (oldCount === undefined) delete D.army[k]; else D.army[k] = oldCount;
+    if (oldRecruit === undefined) delete D.tutorialLastRecruit; else D.tutorialLastRecruit = oldRecruit;
+    toast(duckText('พื้นที่บันทึกไม่พอ')); return false;
+  }
+  sfx('train'); buzz('light'); return true;
 }
 function fitnessRank(k) { return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
 // Index by completed rank for recruitment, or by the target rank for a gym job.
@@ -5384,6 +5391,15 @@ function bRect(b) { // a building on the canvas, as a screen box the finger can 
 }
 function tutorialGrass() {
   if (!R || R.over) return null;
+  // Approach the slingshot first so the starter squad can disable it before hitting HQ.
+  if (!R.online && R.level === 1) {
+    var tower = R.buildings.find(function (b) { return b.k === 'slingshot' && !b.dead; });
+    if (tower) {
+      var tx = tower.x + 4, ty = tower.y + .5, spot = toScreen(tx, ty);
+      if (spot.x > 48 && spot.x < view.w - 48 && spot.y > 68 && spot.y < view.h - 90 && canDeploy(tx, ty))
+        return {left:spot.x-14, top:spot.y-14, width:28, height:28};
+    }
+  }
   // Search visible grass at finger height, away from the battle HUD and troop bar.
   for (var row = 0; row < 4; row++) {
     for (var col = 0; col < 8; col++) {
@@ -5453,7 +5469,7 @@ var TUT_STEPS = [
     enter: function () { topUp(U.fork.res, U.fork.cost * 5); },
     say: function () { return sheetIs(ARMY_TITLE) ? duckText('แตะ "เป็ดส้อม" เพื่อฝึกทหารเพิ่ม แตะหลายทีได้หลายตัวนะทหาร!') : duckText('หนังสติ๊กพร้อมแล้ว! ต่อไปฝึกทหาร กด 🪖 กองทัพ นะทหาร'); },
     at: function () { return sheetIs(ARMY_TITLE) ? tutQ('#sheet .card[data-k="fork"]') : closeOr($('btn-army')); },
-    done: function () { return D.tutorialLastRecruit && now() - D.tutorialLastRecruit >= 4000; } },
+    done: function () { return !!D.tutorialLastRecruit; } },
   { enter: function () { var body = sheetIs(ARMY_TITLE) && $('sheet').querySelector('.sheet-body'); if (body) refreshArmyMenu(body); },
     say: function () { return sheetIs(ARMY_TITLE) ? duckText('พาเป็ดไปบุก') : duckText('ทหารพร้อมรบแล้ว! กด ⚔ บุก! ไปถล่มฐานแมวกันนะทหาร!'); },
     at: function () { return sheetIs(ARMY_TITLE) ? tutQ('.training-raid') : closeOr($('btn-attack')); },
@@ -5473,6 +5489,13 @@ var TIPS = [
 
 function tutStart() { // new players get the tutorial; a base that is already past it only keeps future tips
   if (!D.tips) D.tips = {};
+  // Offline battles are committed at endRaid. Resume an interrupted lesson with the saved army.
+  if ((D.tut === 6 || D.tut === 7) && !D.hasReturnedFromRaid && !D.playerAttack &&
+      !Object.prototype.hasOwnProperty.call(D.catStars || {}, 1)) {
+    D.tut = armyUsed() ? 5 : 4;
+    if (D.tut === 4) delete D.tutorialLastRecruit;
+    writeSave();
+  }
   if (D.tut !== undefined) return;
   var veteran = D.raid > 1 || hqLv() > 1 || D.buildings.length > 8;
   D.tut = veteran ? 'done' : 0;
@@ -5539,7 +5562,7 @@ function tutStep() { // the current step, skipping any that no longer apply; nul
   return null;
 }
 function tutTick() {
-  if (!D || $('base-naming').open || (placing && D.tut === 2)) { tutHide(); return; }
+  if (!D || $('base-naming').open) { tutHide(); return; }
   if (POP_OPEN) { tutHide(); return; }   // a confirm / unlock card is up: the colonel waits
   var st = tutStep();
   if (st) {
@@ -5553,7 +5576,7 @@ function tutTick() {
   if (!D.name) {
     if (!D.nameAfterBuilding) { D.nameAfterBuilding = D.next; writeSave(); }
     if (screen !== 'home' || window.duckViewingPanel || SCOUT_EL || moving) { tutHide(); return; }
-    var ready = D.buildings.some(function (b) { return b.id >= D.nameAfterBuilding && b.lv > 0; });
+    var ready = D.hasReturnedFromRaid || D.buildings.some(function (b) { return b.id >= D.nameAfterBuilding && b.lv > 0; });
     if (ready && !sheetOpen() && (!placing || placing.k === 'wall')) {
       if (placing) cancelPlace();
       tutHide(); askBaseName(); return;
