@@ -13,12 +13,13 @@ function element(tag, styleClass) {
   return {
     tag, styleClass, children: [], dataset: {}, inert: false,
     appendChild(child) { this.children.push(child); this.lastElementChild = child; },
-    setAttribute() {}, classList: {add() {}}, style: {setProperty() {}}
+    setAttribute() {}, classList: {add() {}, toggle() {}}, style: {setProperty() {}}
   };
 }
 const body = element('div');
 let cache = true, shows = 0, bonuses = 0;
 const app = {
+  duckVideoWait:null, OPENING:null, clearTimeout(){}, honeyValue:r=>r.honey, kitText:x=>x,
   D: {tut: 'done'}, R: null, TEST: false,
   document: {hidden: false, querySelectorAll: () => []}, navigator: {onLine: true},
   window: {DuckAds: {rewardCached: () => typeof cache === 'function' ? cache() : cache,
@@ -41,8 +42,12 @@ function report() {
 const actions = report();
 assert.equal(actions.children.length, 2);
 let reads = 0;
-cache = () => ++reads === 1;
+cache = () => { reads++; return false; };
+app.document.createElement=()=>({querySelector:()=>({}),setAttribute(){},remove(){}});
+app.document.body={appendChild(){}};
+app.hourglass=()=>'';app.adsBattle=()=>{};app.setTimeout=()=>0;
 actions.children[1].onclick();
+assert.ok(app.duckVideoWait && reads>0);app.cancelDuckVideoWait();
 assert.equal(actions.inert, false, 'normal claim must remain available when the cache expires at the tap');
 cache = true;
 for (const event of ['unavailable', 'closed', 'earned']) {
