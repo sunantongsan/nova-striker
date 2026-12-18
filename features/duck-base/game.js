@@ -2368,7 +2368,7 @@ function paintGround(c, themeIndex) {
   if (!STAMPS[ti]) STAMPS[ti] = makeStamps(T);
   if (!DECOR[ti]) DECOR[ti] = makeDecor(T, STAMPS[ti]);
   var DEC = DECOR[ti], p = [toScreen(0, 0), toScreen(MAP, 0), toScreen(MAP, MAP), toScreen(0, MAP)], s = cam.s;
-  var bg = c.createLinearGradient(0, 0, 0, view.h); bg.addColorStop(0, T.outer[0]); bg.addColorStop(.5, T.outer[1]); bg.addColorStop(1, T.outer[2]);
+  var bg = c.createLinearGradient(0, p[0].y, 0, p[2].y); bg.addColorStop(0, T.outer[0]); bg.addColorStop(.5, T.outer[1]); bg.addColorStop(1, T.outer[2]);
   c.fillStyle = bg; c.fillRect(0, 0, view.w, view.h);
   if (T.paddy) { // rice paddies: water-green plots split by raised dikes (คันนา)
     c.fillStyle = 'rgba(160,215,230,.18)'; c.beginPath(); for (var px = -12; px < MAP + 12; px += 4) for (var py = -12; py < MAP + 12; py += 4) { var q0 = toScreen(px + .3, py + .3), q1 = toScreen(px + 3.7, py + .3), q2 = toScreen(px + 3.7, py + 3.7), q3 = toScreen(px + .3, py + 3.7); c.moveTo(q0.x, q0.y); c.lineTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); c.lineTo(q3.x, q3.y); c.closePath(); } c.fill();
@@ -7721,10 +7721,44 @@ function waterGap(m, u, v) { // how far from the nearest shore, in uv units; neg
 GROUNDS.forEach(function (g) { g.stripes = 'rows'; });   // the checker pattern costs four times as much to paint on this many tiles
 var DECORS = [];
 fieldChanged = function () { DECOR = DECORS[FIELD_INDEX] || (DECORS[FIELD_INDEX] = {}); MINI = null; };
-drawGround = (function (raw) { return function (scale) {
-  if (groundCache.field !== FIELD_INDEX) { groundCache.field = FIELD_INDEX; groundCache.theme = -1; } raw(scale);
+// The land is painted in square tiles that are kept and reused. Painting the whole screen's land at once, as before, froze
+// the picture for a moment whenever the camera had moved far enough. Until a tile is ready a small picture of the whole map
+// shows in its place.
+var LAND = { tiles: new Map(), small: [], free: [], scale: 0, side: 320, keep: 30 };
+function landCamera(w, h, s, x, y, fn) { // x, y: the land point (in pixels at scale s, map corner 0,0 = origin) at the top left
+  var v = [view.w, view.h, cam.x, cam.y, cam.s]; try { view.w = w; view.h = h; cam.s = s; cam.x = -w / 2 - x; cam.y = -h / 2 - y; fn(); } finally { view.w = v[0]; view.h = v[1]; cam.x = v[2]; cam.y = v[3]; cam.s = v[4]; }
+}
+function landSmall(theme) {
+  var key = FIELD_INDEX + ':' + theme, o = LAND.small.find(function (p) { return p.key === key; }); if (o) return o;
+  o = LAND.small.length > 1 ? LAND.small.shift() : { cv: document.createElement('canvas') }; LAND.small.push(o); o.key = key; o.cv.width = 1280; o.cv.height = 960; o.s = 1280 / (2 * (MAP + 10) * H);
+  o.x = -640; o.y = MAP * H * ISO * o.s - 480; var c = o.cv.getContext('2d'); landCamera(1280, 960, o.s, o.x, o.y, function () { paintGround(c, theme); }); return o;
+}
+function landTile(key, theme, s, i, j, px) {
+  var cv = LAND.free.pop() || document.createElement('canvas'), side = LAND.side; if (cv.width !== px) cv.width = cv.height = px;
+  var c = cv.getContext('2d'), k = px / side; c.setTransform(k, 0, 0, k, 0, 0); landCamera(side, side, s, i * side, j * side, function () { paintGround(c, theme); }); LAND.tiles.set(key, cv);
+  if (LAND.tiles.size > LAND.keep) { var old = LAND.tiles.keys().next().value; LAND.free.push(LAND.tiles.get(old)); LAND.tiles.delete(old); } return cv;
+}
+drawGround = function (want) {
+  var dpr = view.dpr, theme = groundTheme(), zooming = (gesture && gesture.pinch) || performance.now() < wheelZoomUntil, s = LAND.scale; want = want || cam.s;
+  // While the camera moves, tiles of a nearby size are good enough; a still picture gets its exact size.
+  if (!s || !zooming && Math.abs(want - s) > .001 && !(cam.s !== want && want < s && want > s * .7)) s = LAND.scale = want;
+  var ox = view.w / 2 + cam.x, oy = view.h / 2 + cam.y, small = landSmall(theme), q = cam.s / small.s, px = Math.round(LAND.side * dpr), step = LAND.side * cam.s / s, head = FIELD_INDEX + ':' + theme + ':' + s + ':' + px + ':';
+  var i0 = Math.floor(-ox / step), i1 = Math.floor((view.w - ox) / step), j0 = Math.floor(-oy / step), j1 = Math.floor((view.h - oy) / step), gaps = [], got = [], i, j, key, cv, t0 = performance.now();
+  LAND.keep = Math.max(30, (i1 - i0 + 3) * (j1 - j0 + 3)); if (zooming && (i1 - i0 + 1) * (j1 - j0 + 1) > 60) { i1 = i0 - 1; }
+  for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) { key = head + i + ',' + j; cv = LAND.tiles.get(key); if (cv) { LAND.tiles.delete(key); LAND.tiles.set(key, cv); got.push([i, j, cv]); } else gaps.push([i, j, key]); }
+  if (!zooming && gaps.length) { // nearest to the middle first, one a frame
+    var mx = (i0 + i1) / 2, my = (j0 + j1) / 2; gaps.sort(function (a, b) { return Math.abs(a[0] - mx) + Math.abs(a[1] - my) - Math.abs(b[0] - mx) - Math.abs(b[1] - my); });
+    var first = LAND.seen !== FIELD_INDEX + ':' + theme; if (first) { LAND.seen = FIELD_INDEX + ':' + theme; LAND.next = t0 + 4000; }   // a screen that has just opened is painted whole, while nothing moves yet
+    do { var g = gaps.shift(); got.push([g[0], g[1], landTile(g[2], theme, s, g[0], g[1], px)]); } while (gaps.length && first); if (gaps.length) dirty = true;
+  } else if (!zooming && !(gesture && gesture.moved) && !(LAND.next > t0)) { LAND.next = t0 + 250; // then the ring just outside the screen, so a slow drag never meets a gap
+    ring: for (j = j0 - 1; j <= j1 + 1; j++) for (i = i0 - 1; i <= i1 + 1; i++) { key = head + i + ',' + j; if (LAND.tiles.has(key)) continue; landTile(key, theme, s, i, j, px); break ring; }
+  }
+  if (gaps.length || i1 < i0) { ctx.fillStyle = GROUNDS[theme].outer[1]; ctx.fillRect(0, 0, view.w, view.h); ctx.drawImage(small.cv, ox + small.x * q, oy + small.y * q, 1280 * q, 960 * q); }
+  function snap(v) { return Math.round(v * dpr) / dpr; }
+  got.forEach(function (t) { var x = snap(ox + t[0] * step), y = snap(oy + t[1] * step); ctx.drawImage(t[2], x, y, snap(ox + (t[0] + 1) * step) - x, snap(oy + (t[1] + 1) * step) - y); });
+  if (screen === 'raid' && R && !R.over && R.pick) paintDeployZone(ctx, R, !!(R.redFlash && now() - R.redFlash < 700));
   if (screen === 'home' && (placing || moving)) areaOutline(plotMask(CUR, placing && placing.k === 'wall' || moving && moving.items[0].b.k === 'wall'), 'rgba(130,255,150,.2)', 'rgba(235,255,225,.85)');
-}; })(drawGround);
+};
 makeDecor = (function (raw) { return function (T, S) { // no flowers or tufts under water, on bridges, rocks or in the woods
   var d = raw(T, S); d.items = d.items.filter(function (i, n) { if (i.small && n % 5 > 1 || S.rice && n % 3 && S.rice.indexOf(i.st) >= 0) return false; return waterGap(CUR, i.x - i.y, i.x + i.y) > 1.4 && !(i.x > 0 && i.y > 0 && i.x < MAP && i.y < MAP && TERRAIN[Math.floor(i.y) * MAP + Math.floor(i.x)]); }); return d;
 }; })(makeDecor);
@@ -7786,8 +7820,7 @@ function scenery() {
   return CUR.scenery = out.sort(function (a, b) { return a.v - b.v; });
 }
 function riverPath(c, r, du) {
-  c.beginPath(); // only the stretch on screen; the start is a multiple of 2 so dashes stay put
-  var top = toWorld(0, 0), end = toWorld(0, view.h), v0 = Math.max(-24, Math.floor((top.x + top.y) / 2) * 2 - 8), v1 = Math.min(MAP * 2 + 24, end.x + end.y + 8);
+  c.beginPath(); var end = toWorld(0, view.h), v0 = -24, v1 = Math.min(MAP * 2 + 24, end.x + end.y + view.w / (H * cam.s) + 8);   // always from the top, so the dashes meet from tile to tile
   for (var v = v0; v <= v1; v += 2) { var p = uvScreen(r.at(v) + du, v); if (v === v0) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y); }
 }
 function uvQuad(c, u0, v0, u1, v1) {
@@ -7897,10 +7930,24 @@ function drawPower() {
 drawAidZones = (function (raw) { return function () { // runs right after the ground, below buildings and troops
   raw(); if (R.orderMark && R.orderMark.until > now()) { var o = toScreen(R.orderMark.x, R.orderMark.y), k = (R.orderMark.until - now()) / 1100, r = cam.s * (.6 + k * 1.2); ctx.strokeStyle = '#eaffb0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(o.x, o.y, r, r * ISO, 0, 0, 7); ctx.stroke(); }
 }; })(drawAidZones);
+// Guards on the home screen stand still, so they need one strip of idle frames each. Loading the full troop sheets for them
+// took 22 MB a kind and made the base stutter when it opened; the battle sheet is read once and let go again.
+var GUARD_STRIPS = {};
+function guardStrip(k) {
+  var s = GUARD_STRIPS[k]; if (s) return s.cv; var a = ART.troops[U[k].art], L = ART.troopLayout, file = raidTroopFile(a), im = img(file); if (!ready(im)) return null;
+  var cv = document.createElement('canvas'), n = L.idle[1]; cv.width = 90 * n; cv.height = 96; cv.getContext('2d').drawImage(im, L.idle[0] * 90, 3 * 96, 90 * n, 96, 0, 0, 90 * n, 96);
+  GUARD_STRIPS[k] = { cv: cv }; delete IMG[file]; return cv;
+}
+function drawGuardStill(k, x, y) {
+  var p = toScreen(x, y), m = cam.s * 2; if (p.x < -m || p.x > view.w + m || p.y < -m || p.y > view.h + m) return; var cv = guardStrip(k); if (!cv) return;
+  var u = U[k], a = ART.troops[u.art], L = ART.troopLayout, z = u.h * cam.s * 1.05 / a.h, t = now(), f = Math.floor(t / 180 + (x * 7 | 0)) % L.idle[1], br = Math.sin(t / 260 + x), sx = z * (1 - .02 * br), sy = z * (1 + .025 * br), r = .32 * cam.s * Math.min(u.h, 1.6);
+  ctx.globalAlpha = .28; ctx.drawImage(shadowImg(), p.x - r, p.y - r * .5, r * 2, r); ctx.globalAlpha = 1;
+  ctx.drawImage(cv, f * 90, 0, 90, 96, p.x - a.ax * sx, p.y - a.ay * sy, (a.cw || L.cw) * sx, (a.ch || L.ch) * sy);
+}
 drawScene = (function (raw) { return function (dt, scale) {
   raw(dt, scale);
   if (screen === 'home' && D.guards) D.guards.forEach(function (g) { var q = toScreen(g.x, g.y), r = 1.35 * cam.s; if (q.x < -r * 2 || q.y < -r * 2 || q.x > view.w + r * 2 || q.y > view.h + r * 2) return; ctx.beginPath(); ctx.ellipse(q.x, q.y, r, r * ISO, 0, 0, 7); ctx.fillStyle = 'rgba(70,150,255,.16)'; ctx.fill(); ctx.strokeStyle = 'rgba(215,235,255,.85)'; ctx.lineWidth = 2; ctx.stroke();
-    postSpots(g).forEach(function (p) { drawTroop({ side: 'guard', guardUnit: true, kind: g.k, x: p.x, y: p.y, face: Math.PI * .75 }); }); if (guardPick) { ctx.beginPath(); ctx.ellipse(q.x, q.y, GUARD_SEES * cam.s, GUARD_SEES * cam.s * ISO, 0, 0, 7); ctx.strokeStyle = 'rgba(160,205,255,.5)'; ctx.setLineDash([6, 8]); ctx.stroke(); ctx.setLineDash([]); } });
+    postSpots(g).forEach(function (p) { drawGuardStill(g.k, p.x, p.y); }); if (guardPick) { ctx.beginPath(); ctx.ellipse(q.x, q.y, GUARD_SEES * cam.s, GUARD_SEES * cam.s * ISO, 0, 0, 7); ctx.strokeStyle = 'rgba(160,205,255,.5)'; ctx.setLineDash([6, 8]); ctx.stroke(); ctx.setLineDash([]); } });
   drawPower();
 }; })(drawScene);
 
