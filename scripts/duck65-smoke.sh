@@ -39,11 +39,15 @@ p.write_text(s)
 PY
 gradle --no-daemon :app:assembleDebug >/tmp/gradle.log || { tail -40 /tmp/gradle.log; exit 1; }
 sudo setfacl -m u:"$(id -un)":rw /dev/kvm || sudo chown "$(id -un)" /dev/kvm
-echo no | avdmanager create avd --force -d pixel_4 -n duck -k 'system-images;android-33;google_apis;x86_64'
-export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd --force -d pixel_4 -n duck -p "$ANDROID_AVD_HOME/duck.avd" -k 'system-images;android-33;google_apis;x86_64'
+test -f "$ANDROID_AVD_HOME/duck.avd/config.ini"
+printf 'avd.ini.encoding=UTF-8\npath=%s/duck.avd\ntarget=android-33\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/duck.ini"
+echo 'vm.heapSize=384' >> "$ANDROID_AVD_HOME/duck.avd/config.ini"
 emu="$ANDROID_HOME/emulator/emulator"
 "$emu" -list-avds
-"$emu" -avd duck -no-window -no-boot-anim -gpu swiftshader_indirect -noaudio -no-snapshot -camera-back none -memory 3072 > /tmp/avd.log 2>&1 &
+"$emu" -avd duck -no-window -no-boot-anim -gpu swiftshader -noaudio -no-snapshot -camera-back none -memory 3072 > /tmp/avd.log 2>&1 &
 pid=$!
 trap 'tail -25 /tmp/avd.log; timeout 6 adb logcat -d -s Duck65 NovaReward Ads AndroidRuntime | tail -55; timeout 5 adb emu kill || true' EXIT
 for i in {1..100}; do
