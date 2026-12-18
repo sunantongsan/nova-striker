@@ -3020,7 +3020,8 @@ function wallShape(wall) {
 function paintWallStrip(list, start, end, scene) {
   var first = list[start].wall, scale = Math.min(160, Math.ceil(cam.s * view.dpr));
   var cached = wallStrips.get(first.id), matches = cached && cached.shapes.length === end-start &&
-    scale >= cached.scale*.8 && scale <= cached.scale*1.2;
+    // Reuse full-resolution wall strips at the smaller drag scale.
+    scale >= cached.scale*(cameraFrame && !cameraFrame.raid ? .7 : .8) && scale <= cached.scale*1.2;
   for (var i = start; matches && i < end; i++) matches = cached.shapes[i-start] === wallShape(list[i].wall);
   if (!matches) {
     if (!wallStripBudget || last < wallStripRetryAt) return false;
@@ -7774,7 +7775,18 @@ function drawMovingCamera(t, dt, raid) {
       Math.abs(dy) > (ratio - 1) * view.h / 2) {
     ratio = raid ? RAID_PAN_PADDING : panning ? HOME_PAN_PADDING : 1.25; dx = dy = 0;
     var x = cam.x, y = cam.y, scale = cam.s;
-    image = cameraFrame = {x:x/ratio, y:y/ratio, scale:scale/ratio, nativeScale:scale, wallPlan:placing && placing.plan, time:t, w:view.w, h:view.h, raid:raid, pendingDt:0};
+    // Put most of the existing overscan ahead of a one-finger drag.
+    // The inverse CSS offset keeps the tile under the finger stationary.
+    if (!raid && panning && !placing && !moving) {
+      var vx=x-(image && image.panX!=null ? image.panX : gesture.cx);
+      var vy=y-(image && image.panY!=null ? image.panY : gesture.cy);
+      var travel=Math.max(Math.abs(vx)/view.w, Math.abs(vy)/view.h);
+      if (travel>0) {
+        var lead=(ratio-1)*.4/travel;
+        dx=-vx*lead; dy=-vy*lead;
+      }
+    }
+    image = cameraFrame = {panX:x, panY:y, x:(x-dx)/ratio, y:(y-dy)/ratio, scale:scale/ratio, nativeScale:scale, wallPlan:placing && placing.plan, time:t, w:view.w, h:view.h, raid:raid, pendingDt:0};
     try {
       cam.x = image.x; cam.y = image.y; cam.s = image.scale;
       draw(dt, panning ? scale : image.scale);
@@ -7900,7 +7912,7 @@ function draw(dt, terrainScale) {
   }
 }
 function drawScene(dt, terrainScale) {
-  FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' || (gesture && gesture.pinch) ? 'low' : 'medium';
+  FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' || cameraFrame || (gesture && gesture.pinch) ? 'low' : 'medium';
   drawGround(terrainScale);
   if (screen === 'raid' && R) {drawFieldMarks();drawAidZones();}
   var sc = scene(), list = [], constructionJobs = [];
@@ -7975,7 +7987,7 @@ function drawScene(dt, terrainScale) {
     });
   }
   list.sort(function (a,b) { return a.d-b.d; });
-  wallStripBudget = 4; wallStripFrame++;
+  wallStripBudget = cameraFrame && !cameraFrame.raid ? 0 : 4; wallStripFrame++;
   for (var i=0; i<list.length;) {
     var item = list[i++];
     if (!item.wall) { if (item.troop) drawTroop(item.troop,item.pos); else item.f(); continue; }
