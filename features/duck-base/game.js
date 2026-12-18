@@ -15,7 +15,7 @@ var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
 var now = function () { return Date.now(); };
 var TEST = false;
 var ISO = 0.75, H = Math.SQRT1_2, ZUP = 0.661;           // sin/cos of the 48.6° camera elevation
-var MAP = 40;                                            // the base is MAP x MAP tiles (roomy, like Clash's 44)
+var MAP = 64;                                            // every map is MAP x MAP tiles (see 08-field)
 
 var canvas = $('world'), ctx = canvas.getContext('2d');
 var cam = { x: 0, y: 0, s: 40 };                         // s = screen px per world unit (one tile edge)
@@ -113,7 +113,7 @@ function beginPinch() {
 function updatePinch() {
   if (!gesture || !gesture.pending) return;
   var points = pointers.values(), a = points.next().value, b = points.next().value;
-  cam.s = clamp(gesture.scale * Math.hypot(a.x - b.x, a.y - b.y) / gesture.pinch, 11, 140);
+  cam.s = clamp(gesture.scale * Math.hypot(a.x - b.x, a.y - b.y) / gesture.pinch, 13, 140);
   var ratio = cam.s / gesture.scale;
   cam.x = (a.x + b.x) / 2 - gesture.left - view.w / 2 - gesture.anchorX * ratio;
   cam.y = (a.y + b.y) / 2 - gesture.top - view.h / 2 - gesture.anchorY * ratio;
@@ -189,7 +189,7 @@ window.addEventListener('blur', interruptGesture);
 document.addEventListener('visibilitychange', function () { if (document.hidden) interruptGesture(); });
 function zoomWheel(e) {
   e.preventDefault(); wheelZoomUntil = performance.now() + 140; var r = rect(), w = toWorld(e.clientX - r.left, e.clientY - r.top);
-  cam.s = clamp(cam.s * (e.deltaY < 0 ? 1.1 : 0.9), 11, 140); var a = toScreen(w.x, w.y);
+  cam.s = clamp(cam.s * (e.deltaY < 0 ? 1.1 : 0.9), 13, 140); var a = toScreen(w.x, w.y);
   cam.x += e.clientX - r.left - a.x; cam.y += e.clientY - r.top - a.y; dirty = true;
 }
 canvas.addEventListener('wheel', zoomWheel, {passive:false});
@@ -706,7 +706,6 @@ function migrateSave(d) { // saves from the 24x24 map: move the base to the midd
     var priorBest = d.stars >= cleared ? Math.min(3, d.stars - cleared + 1) : 3;
     for (var level = 1; level <= cleared; level++) d.catStars[level] = priorBest;
   }
-  if (!d.map) { d.buildings.forEach(function (b) { b.x += 8; b.y += 8; }); d.map = MAP; }
   return d;
 }
 function hqCenter() { var h = D.buildings.find(function (b) { return b.k === 'hq'; }); return h ? { x: h.x + 1.5, y: h.y + 1.5 } : { x: MAP / 2, y: MAP / 2 }; }
@@ -1436,7 +1435,7 @@ function battleFitnessFactor(rank, legacyGain) {
 function deploy(x, y) {
   var k = R.pick; if (!k || R.over) return false;
   var hero = R.heroes[k]; if (hero ? hero.state !== 'ready' : !(R.army[k] > 0)) return false;
-  if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); (hero ? heroCaption : toast)(duckText('ปล่อยทหารได้แค่นอกกำแพง และห่างอาคาร 1 ช่อง')); return false; }
+  if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); (hero ? heroCaption : toast)(duckText('ปล่อยทหารได้ที่จุดยกพลด้านซ้าย หรือจุดที่ยึดแล้ว')); return false; }
   var lv = hero ? hero.lv : 1, rank = hero ? 0 : (R.fitness[k] || 0);
   var hp = Math.round(uHp(k, lv) * battleFitnessFactor(rank, .15));
   var t = { side: 'duck', kind: k, x: x, y: y, hp: hp, max: hp, lv: lv, fitness: rank, cool: 0.2, dir: 2, born: battleClock() };
@@ -1770,7 +1769,7 @@ function allyRoster(list) {
 }
 function deployAlly(x, y) {
   if (!R || R.over || !R.ally || !R.ally.length || R.allyUsed) return false;
-  if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); toast(duckText('ปล่อยทหารได้แค่นอกกำแพง และห่างอาคาร 1 ช่อง')); return false; }
+  if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); toast(duckText('ปล่อยทหารได้ที่จุดยกพลด้านซ้าย หรือจุดที่ยึดแล้ว')); return false; }
   R.allyUsed = true;
   if (R.online) R.events.push({ t: R.tick, ally: 1, x: x, y: y });
   if (R.online && typeof saveRaidProgress === 'function') saveRaidProgress();
@@ -6557,7 +6556,7 @@ function onlineError(e) {
   if (e.message === 'pending') return duckText('กำลังยืนยันผลบุกครั้งก่อน กลับฐานได้เลย');
   if (e.message === 'update') return duckText('กรุณาอัปเดตแอปผ่าน Google Play เพื่อบุกผู้เล่น');
   if (e.message === 'config') return duckText('เชื่อมต่อฐานผู้เล่นไม่ได้ ขณะนี้เซิร์ฟเวอร์บุกผู้เล่นยังไม่เปิดให้บริการ');
-  if (e.message === 'locked') return duckText('ฐานเป็ดกำลังถูกบุก กรุณาลองอีกครั้งใน 4 นาที');
+  if (e.message === 'locked') return duckText('ฐานเป็ดกำลังถูกบุก กรุณาลองอีกครั้งใน 7 นาที');
   if (e.userMessage) return e.message;
   return duckText('เชื่อมต่อฐานผู้เล่นไม่ได้ กรุณาลองใหม่ หรือเล่นบุกฐานแมว');
 }
@@ -6602,8 +6601,9 @@ function basePreview(el, base, zoom) {
     // Leave room beyond footprints for tall roofs and for walls on the map edge.
     top -= 4; bottom += 1; left -= 2; right += 2;
     var scale = Math.min(room.width/(right-left),room.height/(bottom-top));
-    var keep = [ctx,cam,view,WALLSET];
+    var keep = [ctx,cam,view,WALLSET], keepField = FIELD_INDEX;
     try {
+      setField(base.field.map);
       ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
       cam = {s:scale,x:room.left+room.width/2-w/2-(left+right)*scale/2,
         y:room.top+room.height/2-height/2-(top+bottom)*scale/2};
@@ -6611,7 +6611,7 @@ function basePreview(el, base, zoom) {
       paintGround(ctx,clamp(base.ground || 0,0,GROUNDS.length-1));
       buildWallSet(buildings);
       buildings.forEach(function (b) { drawBuilding(b,scene); });
-    } finally { ctx=keep[0]; cam=keep[1]; view=keep[2]; WALLSET=keep[3]; }
+    } finally { ctx=keep[0]; cam=keep[1]; view=keep[2]; WALLSET=keep[3]; setField(keepField); }
   }
   function redraw() { if (el.isConnected && !frame) frame=requestAnimationFrame(paint); }
   zoom.onclick = function () {
@@ -6644,7 +6644,7 @@ function scoutLoading(text) {
 function visitRankedBase(key) {
   closeSheet(); scoutLoading(duckText('กำลังโหลดฐาน…'));
   var token=++SCOUT_TOKEN;
-  raidCall('visitBase',{visitKey:key,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
+  raidCall('visitBase',{visitKey:key,fieldVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
     if (token===SCOUT_TOKEN && screen==='home') scoutShow(base,true);
   }).catch(function () {
     if (token!==SCOUT_TOKEN || screen!=='home') return;
@@ -6680,7 +6680,7 @@ function findBase() {
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
   raidQueue(function () {
     if (!live()) return null;
-    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12)}); });
+    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{fieldVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12)}); });
   }).then(function (base) {
     if (!base || !live()) return;
     raidSeen.push(base.id);
@@ -6705,10 +6705,11 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
+    if (!v.battle.field) { delete D.playerAttack; writeSave(); toast(onlineError(Error('server'))); closeSheet(); return; }
     v.battle.localDeadline=Date.now()+v.remaining-3500;
     closeSheet(); enterRaid(0,v.battle);
   },true);
@@ -7004,14 +7005,18 @@ function drawScene(dt, terrainScale) {
     });
   }
   list.sort(function (a,b) { return a.d-b.d; });
-  wallStripBudget = 2; wallStripFrame++;
+  wallStripBudget = 4; wallStripFrame++;
   for (var i=0; i<list.length;) {
     var item = list[i++];
     if (!item.wall) { if (item.troop) drawTroop(item.troop,item.pos); else item.f(); continue; }
     var start = i-1, band = Math.floor(item.d/4);
     while (i < list.length && list[i].wall && Math.floor(list[i].d/4) === band) i++;
-    if (i-start < 3 || !paintWallStrip(list,start,i,sc)) {
-      for (var wi=start; wi<i; wi++) drawWall(list[wi].wall,sc);
+    // Split the band where walls stand far apart on screen: one strip across a whole base is mostly empty pixels.
+    var bandWalls = list.slice(start,i).sort(function (a,b) { return (a.wall.x-a.wall.y)-(b.wall.x-b.wall.y); });
+    for (var ws=0, we=1; ws<bandWalls.length; ws=we, we++) {
+      while (we<bandWalls.length && (bandWalls[we].wall.x-bandWalls[we].wall.y)-(bandWalls[we-1].wall.x-bandWalls[we-1].wall.y) < 4) we++;
+      var run = bandWalls.slice(ws,we).sort(function (a,b) { return a.d-b.d || a.wall.id-b.wall.id; });
+      if (run.length < 3 || !paintWallStrip(run,0,run.length,sc)) run.forEach(function (w) { drawWall(w.wall,sc); });
     }
   }
   if (screen === 'home' && placing && placing.k !== 'wall') {
@@ -7233,5 +7238,700 @@ function boot() {
   window.duckReady = true;
   requestAnimationFrame(frame);
 }
+// ---- src/08-field.js ----
+// Nova Duck — the big map: rules shared by the game and the raid server.
+// Every map has its own size. The duck house stands on a small plot on the right and raiders land on the left; every other
+// building stands on the plot of a lamp post, and each plot carries a limited number of buildings.
+// This section never touches the screen. The server replays the same code, so anything that decides a battle belongs here.
+// u = x - y runs left to right on screen, v = x + y runs top to bottom.
+var LANDING_U, POINT_RADIUS, MAIN, MAIN_CAP, FIELD_FORMAT = 64;   // the first four follow the current map; the last marks a moved save
+var FIELD_TIME = { online: 300, cat: 420, drill: 240 }, FIELDS_PER_STEP = 2, ORDER_HOLD = 9;
+var FIELDS = [
+  { name: duckText("สามสะพาน"), desc: duckText("แม่น้ำกลางแผนที่ ข้ามได้สามสะพาน"), size: 64, landing: -36, radius: 4.5, main: {"x": 48.5, "y": 14.5, "half": 5.5}, mainCap: 8, cap: 0, gems: 50, royal: false,
+    rivers: [{"c":0,"amp":2.6,"ph":0,"half":4}], bridges: [{"u":-0.152,"v":32,"half":5.4},{"u":0.303,"v":64,"half":5.4},{"u":-0.453,"v":96,"half":5.4}], lakes: [], ridges: [[18,37,18,56],[18,72,18,91]],
+    roads: [[[-44,64],[0,64],[34,64]],[[-40,60],[-28,42],[-16,34],[0,32],[14,33],[26,40],[34,54]],[[-40,68],[-28,86],[-16,94],[0,96],[14,95],[26,88],[34,74]]],
+    points: [[10,26],[21,43],[38,54],[22,12],[37.75,26.25],[52,42],[34,6],[58,30]], posts: [[27.5,36.5],[13.5,19.5],[44.5,50.5],[36.5,27.5],[44,20]],
+    woods: [[-10.34,75.26,2.43,"t"],[16.56,104.39,2.72,"r"],[-21.02,76.53,2.77,"t"],[-21.26,49.06,2.75,"r"],[-15.24,21.05,2.27,"t"],[-17.93,103.89,2.61,"p"],[13.94,22.59,2.68,"t"],[23.47,28.97,2.31,"r"],[9.47,52.14,2.32,"t"],[-11.95,56.98,2.84,"r"],[7.33,106.8,2.48,"t"],[-27.26,33.02,2.22,"r"],[-28.44,93.91,2.1,"t"],[-29.05,54.1,2.19,"p"],[-11.76,111.85,2.17,"t"],[-7.88,19.12,1.64,"r"],[25.38,98.52,1.53,"t"],[-8.34,27.48,1.62,"r"],[6.25,43.81,1.39,"t"],[-11.86,47.19,1.44,"r"],[-11.78,83.44,1.57,"t"],[-29.87,70.3,1.47,"p"],[-11.18,100.84,1.18,"t"],[-29.05,76.07,1.15,"r"],[6.27,116.28,1.1,"t"],[-7.85,13.11,1.05,"r"],[13.01,15.37,1.04,"t"],[-6.89,89.41,1.13,"r"],[11.03,73.94,1.15,"t"],[10.93,80.79,1.15,"r"],[-6.1,69.02,1.05,"t"],[-5.57,83.94,1.12,"r"]],
+    ground: 'b6a7d2aBc1a11b8a5d2a9c4a10b9a7d4a4c5a10b9a6d5a3c4a12b9a5d5a4c3a14b8a4d5a1Cb8a4d3a1Eb8a1Lb7aDc1a12c1a5b7aBc3a11c2a5b7aBc3a10c1a7b6aCc3a11c3a3b6e2aBc3a10c3a4b4e4aBc3aZc3a5b2e6aBc3a16b1e7aCc3aUd3a5c1a2e7aEc3aTd4a3c3e7b2a4d2a8c3aSd4a3c3a1e5b4a3d2a9c3aRd4a4c1a3e3b5a3d2a3d3a4c2a14e1b7a7d4a1Bb7a5d5a1Cb7a5d4a1Cb8a5d2a1Eb8a1Lb8a1Lb9aFc2a13b9a3e1aAc3aIc3aDc2a3bAe3aAc3aHc4aBc3a4b8e5aAc3aGc4aCc2a6b5e7a5d1a4c3aFc4aLb3e7b1a4d3a4c3aQc2a5c5a3e7b3a4d1a6c3aOc4a4c5a3e6b6aAc3aMc6a3c5a4e4b8a4c2a4c3aLc6a3c5a5e2a1b9a3c2a5c3a6d2aCc5a5c3aAb9aAc3a4d3aDc3aFd3a3b8aAc1a6d2aWd1a5b8aVb1aPb8aTb3aId1a6b7aSb5aFd5a5b7aCc3aDb4aFd5a6b7aAc5aCb3aGd5a7b6aAc5aWd3a4c2a2b6e2a8c5a13c2a3b4e4a7c5aRd3a6d2a7b2e6a8c1aSd5a4d3a3c2a2b1e7a4d2aVd6a4d2a3c2a2e7a4d4aOb3a3d5aDe7b2a3d5aNb3a4d4aEe5b4a2d4aPb1a2c1a3d1aHe3b5a2d4aRc3aLe1b7aXc1aOb7a1Mb7a4d2a1Ad2a3b8a3d2a1Ad2a4b8a1Lb9a1Ab2a8b9aYd3a7b4a8bAaWd4a5b6a2d4a2bAaVd4a5b6a2d4a4b8aVd3a7b4a3d4a5b7a1Dd2a8b5' },
+  { name: duckText("หุบเขาหิน"), desc: duckText("แนวผาแบ่งทางเป็นสามเลน มีช่องลัดตรงกลาง"), size: 64, landing: -36, radius: 4.5, main: {"x": 48.5, "y": 14.5, "half": 5.5}, mainCap: 8, cap: 0, gems: 50, royal: false,
+    rivers: [], bridges: [], lakes: [], ridges: [[-26,46,-4,46],[5,46,19,46],[-26,82,-4,82],[5,82,19,82]],
+    roads: [[[-44,64],[34,64]],[[-40,60],[-27,35],[0,32],[24,34],[34,54]],[[-40,68],[-27,93],[0,96],[24,94],[34,74]],[[0.5,32],[0.5,64],[0.5,96]]],
+    points: [[9,23],[41,55],[26,38],[23,9],[38,26],[55,41],[35,6],[58,29]], posts: [[20,44],[23.75,23.25],[40.75,40.25],[36,28],[44.5,19.5]],
+    woods: [[12.3,18.37,2.53,"t"],[3.67,9.8,2.81,"r"],[0.26,113.07,2.49,"t"],[-23.4,57.35,2.82,"r"],[9.25,53.67,2.26,"t"],[-19.64,72.34,2.66,"p"],[-3.24,16.57,2.43,"t"],[-5.63,104.29,2.83,"r"],[-28.79,71.95,2.39,"t"],[-12.06,20.32,2.3,"r"],[3.23,25.44,2.31,"t"],[10.54,107.33,2.28,"r"],[-22.47,101.19,1.83,"t"],[6.66,39.04,2,"p"],[-6.63,73.12,1.95,"t"],[23.64,100.24,2.05,"r"],[3.58,102.42,2.23,"t"],[-6.88,25.76,1.41,"r"],[-5.63,88.3,1.52,"t"],[5.39,70.94,1.43,"r"],[-4.85,53.79,1.4,"t"],[-23.97,28.56,1.66,"p"],[14.84,74.7,1.36,"t"],[-14.58,107.37,1.48,"r"],[-14.03,53.57,1.64,"t"],[21.27,24.79,1.59,"r"],[-7.81,115.71,1.42,"t"],[9.11,114.55,1.42,"r"],[18.31,104.86,1.42,"t"],[0.79,123.11,1.37,"p"],[20.24,88.51,1.07,"t"],[9.03,75.54,1.01,"r"],[18.8,40.13,1.15,"t"],[-32.25,59.82,1.05,"r"],[-5.44,38.03,1.1,"t"],[-20.64,88.36,1.19,"r"],[9.9,87.55,1.09,"t"],[-19.5,38.99,0.99,"r"],[17.15,52.62,1.18,"t"],[4.93,18.32,1.17,"r"],[-12.55,76.08,1,"t"],[-19.35,23.29,1,"r"],[5.65,120.02,1,"t"]],
+    ground: 'a6c2aEc2a18c5a4d4a4c4a17c5a4d5a4c2a18c6a3d5a1Ec5a4d4a1Gc3a7d1a1Mc3a1Ld1a4c1a1Ld4a1Nd5a4d3a1Gd5a3d5aBd3a12d3a4d5aCd1a1Ad4aGc1a1Qc3aXc3aGb2a6c3aXc4a2c3aAb4a4c3aYc4a2c3aAb4a3c3aZc4a3c1aBb3a3c3a4d2a1Ic3a5d2a1Hc3a11c2aLc3a3d3aWc2aCd2a8c1a3d5a1Ad1aCd5a1Od3a1Fc2a17b3aFc3a17b3aEc3a18b2aEc3a1Hc1a6c3a4d3a1Bc2a4c3a5d3aHd3aWc3a7d1aJd2a4c1aQc3aMc1aAc3aOc3a4d2aGc3a2c1a5c3aOc3a4d3aGc2a2c2a4c3a4d1aJc3a5d3aPc3a4d2aIc3aXc3aPc2aXc3aEc2a18c3aEc4aFc4aDd3a7c3a3d2aAc4aEc6aBd4a8c1a4d2aAc4aEc6aBd4a17c6aCd2a19c4aJc2aKd3aQb2a4d1a5c3aKd3aPb5a2d2a3c3aMd1aFc2a9b5a6c3a3d1aZc2a9b5a5c3a3d3aFc2aSb5a4c3a4d3a9d2a3c4aNd3a2b2a5c3aGd4a2c4aMd5a7c3aHd4a2c4aMd5a6c3aId4a3c2aNd5a5c3aKd2a7c2aLd3a5c3aHc3a9c3aSc3a3c1aDc5a9c2aSc2a4c2aCc5a3d3a13c1aDc5a2d5a1Gc5a2d5a3d2a1Cc3a3d5a3d2a1Jd3a1Gc1a1Jd3a4c3a5d2a6b2a13d3a4c3a5d2a6b2a13d3aCd2a1Cd1aO' },
+  { name: duckText("ทะเลสาบใหญ่"), desc: duckText("สะพานยาวข้ามทะเลสาบ หรืออ้อมฝั่งเหนือใต้"), size: 64, landing: -36, radius: 4.5, main: {"x": 48.5, "y": 14.5, "half": 5.5}, mainCap: 8, cap: 0, gems: 50, royal: false,
+    rivers: [], bridges: [{"u":0,"v":64,"half":15}], lakes: [{"u":0,"v":64,"ru":13.5,"rv":20}], ridges: [[21,43,21,53],[21,75,21,85]],
+    roads: [[[-44,64],[34,64]],[[-40,60],[-23,43],[-8,38],[12,38],[25,40],[34,54]],[[-40,68],[-23,85],[-8,90],[12,90],[25,88],[34,74]]],
+    points: [[20.5,43.5],[10,19],[19,10],[45,54],[54,45],[7.5,32.5],[34.5,5.5],[58.5,29.5]], posts: [[24.5,39.5],[39.5,24.5],[19.5,19.5],[44.5,44.5],[44.5,19.5]],
+    woods: [[-8.45,109.41,2.26,"t"],[6.6,14.77,2.56,"r"],[-18.28,49.44,2.68,"t"],[-22.63,99.27,2.55,"r"],[0.67,113.59,2.77,"t"],[-5.41,14.18,2.58,"p"],[-17.46,77.63,2.86,"t"],[20.86,99.86,2.87,"r"],[-26.9,90.65,2.56,"t"],[20.52,28.21,2.78,"r"],[-22.25,29.62,1.97,"t"],[11.7,110.19,2.2,"r"],[-0.25,5.61,1.91,"t"],[13.65,82.28,1.99,"p"],[-0.07,123.82,1.94,"t"],[1.14,105.19,1.56,"r"],[15.84,20.09,1.45,"t"],[-16.94,93.32,1.49,"r"],[-16.18,19.45,1.51,"t"],[-0.62,24.72,1.45,"r"],[-27.97,55.68,1.49,"t"],[0.21,94.77,1.19,"r"],[-18.17,107.18,1.12,"t"],[-24.25,73.05,1.02,"r"],[5.64,119.92,1,"t"],[-0.29,32.5,1.13,"r"],[-32.13,46.32,1.09,"t"],[-31.49,69.85,1.12,"r"],[-28.96,31.32,1.03,"t"],[13.63,48.38,1,"r"],[-11.49,84.5,1.01,"t"],[-17.05,56.96,1.23,"r"],[16.42,93.27,1.06,"t"]],
+    ground: 'a1Td3aDd2a4c3a13d4a4c4a4d2a3c5a12d3a4c5a9c5a13d2a4c5a9c5a1Ac4a9c5a1Bc2aCc1a16b3a1Ob5a1Nb5a1Nb5aOc2aXb4a5c2aIc3a15c2aJc3a14c2aKc3a1Qc3a16c2aIc3aRd1aDc2aEc1a4c2aQd3aRc2aWd3a45b7a1KbBa1GbDa1EbGe2aRd3aFbGe4aQd4aEbFe6aPd4aEbEe7a6c2aHd3aFbDe7b1a6c3aYbCe7b2a7c3aDd2aIbBe7b4a7c3aCd2aIbAe7b6a7c3aPd3a4b8e7b7a8c3aNd5a3b7e7b8a4b2a3c2aNd5a3b6e7bAa2b4aRd5a4b4e7bBa2b4aRd5a5b2e7bCa2b4aTd1a3c2a2b1e7bDa13c2a2e7bEaAd1a3c4a8d2aFe6bFaAd2a2c5a7d2aGe4bGaDc6aEd2aAe2bGaFc5aDd3aEbDaGc4aFd2aFbBa1Kb7a38d4a1Nd6aEc1a17d6a3d1a9c3aBc2aPc2a2d6a3d1aMc4aPc1a3d4aRc4aJc2a13c4aJc2aWc3a1Pc3a1Qc1a1Bc3aFd4a16c3aFd5aZd2a5c1aFd6a2d2aUd4aFd3a3d5a2d2aTd5a4c1a9d5a2d4aYd5a2c4a8d5a15d4a2c5a8d3a9d2a11c5aJd4a10c4a3d3aEd4a12c1a5d1aGd2a1' },
+  { name: duckText("สองสายน้ำ"), desc: duckText("คลองสองสาย ต้องข้ามสะพานสองรอบ"), size: 64, landing: -36, radius: 4.5, main: {"x": 48.5, "y": 14.5, "half": 5.5}, mainCap: 8, cap: 0, gems: 50, royal: false,
+    rivers: [{"c":-13,"amp":1.6,"ph":0,"half":3},{"c":13,"amp":1.6,"ph":2,"half":3}], bridges: [{"u":-12.774,"v":30,"half":4.4},{"u":-12.814,"v":64,"half":4.4},{"u":-13.586,"v":98,"half":4.4},{"u":13.498,"v":46,"half":4.4},{"u":11.88,"v":82,"half":4.4}], lakes: [], ridges: [],
+    roads: [[[-44,64],[0,64]],[[-40,60],[-28,38],[-13,30],[0,30],[8,44],[13,46],[24,48],[34,58]],[[-40,68],[-28,90],[-13,98],[0,98],[8,84],[13,82],[24,80],[34,70]],[[0,64],[13,46]],[[0,64],[13,82]]],
+    points: [[19,45],[15,15],[32,32],[49,49],[6.5,33.5],[30.5,57.5],[34,7],[57,30]], posts: [[28.5,35.5],[12.5,18.5],[45.5,51.5],[33,13],[51,31]],
+    woods: [[1.83,51.01,2.26,"t"],[4.3,11.87,2.31,"r"],[1.99,113.2,2.69,"t"],[-0.11,83.5,2.46,"r"],[21,30.31,2.35,"t"],[-25.24,77.04,2.43,"p"],[22.24,99.71,2.44,"t"],[-29.42,53.51,2.55,"r"],[-2.66,43.5,2.4,"t"],[-6.29,52.98,1.98,"r"],[-6.35,116.41,1.97,"t"],[-21.01,25.81,2,"r"],[-1.16,5.9,1.93,"t"],[-3.34,15.71,1.85,"p"],[-3.47,74.68,1.43,"t"],[-21.7,100.35,1.41,"r"],[0.15,121.5,1.57,"t"],[-19.25,72.27,1.5,"r"],[-18.29,82.28,1.07,"t"],[-31.51,71.34,1.11,"r"],[19.36,22.78,1.1,"t"],[3.45,20.39,1.01,"r"],[-21.89,51.32,1.04,"t"],[-5.6,107.72,1.08,"r"],[29.1,95.9,1.22,"t"],[-27.78,97.76,1.19,"r"]],
+    ground: 'aBb5a1Nb6a3d2a17d3a2c4a2b5a3d2a3d2a11d4a2c4a3b5a6d4a11d3a2c4a4b5a4d5a17c3a4b6a3d5a1Fb6a3d3a1Hb6a1Bb3a3c2a4b6a15b1a3b4aAb6a14b2a3b3aBb6a13b3aHb7a11b4aHb7a2e1aXb5aHb7e3aWb6aIb4e5aWb6aIb2e7aWb6aIe7b1aXb5a1e1aGe6b3aXb4e3aGe4b5aXb2e5aGe2a1b6aWb1e7aJb6aSc1a2e7a7d3aBb6aQc3a1e6b1a6d5a3d1a7b6aOc4a2e4b3a5d5a1d4a7b6aOc3a3e2b5a4d4a2d5a7b6aVb5aAd4a9b5aWb5aAd3aAb5aWb5aNb5aVb6a5c3aEb6aVb6a3c4aFb5aWb6a3c3aGb5aWb6a3c1aIb5e1aVb6aLb4e3aDd1aHb6aLb2e5aBd3aHb7a2e1aHe7aBd1aJb7e3aFe7aSd2a3b5e5aEe6b2a9d2aGd1a6b2e7aEe4b4a7d4aNe7a5d3a8e2b6a6d4aBc4a8e6b3a3d3a4c2a5b6a5d4aBc4a9e4b5a3d1a4c4a5b6a4d4aAc6a9e2b7a6c5a6b6aIc4aEb6a5c5a7b7aHc3aFb6a5c3a9b7aVc1a3b6aHb7aTc3a3b6aIb7aRc3a4b6aIb7aYb6aIb7aYb5aKb5aOb4a3d2a2b5aKb4aJc2a3b4a3d2a3b5aKb3aJc2a2b5a8b6aLb1aOb4a9b5e2a19b1aCb3e4aBd3a18b1e6a9d5a17e7a9d5a16e7a5c2a3d5a17e5b2a4c2a4d3a19e3b4a1Me1b6a6d2a4d2a14c3a2b6a4d4a2d3a14c3a3b6a3d4a2d3a10c2a9b6a2d4a15c2aAb6aC' },
+  { name: duckText("อาณาจักรเป็ดทอง"), desc: duckText("ใหญ่กว่าเท่าตัว จุฐานได้สองเท่า สวนดอกไม้และน้ำพุเป็ดทอง"), size: 90, landing: -56, radius: 5.5, main: {"x": 73.5, "y": 17.5, "half": 7}, mainCap: 14, cap: 12, gems: 1500, royal: true,
+    rivers: [{"c":0,"amp":2,"ph":1,"half":3.2}], bridges: [{"u":-0.885,"v":26,"half":4.6},{"u":-0.166,"v":52,"half":4.6},{"u":0,"v":90,"half":14.5},{"u":1.887,"v":128,"half":4.6},{"u":-1.276,"v":154,"half":4.6}], lakes: [{"u":0,"v":90,"ru":12,"rv":21}], ridges: [],
+    roads: [[[-64,90],[0,90],[54,90]],[[-60,84],[-44,74],[-28,54],[-12,50],[0,52],[14,50],[29,50],[38,68],[54,84]],[[-60,96],[-44,106],[-28,126],[-12,130],[0,128],[14,130],[29,130],[38,112],[54,96]],[[-28,54],[-26,32],[-12,25],[0,26],[12,25],[28,30],[29,50]],[[-28,126],[-26,148],[-12,155],[0,154],[12,155],[28,150],[29,130]]],
+    points: [[24.5,65.5],[12,48],[42,78],[33.5,56.5],[9,27],[63,81],[24,40],[50,66],[40,24],[66,50],[27,9],[81,63],[57,33],[49,9],[81,41]], posts: [[21.5,30.5],[59.5,68.5],[36.5,53.5],[53.5,36.5],[55.5,19.5],[71.5,36.5]],
+    woods: [[-27.19,69.19,2.33,"t"],[52.05,67.54,2.31,"g"],[-36.73,45.47,2.83,"t"],[-48.35,68.02,2.54,"r"],[-30.66,106.21,2.58,"g"],[20.26,76.73,2.87,"t"],[32.13,104.21,2.25,"p"],[-31.03,78.44,2.77,"g"],[-47.57,55.14,2.51,"t"],[-48.41,111.28,2.82,"g"],[16.23,101.92,2.46,"t"],[80.85,88.97,2.58,"r"],[50.21,111.09,2.31,"g"],[-44.38,129.58,2.65,"t"],[62.46,110.63,2.8,"p"],[74.27,81.55,2.4,"g"],[35.53,80.97,2.54,"t"],[8.2,163.94,2.42,"g"],[68.63,103.47,2.27,"t"],[-36.3,136.96,2.32,"r"],[-11.45,162.14,2.75,"g"],[35.27,46.16,2.46,"t"],[-21.31,104.54,2.42,"p"],[31.19,72.71,2.35,"g"],[66.26,74.41,2.6,"t"],[53.85,120.86,2.45,"g"],[-19.56,76.7,2.64,"t"],[-7.21,17.9,1.83,"r"],[-8.86,136.08,2.14,"g"],[39.6,134.77,1.81,"t"],[24.19,106.4,1.96,"p"],[14.1,18.01,1.88,"g"],[29.77,113.73,2.29,"t"],[28.58,63.68,2.05,"g"],[60.18,65.99,1.59,"t"],[5.83,33.9,1.62,"r"],[-7.81,56.09,1.44,"g"],[-49.71,120.17,1.6,"t"],[9.62,44.22,1.69,"p"],[16.3,160.11,1.52,"g"],[-31.47,96.78,1.41,"t"],[9.28,137.23,1.58,"g"],[39.1,99.9,1.71,"t"],[-31.72,145.08,1.49,"r"],[-14.27,20.49,1.66,"g"],[-6.18,123.77,1.41,"t"],[-9.65,43.24,1.41,"p"],[-20.4,132.92,1.51,"g"],[73,97.02,1.18,"t"],[25.21,55.94,1.09,"g"],[26.81,123.38,1.21,"t"],[-40.66,102.43,1.26,"r"],[-27.33,113.13,1.19,"g"],[-5.46,8.87,1.12,"t"],[45.67,48.2,1.16,"r"],[53.51,55.96,1.11,"g"],[34.25,143.13,1.01,"t"],[-32.35,131.16,1,"g"],[-42.67,78.74,1.08,"t"],[-24.07,57.57,1.01,"r"],[-31.88,34.86,1.17,"g"],[-21.51,155.86,1,"t"],[-52.23,94.64,1.16,"r"],[33.29,95.62,1.22,"g"],[-37.26,72.79,1.26,"t"],[-51.53,84.34,1.03,"g"],[-20.53,23.04,1.01,"t"]],
+    ground: 'b6a9d2aTc2a6d2aYb7a7d4aSc2a6d2a6d2a6d1a6d2aCb7a6d4a18d3a3d4a4d4a3c4a5b6a7d2aMd3aKd3a3d5a3d4a2c5a6b6aTd5aPd5a3d4a2c5a7b6aSd5aGd1a8d5a3d3a4c4a4d2a2b6aRd5aFd4a7d2aDc2a5d2a3b5aSd3aFd5aYb6a1Ad4aZb6e1a18d3a11b4e3a27c3a2b2e5a1Wd2a8c3a2b1e7a2c1a1Sd2a8c3a2e7a2c3a25e7b1a2c3aJd1a1Me5b3a2c2aId3a17d2a5d3a5e3b5a7b3aGd4a10d4a3d4a6e1a1b6a6b4aFd4a10d4a4d2aAb6a6b2aGd4a3d2aVd4aGb7aOd2a3d4aVd2aIb7aSd4a3d2aVd2aEb7aRd4a2d4aPb3a3d1aFb8a1e2aMd4a2d5aNb5aKb6e4aRd5aNb5aLb4e6aQd4aOb5aHb2a3b2e7aId1aZb5aGb3a4e7b2aFd5aYb3aIb2a4e6b4aEd5a1Qe4b6aDd5aSd3aWe2a1b7aCd5aHd3a8d4aZb8aBd3aDd2a3d3a7d5aUd3a4b7aQd3a2d3a8d4a3d3a2d1aLd2a6b7a16d2a3d8aTbAa17d5a1d1aVbCaMb3aFd5aYbDaJb4aGd3aYbFa2e2aEb4a1HbGe4aDb4aNd2aSbFe6a12d5aQbEe7aAb2aQd5a9c2aFbDe7a5d2a3b4a3d3aJd5a9c1aGbCe7b1a4d4a2b4a3d4aId5aRbAe7b3a3d5a2b3a3d4aJd3aSb9e7b5a2d4a9d3a1Fb8e7b6a2d4a1Ld1a6b6e7b8a1Hd4a3d5a4b5e7b9aUd3aKd4a3d5a5b3e7bAaId2a9d4aKd4a3d5a6b1e7bCaHd2aAd3a3d3aEd4a3d5a6e7bDaYd5aLd3a6e7bEaYd5aUe6bFaZd4aGd3aCe4bGaZd3aGd5aCe2a2bFaVd1aId2a2d5aHbEaVd2aHd2a2d5aJbDa14c4aAd4aMbCa11c5a15b8a10c5a17b8aZc4a18b8a1e2aWc2a6d2a13b6e4a13d2aLb4aFb4e6a1Ob5aHb1e7a4d1a1Bd3a5b5aHe7b1a3d3a1Ad3a6b3aEd3a1e6b3a2d3a1Bd1aOd3a2e4b4a3d1a1Gd3aOe2b6aYd2aId5aQb6aYd1aId5aRb6a1Gd5a2d2aOb5a1Bc2a4d3a3d2aJd1a5b5aEd1aVc2aUd4a3b6aCd3aLc1a8c2aTd5a4b6aBd3aKc2a14d3a6b5aZc1a15d1a8b4e2a1Vd2aFb3e4a7d1a1Md3aFb1e6a4d4aWd3aMd3aFe7a4d4aVd5a12e7b1a4d4aVd5a13e5b3a3d4aVd5a14e3b5a11d5aEd2aPe1a1b6a11d2aHd1aRb7a15d1a16b7a13d3a5d2a5c2aNd3a2b7a12d3a3d5a3c4aLd5a2b8a11d1a4d5a3c5aKd5a4b7a15d5a3c4a3c3aFd5a5b7a14d5a4c3a3c3a8d2a5d5a6b6a16d1aDc2a9d1a7d1aAb4' }
+];
+var CUR = null, POINTS = [], TERRAIN = null, FIELD_INDEX = -1, fieldChanged = null;
+FIELDS.forEach(function (m) {   // ground: 0 open, 1 water, 2 rock, 3 woods, 4 bridge (walk, no building)
+  var t = m.terrain = new Uint8Array(m.size * m.size), n = 0;
+  m.ground.replace(/([a-e])([0-9A-Z]+)/g, function (_, k, run) { run = parseInt(run, 36); t.fill('abcde'.indexOf(k), n, n + run); n += run; });
+  m.points = m.points.map(function (p) { return { x: p[0], y: p[1] }; });
+});
+function setField(i) {
+  i = FIELDS[i] ? i : 0; if (i === FIELD_INDEX) return;
+  CUR = FIELDS[i]; FIELD_INDEX = i; MAP = CUR.size; LANDING_U = CUR.landing; POINT_RADIUS = CUR.radius; MAIN = CUR.main; MAIN_CAP = CUR.mainCap; homeTiles = null; POINTS = CUR.points; TERRAIN = CUR.terrain; SOLID = null; if (fieldChanged) fieldChanged();
+}
+function terrainBlocks(x, y) { // ground troops
+  x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= MAP || y >= MAP) return true;
+  var k = TERRAIN[y * MAP + x]; return k > 0 && k < 4;
+}
+
+// ---------- plots ----------
+// Plot 1 is the one round the duck house; plot n + 2 belongs to lamp post n. 0 = no power here.
+function plotAt(m, x, y, extra) {
+  if (Math.abs(x - m.main.x) < m.main.half + extra && Math.abs(y - m.main.y) < m.main.half + extra) return 1;
+  var best = 0, bd = m.radius + extra; m.points.forEach(function (p, i) { var d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i + 2; } }); return best;
+}
+function plotMask(m, walls) { // walls may also ring a plot
+  var key = walls ? 'wallMask' : 'buildMask'; if (m[key]) return m[key]; var N = m.size, a = m[key] = new Uint8Array(N * N);
+  for (var y = 1; y < N - 1; y++) for (var x = 1; x < N - 1; x++) if (!m.terrain[y * N + x]) a[y * N + x] = plotAt(m, x + .5, y + .5, walls ? 1.6 : 0);
+  return a;
+}
+function plotCap(m, z, hq) { return z === 1 ? m.mainCap : m.cap || (hq >= 9 ? 11 : hq >= 8 ? 10 : hq >= 7 ? 9 : 8); }
+function plotFor(m, k, x, y) { // the one plot that holds this whole footprint, or 0
+  var N = m.size, s = B[k].size; if (x < 1 || y < 1 || x + s > N - 1 || y + s > N - 1) return 0; if (k === 'wall') return plotMask(m, true)[y * N + x];
+  var a = plotMask(m), z = a[y * N + x]; if (!z || k === 'hq' && z !== 1) return 0;
+  for (var j = y; j < y + s; j++) for (var i = x; i < x + s; i++) if (a[j * N + i] !== z) return 0; return z;
+}
+// Two more of every defence, each 40% dearer, so there are towers to spare for the outer plots.
+Object.keys(B).forEach(function (k) { if (B[k].kind === 'defense') B[k].max = B[k].max.map(function (n) { return n ? n + 2 : 0; }); });
+bCost = (function (raw) { return function (k, lv) { var n = raw(k, lv); return B[k].kind === 'defense' ? Math.round(n * 1.4 / 10) * 10 : n; }; })(bCost);
+
+// Lay any base out on a map: used once for a player's old 40x40 base, for bases the server still holds in the old form,
+// for helper bases and for the cat stages. Nothing is dropped and nothing depends on chance, so every device agrees.
+// start: put the duck house on that lamp post's plot instead (the first cat stages sit close to the landing meadow).
+function spreadLayout(list, field, start) { // roomy first; closer together when that leaves anything outside the plots
+  var m = FIELDS[field], out; [1, 0].some(function (gap) { out = spreadWith(list, m, start, gap); return out.fits; }); return out.list;
+}
+function spreadWith(list, m, start, GAP) {
+  var MAP = m.size, MAIN = m.main, MAIN_CAP = m.mainCap, fits = true, a = plotMask(m), used = new Uint8Array(MAP * MAP), out = list.map(function (b) { return Object.assign({}, b); }), load = {};
+  var hq = out.find(function (b) { return b.k === 'hq'; }), lv = hq ? hq.lv : 1, home = start === undefined ? MAIN : m.points[start], z0 = start === undefined ? 1 : start + 2;
+  function free(x, y, s, z, gap) {
+    for (var j = y - gap; j < y + s + gap; j++) for (var i = x - gap; i < x + s + gap; i++) { if (i < 1 || j < 1 || i >= MAP - 1 || j >= MAP - 1) return false; var n = j * MAP + i, inside = i >= x && j >= y && i < x + s && j < y + s; if (used[n] || inside && (m.terrain[n] || z && a[n] !== z)) return false; } return true; }
+  function take(b, x, y) { b.x = x; b.y = y; var s = B[b.k].size; for (var j = y; j < y + s; j++) for (var i = x; i < x + s; i++) used[j * MAP + i] = 1; }
+  function into(b, z, gap) { // the free spot nearest the middle of a plot
+    var c = z === 1 ? MAIN : m.points[z - 2], s = B[b.k].size, best = null, bd = 1e9;
+    for (var y = Math.floor(c.y) - 8; y <= c.y + 7; y++) for (var x = Math.floor(c.x) - 8; x <= c.x + 7; x++) { var dx = x + s / 2 - c.x, dy = y + s / 2 - c.y, d = dx * dx + dy * dy; if (d < bd && free(x, y, s, z, gap)) { bd = d; best = [x, y]; } }
+    if (!best) return false; take(b, best[0], best[1]); if (b.k !== 'hq') load[z] = (load[z] || 0) + 1; return true; }
+  if (hq) { if (z0 === 1) take(hq, Math.floor(MAIN.x) - 1, Math.floor(MAIN.y) - 1); else into(hq, z0, 0); }
+  var rest = out.filter(function (b) { return b.k !== 'hq' && b.k !== 'wall'; });
+  var plots = m.points.map(function (p, i) { return { z: i + 2, d: (p.x - home.x) * (p.x - home.x) + (p.y - home.y) * (p.y - home.y) }; }).sort(function (p, q) { return p.d - q.d || p.z - q.z; }).map(function (p) { return p.z; }).filter(function (z) { return z !== z0; });
+  function put(b, list) { return list.some(function (z) { return (load[z] || 0) < plotCap(m, z, lv) && into(b, z, GAP); }) || list.some(function (z) { return (load[z] || 0) < plotCap(m, z, lv) && into(b, z, 0); }); }
+  // the house keeps its nest, monument, laboratory, one of each store and a little cover
+  var near = []; ['alliance', 'herohall', 'lab', 'honeyjar', 'veggiejar', 'syrupjar', 'slingshot', 'boxtower', 'mortar', 'barracks', 'camp'].forEach(function (k) { var b = rest.find(function (b) { return b.k === k; }); if (b && near.length < MAIN_CAP) near.push(b); });
+  near.sort(function (p, q) { return B[q.k].size - B[p.k].size; }); near.forEach(function (b) { if ((into(b, z0, GAP) || into(b, z0, 0))) rest.splice(rest.indexOf(b), 1); });
+  // the others are dealt out plot by plot: towers first so every plot gets some, big buildings before small ones
+  var count = Math.min(plots.length, Math.max(1, Math.ceil(rest.length / (m.cap ? 8 : 7)))), turn = 0, far = plots.slice(0, count), spare = plots.slice(count);
+  rest = rest.map(function (b, i) { return { b: b, i: i, r: B[b.k].size > 2 ? 0 : B[b.k].kind === 'defense' ? 1 : 2 }; }).sort(function (p, q) { return p.r - q.r || p.i - q.i; }).map(function (p) { return p.b; });
+  rest.forEach(function (b) {
+    var order = far.slice(turn % count).concat(far.slice(0, turn % count)); turn++; if (put(b, order) || put(b, spare) || put(b, [z0])) return;
+    fits = false; plots.concat(z0).some(function (z) { return into(b, z, 0); }) || anywhere(b); });   // over the limit: better crowded than lost
+  function anywhere(b) { var s = B[b.k].size, best = null, bd = 1e9; for (var y = 1; y < MAP - s; y++) for (var x = 1; x < MAP - s; x++) { var d = (x - home.x) * (x - home.x) + (y - home.y) * (y - home.y); if (d < bd && free(x, y, s, 0, 0)) { bd = d; best = [x, y]; } } if (best) take(b, best[0], best[1]); }
+  // walls ring the house first, then the busiest plots; a short supply covers the side raiders come from
+  var walls = out.filter(function (b) { return b.k === 'wall'; }).map(function (b, i) { return { b: b, i: i }; }).sort(function (p, q) { return q.b.lv - p.b.lv || p.i - q.i; }).map(function (p) { return p.b; });
+  [z0].concat(far, spare, z0 === 1 ? [] : [1]).forEach(function (z) {
+    if (!walls.length) return; var ring = [], w = plotMask(m, true);
+    for (var y = 2; y < MAP - 2; y++) for (var x = 2; x < MAP - 2; x++) { var n = y * MAP + x; if (a[n] || used[n] || w[n] !== z) continue; var touch = false; for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) if (a[n + j * MAP + i] === z) touch = true; if (touch) ring.push({ x: x, y: y, u: x - y, v: x + y }); }
+    ring.sort(function (p, q) { return p.u - q.u || p.v - q.v; }); ring.forEach(function (p) { if (walls.length) take(walls.shift(), p.x, p.y); });
+  });
+  walls.forEach(anywhere);
+  return { list: out, fits: fits };
+}
+function validField(f, hq) { // the part of an uploaded base that is not its buildings: which map, and the guard posts
+  if (!f || f.v !== 1 || !FIELDS[f.map] || !Array.isArray(f.guards) || f.guards.length > postCap(hq)) throw Error('field');
+  return { v: 1, map: f.map, guards: f.guards.map(function (g) { if (!g || !POST[g.k] || ![g.x, g.y].every(Number.isFinite) || !postOpen(FIELDS[f.map], g.x, g.y)) throw Error('guard'); return { k: g.k, x: g.x, y: g.y }; }) };
+}
+
+// ---------- guard posts ----------
+// A post is a small squad that waits at one spot, chases raiders that come close, then walks back.
+var POST = { fork: 5, sling: 4, giant: 2, chef: 2 }, GUARD_SEES = 6.5, GUARD_LEASH = 8.5;
+var POST_RING = { 5: [[.7, .48], [-.2, .83], [-.83, .03], [-.31, -.79], [.64, -.56]], 4: [[.7, .48], [-.48, .7], [-.7, -.48], [.48, -.7]], 2: [[.45, .31], [-.45, -.31]] };
+function postCap(hq) { return hq < 2 ? 0 : hq < 3 ? 1 : Math.min(8, 2 + Math.floor(hq / 2)); }
+function postOpen(m, x, y) { var N = m.size; if (x < 1 || y < 1 || x > N - 1 || y > N - 1 || x - y < m.landing + 5) return false; var k = m.terrain[Math.floor(y) * N + Math.floor(x)]; return k === 0 || k === 4; }
+function postSpots(g) { return POST_RING[POST[g.k]].map(function (d) { return { x: g.x + d[0], y: g.y + d[1] }; }); }
+function defaultPosts(field, hq) { var kinds = ['fork', 'sling', 'giant', 'fork', 'chef']; return FIELDS[field].posts.slice().reverse().slice(0, Math.min(5, postCap(hq))).map(function (p, i) { return { k: kinds[i], x: p[0], y: p[1] }; }); }
+function placeGuards(list) {
+  (list || []).forEach(function (g) { postSpots(g).forEach(function (p, i) { if (terrainBlocks(p.x, p.y) || inBuilding(p.x, p.y)) p = freeSpot(g.x, g.y, .8, i); var hp = Math.round(uHp(g.k, 1) * 1.6);
+    R.troops.push({ side: 'cat', kind: g.k, guardUnit: true, post: p, x: p.x, y: p.y, hp: hp, max: hp, cool: .3 * (i % 3), face: Math.PI * .75, guardDamage: Math.round(uDmg(g.k, 1) * 1.2) }); }); });
+}
+function canSee(t, d) { var u = U[t.kind], shot = t.guardUnit && (u.hit === 'shot' || u.hit === 'fire'); return !d.dead && !d.under && !(d.invis > R.now) && (!U[d.kind].air || shot); }
+function postTick(t, dt) {
+  var u = t.guardUnit ? U[t.kind] : CATS[t.kind], shot = t.guardUnit && (u.hit === 'shot' || u.hit === 'fire'), reach = (shot ? Math.max(u.range, 2.5) : u.range) + .45, foe = t.foe;
+  function near(d) { var x = d.x - t.post.x, y = d.y - t.post.y; return Math.sqrt(x * x + y * y); }
+  if (!foe || !canSee(t, foe) || near(foe) > GUARD_LEASH) { foe = null; if (!(t.lookAt > R.now)) { t.lookAt = R.now + 250; var best = GUARD_SEES; R.ducks.forEach(function (d) { if (Math.abs(d.x - t.post.x) > best || !canSee(t, d)) return; var k = near(d); if (k < best) { best = k; foe = d; } }); } t.foe = foe; }
+  if (!foe) { if (near(t) > .25) step(t, t.post.x, t.post.y, u.speed, dt); else t.hp = Math.min(t.max, t.hp + t.max * .03 * dt); return; }
+  t.face = Math.atan2(foe.y - t.y, foe.x - t.x); if (Math.hypot(foe.x - t.x, foe.y - t.y) > reach) return step(t, foe.x, foe.y, u.speed, dt);
+  if (t.cool > 0) return; t.cool = u.rate; t.atk = R.now; signalHqDefense(R.now);
+  if (shot) shoot(t, foe, u.hit === 'fire' ? 'chili' : 'pebble', t.guardDamage, 0, 9, t.x, t.y, .7); else t.pend = { target: foe, dmg: t.guardDamage || u.dmg, left: .23, kind: 'smash' };
+}
+nestGuardUnitTick = (function (raw) { return function (t, dt) { return t.post ? postTick(t, dt) : raw(t, dt); }; })(nestGuardUnitTick);
+catTick = (function (raw) { return function (t, dt) { return t.post ? postTick(t, dt) : raw(t, dt); }; })(catTick);
+guardCanSee = (function (raw) { return function (foe) { if (!raw(foe)) return false; var h = R.headquarters, x = foe.x - h.x - 1.5, y = foe.y - h.y - 1.5; return x * x + y * y < 225; }; })(guardCanSee);   // the colonel stays within 15 tiles of home
+
+// ---------- battle ----------
+var FIELD_DRILL = false;
+startRaid = (function (raw) { return function (n, online) {
+  raw(n, online); R.drill = FIELD_DRILL; R.time = FIELD_TIME[online ? 'online' : R.drill ? 'drill' : 'cat'] + (CUR.cap ? 60 : 0); R.enc = new Uint8Array(MAP * MAP); R.fieldBudget = FIELDS_PER_STEP;
+  R.points = POINTS.map(function (p) { return { p: p, taken: false, b: R.buildings.filter(function (b) { if (b.k === 'wall') return false; var c = center(b), x = c.x - p.x, y = c.y - p.y; return x * x + y * y < POINT_RADIUS * POINT_RADIUS; }) }; });
+  if (online && online.field) placeGuards(online.field.guards); else if (typeof localGuards === 'function') localGuards(n);
+}; })(startRaid);
+enclosed = function () { return R.enc; };   // landing is decided by the meadow and captured posts, not by walls
+function landingOk(x, y) { return x - y < LANDING_U || R.points.some(function (o) { var dx = o.p.x - x, dy = o.p.y - y; return o.taken && dx * dx + dy * dy < POINT_RADIUS * POINT_RADIUS; }); }
+canDeploy = function (x, y) {
+  if (x < .3 || y < .3 || x > MAP - .3 || y > MAP - .3 || terrainBlocks(x, y) || !landingOk(x, y)) return false;
+  return !R.buildings.some(function (b) { return !b.dead && b.k !== 'wall' && rectDist(x, y, b) < 1; });
+};
+freeSpot = (function (raw) { return function (cx, cy, r, seed) {
+  for (var ring = 0; ring < 8; ring++) for (var i = 0; i < 16; i++) { var a = (i + seed * 5) / 16 * 6.283, rr = r + ring * .7, x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr; if (!terrainBlocks(x, y) && x > 1 && y > 1 && x < MAP - 1 && y < MAP - 1 && !inBuilding(x, y)) return { x: x, y: y }; }
+  return raw(cx, cy, r, seed);
+}; })(freeSpot);
+
+// Routes: one search per destination, shared by every duck going there.
+var SOLID = null;
+function makeField(goalTest, through) { // Dijkstra outward from the goal; next[tile] = the tile to step to
+  var N = MAP * MAP, g = grid(), cost = new Float32Array(N).fill(1e9), next = new Int32Array(N).fill(-1), done = new Uint8Array(N), hk = [], hn = [];
+  function push(n, k) { var i = hk.length; while (i) { var p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hn[i] = hn[p]; i = p; } hk[i] = k; hn[i] = n; }
+  function pop() { var top = hn[0], lk = hk.pop(), ln = hn.pop(), L = hk.length, i = 0; if (L) { for (;;) { var l = 2 * i + 1, r = l + 1; if (l >= L) break; if (r < L && hk[r] < hk[l]) l = r; if (hk[l] >= lk) break; hk[i] = hk[l]; hn[i] = hn[l]; i = l; } hk[i] = lk; hn[i] = ln; } return top; }
+  if (!SOLID || SOLID.g !== g) { SOLID = { g: g, a: new Uint8Array(N) }; for (var q = 0; q < N; q++) SOLID.a[q] = (TERRAIN[q] && TERRAIN[q] < 4) || (g[q] && R.buildings[g[q] - 1].k !== 'wall') ? 1 : 0; }
+  var block = SOLID.a;
+  for (var n = 0; n < N; n++) if (!block[n] && goalTest(n % MAP + .5, (n / MAP | 0) + .5)) { cost[n] = 0; push(n, 0); }
+  while (hk.length) {
+    var c = pop(); if (done[c]) continue; done[c] = 1; var cx = c % MAP, cy = c / MAP | 0, wall = g[c] ? R.buildings[g[c] - 1] : null;
+    var enter = wall && !through ? 6 + wall.max * wallBand(wall) / 160 : 0;
+    for (var d = 0; d < 8; d++) { var nx = cx + NDX[d], ny = cy + NDY[d]; if (nx < 0 || ny < 0 || nx >= MAP || ny >= MAP) continue;
+      var m = ny * MAP + nx; if (done[m] || block[m]) continue; if (d >= 4 && (block[cy * MAP + nx] || block[ny * MAP + cx] || wall || g[m])) continue;
+      var k = cost[c] + (d < 4 ? 1 : 1.414) + enter; if (k < cost[m]) { cost[m] = k; next[m] = c; push(m, k); } }
+  }
+  return { next: next, cost: cost };
+}
+function traceField(field, t) {
+  var sx = clamp(Math.floor(t.x), 0, MAP - 1), sy = clamp(Math.floor(t.y), 0, MAP - 1), n = sy * MAP + sx, g = grid(), path = [];
+  if (field.cost[n] >= 1e9) { var best = -1, bd = 1e9; for (var d = 0; d < 8; d++) { var x = sx + NDX[d], y = sy + NDY[d]; if (x < 0 || y < 0 || x >= MAP || y >= MAP) continue; var m = y * MAP + x; if (field.cost[m] < bd) { bd = field.cost[m]; best = m; } } if (best < 0) return null; path.push({ x: best % MAP + .5, y: (best / MAP | 0) + .5, wall: null }); n = best; }
+  for (var i = 0; i < 24 && field.next[n] >= 0; i++) { n = field.next[n]; var b = g[n] ? R.buildings[g[n] - 1] : null; path.push({ x: n % MAP + .5, y: (n / MAP | 0) + .5, wall: b && b.k === 'wall' ? b : null }); }   // the rest is traced when the duck gets there
+  return path;
+}
+function cachedField(key, goalTest, through) {
+  var f = R.routeCache.get(key); if (f) return f; if (R.fieldBudget <= 0) return undefined; R.fieldBudget--;   // two searches a step, so a big order never stalls a frame
+  if (R.routeCache.size >= 160) R.routeCache.clear(); f = makeField(goalTest, through); R.routeCache.set(key, f); return f;
+}
+findPath = function (t, target, range) { var f = cachedField(target.id + ':' + range + (t.cola ? ':c' : ''), function (x, y) { return rectDist(x, y, target) <= range + .45; }, t.cola); return f && traceField(f, t); };
+function fieldToPoint(x, y) { x = Math.floor(x); y = Math.floor(y); return cachedField('p' + x + ',' + y, function (a, b) { return Math.floor(a) === x && Math.floor(b) === y; }); }
+
+// Orders. order = walk there first; hold = stay near that spot and fight what is close; neither = attack on their own.
+function openGround(x, y) { return !terrainBlocks(x, y) && !grid()[Math.floor(y) * MAP + Math.floor(x)]; }
+function nearestOpen(x, y) { if (openGround(x, y)) return { x: x, y: y }; for (var r = 1; r < 7; r++) for (var i = 0; i < 16; i++) { var a = i / 16 * 6.283, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (openGround(px, py)) return { x: px, y: py }; } return null; }
+function squadOf(mask) { return R.troops.filter(function (t) { return t.side === 'duck' && !t.dead && (parseInt(mask[t.commandId >> 2] || '0', 16) & (1 << (t.commandId & 3))); }); }
+function applyFieldOrder(e) { // the same event drives the live battle and the server's replay
+  if (typeof e.squad !== 'string' || !/^[0-9a-f]+$/.test(e.squad) || e.squad.length > Math.ceil(R.nextDuck / 4)) return false;
+  var list = squadOf(e.squad); if (!list.length) return false;
+  function clear(t) { t.order = t.hold = t.focus = t.target = t.path = t.wall = null; t.stuck = 0; t.lastWd = undefined; t.near = false; t.late = 0; t.idleUntil = 0; }
+  if (e.cmd === 'auto') { list.forEach(clear); return true; }
+  if (e.cmd === 'attack') { var b = R.buildings.find(function (b) { return b.id === e.b && !b.dead; }); if (!b) return false; list.forEach(function (t) { clear(t); t.focus = t.target = b; }); return true; }
+  if (e.cmd !== 'move' || ![e.x, e.y].every(Number.isFinite)) return false;
+  var g = nearestOpen(clamp(e.x, 1, MAP - 1.01), clamp(e.y, 1, MAP - 1.01)); if (!g) return false;
+  var slot = 0; list.forEach(function (t) { // a loose spiral, so the squad does not pile on one tile
+    var p = g; for (; slot < 400;) { var a = slot * 2.4, d = .55 * Math.sqrt(slot++), q = { x: g.x + Math.cos(a) * d, y: g.y + Math.sin(a) * d }; if (openGround(q.x, q.y)) { p = q; break; } }
+    clear(t); t.hold = { x: g.x, y: g.y }; t.order = { x: p.x, y: p.y, gx: g.x, gy: g.y, at: R.now || battleClock() }; });
+  return true;
+}
+function orderTick(t, dt) {
+  var u = U[t.kind], o = t.order, d = Math.hypot(o.x - t.x, o.y - t.y); if (t.under && d < 1) t.under = false;
+  if (d < .3) { t.order = null; return; }
+  if (u.air || u.burrow) return step(t, o.x, o.y, u.speed, dt);
+  if (t.wall && !t.wall.dead) { t.face = Math.atan2(center(t.wall).y - t.y, center(t.wall).x - t.x); if (u.heal) return; return attack(t, t.wall, u); }
+  if (t.wall) { t.wall = null; t.path = null; }
+  if (Math.hypot(o.gx - t.x, o.gy - t.y) < 1.2 || (d < 1.6 && t.near)) { t.near = true; t.late = (t.late || 0) + dt; if (t.late > 2.5) { t.order = null; t.near = false; t.late = 0; return; } return step(t, o.x, o.y, u.speed, dt); }
+  if (!t.path || !t.path.length) { var f = fieldToPoint(o.gx, o.gy); if (!f) return; t.path = traceField(f, t); if (!t.path || !t.path.length) { t.order = null; return; } }
+  var w = t.path[0], wd = Math.hypot(w.x - t.x, w.y - t.y), nx = t.path[1];
+  if (w.wall && !w.wall.dead && wd < 1.2) { t.wall = w.wall; return; }
+  if (wd < .35 || (nx && Math.hypot(nx.x - t.x, nx.y - t.y) < Math.hypot(nx.x - w.x, nx.y - w.y))) { t.path.shift(); return; }
+  if (t.lastWd !== undefined && wd > t.lastWd - u.speed * dt * .25) t.stuck = (t.stuck || 0) + dt; else t.stuck = 0; t.lastWd = wd;
+  if (t.stuck > 1.2) { t.path = null; t.stuck = 0; t.lastWd = undefined; if (d < 5) t.order = null; return; }
+  step(t, w.x, w.y, u.speed, dt);
+}
+function ambushed(t) { // a squad on the march defends itself against guards that reach it; a fresh order lets it break away first
+  var u = U[t.kind]; if (R.now - t.order.at < 2500 || u.air || u.burrow || u.heal) return false;
+  var r = Math.max(1.4, u.range + .6); return R.cats.some(function (c) { return !c.dead && Math.abs(c.x - t.x) < r && Math.hypot(c.x - t.x, c.y - t.y) < r; });
+}
+troopTick = (function (raw) { return function (t, dt) {
+  if (t.side === 'duck' && !t.dead && t.order && !t.jump && !t.pend && !ambushed(t)) { troopAid(t, dt); t.cool -= dt; t.moving = false; orderTick(t, dt); }
+  else raw(t, dt);
+  if (t.dead || (t.side === 'duck' || t.guardUnit) && (U[t.kind].air || U[t.kind].burrow)) return;
+  if (terrainBlocks(t.x, t.y)) { if (t.safeX !== undefined) { t.x = t.safeX; t.y = t.safeY; } } else { t.safeX = t.x; t.safeY = t.y; }   // a crowd cannot push anyone into the river
+}; })(troopTick);
+chooseTarget = (function (raw) { return function (t) {
+  if (t.focus && !t.focus.dead) return t.focus; if (!t.hold) return raw(t); if (t.idleUntil > R.now) return null;
+  var all = R.buildings, got; R.buildings = all.filter(function (b) { return !b.dead && rectDist(t.hold.x, t.hold.y, b) < ORDER_HOLD; });
+  try { got = raw(t); } finally { R.buildings = all; } if (!got) t.idleUntil = R.now + 400; return got;
+}; })(chooseTarget);
+raidTick = (function (raw) { return function (dt) {
+  if (!R || R.over) return; R.fieldBudget = FIELDS_PER_STEP; raw(dt); if (R.over) return;
+  if (R.started && R.ducks.length && !R.drill && !Object.keys(R.army).some(function (k) { return R.army[k] > 0; }) && !(R.ally && R.ally.length && !R.allyUsed) && R.ducks.every(function (t) { return U[t.kind].heal; }) && !HERO_KEYS.some(function (k) { return R.heroes[k] && R.heroes[k].state === 'ready'; })) return endRaid();   // only nurses left
+  R.points.forEach(function (o, i) { if (o.taken || !o.b.length || o.b.some(function (b) { return !b.dead; })) return; o.taken = true; R.groundRevision++; if (typeof pointTaken === 'function') pointTaken(i); });
+}; })(raidTick);
+
+// ---- src/085-field-ui.js ----
+// Nova Duck — the big map on screen: painting the land, the power line, building on plots, guard posts, the defence
+// drill, squad orders, choosing a map, the small map, and moving an old 40x40 base over without losing anything.
+var FIELD_ADS = 4;   // four videos or 50 diamonds, like the game's other map looks; the big map is diamonds only
+
+// ---------- saves ----------
+// The old save is copied aside first, and the moved base is only written once the game has started: if this version
+// cannot start, the phone falls back to the previous one and still finds the save it knows.
+var FIELD_MOVED = null;
+newGame = (function (raw) { return function () { var d = raw(); d.buildings = spreadLayout(d.buildings, 0); d.map = FIELD_FORMAT; return d; }; })(newGame);
+migrateSave = (function (raw) { return function (d) {
+  var old = d.map !== FIELD_FORMAT; if (old) { try { FIELD_MOVED = localStorage.getItem(SAVE_KEY); } catch (e) {} if (!d.map) d.buildings.forEach(function (b) { b.x += 8; b.y += 8; }); d.map = 40; }
+  d = raw(d);
+  if (old) { d.buildings = spreadLayout(d.buildings, 0); d.map = FIELD_FORMAT; delete d.field; delete d.guards; }
+  if (!d.field) d.field = { cur: 0, owned: [], ads: {}, layouts: {} };
+  if (!d.guards) d.guards = defaultPosts(d.field.cur, (d.buildings.find(function (b) { return b.k === 'hq'; }) || { lv: 1 }).lv);
+  setField(d.field.cur); return d;
+}; })(migrateSave);
+writeSave = (function (raw) { return function () {
+  if (FIELD_MOVED === null) return raw(); if (!window.duckReady) return true;
+  try { localStorage.setItem(SAVE_KEY + '.map40', FIELD_MOVED); } catch (e) { return false; }
+  if (!raw()) return false; FIELD_MOVED = null; return true;
+}; })(writeSave);
+
+// ---------- building on plots ----------
+function plotOf(b) { var c = center(b); return plotAt(CUR, c.x, c.y, 0); }
+function plotLoad(z, skip) { var n = 0; D.buildings.forEach(function (b) { if (b.k !== 'wall' && b.k !== 'hq' && !(skip && skip.indexOf(b) >= 0) && plotOf(b) === z) n++; }); return n; }
+footprintFree = (function (raw) { return function (k, x, y, id) {
+  if (!raw(k, x, y, id)) return false; var z = plotFor(CUR, k, x, y); if (!z || k === 'wall' || k === 'hq') return !!z;
+  var self = id === undefined ? null : D.buildings.filter(function (b) { return b.id === id; }); return plotLoad(z, self) < plotCap(CUR, z, hqLv());
+}; })(footprintFree);
+moveOk = (function (raw) { return function (m) {
+  if (!raw(m)) return false; var moved = m.items.map(function (i) { return i.b; }), add = {};
+  return m.items.every(function (i) { var z = plotFor(CUR, i.b.k, i.x, i.y); if (!z) return false; if (i.b.k === 'wall' || i.b.k === 'hq') return true; add[z] = (add[z] || 0) + 1;
+    return plotOf(i.b) === z || plotLoad(z, moved) + add[z] <= plotCap(CUR, z, hqLv()); });   // shuffling inside a plot is always fine
+}; })(moveOk);
+refreshPlaceButton = (function (raw) { return function () {
+  raw(); if (!$('btn-ok').disabled) return; var z = plotFor(CUR, placing.k, placing.x, placing.y), full = z && placing.k !== 'wall' && plotLoad(z) >= plotCap(CUR, z, hqLv());
+  $('confirm-text').textContent = '✕ ' + (full ? duckText('จุดนี้ไฟเต็ม ไปวางที่เสาไฟอื่น') : z ? duckText('วางตรงนี้ไม่ได้') : duckText('ต้องวางในเขตไฟ'));
+}; })(refreshPlaceButton);
+startPlacing = (function (raw) { return function (k) { // start on the nearest plot that still has room
+  raw(k); if (!placing || k === 'wall') return;
+  if (!footprintFree(k, placing.x, placing.y)) { var spot = nearestBuildSpot(k, { x: placing.x, y: placing.y }); if (!spot) return; placing.x = spot.x; placing.y = spot.y; refreshPlaceButton(); }
+  var q = toScreen(placing.x + 1, placing.y + 1); if (q.x < 60 || q.y < 60 || q.x > view.w - 150 || q.y > view.h - 90) centerCamera(cam.s, { x: placing.x + 1, y: placing.y + 1 }); dirty = true;
+}; })(startPlacing);
+snapshotBase = (function (raw) { return function () { var s = raw(); s.field = { v: 1, map: D.field.cur, guards: D.guards.slice(0, postCap(hqLv())).map(function (g) { return { k: g.k, x: g.x, y: g.y }; }) }; return s; }; })(snapshotBase);
+function areaOutline(mask, fill, line) { // tinted rows plus the border between allowed and not allowed
+  ctx.beginPath();
+  for (var y = 0; y < MAP; y++) for (var x = 0; x < MAP;) { if (!mask[y * MAP + x]) { x++; continue; } var s = x; while (x < MAP && mask[y * MAP + x]) x++;
+    var a = toScreen(s, y), b = toScreen(x, y), d = toScreen(x, y + 1), e = toScreen(s, y + 1); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(d.x, d.y); ctx.lineTo(e.x, e.y); ctx.closePath(); }
+  ctx.fillStyle = fill; ctx.fill(); ctx.beginPath();
+  function edge(x0, y0, x1, y1) { var p = toScreen(x0, y0); ctx.moveTo(p.x, p.y); p = toScreen(x1, y1); ctx.lineTo(p.x, p.y); }
+  for (y = 1; y < MAP - 1; y++) for (x = 1; x < MAP - 1; x++) { var n = y * MAP + x; if (!mask[n]) continue;
+    if (!mask[n - MAP]) edge(x, y, x + 1, y); if (!mask[n + MAP]) edge(x, y + 1, x + 1, y + 1); if (!mask[n - 1]) edge(x, y, x, y + 1); if (!mask[n + 1]) edge(x + 1, y, x + 1, y + 1); }
+  ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.stroke();
+}
+
+// ---------- cat stages ----------
+// The same sixty bases, spread over the four maps. The first ones stand close to the landing meadow.
+var STAGE_FIELDS = '000230121401303103043213210124302321323421020213241032132134';   // 4 = a siege on the big map; picked so each stage stays as hard as it was on the old map
+function stageField(n) { return +STAGE_FIELDS[n - 1] || 0; }
+catBase = (function (raw) { return function (n) {
+  if (FIELD_DRILL) return { level: 0, buildings: D.buildings.filter(function (b) { return b.lv > 0; }).map(function (b) { return { id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv }; }), loot: { honey: 0, veggie: 0, syrup: 0 }, cats: [] };
+  var base = raw(n), f = stageField(n), west = FIELDS[f].points.map(function (p, i) { return { i: i, u: p.x - p.y, v: Math.abs(p.x + p.y - FIELDS[f].size) }; }).sort(function (a, b) { return a.v - b.v || a.u - b.u; });
+  base.buildings = spreadLayout(base.buildings, f, n <= 4 ? west[0].i : n < 10 ? west[Math.min(1, west.length - 1)].i : undefined); return base;
+}; })(catBase);
+function localGuards(n) {
+  if (R.drill) return placeGuards(D.guards);
+  var hq = R.headquarters, west = hq.x - hq.y, posts = CUR.posts.filter(function (p) { return p[0] - p[1] < west - 6; }).slice(0, clamp(Math.floor((n - 4) / 5), 0, 5));
+  posts.forEach(function (p, q) { ['cat_spatula', 'cat_spatula', n > 22 ? 'cat_pan' : null, n > 42 && q === 2 ? 'cat_king' : null].forEach(function (k, i) { if (!k) return; var c = CATS[k], a = i * 2.1, s = { x: p[0] + Math.cos(a) * .9, y: p[1] + Math.sin(a) * .9 }; if (terrainBlocks(s.x, s.y) || inBuilding(s.x, s.y)) s = { x: p[0], y: p[1] };
+    R.troops.push({ side: 'cat', kind: k, x: s.x, y: s.y, hp: c.hp, max: c.hp, cool: 0, home: { x: p[0], y: p[1] }, post: s, dir: 2, face: Math.PI * .75 }); }); });
+}
+enterRaid = (function (raw) { return function (n, online) {
+  setField(online ? online.field.map : FIELD_DRILL ? D.field.cur : stageField(n)); guardMode(false, true); document.body.classList.toggle('drill', FIELD_DRILL); raw(n, online);
+  if (R.drill) { R.army = drillArmy(); R.heroes = {}; R.ally = []; R.aidPack = []; R.pick = null; R.sent = Object.assign({}, R.army); raidBar(); }
+  $('btn-end').textContent = FIELD_DRILL ? duckText('จบการซ้อม') : END_TEXT; var cu = FIELD_DRILL ? 4 : LANDING_U + 4; centerCamera(clamp(view.w / 34, 18, 60), { x: (MAP + cu) / 2, y: (MAP - cu) / 2 }); refreshCommandButton(); hud();
+}; })(enterRaid);
+var END_TEXT = $('btn-end').textContent;
+goHome = (function (raw) { return function () { var drill = R && R.drill; FIELD_DRILL = false; document.body.classList.remove('drill'); setField(D.field.cur); raw(); $('rts-bar').hidden = true; if (drill) guardMode(true); }; })(goHome);
+frameHomeBase = function () { var c = hqCenter(); centerCamera(clamp(view.w / 32, 18, 60), { x: c.x - 2.5, y: c.y + 3 }); };
+function pointTaken(i) { if (R.drill) return; sfx('horn'); buzz('success'); heroCaption(duckText('⚡ ยึดเสาไฟแล้ว ส่งกำลังเสริมลงตรงนี้ได้')); }
+paintDeployZone = function (c, raid, flash) { if (raid.drill) return;
+  function tint() { c.fillStyle = flash ? 'rgba(90,255,130,.42)' : 'rgba(110,255,150,.22)'; c.fill(); c.strokeStyle = 'rgba(235,255,235,.9)'; c.lineWidth = 2; c.setLineDash([10, 7]); c.stroke(); c.setLineDash([]); }
+  var a = toScreen(0, -LANDING_U), b = toScreen(MAP + LANDING_U, MAP), d = toScreen(0, MAP); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.closePath(); tint();
+  raid.points.forEach(function (o) { if (!o.taken) return; var q = toScreen(o.p.x, o.p.y), r = POINT_RADIUS * cam.s; c.beginPath(); c.ellipse(q.x, q.y, r, r * ISO, 0, 0, 7); tint(); });
+};
+
+// ---------- squad orders ----------
+function ducksOut() { return R.troops.filter(function (t) { return t.side === 'duck' && !t.dead; }); }
+function squad() { return ducksOut().filter(function (t) { return t.selected; }); }
+function squadMask(list) { var s = [], out = ''; list.forEach(function (t) { var n = t.commandId >> 2; s[n] = (s[n] || 0) | (1 << (t.commandId & 3)); }); for (var i = 0; i < s.length; i++) out += (s[i] || 0).toString(16); return out; }
+function sendOrder(list, order) {
+  if (!list.length) return false; var e = Object.assign({ t: R.tick || 0, squad: squadMask(list) }, order), size = e.squad.length + 70;
+  // Leave room in the saved battle for every deployment that is still to come.
+  if (R.online && (R.events.length >= 4200 || (R.commandBytes || 0) + size > 850000)) { toast(duckText('ส่งคำสั่งครบแล้ว')); return false; }
+  if (!applyFieldOrder(e)) return false; if (R.online) { R.events.push(e); R.commandBytes = (R.commandBytes || 0) + size; saveRaidProgress(); } return true;
+}
+refreshCommandButton = function () {
+  var bar = $('rts-bar'); if (!bar || !R) return; bar.hidden = !!R.over || !!R.drill || screen !== 'raid' || typeof D.tut === 'number';
+  var on = !!R.manual; bar.classList.toggle('on', on); $('rts-order').setAttribute('aria-pressed', String(on)); hudText($('rts-order').lastElementChild, duckText('สั่งทัพ') + (on ? ' ' + squad().length : ''));
+};
+function setManual(on) {
+  cancelCommandBox(); stream = null; R.aidPick = null; if (on && !ducksOut().length) { toast(duckText('ปล่อยเป็ดลงสนามก่อน')); return; }
+  R.manual = on; R.troops.forEach(function (t) { t.selected = on && t.side === 'duck'; });
+  if (on && !R.handHint) { R.handHint = duckText('แตะพื้นเพื่อเดิน แตะอาคารเพื่อโจมตี กดค้างแล้วลากเพื่อเลือกบางตัว'); toast(R.handHint); }
+  refreshCommandButton(); dirty = true;
+}
+toggleRaidHand = function () { if (R && !R.over) setManual(!R.manual); };
+function pickDuck(point) { var hit = null, best = 1e9; ducksOut().forEach(function (t) { var p = commandPoint(t), r = clamp(U[t.kind].h * cam.s * .3, 9, 26), d = Math.hypot(p.x - point.x, p.y - point.y); if (d <= r && d < best) { hit = t; best = d; } }); return hit; }
+commandTap = function (w, point) {
+  var list = squad(), hit = null, score = 1; R.buildings.forEach(function (b) { if (b.dead) return; var s = B[b.k].size, c = center(b), p = toScreen(c.x, c.y), k = Math.pow((point.x - p.x) / (cam.s * s * .5), 2) + Math.pow((point.y - p.y + cam.s * s * .28) / (cam.s * s * .46), 2); if (k < score) { hit = b; score = k; } });
+  if (!list.length || !hit) { var duck = pickDuck(point); if (duck && (!list.length || list.length < ducksOut().length)) { duck.selected = !duck.selected; refreshCommandButton(); dirty = true; return; } }
+  if (!list.length) { toast(duckText('เลือกเป็ดก่อน')); return; }
+  if (hit) { if (!sendOrder(list, { cmd: 'attack', b: hit.id })) return; R.commandMark = hit; R.commandMarkUntil = now() + 1100; }
+  else { var x = Math.round(w.x * 100) / 100, y = Math.round(w.y * 100) / 100; if (!sendOrder(list, { cmd: 'move', x: x, y: y })) return; R.orderMark = { x: x, y: y, until: now() + 1100 }; }
+  sfx('quackLo'); buzz('light'); dirty = true;
+};
+
+// ---------- guard posts and the defence drill ----------
+var guardPick = null, guardBack = null;
+function guardMode(on, quiet) {
+  if (!on && !guardPick) return; guardPick = on ? guardPick || 'fork' : null; document.body.classList.toggle('guarding', on); $('guard-bar').hidden = !on; dirty = true;
+  if (!on) { baseChanged(); writeSave(); return; } selectBuilding(null); guardBar(); if (!D.guards.length) toast(duckText('แตะพื้นเพื่อวางหน่วย แตะหน่วยเดิมเพื่อเอาออก'));
+}
+function guardBar() {
+  var bar = $('guard-bar'); bar.innerHTML = ''; bar.append(h('b', 'guard-n', '🛡<br>' + D.guards.length + '/' + postCap(hqLv())));
+  Object.keys(POST).forEach(function (k) { var c = h('button', 'tcard' + (guardPick === k ? ' on' : ''), '<span class="cnt">x' + POST[k] + '</span><span class="portrait" style="background:url(assets/p_' + U[k].art + '.webp) center/cover"></span><small>' + U[k].name + '</small>'); c.onclick = function () { guardPick = k; guardBar(); }; bar.append(c); });
+  var go = h('button', 'btn green', duckText('▶ ซ้อมรับศึก')), done = h('button', 'btn', duckText('เสร็จ')); go.onclick = startDrill; done.onclick = function () { guardMode(false); }; bar.append(go, done);
+}
+function drillArmy() { // a mixed army the size of your own camps
+  var room = Math.max(30, armySpace()), yard = Math.max(1, barracksLv()), out = {}, parts = [['fork', .34], ['sling', .3], ['giant', .2], ['bomber', .1], ['balloon', .06]].filter(function (p) { return (U[p[0]].unlock || 1) <= yard; }), all = parts.reduce(function (n, p) { return n + p[1]; }, 0);
+  parts.forEach(function (p) { var n = Math.round(room * p[1] / all / U[p[0]].space); if (n) out[p[0]] = n; }); return out;
+}
+function startDrill() { if (D.playerAttack) { toast(duckText('กำลังยืนยันผลบุกครั้งก่อน กลับฐานได้เลย')); return; } guardMode(false); FIELD_DRILL = true; enterRaid(1); }
+raidTick = (function (raw) { return function (dt) { if (R && R.drill && !R.over) { R.now = battleClock(); drillTick(); } raw(dt); }; })(raidTick);
+function drillTick() {
+  var w = R.waves || (R.waves = { n: 0, t: R.now }); if (w.n >= 3 || R.now - w.t < w.n * 14000 + 800) return; w.n++;
+  Object.keys(R.sent).forEach(function (k) { var n = w.n === 3 ? R.army[k] : Math.ceil(R.sent[k] / 3); for (var i = 0; i < n && R.army[k] > 0; i++) { R.pick = k; for (var q = 0; q < 12; q++) if ((function () { var u = LANDING_U - 1 - Math.random() * 9, v = MAP + (Math.random() - .5) * 16; return deploy((v + u) / 2, (v - u) / 2); })()) break; } });
+  R.pick = null; heroCaption(duckText('🚨 ข้าศึกมาแล้ว ระลอก ') + w.n + '/3'); sfx('horn');
+}
+endRaid = (function (raw) { return function () {
+  if (!R || !R.drill) return raw(); if (R.over) return; R.over = true; cancelCommandBox(); interruptGesture(); canvas.inert = true; $('raid-ui').inert = true; adsBattle(false);
+  var hq = R.buildings.some(function (b) { return b.k === 'hq' && !b.dead; }), pct = Math.round((R.pct || 0) * 100), left = R.troops.filter(function (t) { return t.post && !t.dead; }).length, all = D.guards.reduce(function (n, g) { return n + POST[g.k]; }, 0), won = hq && pct < 50;
+  sfx(won ? 'win' : 'lose');
+  popCard('pop-spend', function (card) { var b = h('button', 'btn green', duckText('กลับไปปรับแนวป้องกัน')), row = h('div', 'pop-btns'); row.append(b); card.append(h('div', 'pop-title', won ? duckText('🛡 ป้องกันสำเร็จ') : duckText('ฐานแตก')), h('div', 'pop-big', duckText('เสียหาย ') + pct + '%'), h('p', 'pop-what', duckText('กำลังป้องกันเหลือ ') + left + '/' + all), row); b.onclick = function () { popClose(); goHome(); }; });
+}; })(endRaid);
+input.tap = (function (raw) { return function (w, point) {
+  if (screen !== 'home' || !guardPick) return raw(w, point); var i = D.guards.findIndex(function (g) { return Math.hypot(g.x - w.x, g.y - w.y) < 1.3; });
+  if (i >= 0) { D.guards.splice(i, 1); sfx('tap'); }
+  else if (D.guards.length >= postCap(hqLv())) { toast(duckText('วางครบแล้ว แตะหน่วยเดิมเพื่อเอาออก')); return; }
+  else if (!postOpen(CUR, w.x, w.y) || onFootprint(w.x, w.y)) { sfx('error'); toast(duckText('วางตรงนี้ไม่ได้')); return; }
+  else { D.guards.push({ k: guardPick, x: Math.round(w.x * 100) / 100, y: Math.round(w.y * 100) / 100 }); sfx('thud'); }
+  buzz('light'); guardBar(); dirty = true;
+}; })(input.tap);
+
+// ---------- choosing and unlocking maps ----------
+function ownsField(i) { return i === 0 || D.field.owned.indexOf(i) >= 0; }
+function fieldMenu() {
+  openSheet(duckText('แผนที่ฐานของฉัน'), function (body) {
+    var grid = h('div', 'map-grid');
+    [0, 4, 1, 2, 3].forEach(function (i) {
+      var m = FIELDS[i], on = D.field.cur === i, own = ownsField(i), c = h('div', 'card map-card' + (on ? ' on' : own ? '' : ' locked')), pic = miniBase(220, m.terrain, GROUNDS[D.ground || 0].snow).c; pic.className = 'map-pic'; c.append(pic, h('b', '', m.name), h('small', '', m.desc));
+      if (own) { c.append(h('span', 'map-go' + (on ? ' now' : ''), on ? duckText('✓ ใช้อยู่') : duckText('ใช้แผนที่นี้'))); c.onclick = function () { closeSheet(); if (!on) useField(i); }; }
+      else { var row = h('div', 'map-buy'), gem = h('button', 'btn green', '💎 ' + FIELDS[i].gems), ad = videoButton('▶ ' + (D.field.ads[i] || 0) + '/' + FIELD_ADS);
+        gem.onclick = function () { duckConfirm(m.name, FIELDS[i].gems, function () { buyField(i); }); }; ad.onclick = function () { watchForField(i); }; row.append(gem); if (!m.royal) row.append(ad); c.append(row); if (m.royal) c.classList.add('royal'); }
+      grid.append(c);
+    });
+    body.append(grid);
+  });
+}
+function fieldOwned(i) { sfx('win'); toast(duckText('ปลดล็อกแล้ว') + ' · ' + FIELDS[i].name); if (sheetIs(duckText('แผนที่ฐานของฉัน'))) fieldMenu(); hud(); }
+function buyField(i) { // paid like a builder: the same wallet, the same undo when the phone cannot save
+  if (!FIELDS[i] || ownsField(i)) return false; var before = D.res.coin, pending = D.duckPurchase, spent = D.duckBudget && D.duckBudget.spent;
+  if (window.duckFundAction && !window.duckFundAction('building', FIELDS[i].gems, { map: i })) return false;
+  if (!pay('coin', FIELDS[i].gems)) return false; D.field.owned.push(i);
+  if (!writeSave()) { D.field.owned.pop(); if (pending === D.duckPurchase) { D.res.coin = before; if (D.duckBudget) D.duckBudget.spent = spent; } else D.res.coin += FIELDS[i].gems; toast(duckText('พื้นที่บันทึกไม่พอ')); return false; }
+  fieldOwned(i); return true;
+}
+function watchForField(i) {
+  showRewardedVideo(function (earned) {
+    if (!earned) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; } if (ownsField(i)) return;
+    D.field.ads[i] = (D.field.ads[i] || 0) + 1; var done = D.field.ads[i] >= FIELD_ADS; if (done) D.field.owned.push(i);
+    if (!writeSave()) toast(duckText('พื้นที่บันทึกไม่พอ')); if (done) fieldOwned(i); else if (sheetIs(duckText('แผนที่ฐานของฉัน'))) fieldMenu();
+  });
+}
+function useField(i) { // every map remembers its own layout; a new one is laid out for the player
+  var F = D.field; F.layouts[F.cur] = { b: D.buildings.map(function (b) { return [b.id, b.x, b.y]; }), g: D.guards }; F.cur = i; setField(i);
+  var old = F.layouts[i], at = {}, list; if (old) old.b.forEach(function (p) { at[p[0]] = p; });
+  var fits = old && D.buildings.every(function (b) { return at[b.id]; });
+  if (!fits) { list = spreadLayout(D.buildings, i); list.forEach(function (b) { at[b.id] = [b.id, b.x, b.y]; }); }
+  D.buildings.forEach(function (b) { b.x = at[b.id][1]; b.y = at[b.id][2]; }); D.guards = old ? old.g : defaultPosts(i, hqLv()); if (!old && FIELDS[i].royal) D.ground = 1;
+  COLONEL = null; selectBuilding(null); baseChanged(); writeSave(); frameHomeBase(); dirty = true; toast(FIELDS[i].name);
+}
+
+// ---------- the land ----------
+FIELDS.forEach(function (m) {
+  m.rivers.forEach(function (r) { r.at = function (v) { return r.c + r.amp * Math.sin(v / 10 + r.ph); }; });
+  m.woods = m.woods.map(function (w) { return { u: w[0], v: w[1], r: w[2], k: { t: 'tree', r: 'rock', p: 'pond', g: 'garden' }[w[3]] }; });
+  // The power line: each lamp hangs from the nearest one that already has power, starting at the duck house.
+  var MAP = m.size, MAIN = m.main, on = [{ x: MAIN.x, y: MAIN.y, i: -1 }], rest = m.points.map(function (p, i) { return { x: p.x, y: p.y, i: i }; }), wires = [];
+  while (rest.length) { var best = null; on.forEach(function (a) { rest.forEach(function (b) { var d = Math.hypot(a.x - b.x, a.y - b.y); if (!best || d < best.d) best = { a: a, b: b, d: d }; }); }); wires.push([best.a.i, best.b.i]); on.push(best.b); rest.splice(rest.indexOf(best.b), 1); }
+  m.lines = wires.map(function (w) { // relay poles every few tiles, never standing in water
+    var a = w[0] < 0 ? { x: MAIN.x - 1, y: MAIN.y - 1 } : poleAt(m.points[w[0]], m), b = poleAt(m.points[w[1]], m), n = Math.max(1, Math.round(Math.hypot(a.x - b.x, a.y - b.y) / 6.5)), mid = [];
+    for (var k = 1; k < n; k++) { var x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n, g = m.terrain[Math.floor(y) * MAP + Math.floor(x)]; if (g === 1 || g === 4 || Math.abs(x - MAIN.x) < MAIN.half && Math.abs(y - MAIN.y) < MAIN.half) continue; mid.push({ x: x, y: y }); }
+    return { from: w[0], to: w[1], mid: mid };
+  });
+});
+function poleAt(p, m) { var r = (m || CUR).radius * .69; return { x: p.x - r, y: p.y - r }; }   // the lamp stands at the back edge of its plot
+function uvScreen(u, v) { return toScreen((v + u) / 2, (v - u) / 2); }
+function waterGap(m, u, v) { // how far from the nearest shore, in uv units; negative in the water
+  var d = 1e9; m.rivers.forEach(function (r) { d = Math.min(d, Math.abs(u - r.at(v)) - r.half); }); m.lakes.forEach(function (l) { d = Math.min(d, (Math.hypot((u - l.u) / l.ru, (v - l.v) / l.rv) - 1) * Math.min(l.ru, l.rv)); }); return d; }
+GROUNDS.forEach(function (g) { g.stripes = 'rows'; });   // the checker pattern costs four times as much to paint on this many tiles
+var DECORS = [];
+fieldChanged = function () { DECOR = DECORS[FIELD_INDEX] || (DECORS[FIELD_INDEX] = {}); MINI = null; };
+drawGround = (function (raw) { return function (scale) {
+  if (groundCache.field !== FIELD_INDEX) { groundCache.field = FIELD_INDEX; groundCache.theme = -1; } raw(scale);
+  if (screen === 'home' && (placing || moving)) areaOutline(plotMask(CUR, placing && placing.k === 'wall' || moving && moving.items[0].b.k === 'wall'), 'rgba(130,255,150,.2)', 'rgba(235,255,225,.85)');
+}; })(drawGround);
+makeDecor = (function (raw) { return function (T, S) { // no flowers or tufts under water, on bridges, rocks or in the woods
+  var d = raw(T, S); d.items = d.items.filter(function (i, n) { if (i.small && n % 5 > 1 || S.rice && n % 3 && S.rice.indexOf(i.st) >= 0) return false; return waterGap(CUR, i.x - i.y, i.x + i.y) > 1.4 && !(i.x > 0 && i.y > 0 && i.x < MAP && i.y < MAP && TERRAIN[Math.floor(i.y) * MAP + Math.floor(i.x)]); }); return d;
+}; })(makeDecor);
+// Extra hand-drawn props, painted once into small stamps like the game's own trees and rocks.
+var PROPS = null;
+function makeProps() {
+  function st(w, h, f) { return stampCanvas(w, h, function (g) { g.lineJoin = g.lineCap = 'round'; g.lineWidth = 2.5; g.strokeStyle = '#4a3420'; g.fillStyle = 'rgba(25,45,10,.3)'; g.beginPath(); g.ellipse(w / 2 + 4, h - 10, w * .4, 10, 0, 0, 7); g.fill(); f(g, w / 2, h - 12); }); }
+  function box(g, x, y, w, h, top, front, side) { // small isometric block standing on (x, y)
+    function p(c, a) { g.fillStyle = c; g.beginPath(); a.forEach(function (q, i) { if (i) g.lineTo(x + q[0], y + q[1]); else g.moveTo(x + q[0], y + q[1]); }); g.closePath(); g.fill(); g.stroke(); }
+    p(front, [[-w, -w * .5], [0, 0], [0, -h], [-w, -w * .5 - h]]); p(side, [[w, -w * .5], [0, 0], [0, -h], [w, -w * .5 - h]]); p(top, [[0, -h], [w, -w * .5 - h], [0, -w - h], [-w, -w * .5 - h]]); }
+  return PROPS = {
+    hay: [st(90, 74, function (g, x, y) { g.fillStyle = '#e8bd4a'; g.beginPath(); g.ellipse(x + 8, y - 20, 24, 20, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#f6d676'; g.beginPath(); g.ellipse(x - 10, y - 20, 17, 20, 0, 0, 7); g.fill(); g.stroke(); g.strokeStyle = '#b98a28'; g.lineWidth = 2; [13, 8, 3].forEach(function (r) { g.beginPath(); g.ellipse(x - 10, y - 20, r * .85, r, 0, 0, 5.4); g.stroke(); }); })],
+    crate: [st(96, 96, function (g, x, y) { box(g, x + 14, y - 8, 22, 24, '#e2b273', '#c48a4a', '#a56f38'); box(g, x - 16, y, 20, 22, '#ecc083', '#cc9452', '#ad7740'); box(g, x, y - 32, 17, 19, '#f0c88e', '#d09a58', '#b27c44'); })],
+    barrel: [st(80, 78, function (g, x, y) { [[-13, 0, '#c9552f'], [14, -5, '#3f86b8']].forEach(function (b) { var X = x + b[0], Y = y + b[1]; g.fillStyle = b[2]; g.beginPath(); g.moveTo(X - 13, Y - 36); g.quadraticCurveTo(X - 18, Y - 18, X - 13, Y - 4); g.quadraticCurveTo(X, Y + 4, X + 13, Y - 4); g.quadraticCurveTo(X + 18, Y - 18, X + 13, Y - 36); g.closePath(); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(X, Y - 36, 13, 6, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(X - 16, Y - 22); g.quadraticCurveTo(X, Y - 15, X + 16, Y - 22); g.stroke(); }); })],
+    fence: [st(130, 70, function (g, x, y) { g.fillStyle = '#f2dfbd'; [-46, -16, 16, 46].forEach(function (d) { g.beginPath(); g.moveTo(x + d - 6, y); g.lineTo(x + d - 6, y - 32); g.lineTo(x + d, y - 40); g.lineTo(x + d + 6, y - 32); g.lineTo(x + d + 6, y); g.closePath(); g.fill(); g.stroke(); }); g.fillStyle = '#e3c897'; [-12, -27].forEach(function (d) { g.beginPath(); g.rect(x - 56, y + d, 112, 7); g.fill(); g.stroke(); }); })],
+    log: [st(110, 76, function (g, x, y) { [[-22, 0], [2, 0], [26, 0], [-10, -19], [14, -19], [2, -38]].forEach(function (l) { g.fillStyle = '#8c5a33'; g.beginPath(); g.ellipse(x + l[0] + 6, y + l[1] - 12, 12, 11, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#e6bd86'; g.beginPath(); g.ellipse(x + l[0], y + l[1] - 10, 11, 11, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.ellipse(x + l[0], y + l[1] - 10, 5, 5, 0, 0, 7); g.stroke(); }); })],
+    sign: [st(80, 96, function (g, x, y) { g.fillStyle = '#8c5a33'; g.beginPath(); g.rect(x - 4, y - 66, 8, 66); g.fill(); g.stroke(); g.fillStyle = '#eec68a'; g.beginPath(); g.moveTo(x - 28, y - 68); g.lineTo(x + 20, y - 68); g.lineTo(x + 34, y - 55); g.lineTo(x + 20, y - 42); g.lineTo(x - 28, y - 42); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#c9552f'; g.beginPath(); g.ellipse(x - 8, y - 53, 6, 4, 0, 0, 7); g.ellipse(x + 2, y - 58, 5, 5, 0, 0, 7); g.fill(); })],
+    egg: [st(90, 112, function (g, x, y) { box(g, x, y, 30, 12, '#cfc9bb', '#a8a294', '#8b8578'); g.fillStyle = '#ffe9a8'; g.beginPath(); g.ellipse(x, y - 54, 22, 29, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(x - 8, y - 64, 6, 10, .4, 0, 7); g.fill(); g.fillStyle = '#e88a3a'; [[6, -44], [-9, -42], [10, -62]].forEach(function (d) { g.beginPath(); g.arc(x + d[0], y + d[1], 3.5, 0, 7); g.fill(); }); })],
+    tent: [st(150, 120, function (g, x, y) { g.fillStyle = '#e9ddc0'; g.beginPath(); g.moveTo(x - 10, y - 84); g.lineTo(x + 52, y - 20); g.lineTo(x + 8, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff4d8'; g.beginPath(); g.moveTo(x - 10, y - 84); g.lineTo(x + 8, y); g.lineTo(x - 54, y - 22); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#6b4a2b'; g.beginPath(); g.moveTo(x - 12, y - 58); g.lineTo(x - 4, y - 4); g.lineTo(x - 34, y - 15); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#d8452f'; g.beginPath(); g.moveTo(x - 10, y - 100); g.lineTo(x + 12, y - 94); g.lineTo(x - 10, y - 86); g.closePath(); g.fill(); g.beginPath(); g.moveTo(x - 10, y - 100); g.lineTo(x - 10, y - 80); g.stroke(); })],
+    mill: [stampCanvas(220, 260, function (g, w, h) { var x = w / 2, y = h - 16; g.lineJoin = g.lineCap = 'round'; g.lineWidth = 3; g.strokeStyle = '#4a3420'; g.fillStyle = 'rgba(25,45,10,.3)'; g.beginPath(); g.ellipse(x + 8, y, 64, 18, 0, 0, 7); g.fill(); var b = g.createLinearGradient(x - 44, 0, x + 44, 0); b.addColorStop(0, '#fffaf0'); b.addColorStop(1, '#d8c7a4'); g.fillStyle = b; g.beginPath(); g.moveTo(x - 46, y - 4); g.quadraticCurveTo(x, y + 12, x + 46, y - 4); g.lineTo(x + 30, y - 128); g.lineTo(x - 30, y - 128); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#d8452f'; g.beginPath(); g.moveTo(x - 38, y - 126); g.quadraticCurveTo(x, y - 112, x + 38, y - 126); g.lineTo(x, y - 178); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#7b5230'; g.beginPath(); g.moveTo(x - 13, y + 2); g.lineTo(x - 13, y - 30); g.quadraticCurveTo(x, y - 46, x + 13, y - 30); g.lineTo(x + 13, y + 2); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#7fc8e8'; g.beginPath(); g.arc(x, y - 74, 9, 0, 7); g.fill(); g.stroke(); g.save(); g.translate(x, y - 130); g.rotate(.45); for (var i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.fillStyle = '#f7e6c0'; g.beginPath(); g.rect(4, -70, 20, 58); g.fill(); g.stroke(); g.lineWidth = 1.5; for (var k = 1; k < 4; k++) { g.beginPath(); g.moveTo(4, -70 + k * 15); g.lineTo(24, -70 + k * 15); g.stroke(); } g.lineWidth = 4; g.beginPath(); g.moveTo(0, 0); g.lineTo(4, -74); g.stroke(); g.lineWidth = 3; } g.fillStyle = '#8c5a33'; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill(); g.stroke(); g.restore(); })],
+    garden: [0, 1, 2].map(function (v) { var tones = [['#ff7fb0', '#ffd1e3'], ['#ffc93a', '#fff0a8'], ['#a98cff', '#e4d9ff']][v]; return stampCanvas(190, 130, function (g, w, h) { // a round flower bed inside a clipped hedge
+      var x = w / 2, y = h * .56; g.lineJoin = 'round'; g.fillStyle = 'rgba(25,45,10,.28)'; g.beginPath(); g.ellipse(x + 4, y + 14, 88, 44, 0, 0, 7); g.fill();
+      g.fillStyle = '#3f8f34'; g.strokeStyle = '#2b6424'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 6, 86, 43, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#62b84a'; g.beginPath(); g.ellipse(x, y - 4, 84, 41, 0, 0, 7); g.fill(); g.fillStyle = '#8a5f3a'; g.beginPath(); g.ellipse(x, y - 2, 66, 30, 0, 0, 7); g.fill();
+      var r = rnd(31 + v); for (var i = 0; i < 46; i++) { var a = i * 2.4, d = Math.sqrt((i + .5) / 46), px = x + Math.cos(a) * d * 60, py = y - 3 + Math.sin(a) * d * 26, s = 5 + r() * 2.5; g.fillStyle = i % 3 ? tones[0] : tones[1]; for (var k = 0; k < 5; k++) { g.beginPath(); g.ellipse(px + Math.cos(k * 1.257) * s * .6, py + Math.sin(k * 1.257) * s * .45, s * .5, s * .42, 0, 0, 7); g.fill(); } g.fillStyle = '#fff6c9'; g.beginPath(); g.arc(px, py, s * .28, 0, 7); g.fill(); } }); }),
+    topiary: [stampCanvas(80, 130, function (g, w, h) { var x = w / 2, y = h - 14; g.lineJoin = 'round'; g.lineWidth = 2.5; g.strokeStyle = '#2b6424'; g.fillStyle = 'rgba(25,45,10,.3)'; g.beginPath(); g.ellipse(x + 3, y, 24, 8, 0, 0, 7); g.fill(); [[0, -26, 25], [0, -62, 19], [0, -90, 12]].forEach(function (b) { var q = g.createRadialGradient(x - b[2] * .4, y + b[1] - b[2] * .5, 2, x, y + b[1], b[2] * 1.2); q.addColorStop(0, '#a6e27a'); q.addColorStop(1, '#3f9137'); g.fillStyle = q; g.beginPath(); g.ellipse(x, y + b[1], b[2], b[2] * .92, 0, 0, 7); g.fill(); g.stroke(); }); })],
+    lantern: [stampCanvas(120, 170, function (g, w, h) { var x = w / 2, y = h - 12, q = g.createRadialGradient(x, y - 112, 4, x, y - 112, 48); q.addColorStop(0, 'rgba(255,232,140,.85)'); q.addColorStop(1, 'rgba(255,232,140,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); g.lineJoin = 'round'; g.lineWidth = 2.5; g.strokeStyle = '#5a3d12'; g.fillStyle = '#d9a52e'; g.beginPath(); g.rect(x - 4, y - 92, 8, 92); g.fill(); g.stroke(); g.beginPath(); g.ellipse(x, y, 15, 7, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff3b4'; g.beginPath(); g.moveTo(x - 14, y - 128); g.lineTo(x + 14, y - 128); g.lineTo(x + 10, y - 94); g.lineTo(x - 10, y - 94); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#f2c445'; g.beginPath(); g.moveTo(x - 19, y - 127); g.lineTo(x, y - 148); g.lineTo(x + 19, y - 127); g.closePath(); g.fill(); g.stroke(); })],
+    fountain: [stampCanvas(260, 270, function (g, w, h) { // a golden duck on a marble bowl
+      var x = w / 2, y = h - 44; g.lineJoin = g.lineCap = 'round'; g.lineWidth = 3; g.strokeStyle = '#7a6a4c'; function oval(cx, cy, rx, ry, f) { g.fillStyle = f; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); g.stroke(); }
+      oval(x, y + 10, 100, 34, '#cfc3a6'); oval(x, y, 100, 34, '#fff6e0'); oval(x, y, 84, 26, '#74cde3'); g.fillStyle = '#eadfc4'; g.beginPath(); g.rect(x - 13, y - 62, 26, 64); g.fill(); g.stroke(); oval(x, y - 60, 50, 17, '#fff6e0'); oval(x, y - 62, 40, 12, '#8fdcec');
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 4; [-1, 1].forEach(function (d) { [38, 30].forEach(function (r, i) { g.beginPath(); g.moveTo(x + d * r, y - 60); g.quadraticCurveTo(x + d * (r + 26), y - 66 + i * 8, x + d * (r + 30), y - 4); g.stroke(); }); });
+      g.strokeStyle = '#8a5a10'; g.lineWidth = 3; var q = g.createLinearGradient(x - 40, y - 170, x + 40, y - 70); q.addColorStop(0, '#fff3a6'); q.addColorStop(.5, '#f7c531'); q.addColorStop(1, '#d08d17');
+      oval(x + 4, y - 92, 42, 27, q); g.fillStyle = q; g.beginPath(); g.moveTo(x + 38, y - 100); g.lineTo(x + 60, y - 122); g.lineTo(x + 44, y - 82); g.closePath(); g.fill(); g.stroke(); oval(x - 22, y - 134, 26, 25, q); g.fillStyle = '#ff9a2e'; g.beginPath(); g.ellipse(x - 50, y - 128, 15, 7, -.1, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#3a2608'; g.beginPath(); g.arc(x - 30, y - 140, 4, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(x - 10, y - 96); g.quadraticCurveTo(x + 16, y - 70, x + 34, y - 98); g.stroke(); g.fillStyle = '#fff3a6'; g.beginPath(); g.moveTo(x - 40, y - 156); g.lineTo(x - 42, y - 182); g.lineTo(x - 30, y - 168); g.lineTo(x - 20, y - 186); g.lineTo(x - 12, y - 168); g.lineTo(x - 1, y - 180); g.lineTo(x - 4, y - 155); g.closePath(); g.fill(); g.stroke(); })],
+    swan: [stampCanvas(90, 80, function (g) { g.lineJoin = g.lineCap = 'round'; g.lineWidth = 2.5; g.strokeStyle = '#6d7f8c'; g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(45, 66, 38, 8, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(20, 60); g.quadraticCurveTo(4, 24, 24, 12); g.quadraticCurveTo(38, 8, 34, 22); g.quadraticCurveTo(20, 24, 34, 42); g.quadraticCurveTo(60, 28, 84, 38); g.quadraticCurveTo(78, 66, 50, 68); g.quadraticCurveTo(30, 68, 20, 60); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#ff9a2e'; g.beginPath(); g.moveTo(33, 13); g.lineTo(46, 20); g.lineTo(33, 22); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#25323a'; g.beginPath(); g.arc(28, 16, 2.2, 0, 7); g.fill(); g.strokeStyle = '#b8c7d1'; g.beginPath(); g.moveTo(44, 50); g.quadraticCurveTo(60, 58, 74, 46); g.stroke(); })],
+    lily: [stampCanvas(70, 40, function (g) { [[20, 22, 13], [44, 16, 10], [46, 29, 8]].forEach(function (l) { g.fillStyle = '#5fae45'; g.strokeStyle = '#3c7a2c'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(l[0], l[1], l[2], l[2] * .6, 0, .4, 6.1); g.lineTo(l[0], l[1]); g.closePath(); g.fill(); g.stroke(); }); g.fillStyle = '#ffb3d1'; g.beginPath(); g.arc(21, 17, 5, 0, 7); g.fill(); g.fillStyle = '#fff3a0'; g.beginPath(); g.arc(21, 17, 2, 0, 7); g.fill(); })],
+    boat: [stampCanvas(110, 80, function (g) { g.lineJoin = 'round'; g.lineWidth = 2.5; g.strokeStyle = '#4a3420'; g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(55, 64, 46, 10, 0, 0, 7); g.fill(); g.fillStyle = '#fffdf4'; g.beginPath(); g.moveTo(55, 8); g.lineTo(80, 44); g.lineTo(32, 44); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#e8d9b4'; g.beginPath(); g.moveTo(12, 38); g.lineTo(98, 38); g.lineTo(76, 66); g.lineTo(34, 66); g.closePath(); g.fill(); g.stroke(); })]
+  };
+}
+function scenery() {
+  if (CUR.scenery) return CUR.scenery; if (!PROPS) makeProps();
+  var r = rnd(77), out = [], extra = ['hay', 'log', 'crate', 'fence', 'barrel', 'sign', 'egg'];
+  CUR.ridges.forEach(function (g) { var len = Math.hypot(g[2] - g[0], g[3] - g[1]), dx = (g[2] - g[0]) / len, dy = (g[3] - g[1]) / len; for (var q = 0; q <= len; q += dx ? 1.25 : .85) for (var s = -1; s <= 1; s++) out.push({ k: 'rock', n: Math.floor(r() * 4), u: g[0] + dx * q - dy * s * 1.15 + (r() - .5) * .5, v: g[1] + dy * q + dx * s * 1.15 + (r() - .5) * .6, s: 1.25 + r() * .55 }); });
+  CUR.woods.forEach(function (w, n) {
+    if (w.k === 'pond') { [0, 2.4].forEach(function (a) { out.push({ k: 'lily', n: 0, u: w.u + Math.cos(a) * w.r * .6, v: w.v + Math.sin(a) * w.r * .6, s: .9 }); }); return; }
+    if (w.k === 'garden') { out.push({ k: 'garden', n: n, u: w.u, v: w.v + w.r * .4, s: w.r * .86 }); [[-1.15, 0], [1.15, 0]].forEach(function (d) { out.push({ k: 'topiary', n: 0, u: w.u + d[0] * w.r * 1.3, v: w.v, s: .8 }); }); return; }
+    if (w.k === 'tree' && w.r > 2.1 && n % 3 === 0) { out.push({ k: 'mill', n: 0, u: w.u, v: w.v, s: .95 }); [[-1, .5], [1, .6], [0, 1.1], [-.6, -.9], [.8, -.8]].forEach(function (d) { out.push({ k: 'bush', n: n, u: w.u + d[0] * w.r, v: w.v + d[1] * w.r, s: .75 }); }); return; }
+    // few, larger pieces: the same cover for far less drawing
+    for (var i = 0, m = Math.max(3, Math.round(w.r * w.r * 1.15)); i < m; i++) { var a = i * 2.4 + n, d = Math.sqrt((i + .4) / m) * w.r * 1.15; out.push({ k: w.k, n: Math.floor(r() * 4), u: w.u + Math.cos(a) * d, v: w.v + Math.sin(a) * d, s: w.k === 'rock' ? 1.5 + r() * .5 : 1 + r() * .3 }); }
+    if (n % 2) out.push({ k: extra[(n >> 1) % extra.length], n: 0, u: w.u + w.r * .5, v: w.v + w.r * 1.05, s: .85 });
+  });
+  CUR.rivers.forEach(function (q, n) { [16, 52, 80, 112].forEach(function (v, i) { if (!CUR.bridges.some(function (b) { return Math.abs(b.v - v) < 7; }) && (i + n) % 2) out.push({ k: 'boat', n: 0, u: q.at(v), v: v, s: .9 }); }); });
+  CUR.lakes.forEach(function (l) { [[-.4, -.5], [.35, .55]].forEach(function (d) { out.push({ k: 'boat', n: 0, u: l.u + d[0] * l.ru, v: l.v + d[1] * l.rv, s: 1 }); }); });
+  if (CUR.royal) { // lanterns along the stone roads, swans and golden fountains on the lake
+    CUR.roads.forEach(function (r) { for (var i = 1; i < r.length; i++) { var a = r[i - 1], b = r[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(len / 11); for (var j = 0; j < n; j++) { var f = (j + .5) / n, s = j % 2 ? 1 : -1, u = a[0] + (b[0] - a[0]) * f - (b[1] - a[1]) / len * 2.5 * s, v = a[1] + (b[1] - a[1]) * f + (b[0] - a[0]) / len * 2.5 * s; if (waterGap(CUR, u, v) > 2 && !POINTS.some(function (p) { return Math.hypot(p.x - (v + u) / 2, p.y - (v - u) / 2) < POINT_RADIUS + .4; }) && Math.hypot((v + u) / 2 - MAIN.x, (v - u) / 2 - MAIN.y) > MAIN.half * 1.5) out.push({ k: 'lantern', n: 0, u: u, v: v, s: .75 }); } } });
+    out = out.filter(function (o) { return o.k !== 'boat' || Math.abs(o.v - 90) > 22; });
+    [[0, 79], [0, 102]].forEach(function (p) { out.push({ k: 'fountain', n: 0, u: p[0], v: p[1], s: 1.5 }); }); [[-6, 84], [6, 97], [-5, 103], [5, 76]].forEach(function (p) { out.push({ k: 'swan', n: 0, u: p[0], v: p[1], s: .9 }); });
+    POINTS.forEach(function (p) { [-1, 1].forEach(function (d) { out.push({ k: 'topiary', n: 0, u: p.x - p.y + d * (POINT_RADIUS + .5) * 1.414, v: p.x + p.y, s: .7 }); }); });
+  }
+  return CUR.scenery = out.sort(function (a, b) { return a.v - b.v; });
+}
+function riverPath(c, r, du) {
+  c.beginPath(); // only the stretch on screen; the start is a multiple of 2 so dashes stay put
+  var top = toWorld(0, 0), end = toWorld(0, view.h), v0 = Math.max(-24, Math.floor((top.x + top.y) / 2) * 2 - 8), v1 = Math.min(MAP * 2 + 24, end.x + end.y + 8);
+  for (var v = v0; v <= v1; v += 2) { var p = uvScreen(r.at(v) + du, v); if (v === v0) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y); }
+}
+function uvQuad(c, u0, v0, u1, v1) {
+  var a = uvScreen(u0, v0), b = uvScreen(u1, v0), d = uvScreen(u1, v1), e = uvScreen(u0, v1);
+  c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.lineTo(e.x, e.y); c.closePath();
+}
+paintGround = (function (raw) { return function (c, themeIndex) {
+  raw(c, themeIndex);
+  var ti = themeIndex === undefined ? groundTheme() : themeIndex, S = STAMPS[ti], px = H * cam.s, ice = !!GROUNDS[ti].snow;
+  var WATER = ice ? ['#7fb4d2', '#a6d2e6', '#c9e8f3'] : ['#3f9fc4', '#58b9d8', '#74cde3'], BANK = ice ? ['#b9cbd9', '#eef5fa'] : ['#c9b27a', '#e6d39c'];
+  c.save(); c.lineJoin = c.lineCap = 'round';
+  function seen(u, v, r) { var q = uvScreen(u, v); r *= cam.s; return q.x > -r && q.x < view.w + r && q.y > -r && q.y < view.h + r; }
+  function blob(u, v, ru, rv, color) { var q = uvScreen(u, v); c.fillStyle = color; c.beginPath(); c.ellipse(q.x, q.y, ru * px, rv * px * ISO, 0, 0, 7); c.fill(); }
+  // worn roads, one stroke for all of them so crossings do not darken
+  c.strokeStyle = CUR.royal ? '#cdbb95' : ice ? 'rgba(170,185,200,.5)' : 'rgba(196,164,104,.5)'; c.lineWidth = 2 * cam.s; c.beginPath();
+  CUR.roads.forEach(function (r) { r.forEach(function (p, i) { var q = uvScreen(p[0], p[1]); if (!i) { c.moveTo(q.x, q.y); return; } if (i === r.length - 1) { c.lineTo(q.x, q.y); return; } var n = uvScreen((p[0] + r[i + 1][0]) / 2, (p[1] + r[i + 1][1]) / 2); c.quadraticCurveTo(q.x, q.y, n.x, n.y); }); }); c.stroke();
+  if (CUR.royal) { c.strokeStyle = '#f3e6c6'; c.lineWidth = 1.7 * cam.s; c.stroke(); c.strokeStyle = 'rgba(176,152,108,.55)'; c.lineWidth = Math.max(1, .07 * cam.s); c.setLineDash([.7 * cam.s, .25 * cam.s]); c.stroke(); c.setLineDash([]); }   // pale paving
+  c.lineCap = 'butt';
+  CUR.rivers.forEach(function (r) { var w = r.half * 2;
+    [[BANK[0], w + 1.6], [BANK[1], w + .9], [WATER[0], w - .2], [WATER[1], w - 1.6], [WATER[2], (w - 1) * .5]].forEach(function (b) { riverPath(c, r, 0); c.strokeStyle = b[0]; c.lineWidth = b[1] * px; c.stroke(); });
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = Math.max(1, .12 * px); c.setLineDash([1.6 * px, 3.4 * px]);
+    [-.52, -.15, .28, .6].forEach(function (d, i) { c.lineDashOffset = i * 1.9 * px; riverPath(c, r, d * r.half); c.stroke(); }); c.setLineDash([]); });
+  CUR.lakes.forEach(function (l) { [[BANK[0], 1.1], [BANK[1], .7], [WATER[0], 0], [WATER[1], -1], [WATER[2], -4.5]].forEach(function (b) { blob(l.u, l.v, l.ru + b[1], l.rv + b[1], b[0]); });
+    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = Math.max(1, .12 * px); c.beginPath(); [[-6, -9, 3], [4, -12, 2], [7, -5, 2.5], [-8, 8, 2.5], [3, 11, 3], [-3, 14, 2]].forEach(function (d) { var a = uvScreen(l.u + d[0], l.v + d[1]), b = uvScreen(l.u + d[0] + d[2], l.v + d[1] - (ice ? 1.2 : 0)); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); }); c.stroke(); });
+  CUR.bridges.forEach(function (b) {
+    if (!seen(b.u, b.v, b.half + 4)) return; var l = b.u - b.half + .4, r = b.u + b.half - .4, v = b.v;
+    c.fillStyle = 'rgba(20,60,80,.3)'; uvQuad(c, l, v - 2.4, r, v + 4.6); c.fill();
+    c.fillStyle = CUR.royal ? '#b08f58' : '#7b5230'; uvQuad(c, l, v - 3, r, v + 3.9); c.fill();
+    c.fillStyle = CUR.royal ? '#f0dfba' : '#c08a52'; uvQuad(c, l, v - 3.2, r, v + 3.2); c.fill();
+    c.strokeStyle = 'rgba(90,55,25,.55)'; c.lineWidth = Math.max(1, .1 * px); c.beginPath();
+    for (var q = l; q <= r + .01; q += .8) { var t = uvScreen(q, v - 3.2), k = uvScreen(q, v + 3.2); c.moveTo(t.x, t.y); c.lineTo(k.x, k.y); } c.stroke();
+    c.strokeStyle = CUR.royal ? '#f2c445' : '#f0d2a0'; c.lineWidth = Math.max(1.5, .34 * px); c.lineCap = 'round';
+    [-3.2, 3.2].forEach(function (d) { var t = uvScreen(l, v + d), k = uvScreen(r, v + d); c.beginPath(); c.moveTo(t.x, t.y); c.lineTo(k.x, k.y); c.stroke(); });
+  });
+  CUR.woods.forEach(function (o) { if (o.k !== 'pond' || !seen(o.u, o.v, o.r + 2)) return; var w = (o.r + .35) * 1.414; blob(o.u, o.v, w, w, BANK[1]); blob(o.u, o.v, w * .86, w * .86, WATER[0]); blob(o.u, o.v, w * .6, w * .6, WATER[2]); });
+  (function () { var m = MAIN, e = m.half, a = toScreen(m.x - e, m.y - e), b = toScreen(m.x + e, m.y - e), d = toScreen(m.x + e, m.y + e), f = toScreen(m.x - e, m.y + e);
+    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.lineTo(f.x, f.y); c.closePath(); c.fillStyle = ice ? 'rgba(200,190,170,.5)' : 'rgba(214,184,124,.5)'; c.fill(); c.setLineDash([.6 * cam.s, .4 * cam.s]); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = Math.max(1.5, .09 * cam.s); c.stroke(); c.setLineDash([]); })();
+  POINTS.forEach(function (p) { var o = toScreen(p.x, p.y), R0 = POINT_RADIUS * cam.s; if (!seen(p.x - p.y, p.x + p.y, 8)) return;
+    c.beginPath(); c.ellipse(o.x, o.y, R0, R0 * ISO, 0, 0, 7); c.fillStyle = ice ? 'rgba(200,190,170,.5)' : 'rgba(214,184,124,.5)'; c.fill();
+    c.setLineDash([.6 * cam.s, .4 * cam.s]); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = Math.max(1.5, .09 * cam.s); c.stroke(); c.setLineDash([]); });
+  var k0 = cam.s / GU;
+  scenery().forEach(function (it) {
+    var q = uvScreen(it.u, it.v), list = PROPS[it.k] || S[it.k], st = list[it.n % list.length], z = k0 * it.s, w = st.w * z, h0 = st.h * z;
+    if (q.x + w < 0 || q.x - w > view.w || q.y - h0 > view.h || q.y + h0 < 0) return;
+    c.drawImage(st.cv, q.x - st.ax * z, q.y - st.ay * z, w, h0);
+  });
+  c.restore();
+}; })(paintGround);
+// ---------- cheaper buildings in battle ----------
+// A building at rest is painted once at the current zoom and then copied; one that is firing, hit, damaged or fallen is
+// drawn the normal way. Anything fully off screen is skipped.
+var STILL = new Map(), STILL_S = 0;
+drawBuilding = (function (raw) { return function (b, scene) {
+  if (screen !== 'raid' || scene !== R || B[b.k].wall) return raw(b, scene);
+  var c = center(b), p = toScreen(c.x, c.y), m = 3.4 * cam.s; if (p.x < -m || p.x > view.w + m || p.y < -m || p.y > view.h + m) return;
+  var t = R.now || now(), px = cam.s * view.dpr;
+  if (b.dead || b.hp < b.max * .5 || b.press || b.winding || b.frozenUntil || b.k === 'flamecrew' || t - b.hitAt < 320 || t - b.fire < 420 || (b.k === 'hq' && hqCombatFrame(b)) || gesture && gesture.pinch || ctx.globalAlpha !== 1) return raw(b, scene);
+  if (Math.abs(px - STILL_S) > .01) { STILL.clear(); STILL_S = px; }
+  var key = b.k + b.lv + (B[b.k].turret ? ':' + ((Math.round((b.aim === undefined ? 2.36 : b.aim) / (Math.PI / 8)) % 16 + 16) % 16) : ''), im = STILL.get(key);
+  if (im === undefined) {
+    var art = B[b.k].turret ? levelArt(b.lv, ART.turrets[B[b.k].turret].stages) : levelArt(b.lv, ART.buildings[B[b.k].art].stages);
+    if (px > 90 || STILL.size > 140 || !ready(img(art.file)) || art.pedestal && !ready(img(art.pedestal))) return raw(b, scene);
+    im = bakeStill(b, scene, raw, p); STILL.set(key, im);
+  }
+  if (!im) return raw(b, scene);
+  var d = view.dpr; ctx.drawImage(im.cv, Math.round(p.x * d + im.x) / d, Math.round(p.y * d + im.y) / d, im.cv.width / d, im.cv.height / d);
+}; })(drawBuilding);
+function bakeStill(b, scene, raw, p) {
+  var d = view.dpr, size = Math.ceil(6.4 * cam.s * d), o = document.createElement('canvas'); o.width = o.height = size; var g = o.getContext('2d', { willReadFrequently: true }), main = ctx, x = cam.x, y = cam.y;
+  try { ctx = g; g.setTransform(d, 0, 0, d, 0, 0); g.imageSmoothingQuality = 'medium'; cam.x += size / d / 2 - p.x; cam.y += size / d * .62 - p.y; raw(b, scene); } finally { ctx = main; cam.x = x; cam.y = y; }
+  var a; try { a = g.getImageData(0, 0, size, size).data; } catch (e) { return null; }
+  var l = size, r = -1, t = size, q = -1; for (var j = 0; j < size; j++) for (var i = 0; i < size; i++) if (a[(j * size + i) * 4 + 3] > 3) { if (i < l) l = i; if (i > r) r = i; if (j < t) t = j; q = j; }
+  if (r < 0) return null; var cv = document.createElement('canvas'); cv.width = r - l + 1; cv.height = q - t + 1; cv.getContext('2d').drawImage(o, -l, -t); return { cv: cv, x: l - size / 2, y: t - size * .62 };
+}
+
+// ---------- the power line, order marks and guards ----------
+var POLES = null, WIRE_H = 2.9, RELAY_H = 2.15;
+function makePoles() { // small pre-painted stamps: plain relay pole, lamp lit, enemy lamp, lamp out
+  function pole(tall, glow, bulb) { return stampCanvas(160, 250, function (g) { var x = 60, y = 236, top = y - tall; g.lineJoin = g.lineCap = 'round'; g.fillStyle = 'rgba(25,40,15,.3)'; g.beginPath(); g.ellipse(x + 6, y, 18, 7, 0, 0, 7); g.fill(); g.strokeStyle = '#402a18'; g.lineWidth = 3;
+    var w = g.createLinearGradient(x - 6, 0, x + 6, 0); w.addColorStop(0, '#b98350'); w.addColorStop(1, '#74492a'); g.fillStyle = w; g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x - 4, top); g.lineTo(x + 4, top); g.lineTo(x + 6, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#9a6538'; g.beginPath(); g.rect(x - 24, top + 8, 48, 7); g.fill(); g.stroke();
+    g.fillStyle = '#e9f3f7'; [-20, 20].forEach(function (d) { g.beginPath(); g.rect(x + d - 3.5, top - 1, 7, 9); g.fill(); g.stroke(); }); if (!bulb) return;
+    g.strokeStyle = '#33383f'; g.lineWidth = 5; g.beginPath(); g.moveTo(x, top + 32); g.quadraticCurveTo(x + 8, top + 22, x + 26, top + 30); g.stroke(); if (glow) { var q = g.createRadialGradient(x + 30, top + 54, 6, x + 30, top + 54, 62); q.addColorStop(0, glow); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x - 34, top - 10, 130, 130); }
+    g.fillStyle = bulb; g.strokeStyle = '#33383f'; g.lineWidth = 2.5; g.beginPath(); g.arc(x + 30, top + 52, 16, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#454c55'; g.beginPath(); g.moveTo(x + 10, top + 46); g.lineTo(x + 21, top + 32); g.lineTo(x + 39, top + 32); g.lineTo(x + 50, top + 46); g.closePath(); g.fill(); g.stroke(); }); }
+  return POLES = { relay: pole(116, null, null), on: pole(150, 'rgba(255,226,120,.95)', '#ffd21f'), foe: pole(150, 'rgba(255,90,60,.9)', '#ff6a4d'), off: pole(150, null, '#8d949b') };
+}
+function drawPole(p, kind, size) { if (!POLES) makePoles(); var q = toScreen(p.x, p.y), st = POLES[kind], k = cam.s * size; if (q.x < -k * 3 || q.x > view.w + k * 3 || q.y < -k || q.y > view.h + k * 5) return; ctx.drawImage(st.cv || st, q.x - 60 * k / 80, q.y - 236 * k / 80, 160 * k / 80, 250 * k / 80); }
+function wireSpan(a, b, ha, hb) { // two sagging cables between the cross-arms
+  var p = toScreen(a.x, a.y), q = toScreen(b.x, b.y), s = cam.s; p.y -= ha * s * ZUP; q.y -= hb * s * ZUP; if (Math.max(p.x, q.x) < 0 || Math.min(p.x, q.x) > view.w || Math.max(p.y, q.y) < -s || Math.min(p.y, q.y) > view.h + s) return;
+  var sag = Math.hypot(p.x - q.x, p.y - q.y) * .07 + .12 * s; [-.24, .24].forEach(function (d) { ctx.moveTo(p.x + d * s, p.y); ctx.quadraticCurveTo((p.x + q.x) / 2 + d * s, (p.y + q.y) / 2 + sag * 2, q.x + d * s, q.y); });
+}
+function drawPower() {
+  if (screen === 'raid' && !(R && R.points)) return;
+  var mine = screen === 'home' || R && R.drill, list = mine && screen === 'home' ? D.buildings : R.buildings, hq = list.find(function (b) { return b.k === 'hq'; }), live = hq && !hq.dead, root = hq ? center(hq) : MAIN;
+  function lit(i) { return screen === 'home' ? 'on' : !live ? 'off' : R.points[i].taken ? (mine ? 'foe' : 'on') : mine ? 'on' : 'foe'; }
+  CUR.lines.forEach(function (l) { l.mid.forEach(function (p) { drawPole(p, 'relay', 1); }); });
+  POINTS.forEach(function (p, i) { drawPole(poleAt(p), lit(i), 1.25); });
+  ctx.beginPath(); CUR.lines.forEach(function (l) { var prev = l.from < 0 ? root : poleAt(POINTS[l.from]), h0 = l.from < 0 ? 3.1 : WIRE_H; l.mid.forEach(function (p) { wireSpan(prev, p, h0, RELAY_H); prev = p; h0 = RELAY_H; }); wireSpan(prev, poleAt(POINTS[l.to]), h0, WIRE_H); });
+  ctx.strokeStyle = live ? 'rgba(38,34,44,.82)' : 'rgba(38,34,44,.35)'; ctx.lineWidth = Math.max(1, .05 * cam.s); ctx.stroke();
+  if (live && cam.s > 15 && !crowdedRaid) { // a spark of current runs along each line
+    var t = now() / 1400 % 1; ctx.fillStyle = mine ? '#fff6b0' : '#ffb199'; CUR.lines.forEach(function (l) { var pts = [l.from < 0 ? root : poleAt(POINTS[l.from])].concat(l.mid, poleAt(POINTS[l.to])), f = t * (pts.length - 1), i = Math.floor(f), a = pts[i], b = pts[i + 1]; f -= i; var ha = i ? RELAY_H : l.from < 0 ? 3.1 : WIRE_H, hb = i === pts.length - 2 ? WIRE_H : RELAY_H, p = toScreen(a.x, a.y), q = toScreen(b.x, b.y), s = cam.s; p.y -= ha * s * ZUP; q.y -= hb * s * ZUP; var sag = (Math.hypot(p.x - q.x, p.y - q.y) * .07 + .12 * s) * 4 * f * (1 - f); ctx.beginPath(); ctx.arc(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f + sag, Math.max(1.5, .09 * s), 0, 7); ctx.fill(); });
+  }
+  if (cam.s < 14) return; ctx.font = '700 13px Kanit,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(40,50,40,.75)';
+  function label(x, y, text, full) { var q = toScreen(x, y); if (q.x < -80 || q.x > view.w + 80 || q.y < -20 || q.y > view.h + 20) return; ctx.fillStyle = full ? '#ffd0a8' : '#fff'; ctx.strokeText(text, q.x, q.y); ctx.fillText(text, q.x, q.y); }
+  if (screen !== 'home') return; var loads = [], lv = hqLv(); D.buildings.forEach(function (b) { if (b.k !== 'wall' && b.k !== 'hq') { var z = plotOf(b); loads[z] = (loads[z] || 0) + 1; } });
+  label(MAIN.x + MAIN.half + .6, MAIN.y + MAIN.half + .6, '⚡' + (loads[1] || 0) + '/' + MAIN_CAP, loads[1] >= MAIN_CAP); POINTS.forEach(function (p, i) { var n = loads[i + 2] || 0, cap = plotCap(CUR, i + 2, lv); label(p.x + POINT_RADIUS * .82, p.y + POINT_RADIUS * .82, '⚡' + n + '/' + cap, n >= cap); });
+}
+drawAidZones = (function (raw) { return function () { // runs right after the ground, below buildings and troops
+  raw(); if (R.orderMark && R.orderMark.until > now()) { var o = toScreen(R.orderMark.x, R.orderMark.y), k = (R.orderMark.until - now()) / 1100, r = cam.s * (.6 + k * 1.2); ctx.strokeStyle = '#eaffb0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(o.x, o.y, r, r * ISO, 0, 0, 7); ctx.stroke(); }
+}; })(drawAidZones);
+drawScene = (function (raw) { return function (dt, scale) {
+  raw(dt, scale);
+  if (screen === 'home' && D.guards) D.guards.forEach(function (g) { var q = toScreen(g.x, g.y), r = 1.35 * cam.s; if (q.x < -r * 2 || q.y < -r * 2 || q.x > view.w + r * 2 || q.y > view.h + r * 2) return; ctx.beginPath(); ctx.ellipse(q.x, q.y, r, r * ISO, 0, 0, 7); ctx.fillStyle = 'rgba(70,150,255,.16)'; ctx.fill(); ctx.strokeStyle = 'rgba(215,235,255,.85)'; ctx.lineWidth = 2; ctx.stroke();
+    postSpots(g).forEach(function (p) { drawTroop({ side: 'guard', guardUnit: true, kind: g.k, x: p.x, y: p.y, face: Math.PI * .75 }); }); if (guardPick) { ctx.beginPath(); ctx.ellipse(q.x, q.y, GUARD_SEES * cam.s, GUARD_SEES * cam.s * ISO, 0, 0, 7); ctx.strokeStyle = 'rgba(160,205,255,.5)'; ctx.setLineDash([6, 8]); ctx.stroke(); ctx.setLineDash([]); } });
+  drawPower();
+}; })(drawScene);
+
+// ---------- minimap ----------
+var MINI = null;
+function miniBase(w, terrain, snow) { terrain = terrain || TERRAIN; var MAP = Math.round(Math.sqrt(terrain.length));
+  var c = document.createElement('canvas'), g = c.getContext('2d'), col = ['', '#58b9d8', '#8c8278', '#3f7a35', '#c08a52']; c.width = w; c.height = Math.round(w * ISO);
+  function at(x, y) { return [(x - y + MAP) / (2 * MAP) * w, (x + y) / (2 * MAP) * c.height]; }
+  function poly(a) { g.beginPath(); a.forEach(function (p, i) { var q = at(p[0], p[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.fill(); }
+  g.fillStyle = snow ? '#dfe9f2' : '#9cc98a'; poly([[0, 0], [MAP, 0], [MAP, MAP], [0, MAP]]);
+  for (var i = 0; i < MAP * MAP; i++) if (terrain[i]) { var x = i % MAP, y = i / MAP | 0; g.fillStyle = col[terrain[i]]; poly([[x, y], [x + 1.1, y], [x + 1.1, y + 1.1], [x, y + 1.1]]); }
+  return { c: c, at: at };
+}
+function drawMini() {
+  if (document.hidden || !D || !window.duckReady) return; var el = $('minimap'), raid = screen === 'raid' && R;
+  el.hidden = !!(raid && R.over || SCOUT_EL || assembly || sheetOpen() || placing || typeof D.tut === 'number' || !D.name); $('btn-map').hidden = D.tut !== 'done'; $('btn-guard').hidden = D.tut !== 'done' || !postCap(hqLv()); if (!raid || R.over) $('rts-bar').hidden = true; if (el.hidden) return;
+  if (!MINI) MINI = miniBase(el.width, TERRAIN, GROUNDS[groundTheme()].snow);
+  var g = el.getContext('2d'), dot = function (x, y, r) { var q = MINI.at(x, y); g.fillRect(q[0] - r, q[1] - r, r * 2, r * 2); };
+  g.clearRect(0, 0, el.width, el.height); g.drawImage(MINI.c, 0, 0);
+  g.fillStyle = raid && !R.drill ? '#d8352a' : '#2c6fd0'; (raid ? R.buildings : D.buildings).forEach(function (b) { if (!b.dead) { var c = center(b); dot(c.x, c.y, b.k === 'wall' ? 1 : b.k === 'hq' ? 6 : 4); } });
+  g.fillStyle = raid && !R.drill ? '#7a1c14' : '#163f86'; if (raid) R.troops.forEach(function (u) { if (!u.dead && u.side === 'cat') dot(u.x, u.y, 2); }); else D.guards.forEach(function (q) { dot(q.x, q.y, 4); });
+  if (raid) { g.fillStyle = R.drill ? '#ff5a3a' : '#fff04a'; R.troops.forEach(function (u) { if (!u.dead && u.side === 'duck') dot(u.x, u.y, 2); }); }
+  var a = toWorld(0, 0), b = toWorld(view.w, 0), c = toWorld(view.w, view.h), d = toWorld(0, view.h); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); [a, b, c, d].forEach(function (p, i) { var q = MINI.at(p.x, p.y); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); g.stroke();
+}
+// Previews of other bases are painted on the map those bases use.
+scoutShow = (function (raw) { return function (base, visiting) { if (!base.field) { base.field = { v: 1, map: 0, guards: [] }; base.layout = spreadLayout(base.layout, 0); } raw(base, visiting); }; })(scoutShow);
+(function () {
+  var css = document.createElement('style'); css.textContent =
+    '#raid-hand{display:none!important}' +
+    '#minimap{position:fixed;z-index:3;right:calc(8px + var(--safe-r));top:calc(58px + var(--safe-t));width:112px;height:84px;touch-action:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}#minimap[hidden]{display:none}' +
+    '.drill #troops,.guarding #home-ui{display:none!important}#btn-guard[hidden],#btn-map[hidden]{display:none}' +
+    '#guard-bar{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(8px + var(--safe-b));display:flex;gap:6px;align-items:center;width:max-content;max-width:96vw;overflow-x:auto;padding:7px 10px;background:#fff7e6;border:2px solid #fff;border-radius:16px;box-shadow:0 3px 0 #d9b46a}#guard-bar[hidden]{display:none}#guard-bar .tcard{flex:none}#guard-bar .btn{flex:none;min-height:44px;margin:0}.guard-n{flex:none;font-size:13px;line-height:1.25;text-align:center}' +
+    '.map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.map-card{height:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;text-align:center;justify-content:flex-start}.map-card.on{outline:3px solid #5fcf3d}.map-card.locked .map-pic{opacity:.6}.map-pic{width:100%;max-width:96px;height:auto;aspect-ratio:4/3;object-fit:contain}.map-card small{font-size:13px;line-height:1.25;min-height:2.4em}.map-go{margin-top:auto;padding:5px 14px;border-radius:12px;background:#3f9e28;color:#fff;font-weight:800;font-size:14px}.map-go.now{background:#5f786a}.map-grid .map-card{min-width:0}.map-buy{display:flex;gap:4px;justify-content:center;margin-top:auto}.map-buy .btn{margin:0 0 4px;padding:4px 8px;min-height:40px;font-size:13px;white-space:nowrap}' +
+    '.map-card.royal{background:linear-gradient(#fff8d8,#ffe08a);border-color:#e0a92c}.map-card.royal.locked .map-pic{opacity:1}' +
+    '#rts-bar{position:fixed;z-index:3;right:calc(10px + var(--safe-r));bottom:calc(84px + var(--safe-b));display:flex;flex-direction:column;align-items:flex-end;gap:6px}#rts-bar[hidden]{display:none}' +
+    '#rts-bar button{min-height:44px;min-width:104px;padding:0 12px;border:2px solid #fff;border-radius:14px;background:#fff5d9;box-shadow:0 2px 0 #ac9059;font-weight:800;font-size:15px;color:#184638}' +
+    '#rts-bar button.sub{display:none}#rts-bar.on button.sub{display:block}#rts-order[aria-pressed=true]{background:#baf3d3;border-color:#25775b}';
+  document.head.appendChild(css);
+  var mini = h('canvas'); mini.id = 'minimap'; mini.width = 224; mini.height = 168; mini.hidden = true; mini.setAttribute('aria-label', duckText('แผนที่ย่อ')); document.body.appendChild(mini);
+  function jump(e) { var r = mini.getBoundingClientRect(), u = (e.clientX - r.left) / r.width * 2 * MAP - MAP, v = (e.clientY - r.top) / r.height * 2 * MAP; centerCamera(cam.s, { x: clamp((v + u) / 2, 0, MAP), y: clamp((v - u) / 2, 0, MAP) }); dirty = true; drawMini(); }
+  mini.onpointerdown = function (e) { mini.setPointerCapture(e.pointerId); jump(e); }; mini.onpointermove = function (e) { if (e.buttons) jump(e); };
+  var bar = h('div'); bar.id = 'rts-bar'; bar.hidden = true;
+  bar.innerHTML = '<button class="sub" id="rts-auto">' + duckText('บุกเอง') + '</button><button class="sub" id="rts-all">' + duckText('ทั้งหมด') + '</button><button id="rts-order" aria-pressed="false"><span>✋ </span><span>' + duckText('สั่งทัพ') + '</span></button>'; document.body.appendChild(bar);
+  var gb = h('div'); gb.id = 'guard-bar'; gb.hidden = true; document.body.appendChild(gb);
+  var dock = document.querySelector('#home-ui .dock'), b1 = h('button', 'round', '🛡<small>' + duckText('วางกำลัง') + '</small>'), b2 = h('button', 'round', '🗺<small>' + duckText('แผนที่') + '</small>'); b1.id = 'btn-guard'; b2.id = 'btn-map'; b1.hidden = b2.hidden = true; b1.onclick = function () { guardMode(true); }; b2.onclick = fieldMenu; dock.append(b1, b2);
+  $('rts-order').onclick = toggleRaidHand;
+  $('rts-all').onclick = function () { ducksOut().forEach(function (t) { t.selected = true; }); refreshCommandButton(); dirty = true; };
+  $('rts-auto').onclick = function () { var l = squad(); if (!l.length) l = ducksOut(); sendOrder(l, { cmd: 'auto' }); setManual(false); toast(duckText('เป็ดบุกเองแล้ว')); };
+})();
+setField(0); setInterval(drawMini, 250);
+
 window.addEventListener('error', function (e) { window.duckError = String(e.message || e); });
 boot();
+if (FIELD_MOVED !== null) writeSave();   // the moved base is kept once everything above has started
