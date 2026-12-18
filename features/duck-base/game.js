@@ -7490,7 +7490,7 @@ raidTick = (function (raw) { return function (dt) {
 // ---- src/085-field-ui.js ----
 // Nova Duck — the big map on screen: painting the land, the power line, building on plots, guard posts, the defence
 // drill, squad orders, choosing a map, the small map, and moving an old 40x40 base over without losing anything.
-var FIELD_ADS = 4;   // four videos or 50 diamonds, like the game's other map looks; the big map is diamonds only
+var FIELD_GIFT_HQ = 9, FIELD_ADS = 4;   // four videos or 50 diamonds, like the game's other map looks; the big map is diamonds only
 
 // ---------- saves ----------
 // The old save is copied aside first, and the moved base is only written once the game has started: if this version
@@ -7500,7 +7500,10 @@ newGame = (function (raw) { return function () { var d = raw(); d.buildings = sp
 migrateSave = (function (raw) { return function (d) {
   var old = d.map !== FIELD_FORMAT; if (old) { try { FIELD_MOVED = localStorage.getItem(SAVE_KEY); } catch (e) {} if (!d.map) d.buildings.forEach(function (b) { b.x += 8; b.y += 8; }); d.map = 40; }
   d = raw(d);
-  if (old) { d.buildings = spreadLayout(d.buildings, 0); d.map = FIELD_FORMAT; delete d.field; delete d.guards; }
+  if (old) { // a duck house of level 9 or more is given the golden kingdom and starts there
+    var house = d.buildings.find(function (b) { return b.k === 'hq'; }), gift = !!house && house.lv >= FIELD_GIFT_HQ, to = gift ? 4 : 0;
+    d.buildings = spreadLayout(d.buildings, to); d.map = FIELD_FORMAT; d.field = { cur: to, owned: gift ? [4] : [], ads: {}, layouts: {} }; delete d.guards; d.mapNews = gift ? 'gift' : 'map';
+  }
   if (!d.field) d.field = { cur: 0, owned: [], ads: {}, layouts: {} };
   if (!d.guards) d.guards = defaultPosts(d.field.cur, (d.buildings.find(function (b) { return b.k === 'hq'; }) || { lv: 1 }).lv);
   setField(d.field.cur); return d;
@@ -7510,6 +7513,23 @@ writeSave = (function (raw) { return function () {
   try { localStorage.setItem(SAVE_KEY + '.map40', FIELD_MOVED); } catch (e) { return false; }
   if (!raw()) return false; FIELD_MOVED = null; return true;
 }; })(writeSave);
+
+// The first time a moved base opens, the screen goes dark and the colonel explains what happened.
+function mapNews() {
+  var lines = [[duckText('ทหาร! ผู้พันอัปเดตเกมครั้งใหญ่ให้แล้ว'), duckText('สนามรบกว้างขึ้น และฐานของเจ้าย้ายมาครบทุกหลัง')],
+    [duckText('วิธีรบแบบใหม่'), duckText('สร้างฐานรอบเสาไฟหลายจุด วางกำลังเฝ้าทาง และสั่งทัพได้เองตอนบุก')]], page = 0;
+  if (D.mapNews === 'gift') lines.push([duckText('🎁 รางวัลสำหรับนายทหารมือเก๋า'), duckText('ผู้พันมอบแผนที่อาณาจักรเป็ดทองให้ฟรี! ใหญ่ขึ้นเท่าตัว ฐานของเจ้าตั้งอยู่ที่นั่นแล้ว')]);
+  popCard('pop-news', function (card) {
+    var face = document.createElement('img'), title = h('div', 'pop-title'), text = h('p', 'pop-what'), go = h('button', 'btn green'), row = h('div', 'pop-btns');
+    face.src = 'assets/p_royal_colonel.webp'; face.alt = ''; face.className = 'news-colonel'; card.parentNode.insertBefore(face, card); row.append(go); card.append(h('b', 'news-who', duckText('🎖 ผู้พันเป็ด')), title, text, row);
+    function show() { title.textContent = lines[page][0]; text.textContent = lines[page][1]; go.textContent = page < lines.length - 1 ? duckText('ต่อไป ▶') : duckText('ไปดูฐานใหม่!'); sfx('colonel'); }
+    go.onclick = function () { if (++page < lines.length) return show(); delete D.mapNews; writeSave(); popClose(); sfx('horn'); buzz('success'); }; show();
+  });
+}
+popTick = (function (raw) { return function () {
+  if (D && D.mapNews && !POP_OPEN && screen === 'home' && !document.hidden && !window.duckViewingPanel && !document.querySelector('dialog[open]')) return mapNews();
+  if (!(D && D.mapNews)) raw();
+}; })(popTick);
 
 // ---------- building on plots ----------
 function plotOf(b) { var c = center(b); return plotAt(CUR, c.x, c.y, 0); }
@@ -7915,6 +7935,8 @@ scoutShow = (function (raw) { return function (base, visiting) { if (!base.field
     '#guard-bar{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(8px + var(--safe-b));display:flex;gap:6px;align-items:center;width:max-content;max-width:96vw;overflow-x:auto;padding:7px 10px;background:#fff7e6;border:2px solid #fff;border-radius:16px;box-shadow:0 3px 0 #d9b46a}#guard-bar[hidden]{display:none}#guard-bar .tcard{flex:none}#guard-bar .btn{flex:none;min-height:44px;margin:0}.guard-n{flex:none;font-size:13px;line-height:1.25;text-align:center}' +
     '.map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.map-card{height:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;text-align:center;justify-content:flex-start}.map-card.on{outline:3px solid #5fcf3d}.map-card.locked .map-pic{opacity:.6}.map-pic{width:100%;max-width:96px;height:auto;aspect-ratio:4/3;object-fit:contain}.map-card small{font-size:13px;line-height:1.25;min-height:2.4em}.map-go{margin-top:auto;padding:5px 14px;border-radius:12px;background:#3f9e28;color:#fff;font-weight:800;font-size:14px}.map-go.now{background:#5f786a}.map-grid .map-card{min-width:0}.map-buy{display:flex;gap:4px;justify-content:center;margin-top:auto}.map-buy .btn{margin:0 0 4px;padding:4px 8px;min-height:40px;font-size:13px;white-space:nowrap}' +
     '.map-card.royal{background:linear-gradient(#fff8d8,#ffe08a);border-color:#e0a92c}.map-card.royal.locked .map-pic{opacity:1}' +
+    '.pop-back.pop-news{background:rgba(6,10,18,.9);z-index:60;animation:news-dark .5s ease-out}.pop-news .pop-card{position:absolute;left:calc(var(--safe-l) + min(36vw,290px));right:calc(16px + var(--safe-r));top:50%;transform:translateY(-50%);max-width:460px;min-width:0;text-align:left;padding:14px 18px;animation:none}.pop-news .pop-what{font-size:16px;line-height:1.45;margin:6px 0 10px;min-height:2.9em}.pop-news .pop-btns{justify-content:flex-end}.news-who{font-size:13px;color:#8a5a10}' +
+    '.news-colonel{position:absolute;left:calc(var(--safe-l) + 8px);bottom:0;width:min(34vw,78vh,300px);height:auto;transform-origin:50% 100%;animation:news-in .55s cubic-bezier(.2,1.4,.4,1),news-breathe 2.2s ease-in-out .55s infinite}@keyframes news-dark{from{background:rgba(6,10,18,0)}}@keyframes news-in{from{transform:translateY(100%)}}@keyframes news-breathe{50%{transform:scale(1.02,.975)}}@media(prefers-reduced-motion:reduce){.news-colonel{animation:none}}' +
     '#rts-bar{position:fixed;z-index:3;right:calc(10px + var(--safe-r));bottom:calc(84px + var(--safe-b));display:flex;flex-direction:column;align-items:flex-end;gap:6px}#rts-bar[hidden]{display:none}' +
     '#rts-bar button{min-height:44px;min-width:104px;padding:0 12px;border:2px solid #fff;border-radius:14px;background:#fff5d9;box-shadow:0 2px 0 #ac9059;font-weight:800;font-size:15px;color:#184638}' +
     '#rts-bar button.sub{display:none}#rts-bar.on button.sub{display:block}#rts-order[aria-pressed=true]{background:#baf3d3;border-color:#25775b}';
