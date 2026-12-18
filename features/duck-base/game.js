@@ -645,7 +645,7 @@ function newGame() {
   function add(k, x, y, lv) { d.buildings.push({ id: d.next++, k: k, x: x + 8, y: y + 8, lv: lv || 1 }); }   // laid out round the middle of the 40x40 map
   add('hq', 10, 10); add('honeypump', 6, 9); add('veggieblender', 15, 10); add('honeyjar', 7, 13); add('veggiejar', 14, 14);
   add('camp', 5, 15); add('barracks', 10, 15);
-  d.diamondNotices = [{amount:d.res.coin}];
+  d.diamondNotices = []; // Opening balance is not earned in the first battle.
   d.army = { fork: 8 }; d.map = MAP;
   return d;
 }
@@ -1087,6 +1087,36 @@ function boostMaker(b) {
   homeTick();
   b.boost = now() + BOOST_MS;
   return true;
+}
+// Only construction gets the upfront time cut. The preview and payout share the same clock math.
+function buildVideoTime(remaining) {
+  return workDeadline(0, Math.max(0, remaining - 30 * 60000), BOOST_MS);
+}
+function buildVideoLabel(remaining) {
+  var eta = buildVideoTime(remaining);
+  if (!eta) return '▶ ' + duckText('เสร็จทันที');
+  var minutes = Math.ceil(eta / 60000);
+  var duration = eta < 60000 ? clock(eta) : minutes < 60 ? minutes + duckText('น.') : clock(minutes * 60000);
+  return '▶ ' + duckText('ดูแล้วเหลือ {time}').replace('{time}', duration);
+}
+function watchBuildVideo(b, job) {
+  if (!job || job !== b.up || jobBoostEnd(job) > now() || job.until <= now()) return;
+  showRewardedVideo(function (earned) {
+    if (!earned) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; }
+    var t = now();
+    if (!D.buildings.includes(b) || b.up !== job || job.until <= t || jobBoostEnd(job) > t) {
+      toast(duckText('เสร็จไปแล้ว')); return;
+    }
+    var eta = buildVideoTime(job.until - t);
+    job.until = t + eta;
+    job.boostUntil = Math.min(job.until, t + BOOST_MS);
+    if (!eta) homeTick();
+    if (!writeSave()) toast(duckText('พื้นที่บันทึกไม่พอ'));
+    dirty = true;
+    if (eta) { sfx('boost'); buzz('success'); toast('⚡ ×3 · ' + clock(eta)); }
+    if (selected === b) selectBuilding(b);
+    hud();
+  });
 }
 function speedWithVideo(apply, done) {
   showRewardedVideo(function (earned) {
@@ -4339,9 +4369,9 @@ function selectBuilding(b, keepGroup) {
   } else if (b.up) {
     if (jobBoostEnd(b.up) <= now()) {
       var job = b.up;
-      var sv = videoButton(hourVideoLabel());
-      sv.onclick = function () { speedWithVideo(function () { return D.buildings.includes(b) && b.up === job && boostJob(job); }, function () { selectBuilding(b); hud(); }); };
-      row.appendChild(sv);
+      var sv = videoButton(buildVideoLabel(job.until - now()), 'build-video');
+      sv.onclick = function () { watchBuildVideo(b, job); };
+      row.classList.add('build-actions'); row.appendChild(sv);
     }
     var f = h('button', 'btn gold', duckText('เสร็จทันที ') + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { duckConfirm(duckText('สร้าง') + B[b.k].name + duckText('ให้เสร็จทันที'), coinsFor(b.up.until - now()), function () { if (finishNow(b)) { selectBuilding(b); hud(); } }); }; row.appendChild(f);
   } else if ((!group || group.length < 2) && b.lv < bMaxLv(b.k, hqLv())) {
@@ -5112,9 +5142,13 @@ function battleReport(raid, result) {
     summary.appendChild(h('h2', '', title));
     summary.appendChild(h('p', 'battle-score', duckText('ทำลายฐาน ') + Math.floor(result.pct * 100) + '%'));
     if (result.cat) summary.lastElementChild.appendChild(h('span','cat-star-gain',' · ★ +' + result.newStars));
+    var firstTutorialBattle = typeof D.tut === 'number' && !D.hasReturnedFromRaid;
+    if (result.cat && firstTutorialBattle && result.coins)
+      summary.lastElementChild.appendChild(h('span','tutorial-prize',' · 💎 +' + result.coins));
     var loot = h('div', 'battle-loot');
     var multiplier=result.bonusGranted ? 3 : 1;
     ['honey','veggie','syrup','coin','medal'].forEach(function (key) {
+      if (key==='coin' && result.cat && firstTutorialBattle) return; // Shown beside the stars.
       if (key==='medal' && !raid.online && !result.medalsEarned) return;
       var base=key==='medal'?result.medalsEarned:key==='coin'?result.coins:result.got[key];
       var amount=Math.floor((base || 0)*multiplier);
@@ -5126,7 +5160,6 @@ function battleReport(raid, result) {
     });
     summary.appendChild(loot);
     if (result.expired) raidLine(summary,duckText(' · หมดเวลาส่งผลการบุก'));
-    var firstTutorialBattle = typeof D.tut === 'number' && !D.hasReturnedFromRaid;
     var catOffer = result.cat && !firstTutorialBattle && (result.coins || result.got.honey || result.got.veggie || result.got.syrup);
     var offer = raid.online && result.videoTicket;
     var back = h('button', 'btn green battle-return', (result.cat || offer && !result.bonusGranted && !result.videoStarted) ? duckText('รับปกติ') : duckText('กลับฐาน'));
@@ -6816,7 +6849,12 @@ function frame(t) {
       if (armyHeading) armyMenu();
       if (selected && !moving) {
         var left = $('panel').querySelector('.build-left');
-        if (left && selected.up) hudText(left, clock(selected.up.until-now()));
+        if (left && selected.up) {
+          var remaining = selected.up.until - now();
+          hudText(left, clock(remaining));
+          var video = $('panel').querySelector('.build-video');
+          if (video) hudText(video, buildVideoLabel(remaining));
+        }
         var b = selected, def = B[b.k], funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
         // Refresh a selected panel only when its price, timer, level or availability changes.
         var key = [b.id,b.lv,hqLv(),b.up && coinsFor(b.up.until-now()),b.boost > now(),jobBoostEnd(b.up) > now(),
@@ -7003,14 +7041,17 @@ function askBaseName() {
     if (!name || name.length > 40) {
       $('base-name-error').textContent = duckText('กรุณาใส่ชื่อฐาน 1–40 ตัวอักษร'); input.focus(); return;
     }
+    var previousNotices = D.diamondNotices;
     D.name = name;
-    if (!writeSave()) {
-      D.name = ''; $('base-name-error').textContent = duckText('พื้นที่บันทึกไม่พอ'); return;
-    }
-    // Combine the starter balance and first battle into a single visual notice only.
+    // Older unnamed bases queued their starting balance as a prize. Keep the balance itself.
+    if (D.diamondNotices && D.diamondNotices[0] && !D.diamondNotices[0].key &&
+        D.diamondNotices[0].amount === 250) D.diamondNotices = D.diamondNotices.slice(1);
     if (D.diamondNotices && D.diamondNotices.length > 1) {
       D.diamondNotices = [{amount:D.diamondNotices.reduce(function (n, item) { return n + item.amount; }, 0)}];
-      writeSave();
+    }
+    if (!writeSave()) {
+      D.name = ''; D.diamondNotices = previousNotices;
+      $('base-name-error').textContent = duckText('พื้นที่บันทึกไม่พอ'); return;
     }
     dialog.close(); bootRaids();
     if (window.duckLinkNamedBase) window.duckLinkNamedBase();
