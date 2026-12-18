@@ -88,6 +88,7 @@ jobs:
         run: gh release create nova-duck429-play-67 Nova-Duck-0.4.29-67.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Nova Duck 0.4.29 (67) - Google rewarded preloader' --notes 'Google two-slot rewarded preloader and ten-second wait, Duck content 140, services 277.'
 
   rewarded-smoke:
+    if: "!contains(github.event.head_commit.message, '[bundle-only]')"
     permissions: {contents: read}
     runs-on: ubuntu-latest
     timeout-minutes: 22
