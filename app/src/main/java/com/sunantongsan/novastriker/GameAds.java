@@ -14,6 +14,46 @@ final class GameAds {
     private final ConsentInformation consent;
     private RewardedAd rewardReady;
     private boolean rewardLoading;
+    private int rewardAttempt, transientFailures;
+    private final Runnable rewardWatchdog = () -> {
+        if (!rewardLoading) return;
+        rewardAttempt++; // stale SDK callbacks must not overwrite a newer cached ad
+        rewardLoading = false;
+        recordRewardFailure("load", null);
+        finishRewardLoad();
+    };
+
+    private boolean endRewardAttempt(int attempt) {
+        if (attempt != rewardAttempt || !rewardLoading) return false;
+        adHandler.removeCallbacks(rewardWatchdog);
+        rewardLoading = false;
+        return true;
+    }
+
+    // Only transient SDK/network failures get an early retry. Never loop on no fill.
+    private long rewardDelay(AdError error) {
+        if (error == null || ("com.google.android.gms.ads".equals(error.getDomain()) &&
+                (error.getCode() == AdRequest.ERROR_CODE_INTERNAL_ERROR ||
+                 error.getCode() == AdRequest.ERROR_CODE_NETWORK_ERROR))) {
+            transientFailures = Math.min(6, transientFailures + 1);
+            return new long[]{0, 5000, 15000, 30000, 60000, 90000, 120000}[transientFailures];
+        }
+        transientFailures = 0;
+        return REWARD_RETRY_MS;
+    }
+
+    // Only log adapter names and numeric failures. Exclude bid data, IDs and raw messages.
+    private void logRewardAdapters(LoadAdError failure) {
+        try {
+            ResponseInfo info = failure.getResponseInfo();
+            if (info == null) return;
+            for (AdapterResponseInfo attempt : info.getAdapterResponses()) {
+                AdError error = attempt.getAdError();
+                if (error != null) android.util.Log.w("NovaReward", attempt.getAdapterClassName()
+                        + " " + error.getDomain() + "/" + error.getCode());
+            }
+        } catch (RuntimeException ignored) { /* diagnostics cannot stop recovery */ }
+    }
     private long rewardLoadedAt;
     // Read from the WebView bridge thread; SDK ad objects stay on the UI thread.
     private volatile long rewardCacheExpiresAt;
@@ -21,9 +61,9 @@ final class GameAds {
         return !showing && SystemClock.elapsedRealtime() < rewardCacheExpiresAt;
     }
     private static final long REWARD_TTL_MS = 3500000L;
-    // Match build 62's foreground retry intervals. Timers are cancelled during raids and in background.
+    // Default for no fill and unclassified failures.
     private static final long REWARD_RETRY_MS = 30000L;
-    private long rewardRetryAt;
+    private long rewardRetryAt, lastFailureAt;
     private final AdStats stats;
     private final android.os.Handler adHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable rewardRetry = this::preloadReward;
@@ -49,6 +89,11 @@ final class GameAds {
     private boolean duckBattle;
     @JavascriptInterface public void duckBattle(boolean active) {
         activity.runOnUiThread(() -> {
+            // A fresh foreground opportunity can shorten a long background backoff,
+            // never retry more often than the normal cooldown on repeated failures.
+            if (!active && transientFailures >= 4 && !rewardLoading && rewardReady == null) {
+                rewardRetryAt = Math.min(rewardRetryAt, lastFailureAt + REWARD_RETRY_MS);
+            }
             duckBattle = active;
             scheduleConsentRetry();
             if (active) {
@@ -142,8 +187,9 @@ final class GameAds {
         boolean google = error != null && "com.google.android.gms.ads".equals(error.getDomain());
         rewardProblem = stage + "/" + (google ? "google" : "other") + "/" + (error == null ? -1 : error.getCode());
         stats.count("reward", "load".equals(stage) ? "failed" : "show_failed", error == null ? -1 : error.getCode());
-        long delay = REWARD_RETRY_MS;
-        rewardRetryAt = SystemClock.elapsedRealtime() + delay;
+        long delay = "load".equals(stage) ? rewardDelay(error) : REWARD_RETRY_MS;
+        lastFailureAt = SystemClock.elapsedRealtime();
+        rewardRetryAt = lastFailureAt + delay;
         scheduleReward(delay);
     }
     private void finishRewardLoad() {
@@ -175,16 +221,19 @@ final class GameAds {
         rewardCacheExpiresAt = 0;
         rewardReady = null;
         rewardLoading = true;
+        final int attempt = ++rewardAttempt;
+        adHandler.postDelayed(rewardWatchdog, 90000L);
         int gen = generation;
         String unit = BuildConfig.DEBUG ? "ca-app-pub-3940256099942544/5224354917" : REWARD_UNIT;
         stats.count("reward", "request");
         try {
             RewardedAd.load(activity, unit, mediationRequest(), new RewardedAdLoadCallback() {
                 @Override public void onAdLoaded(RewardedAd ad) {
-                    rewardLoading = false;
-                    if (destroyed) return;
+                    if (!endRewardAttempt(attempt) || destroyed) return;
                     if (gen != generation) { preloadReward(); return; }
                     if (adsPermitted()) {
+                        transientFailures = 0;
+                        rewardRetryAt = 0;
                         rewardReady = ad;
                         rewardLoadedAt = SystemClock.elapsedRealtime();
                         rewardCacheExpiresAt = rewardLoadedAt + REWARD_TTL_MS;
@@ -195,15 +244,15 @@ final class GameAds {
                     finishRewardLoad();
                 }
                 @Override public void onAdFailedToLoad(LoadAdError error) {
-                    rewardLoading = false;
-                    if (destroyed) return;
+                    if (!endRewardAttempt(attempt) || destroyed) return;
                     if (gen != generation) { preloadReward(); return; }
                     recordRewardFailure("load", error);
+                    logRewardAdapters(error);
                     finishRewardLoad();
                 }
             });
         } catch (RuntimeException e) {
-            rewardLoading = false;
+            if (!endRewardAttempt(attempt)) return;
             recordRewardFailure("load", null);
             finishRewardLoad();
         }
