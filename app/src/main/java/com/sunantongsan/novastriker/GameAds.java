@@ -12,7 +12,31 @@ final class GameAds {
     private final MainActivity activity;
     private final SharedPreferences prefs;
     private final ConsentInformation consent;
-    private RewardedAd rewardReady;
+    // Only the UI thread owns SDK objects. WebView reads the volatile deadline.
+    private RewardedAd rewardReady, spare;
+    private long spareLoadedAt, fillAfter;
+    private boolean singleSlot, baseBusy = true;
+    private void advanceReward() {
+        rewardReady = spare;
+        rewardLoadedAt = spareLoadedAt;
+        spare = null;
+        rewardCacheExpiresAt = rewardReady == null ? 0 : rewardLoadedAt + REWARD_TTL_MS;
+    }
+    private void expireRewards(long now) {
+        while (rewardReady != null && now - rewardLoadedAt >= REWARD_TTL_MS) advanceReward();
+    }
+    void trimRewardCache() {
+        singleSlot = true;
+        spare = null;
+    }
+    @JavascriptInterface public void baseBusy66(boolean busy) {
+        activity.runOnUiThread(() -> {
+            if (destroyed) return;
+            baseBusy = busy;
+            if (busy) adHandler.removeCallbacks(rewardRetry);
+            else preloadReward();
+        });
+    }
     private boolean rewardLoading;
     private int rewardAttempt, transientFailures;
     private final Runnable rewardWatchdog = () -> {
@@ -106,8 +130,8 @@ final class GameAds {
         activity.runOnUiThread(() -> {
             if (destroyed) return;
             stats.count("reward", "tap");
-            if (!foreground || !enabled() || !adsPermitted() || showing || rewardReady == null
-                    || SystemClock.elapsedRealtime() - rewardLoadedAt >= REWARD_TTL_MS) {
+            expireRewards(SystemClock.elapsedRealtime());
+            if (!foreground || !enabled() || !adsPermitted() || showing || rewardReady == null) {
                 stats.count("reward", "tap_unavailable");
                 activity.duckRewardResult("unavailable");
                 preloadReward();
@@ -148,9 +172,8 @@ final class GameAds {
             stats.count("reward", "tap");
             if (!enabled() || !adsPermitted()) { rewardStatus("disabled"); return; }
             long now = SystemClock.elapsedRealtime();
-            if (rewardReady == null || now - rewardLoadedAt >= REWARD_TTL_MS) {
-                rewardCacheExpiresAt = 0;
-                rewardReady = null;
+            expireRewards(now);
+            if (rewardReady == null) {
                 stats.count("reward", "tap_unavailable");
                 if (now < rewardRetryAt) { rewardStatus("unavailable"); return; }
                 waitingReward = intent;
@@ -203,8 +226,7 @@ final class GameAds {
     }
     private RewardedAd takeRewardAndPreloadNext() {
         RewardedAd current = rewardReady;
-        rewardCacheExpiresAt = 0;
-        rewardReady = null;
+        advanceReward();
         // Start one replacement request before fullscreen playback pauses the host.
         preloadReward();
         showing = true;
@@ -213,13 +235,27 @@ final class GameAds {
     private void preloadReward() {
         long now = SystemClock.elapsedRealtime();
         if (!consentAttemptFinished || !sdkReady || duckBattle || destroyed || privacyFormOpen || !foreground || !adsPermitted() || showing || rewardLoading) return;
-        long nextLoad = rewardReady == null ? rewardRetryAt : rewardLoadedAt + REWARD_TTL_MS;
+        if (baseBusy) return;
+        expireRewards(now);
+        boolean ready = rewardReady != null;
+        if (ready && (singleSlot || spare != null)) {
+            scheduleReward(rewardLoadedAt + REWARD_TTL_MS - now);
+            return;
+        }
+        long nextLoad = ready ? Math.max(fillAfter, rewardRetryAt) : rewardRetryAt;
         if (nextLoad > now) {
             scheduleReward(nextLoad - now);
             return;
         }
-        rewardCacheExpiresAt = 0;
-        rewardReady = null;
+        if (ready) {
+            android.app.ActivityManager.MemoryInfo info = new android.app.ActivityManager.MemoryInfo();
+            activity.getSystemService(android.app.ActivityManager.class).getMemoryInfo(info);
+            if (info.lowMemory) {
+                trimRewardCache();
+                scheduleReward(rewardLoadedAt + REWARD_TTL_MS - now);
+                return;
+            }
+        }
         rewardLoading = true;
         final int attempt = ++rewardAttempt;
         adHandler.postDelayed(rewardWatchdog, 90000L);
@@ -234,12 +270,20 @@ final class GameAds {
                     if (adsPermitted()) {
                         transientFailures = 0;
                         rewardRetryAt = 0;
-                        rewardReady = ad;
-                        rewardLoadedAt = SystemClock.elapsedRealtime();
-                        rewardCacheExpiresAt = rewardLoadedAt + REWARD_TTL_MS;
+                        long loaded = SystemClock.elapsedRealtime();
+                        expireRewards(loaded);
+                        if (rewardReady == null) {
+                            rewardReady = ad;
+                            rewardLoadedAt = loaded;
+                            rewardCacheExpiresAt = loaded + REWARD_TTL_MS;
+                            fillAfter = loaded + 2500L;
+                        } else if (!singleSlot && spare == null) {
+                            spare = ad;
+                            spareLoadedAt = loaded;
+                        }
                         rewardProblem = "";
                         stats.count("reward", "loaded");
-                        scheduleReward(REWARD_TTL_MS);
+                        preloadReward();
                     }
                     finishRewardLoad();
                 }
@@ -369,6 +413,8 @@ final class GameAds {
     private int generation;
     GameAds(MainActivity activity) {
         this.activity = activity;
+        android.app.ActivityManager am = activity.getSystemService(android.app.ActivityManager.class);
+        singleSlot = am == null || am.isLowRamDevice() || am.getMemoryClass() < 192;
         prefs = activity.getSharedPreferences("ads", 0);
         consent = UserMessagingPlatform.getConsentInformation(activity);
         stats = new AdStats(prefs);
@@ -397,7 +443,7 @@ final class GameAds {
             if (waitingReward != null) rewardStatus("closed");
             privacyFormOpen=true;
             adHandler.removeCallbacks(rewardRetry);
-            waitingReward=null; rewardCacheExpiresAt=0; rewardReady=null; generation++; clearBanner();
+            waitingReward=null; rewardCacheExpiresAt=0; rewardReady=null; spare=null; generation++; clearBanner();
             consentAttemptFinished = false;
             openPrivacyForm();
         });
@@ -468,7 +514,7 @@ final class GameAds {
     private void done() { if (!destroyed) activity.adFinished(); }
     void resume() { foreground=true; scheduleConsentRetry(); preloadReward(); resumeBanner(); }
     void pause() { stats.flush(); if (waitingReward != null) rewardStatus("closed"); waitingReward=null; foreground=false; adHandler.removeCallbacks(consentRetry); adHandler.removeCallbacks(rewardRetry); adHandler.removeCallbacks(bannerRetry); if(banner!=null) banner.pause(); activity.showBanner(null); }
-    void destroy() { destroyed=true; adHandler.removeCallbacksAndMessages(null); generation++; stats.flush(); rewardCacheExpiresAt=0; rewardReady=null; clearBanner(); }
+    void destroy() { destroyed=true; adHandler.removeCallbacksAndMessages(null); generation++; stats.flush(); rewardCacheExpiresAt=0; rewardReady=null; spare=null; clearBanner(); }
 }
 
 

@@ -179,6 +179,10 @@ public class MainActivity extends Activity {
                         if ("true".equals(value)) {
                             basePatcher.bootSucceeded();
                             gameReady=true;
+                            game.evaluateJavascript("(function(){if(window.ndWatch66)return;window.ndWatch66=true;"
+                                + "let last;function sync(){let busy=!!document.getElementById('base-opening');"
+                                + "if(last!==busy){last=busy;NovaAds.baseBusy66(busy)}}"
+                                + "new MutationObserver(sync).observe(document.body,{childList:true});sync()})()",null);
                             welcome.setVisibility(View.GONE);
                             updateBanner();
                             if (pendingAuth!=null) openPanel("account");
@@ -310,6 +314,11 @@ public class MainActivity extends Activity {
         }
     }
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)immersive303();}
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (ads != null && level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN)
+            ads.trimRewardCache();
+    }
     @Override protected void onDestroy() { destroyed=true;if(billing!=null)billing.destroy();game.removeJavascriptInterface("NovaBilling");if(patcher!=null)patcher.destroy();if(basePatcher!=null)basePatcher.destroy();cloud.destroy(); game.removeJavascriptInterface("NovaCloud"); ads.destroy(); game.removeJavascriptInterface("NovaAds"); game.destroy(); super.onDestroy(); }
 }
 
