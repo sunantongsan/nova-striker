@@ -54,6 +54,9 @@
   function installCheckinWait() {
     const modal=document.getElementById('modal');
     if(!modal || typeof parent.waitDuckVideo!=='function')return;
+    const style=document.createElement('style');
+    style.textContent='#modal button[onclick="Game.checkin()"]:not(:disabled):not([data-wait-video]){background:linear-gradient(#78ce40,#25832b)!important;color:white!important;text-shadow:0 1px 2px #18441d}';
+    document.head.appendChild(style);
     const update=()=>{
       const offer=modal.querySelector('button[onclick="Game.checkin()"][data-wait-video]');
       if(!offer || !offer.disabled || offer.nextElementSibling?.classList.contains('duck-wait-tap'))return;
@@ -72,7 +75,9 @@
         parent.waitDuckVideo(()=>!offer.disabled && !offer.hasAttribute('data-wait-video'),()=>{
           if(valid() && serviceOwner===JSON.parse(NovaCloud.accountInfo()).id)offer.click();
         },reason=>{
-          if(reason==='timeout' && tap.isConnected)tap.textContent=parent.kitText('ลองอีกครั้ง ×3','Retry ×3');
+          if(reason!=='cancel' && tap.isConnected)tap.textContent=reason==='offline'
+            ? parent.kitText('ไม่มีอินเทอร์เน็ต','Offline')
+            : parent.kitText('ลองอีกครั้ง ×3','Retry ×3');
         },valid,null,true);
       };
     };

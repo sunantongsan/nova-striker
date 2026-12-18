@@ -1306,9 +1306,22 @@ function canPlayRewardedVideo() {
 function cachedDuckVideo(){
   return !window.DuckAds.rewardCached || window.DuckAds.rewardCached();
 }
+function lastVideoProblem(){
+  try{return window.NovaAds && window.NovaAds.rewardProblem254 ? String(window.NovaAds.rewardProblem254()||'') : '';}
+  catch(e){return '';}
+}
+function videoNotice(reason){
+  if(reason==='offline')return kitText('ไม่มีอินเทอร์เน็ต','You are offline');
+  return kitText('โฆษณายังไม่พร้อม ลองอีกครั้งเมื่อปุ่มเป็นสีเขียว','Ad not ready. Try again when the button turns green.');
+}
+function videoReadyNow(){
+  try{return canPlayRewardedVideo() && !!window.DuckAds && cachedDuckVideo();}
+  catch(e){return false;}
+}
 function waitDuckVideo(available,show,stopped,valid,expires,panel){
   if(duckVideoWait)return;
-  var state=duckVideoWait={}, timer, box, owner=D, raid=R, until=Math.min(Date.now()+45000,expires||Infinity);
+  var state=duckVideoWait={}, timer, box, owner=D, raid=R, until=Math.min(Date.now()+10000,expires||Infinity);
+  var initialProblem=lastVideoProblem();
   function finish(reason){
     if(duckVideoWait!==state)return;
     duckVideoWait=null;clearTimeout(timer);
@@ -1316,9 +1329,10 @@ function waitDuckVideo(available,show,stopped,valid,expires,panel){
     if(reason==='ready'){show();return;}
     if(stopped)stopped(reason);
     refreshVideoButtons();
-    if(reason==='timeout'||reason==='offline')toast(duckText('วิดีโอยังไม่พร้อม ลองใหม่ภายหลัง'));
+    if(reason!=='cancel'&&!panel)toast(videoNotice(reason),true);
   }
   state.cancel=function(){finish('cancel');};
+  state.offline=function(){finish('offline');};
   function poll(){
     if(duckVideoWait!==state)return;
     var left=until-Date.now(),ok;
@@ -1328,8 +1342,12 @@ function waitDuckVideo(available,show,stopped,valid,expires,panel){
     try{
       if(valid&&!valid())return state.cancel();
       ok=available();
-    }catch(e){return finish('offline');}
+    }catch(e){return finish('unavailable');}
+    left=until-Date.now();
+    if(left<=0)return finish('timeout');
     if(ok)return finish('ready');
+    var problem=lastVideoProblem();
+    if(problem && problem!==initialProblem)return finish('unavailable');
     if(!box){
       box=document.createElement('dialog');box.id='duck-video-wait';
       box.setAttribute('aria-labelledby','video-wait-label');
@@ -1339,7 +1357,7 @@ function waitDuckVideo(available,show,stopped,valid,expires,panel){
       box.oncancel=function(e){e.preventDefault();state.cancel();};
       document.body.appendChild(box);
       if(box.showModal)box.showModal();else box.setAttribute('open','');
-      if(!panel)adsBattle(false);
+      if(!panel || screen==='home')adsBattle(false);
       refreshVideoButtons();
     }
     var seconds=Math.ceil(left/1000);
@@ -1355,13 +1373,15 @@ function cancelDuckVideoWait(){if(duckVideoWait)duckVideoWait.cancel();}
 function videoButton(label, extraClass) {
   var button = h('button', 'btn video' + (extraClass ? ' ' + extraClass : ''), label);
   button.disabled = !canPlayRewardedVideo();
+  button.classList.toggle("ad-ready",videoReadyNow());
   return button;
 }
 function refreshVideoButtons() {
   var buttons = document.querySelectorAll('button.btn.video');
   if (!buttons.length) return;
-  var disabled = !canPlayRewardedVideo();
+  var disabled = !canPlayRewardedVideo(), ready = !disabled && videoReadyNow();
   for (var button of buttons) {
+    button.classList.toggle('ad-ready',ready);
     if (button.disabled !== disabled) button.disabled = disabled;
   }
 }
@@ -8771,6 +8791,8 @@ baseWaitStyle.textContent=`
 @keyframes duckSandFall{0%{transform:scaleY(1)}65%,100%{transform:scaleY(.04)}}
 @keyframes duckSandFill{0%{transform:scaleY(.04)}65%,100%{transform:scaleY(1)}}
 #base-opening[open],#duck-video-wait[open]{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;display:grid;place-items:center;z-index:2147483646;background:#133c5ab0;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none;color:white;font:700 16px system-ui;text-align:center}
+body button.btn.video.ad-ready:not(:disabled),#panel .btn.build-video.ad-ready:not(:disabled){background:linear-gradient(#78ce40,#25832b)!important;box-shadow:0 3px 0 #236322!important;color:white!important;text-shadow:0 1px 2px #18441d}
+#panel .btn.build-video:not(.ad-ready){background:linear-gradient(#b9a0ff,#7b5cf0);box-shadow:0 3px 0 #4b33a8}
 #base-opening::backdrop,#duck-video-wait::backdrop{background:transparent}
 #base-opening.welcome{background:#83c7e9 url(assets/welcome.webp) center/cover no-repeat;align-items:end}
 #base-opening .waiting,#duck-video-wait .waiting{display:flex;align-items:center;justify-content:center;gap:14px;border-radius:22px;background:#165178f5;box-shadow:0 5px 0 #0c385c,0 9px 28px #14385d55;padding:14px 22px;max-width:90vw}
@@ -8838,7 +8860,13 @@ function openingDrawn(t){
 startBaseWait(true);
 
 window.addEventListener('pagehide',cancelDuckVideoWait);
-window.addEventListener('offline',cancelDuckVideoWait);
+window.addEventListener('offline',function(){
+  // Re-arm a missed Android retry once on reconnection, never during battle.
+  if(adsBattleState===false)adsBattleState=null;
+  if(duckVideoWait)duckVideoWait.offline();
+  else if(document.querySelector('button.btn.video')&&!window.duckAdResult)toast(videoNotice('offline'),true);
+  refreshVideoButtons();
+});
 document.addEventListener('visibilitychange',function(){if(document.hidden)cancelDuckVideoWait();});
 // The first time a moved base opens, the screen goes dark and the colonel explains what happened.
 function mapNews() {
