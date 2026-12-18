@@ -3583,6 +3583,9 @@ function drawShot(s) {
       var offset=cam.s*Math.max(0,1-s.t/s.dur);
       a.x+=cam.s*s.paintX;a.y+=cam.s*s.paintY;b.x+=offset*s.paintX;b.y+=offset*s.paintY;
     }
+    var pad=Math.max(8,cam.s*.2);
+    if((a.x < -pad && b.x < -pad)||(a.x > view.w+pad && b.x > view.w+pad)||
+       (a.y < -pad && b.y < -pad)||(a.y > view.h+pad && b.y > view.h+pad))return;
     kitBeam(ctx,s.kit,b.x+(a.x-b.x)*k,b.y+(a.y-b.y)*k,b.x,b.y,Math.max(3,cam.s*.13),1);return;
   }
   trailFx(s);
@@ -3618,11 +3621,23 @@ function drawShot(s) {
     ctx.fillStyle = '#2f8a22'; for (var i = 0; i < 5; i++) { var a = i * 1.257; ctx.beginPath(); ctx.ellipse(p.x + Math.cos(a) * r * .35, p.y - r * .85 + Math.sin(a) * r * .2, r * .35, r * .14, a, 0, 7); ctx.fill(); } }
   if (s.kind === 'water') { ctx.fillStyle = 'rgba(160,230,255,.5)'; ctx.beginPath(); ctx.arc(p.x - r * .3, p.y - r * .3, r * .45, 0, 7); ctx.fill(); }
 }
+// Only merge the visual burst at a repeated impact. Keep every damage event,
+// projectile, chain lightning segment and effect lifetime independent.
+var kitFlashes = new Set();
+function skipKitFlash(f,at,q){
+  var margin=cam.s*2;
+  if(at.x < -margin || at.x > view.w+margin || at.y < -margin || at.y > view.h+margin)return true;
+  if(!crowdedRaid)return false;
+  var key=(((Math.round(at.x/6)*8192+Math.round(at.y/6))*16+f.id)*6+Math.floor(q*6));
+  if(kitFlashes.has(key))return true;
+  kitFlashes.add(key);return false;
+}
 function drawFx(f, dt) {
   f.life -= dt; var q = 1 - f.life / f.max; if (f.life <= 0) return false; var s = cam.s / 40;
   if(f.t==='kit'){
     var at=toScreen(f.x,f.y,.42),start=toScreen(f.sx,f.sy,.42);
     if(f.id===2)kitBeam(ctx,2,start.x,start.y,at.x,at.y,cam.s*.1,1-q);
+    if(skipKitFlash(f,at,q))return true;
     kitBurst(ctx,f.id,at.x,at.y,cam.s*(f.id===8?1.8:.7),q);return true;
   }
   if (f.t === 'flamefan') { drawFlameFan(f, q); return true; }
@@ -7837,6 +7852,7 @@ function frame(t) {
   // Two thresholds keep the canvas from resizing repeatedly when units fall or split.
   var crowded = fighters >= (crowdedRaid ? 24 : 40);
   if (crowded !== crowdedRaid) { crowdedRaid = crowded; fit(); }
+
   var assemblyLoading = assemblyStep(t);
   positionTankMarkers();
   positionBoostClocks();
@@ -7990,7 +8006,7 @@ function drawScene(dt, terrainScale) {
       var marked = R.commandMark;
       tileDiamond(marked.x,marked.y,B[marked.k].size,'rgba(255,100,51,.2)','#ff703b');
     }
-    drawKingStream(); R.shots.forEach(drawShot); R.fx = R.fx.filter(function (f) { return drawFx(f, dt); });
+    drawKingStream(); R.shots.forEach(drawShot); kitFlashes.clear(); R.fx = R.fx.filter(function (f) { return drawFx(f, dt); });
   }
   if (PARTS.length || WORDS.length) drawParts(dt || 0);
 }
