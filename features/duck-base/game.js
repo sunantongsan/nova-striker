@@ -4528,6 +4528,7 @@ function hud() {
   if (window.duckRefreshTotal) window.duckRefreshTotal();
   var catalog = $('sheet').querySelector('.base-catalog');
   if (catalog) refreshBuildCatalog(catalog);
+  $('btn-guard').hidden=typeof D.tut==='number';
   hudText($('army-count'),armyUsed() + '/' + armySpace());
 }
 
@@ -5957,6 +5958,10 @@ function raidHud() {
   refreshCommandButton();
   R.hudValues = {stars:stars, landed:R.starsLanded, percent:percent, seconds:seconds, honey:honey, veggie:veggie, syrup:syrup};
   var s = $('raid-top');
+  if(R.drill){
+    s.textContent=kitText('🛡 ซ้อมฟรี · เสียหาย ','🛡 Free drill · Damage ')+percent+'% · '+kitText('ระลอก ','Wave ')+(R.waves?R.waves.n:0)+'/3 · ⏱ '+clock(seconds*1000);
+    return;
+  }
   var marks = R.online && R.online.commandVersion === 1 ? '★★★★★' : '★★★';
   // each new star pops up big in the middle and flies into its slot; the slot stays grey until it lands
   if (R.starsLanded === undefined) { R.starsLanded = 0; R.starsFlying = 0; }
@@ -6086,8 +6091,8 @@ function battleReport(raid, result) {
   });
 }
 function goHome() {
-  queueRaidVideos(1000);
-  if (R && R.over && !D.hasReturnedFromRaid) { D.hasReturnedFromRaid = true; writeSave(); }
+  if(!R||!R.drill)queueRaidVideos(1000);
+  if (R && !R.drill && R.over && !D.hasReturnedFromRaid) { D.hasReturnedFromRaid = true; writeSave(); }
   var held = R && R.finalFrameDrawn;
   cancelCommandBox(); adsBattle(false); clearFx(); screen = 'home'; closeSheet(); R = null; SMOKE = [];
   clearInterval(resultButtonTimer); resultButtonTimer = null;
@@ -7445,6 +7450,8 @@ function attackMenu() {
     var cats = raidButton(body, duckText('<b>บุกฐานแมว</b><small>เล่นด่านออฟไลน์</small>'), catMenu, 'raid-choice cat-choice');
     cats.id = 'cat-mode';
     raidButton(body, duckText('<b>บุกผู้เล่น</b><small>ค้นหาฐานคู่ต่อสู้</small>'), findBase, 'raid-choice player-choice');
+    raidButton(body,kitText('🛡 ซ้อมป้องกันฟรี','🛡 Free defense drill'),startDrill,'green').id='drill-mode';
+    raidButton(body,duckText('วางกำลัง'),function(){closeSheet();guardMode(true);}).id='guard-mode';
     raidButton(body,duckText('🛡 รายงานถูกบุก'),defenseMenu);
     raidButton(body,duckText('🎖️ อันดับผู้เล่น'),medalLeaderboard);
   });
@@ -8129,9 +8136,9 @@ function boot() {
   $('btn-new-wall-row').onclick = function () { if (placing && placing.k === 'wall') startWallLine(null); };
   $('btn-ok').onclick = confirmPlace; $('btn-no').onclick = cancelPlace;
   $('raid-hand').onclick = toggleRaidHand;
-  $('btn-end').onclick = function () { if (R && !R.over) endRaid(); };
+  $('btn-end').onclick = function () { if(R&&R.drill)return exitDrill();if (R && !R.over) endRaid(); };
   $('btn-sound').onclick = soundMenu;
-  window.duckBack = function () { if($('ndlab')){$('ndlab').back();return;}  if (assembly) { endAssembly(); return; } if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if ($('base-naming').open) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (screen === 'raid' && R && R.over && !R.result) goHome(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
+  window.duckBack = function () { if(R&&R.drill)return exitDrill();if(guardPick)return guardMode(false);if($('ndlab')){$('ndlab').back();return;}  if (assembly) { endAssembly(); return; } if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if ($('base-naming').open) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (screen === 'raid' && R && R.over && !R.result) goHome(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
   window.duckPause = flushRaidProgress;
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushRaidProgress(); });
   sheetPrime(['h_colonel']);   // other heroes load when needed for a raid
@@ -8503,18 +8510,24 @@ catBase = (function (raw) { return function (n) {
   base.buildings = spreadLayout(base.buildings, f, n <= 4 ? west[0].i : n < 10 ? west[Math.min(1, west.length - 1)].i : undefined); return base;
 }; })(catBase);
 function localGuards(n) {
-  if (R.drill) return placeGuards(D.guards);
+  if (R.drill) return placeGuards(D.guards.slice(0,postCap(hqLv())));
   var hq = R.headquarters, west = hq.x - hq.y, posts = CUR.posts.filter(function (p) { return p[0] - p[1] < west - 6; }).slice(0, clamp(Math.floor((n - 4) / 5), 0, 5));
   posts.forEach(function (p, q) { ['cat_spatula', 'cat_spatula', n > 22 ? 'cat_pan' : null, n > 42 && q === 2 ? 'cat_king' : null].forEach(function (k, i) { if (!k) return; var c = CATS[k], a = i * 2.1, s = { x: p[0] + Math.cos(a) * .9, y: p[1] + Math.sin(a) * .9 }; if (terrainBlocks(s.x, s.y) || inBuilding(s.x, s.y)) s = { x: p[0], y: p[1] };
     R.troops.push({ side: 'cat', kind: k, x: s.x, y: s.y, hp: c.hp, max: c.hp, cool: 0, home: { x: p[0], y: p[1] }, post: s, dir: 2, face: Math.PI * .75 }); }); });
 }
 enterRaid = (function (raw) { return function (n, online) {
   setField(online ? online.field.map : FIELD_DRILL ? D.field.cur : stageField(n)); guardMode(false, true); document.body.classList.toggle('drill', FIELD_DRILL); raw(n, online);
-  if (R.drill) { R.army = drillArmy(); R.heroes = {}; R.ally = []; R.aidPack = []; R.pick = null; R.sent = Object.assign({}, R.army); raidBar(); }
+  if (R.drill) {
+    R.army=drillArmy();R.sent=Object.assign({},R.army);R.heroes={};R.ally=[];R.aidPack=[];R.pick=R.aidPick=null;
+    R.started=true;R.hudValues=null;
+    spawnBaseColonel(R.headquarters);
+    prepareNestGuards({nestGuards:allianceNestTroops()});
+    raidPreload();raidBar();raidHud();
+  }
   $('btn-end').textContent = FIELD_DRILL ? duckText('จบการซ้อม') : END_TEXT; var cu = FIELD_DRILL ? 4 : LANDING_U + 4; centerCamera(clamp(view.w / 34, 18, 60), { x: (MAP + cu) / 2, y: (MAP - cu) / 2 }); refreshCommandButton(); hud();
 }; })(enterRaid);
 var END_TEXT = $('btn-end').textContent;
-goHome = (function (raw) { return function () { var drill = R && R.drill; FIELD_DRILL = false; document.body.classList.remove('drill'); setField(D.field.cur); raw(); $('rts-bar').hidden = true; if (drill) guardMode(true); }; })(goHome);
+goHome = (function (raw) { return function () { var drill = R && R.drill && R.fromGuard; FIELD_DRILL = false; document.body.classList.remove('drill'); setField(D.field.cur); raw(); $('rts-bar').hidden = true; if (drill) guardMode(true); }; })(goHome);
 frameHomeBase = function () { var c = hqCenter(); centerCamera(clamp(view.w / 32, 18, 60), { x: c.x - 2.5, y: c.y + 3 }); };
 function pointTaken(i) { if (R.drill) return; sfx('horn'); buzz('success'); heroCaption(duckText('⚡ ยึดเสาไฟแล้ว ส่งกำลังเสริมลงตรงนี้ได้')); }
 paintDeployZone = function (c, raid, flash) { if (raid.drill) return;
@@ -8563,24 +8576,41 @@ function guardMode(on, quiet) {
 function guardBar() {
   var bar = $('guard-bar'); bar.innerHTML = ''; bar.append(h('b', 'guard-n', '🛡<br>' + D.guards.length + '/' + postCap(hqLv())));
   Object.keys(POST).forEach(function (k) { var c = h('button', 'tcard' + (guardPick === k ? ' on' : ''), '<span class="cnt">x' + POST[k] + '</span><span class="portrait" style="background:url(assets/p_' + U[k].art + '.webp) center/cover"></span><small>' + U[k].name + '</small>'); c.onclick = function () { guardPick = k; guardBar(); }; bar.append(c); });
-  var go = h('button', 'btn green', duckText('▶ ซ้อมรับศึก')), done = h('button', 'btn', duckText('เสร็จ')); go.onclick = startDrill; done.onclick = function () { guardMode(false); }; bar.append(go, done);
+  var go = h('button', 'btn green', kitText('🛡 ซ้อมฟรี','🛡 Free drill')), done = h('button', 'btn', duckText('เสร็จ')); go.onclick = startDrill; done.onclick = function () { guardMode(false); }; bar.append(go, done);
 }
 function drillArmy() { // a mixed army the size of your own camps
   var room = Math.max(30, armySpace()), yard = Math.max(1, barracksLv()), out = {}, parts = [['fork', .34], ['sling', .3], ['giant', .2], ['bomber', .1], ['balloon', .06]].filter(function (p) { return (U[p[0]].unlock || 1) <= yard; }), all = parts.reduce(function (n, p) { return n + p[1]; }, 0);
   parts.forEach(function (p) { var n = Math.round(room * p[1] / all / U[p[0]].space); if (n) out[p[0]] = n; }); return out;
 }
-function startDrill() { if (D.playerAttack) { toast(duckText('กำลังยืนยันผลบุกครั้งก่อน กลับฐานได้เลย')); return; } guardMode(false); FIELD_DRILL = true; enterRaid(1); }
+function startDrill() {
+  if(screen!=='home'||placing||moving||typeof D.tut==='number')return;
+  if (D.playerAttack) { toast(duckText('กำลังยืนยันผลบุกครั้งก่อน กลับฐานได้เลย')); return; }
+  var fromGuard=!!guardPick;
+  closeSheet();guardMode(false);FIELD_DRILL=true;enterRaid(1);R.fromGuard=fromGuard;
+  toast(kitText('ซ้อม 3 ระลอก · ไม่เสียทหารหรือทรัพยากร','3 waves · No troops or resources spent'));
+}
+function exitDrill(){
+  if(!R||!R.drill)return;
+  clearTimeout(toast.h);$('toast').classList.remove('show');
+  popClose();interruptGesture();goHome();
+}
 raidTick = (function (raw) { return function (dt) { if (R && R.drill && !R.over) { R.now = battleClock(); drillTick(); } raw(dt); }; })(raidTick);
 function drillTick() {
   var w = R.waves || (R.waves = { n: 0, t: R.now }); if (w.n >= 3 || R.now - w.t < w.n * 14000 + 800) return; w.n++;
   Object.keys(R.sent).forEach(function (k) { var n = w.n === 3 ? R.army[k] : Math.ceil(R.sent[k] / 3); for (var i = 0; i < n && R.army[k] > 0; i++) { R.pick = k; for (var q = 0; q < 12; q++) if ((function () { var u = LANDING_U - 1 - Math.random() * 9, v = MAP + (Math.random() - .5) * 16; return deploy((v + u) / 2, (v - u) / 2); })()) break; } });
-  R.pick = null; heroCaption(duckText('🚨 ข้าศึกมาแล้ว ระลอก ') + w.n + '/3'); sfx('horn');
+  R.pick = null; R.hudValues=null; heroCaption(duckText('🚨 ข้าศึกมาแล้ว ระลอก ') + w.n + '/3'); sfx('horn');
 }
 endRaid = (function (raw) { return function () {
   if (!R || !R.drill) return raw(); if (R.over) return; R.over = true; cancelCommandBox(); interruptGesture(); canvas.inert = true; $('raid-ui').inert = true; adsBattle(false);
-  var hq = R.buildings.some(function (b) { return b.k === 'hq' && !b.dead; }), pct = Math.round((R.pct || 0) * 100), left = R.troops.filter(function (t) { return t.post && !t.dead; }).length, all = D.guards.reduce(function (n, g) { return n + POST[g.k]; }, 0), won = hq && pct < 50;
+  var hq = R.buildings.some(function (b) { return b.k === 'hq' && !b.dead; }), pct = Math.floor((R.pct || 0) * 100), left = R.troops.filter(function (t) { return t.post && !t.dead; }).length, all = D.guards.slice(0,postCap(hqLv())).reduce(function (n, g) { return n + POST[g.k]; }, 0), won = hq && pct < 50;
   sfx(won ? 'win' : 'lose');
-  popCard('pop-spend', function (card) { var b = h('button', 'btn green', duckText('กลับไปปรับแนวป้องกัน')), row = h('div', 'pop-btns'); row.append(b); card.append(h('div', 'pop-title', won ? duckText('🛡 ป้องกันสำเร็จ') : duckText('ฐานแตก')), h('div', 'pop-big', duckText('เสียหาย ') + pct + '%'), h('p', 'pop-what', duckText('กำลังป้องกันเหลือ ') + left + '/' + all), row); b.onclick = function () { popClose(); goHome(); }; });
+  popCard('pop-spend',function(card){
+    var row=h('div','pop-btns'),back=h('button','btn green',R.fromGuard?duckText('กลับไปปรับแนวป้องกัน'):kitText('กลับฐาน','Home'));
+    back.onclick=exitDrill;row.append(back);
+    card.append(h('div','pop-title',won?duckText('🛡 ป้องกันสำเร็จ'):duckText('ฐานแตก')),h('div','pop-big',duckText('เสียหาย ')+pct+'%'));
+    if(all)card.append(h('p','pop-what',duckText('กำลังป้องกันเหลือ ')+left+'/'+all));
+    card.append(h('p','pop-what',kitText('ซ้อมฟรี · ไม่เสียทหารหรือทรัพยากร','Free drill · No troops or resources spent')),row);
+  });
 }; })(endRaid);
 input.tap = (function (raw) { return function (w, point) {
   if (screen !== 'home' || !guardPick) return raw(w, point); var i = D.guards.findIndex(function (g) { return Math.hypot(g.x - w.x, g.y - w.y) < 1.3; });
@@ -8907,7 +8937,7 @@ scoutShow = (function (raw) { return function (base, visiting) { if (!base.field
   var bar = h('div'); bar.id = 'rts-bar'; bar.hidden = true;
   bar.innerHTML = '<button class="sub" id="rts-auto">' + duckText('บุกเอง') + '</button><button class="sub" id="rts-all">' + duckText('ทั้งหมด') + '</button><button id="rts-order" aria-pressed="false"><span>✋ </span><span>' + duckText('สั่งทัพ') + '</span></button>'; document.body.appendChild(bar);
   var gb = h('div'); gb.id = 'guard-bar'; gb.hidden = true; document.body.appendChild(gb);
-  var dock = document.querySelector('#home-ui .dock'), b1 = h('button', 'round', '🛡<small>' + duckText('วางกำลัง') + '</small>'), b2 = h('button', 'round', '🗺<small>' + duckText('แผนที่') + '</small>'); b1.id = 'btn-guard'; b2.id = 'btn-map'; b1.hidden = b2.hidden = true; b1.onclick = function () { guardMode(true); }; b2.onclick = fieldMenu; dock.append(b1, b2);
+  var dock = document.querySelector('#home-ui .dock'), b1 = h('button', 'round', '🛡<small>' + kitText('ซ้อมฟรี','Drill') + '</small>'), b2 = h('button', 'round', '🗺<small>' + duckText('แผนที่') + '</small>'); b1.id = 'btn-guard'; b2.id = 'btn-map'; b1.hidden = b2.hidden = true; b1.onclick=startDrill;b1.setAttribute('aria-label',kitText('ซ้อมป้องกันฟรี ไม่เสียทรัพยากร','Free defense drill')); b2.onclick = fieldMenu; dock.append(b1, b2);
   $('rts-order').onclick = toggleRaidHand;
   $('rts-all').onclick = function () { ducksOut().forEach(function (t) { t.selected = true; }); refreshCommandButton(); dirty = true; };
   $('rts-auto').onclick = function () { var l = squad(); if (!l.length) l = ducksOut(); sendOrder(l, { cmd: 'auto' }); setManual(false); toast(duckText('เป็ดบุกเองแล้ว')); };
