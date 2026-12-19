@@ -103,6 +103,29 @@ function preload(files) { files.forEach(function (f) { if (f) img(f); }); }
 var pointers = new Map(), gesture = null, dirty = true;
 var input = { tap: null, drag: null };   // the active screen sets these
 var wheelZoomUntil = 0;
+// Dragging the home base slides the picture that is already painted. The picture is kept for a moment after the finger
+// lifts, so a quick second swipe reuses it, and a fast swipe glides to a stop.
+var panRest = 0, glide = null;
+function trackSwipe(x, y) {
+  var t = performance.now(), dt = t - (gesture.swipeT || 0);
+  if (dt > 0 && dt < 90) { var f = Math.min(1, dt / 45); gesture.vx = (gesture.vx || 0) * (1 - f) + (x - gesture.swipeX) / dt * f; gesture.vy = (gesture.vy || 0) * (1 - f) + (y - gesture.swipeY) / dt * f; }
+  else if (dt >= 90) gesture.vx = gesture.vy = 0;
+  gesture.swipeT = t; gesture.swipeX = x; gesture.swipeY = y;
+}
+function releaseSwipe() {
+  if (screen !== 'home' || !gesture || gesture.pinch || gesture.hold) return;
+  if (!gesture.moved) { panRest = 0; return; }
+  var t = performance.now(), v = Math.hypot(gesture.vx || 0, gesture.vy || 0); panRest = t + 250;
+  if (v > .25 && t - gesture.swipeT < 60) { var k = Math.min(1, 1.8 / v); glide = { vx: gesture.vx * k, vy: gesture.vy * k }; }
+}
+function glideStep(dt) {
+  if (!glide) return;
+  var middle = toWorld(view.w / 2 + glide.vx * -60, view.h / 2 + glide.vy * -60);
+  if (screen !== 'home' || pointers.size || moving || placing || sheetOpen() || Math.hypot(glide.vx, glide.vy) < .04 ||
+      middle.x < 0 || middle.y < 0 || middle.x > MAP || middle.y > MAP) { glide = null; return; }
+  cam.x += glide.vx * dt * 1000; cam.y += glide.vy * dt * 1000; var slow = Math.exp(-dt / .18); glide.vx *= slow; glide.vy *= slow;
+  panRest = performance.now() + 200; dirty = true;
+}
 function beginPinch() {
   cancelCommandBox();
   var points = pointers.values(), a = points.next().value, b = points.next().value, r = rect();
@@ -120,7 +143,7 @@ function updatePinch() {
   gesture.pending = false; dirty = true;
 }
 function mapPointerDown(e) {
-  canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  glide = null; canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2) {
     if (gesture && gesture.hold && input.release) input.release();
     beginPinch();
@@ -143,7 +166,7 @@ canvas.addEventListener('pointermove', function (e) {
   if (Math.abs(dx) + Math.abs(dy) > 8) gesture.moved = true;
   if (gesture.moved && stream && !stream.active) { stream = null; gesture.hold = false; }
   if (gesture.moved && gesture.hold && input.drag) { var r2 = rect(); input.drag(toWorld(e.clientX - r2.left, e.clientY - r2.top)); return; }
-  if (gesture.moved) { cam.x = gesture.cx + dx; cam.y = gesture.cy + dy; gesture.lastPan = performance.now(); dirty = true; }
+  if (gesture.moved) { cam.x = gesture.cx + dx; cam.y = gesture.cy + dy; gesture.lastPan = performance.now(); trackSwipe(e.clientX, e.clientY); dirty = true; }
 });
 // A WebView can lose capture to another surface before the matching pointerup.
 function interruptGesture() {
@@ -180,7 +203,7 @@ function endPointer(e) {
     var endRect = rect(); input.drag(toWorld(e.clientX - endRect.left, e.clientY - endRect.top));
   }
   if (gesture && gesture.hold && input.release) input.release();
-  if (pointers.size === 0) gesture = null;
+  if (pointers.size === 0) { releaseSwipe(); gesture = null; }
 }
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', cancelPointer);
@@ -3769,13 +3792,17 @@ function drawKingStream() {
   }
   ctx.restore();
 }
+// The colonel walks the base all day. His battle sheet takes 45 MB and made every home redraw wait for it, so the patrol
+// uses a small sheet of its own: 8 directions of 8 idle, 16 walking and 8 saluting poses.
+var HOME_COLONEL = { file: 'home_colonel.webp', cw: 78, ch: 108, x: 47, y: 17, per: 16, poses: [0,41,1,42,2,43,3,44,4,33,5,34,6,35,7,36,8,37,9,38,10,39,11,40,45,46,47,48,49,50,51,52] };
 function drawTroop(t, projected) {
   var custom=R&&R.makers&&R.makers[t.kind]&&R.makers[t.kind].p;
   var u = t.guardUnit ? U[t.kind] : t.side === 'cat' ? CATS[t.kind] : t.side === 'hero' ? HEROES[t.kind] : U[t.kind], a = ART.troops[u.art], L = ART.troopLayout; if (!a) return;
   if (t.under) return drawTunnel(t);
   if(t.jump) projected=toScreen(t.x,t.y,1.4*Math.sin(Math.PI*t.jump.progress));
   var raid = screen === 'raid', compact = raid&&!custom ? img(raidTroopFile(a)) : null;
-  var im = custom?null:raid && (crowdedRaid || cam.s <= 64) && !(compact.complete && !compact.naturalWidth) ? compact : img(a.file);
+  var patrol = t.side === 'hero' && screen === 'home';
+  var im = custom?null:patrol ? img(HOME_COLONEL.file) : raid && (crowdedRaid || cam.s <= 64) && !(compact.complete && !compact.naturalWidth) ? compact : img(a.file);
   if (!custom&&!ready(im)) { if (!ready(compact)) return; im = compact; }
   var n = raid && R && R.online ? battleClock() : now(), alpha = 1, col;
   var atkQ = t.atk === undefined ? 9 : Math.max(0, (n - t.atk) / 520);
@@ -3832,6 +3859,9 @@ function drawTroop(t, projected) {
     ctx.drawImage(markSheet, markFrame * a.cw, mark.dir * a.ch, a.cw, a.ch, -a.ax * k, -a.ay * k, a.cw * k, a.ch * k);
   } else if(custom){
     battleMaker(custom,dir*21+col,k);
+  } else if (patrol) {
+    var hc = HOME_COLONEL, at = dir * hc.poses.length + Math.max(0, hc.poses.indexOf(col));
+    ctx.drawImage(im, at % hc.per * hc.cw, Math.floor(at / hc.per) * hc.ch, hc.cw, hc.ch, (hc.x - a.ax) * k, (hc.y - a.ay) * k, hc.cw * k, hc.ch * k);
   } else {
     if (a.wrap) { var cell = dir * a.frames + col; dir = Math.floor(cell / a.wrap); col = cell % a.wrap; }
     var cw = a.cw || L.cw, ch = a.ch || L.ch, sh = im !== compact && sheetFor(im, cw, ch, troopNeed(u, a)), row = sh && sh.rows[dir];
@@ -9148,7 +9178,7 @@ var HOME_PAN_PADDING = 1.35, RAID_PAN_PADDING = 1.30, cameraFrame = null;
 function drawMovingCamera(t, dt, raid) {
   var image = cameraFrame, ratio = image && cam.s / image.scale;
   var dx = image && cam.x - ratio * image.x, dy = image && cam.y - ratio * image.y;
-  var panning = gesture && !gesture.pinch;
+  var panning = gesture ? !gesture.pinch : !raid && t < panRest && t >= wheelZoomUntil;
   if (raid && image && image.raid === raid) dt += image.pendingDt;
   if (!image || image.raid !== raid || (!raid && image.wallPlan !== (placing && placing.plan)) || image.w !== view.w || image.h !== view.h ||
       (raid ? t - image.time >= (raid.deployed ? QUALITY[quality].raidCameraMs : 110) : !panning && t - image.time >= 300) ||
@@ -9159,8 +9189,8 @@ function drawMovingCamera(t, dt, raid) {
     // Put most of the existing overscan ahead of a one-finger drag.
     // The inverse CSS offset keeps the tile under the finger stationary.
     if (!raid && panning && !placing && !moving) {
-      var vx=x-(image && image.panX!=null ? image.panX : gesture.cx);
-      var vy=y-(image && image.panY!=null ? image.panY : gesture.cy);
+      var vx=x-(image && image.panX!=null ? image.panX : gesture ? gesture.cx : x);
+      var vy=y-(image && image.panY!=null ? image.panY : gesture ? gesture.cy : y);
       var travel=Math.max(Math.abs(vx)/view.w, Math.abs(vy)/view.h);
       if (travel>0) {
         var lead=(ratio-1)*.4/travel;
@@ -9259,11 +9289,13 @@ function frame(t) {
   }
   positionTankMarkers();
   positionBoostClocks();
-  var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold && t - gesture.lastPan < 120));
-  var homeCameraMoving = screen === 'home' && (cameraGesture || t < wheelZoomUntil) &&
+  glideStep(dt);
+  // A finger that rests for a moment mid-drag must not bring back full redraws of a large base.
+  var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold && t - gesture.lastPan < (screen === 'home' ? 400 : 120)));
+  var homeCameraMoving = screen === 'home' && (cameraGesture || t < wheelZoomUntil || t < panRest) &&
     !moving && (!placing || placing.k === 'wall');
   var raidCameraMoving = screen === 'raid' && R && !R.over && (cameraGesture || t < wheelZoomUntil);
-  var idleHome = screen === 'home' && !pointers.size && !homeCameraMoving && !moving && !placing && !cameraFrame;
+  var idleHome = screen === 'home' && !(pointers.size && gesture && (gesture.hold || gesture.pinch)) && !homeCameraMoving && !moving && !placing && !cameraFrame;
   if (!idleHome) nextIdleDraw=0;
   if (homeCameraMoving || raidCameraMoving) drawMovingCamera(t, dt, raidCameraMoving ? R : null);
   else {
@@ -9618,7 +9650,7 @@ function boot() {
      if(duckVideoWait)return cancelDuckVideoWait();if(OPENING)return; if(R&&R.drill)return exitDrill();if(guardPick)return guardMode(false);if($('ndlab')){$('ndlab').back();return;}  if (assembly) { endAssembly(); return; } if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if ($('base-naming').open) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (screen === 'raid' && R && R.over && !R.result) goHome(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
   window.duckPause = flushRaidProgress;
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushRaidProgress(); });
-  sheetPrime(['h_colonel']);   // other heroes load when needed for a raid
+  img(HOME_COLONEL.file);   // other heroes load when needed for a raid
   tutStart();
   if (D.ground === undefined) { D.ground = 0; writeSave(); }
   if (D.name) bootRaids();
@@ -9953,7 +9985,7 @@ function startBaseWait(welcome){
   cancelDuckVideoWait();
   if(OPENING)openBase(OPENING);
   interruptGesture();
-  cameraFrame=null;canvas.style.transform='';wheelZoomUntil=0;nextIdleDraw=0;
+  cameraFrame=null;canvas.style.transform='';wheelZoomUntil=panRest=0;glide=null;nextIdleDraw=0;
   var el=document.createElement('dialog');el.id='base-opening';
   if(welcome)el.className='welcome';
   el.setAttribute('aria-labelledby','base-wait-label');
