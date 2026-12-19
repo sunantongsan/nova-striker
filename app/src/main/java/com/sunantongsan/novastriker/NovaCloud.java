@@ -82,7 +82,7 @@ final class NovaCloud {
     @JavascriptInterface public void shareDuckInvite(String text,String link,String channel){
         if(text==null || text.length()>1000 || link==null ||
                 !link.matches("https://nova-striker-updates[.]vercel[.]app/invite/(th|en|id|es-419|pt-BR|hi|zh-Hans|zh-Hant|ja|ar)/[A-F0-9]{12}"))return;
-        shareLink(text,link,channel,"Nova Duck");
+        shareLink(text,link,channel,"Duck Clans");
     }
 
     private void shareLink(String text,String link,String channel,String gameName){
@@ -212,8 +212,3 @@ final class NovaCloud {
         });
     }
 }
-
-
-
-
-

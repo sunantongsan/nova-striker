@@ -7,8 +7,8 @@ android {
         applicationId 'com.sunantongsan.novastriker'
         minSdk 26
         targetSdk 36
-        versionCode 67
-        versionName '0.4.29'
+        versionCode 68
+        versionName '0.4.30'
         buildConfigField 'String', 'NOVA_PATCH_CHANNEL', '"test"'
         buildConfigField 'String', 'NOVA_PATCH_ORIGIN', '"https://nova-striker-updates.vercel.app"'
         // Configure a mirror only after it serves both manifests and their hashed objects.
@@ -83,13 +83,3 @@ tasks.register('verifySdkVersions') {
         }
     }
 }
-
-
-
-
-
-
-
-
-
-

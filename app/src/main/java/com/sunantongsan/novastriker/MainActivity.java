@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
     }
     private FrameLayout createWelcome() {
         FrameLayout scene=new FrameLayout(this);scene.setBackgroundColor(0xff83c7e9);
-        ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.FIT_CENTER);art.setContentDescription(getString(R.string.nova_duck_title));
+        ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.FIT_CENTER);art.setContentDescription(getString(R.string.duck_clans_title));
         try(java.io.InputStream in=getAssets().open("duck/assets/welcome.webp")){art.setImageDrawable(android.graphics.drawable.Drawable.createFromStream(in,null));}catch(Exception ignored){}
         scene.addView(art,new FrameLayout.LayoutParams(-1,-1));
         int gap=(int)(10*getResources().getDisplayMetrics().density);
@@ -190,7 +190,7 @@ public class MainActivity extends Activity {
                         } else if(!baseRolledBack && basePatcher.rollback()){
                             baseRolledBack=true;
                             game.reload();
-                        } else showProgress("เปิด Nova Duck ไม่สำเร็จ กรุณาเปิดเกมอีกครั้ง",0);
+                        } else showProgress("เปิด Duck Clans ไม่สำเร็จ กรุณาเปิดเกมอีกครั้ง",0);
                     });
                 }
 
@@ -321,7 +321,3 @@ public class MainActivity extends Activity {
     }
     @Override protected void onDestroy() { destroyed=true;if(billing!=null)billing.destroy();game.removeJavascriptInterface("NovaBilling");if(patcher!=null)patcher.destroy();if(basePatcher!=null)basePatcher.destroy();cloud.destroy(); game.removeJavascriptInterface("NovaCloud"); ads.destroy(); game.removeJavascriptInterface("NovaAds"); game.destroy(); super.onDestroy(); }
 }
-
-
-
-
