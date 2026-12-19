@@ -636,10 +636,10 @@ function bountyTotal(layout){return layout.reduce(function(n,b){return n+honeyBo
 function honeyValue(r){return Math.max(0,r.honey||0)+Math.max(0,r.veggie||0)+20*Math.max(0,r.syrup||0);}
 function stationLevel(k,list){return list.reduce(function(n,b){return b.k===k?Math.max(n,b.lv):n;},0);}
 function recruitOpen(k){
-  if(k==='maker')return kitLevel(D.maker,false)<=stationLevel('studio',D.buildings);
+  if(isMaker(k))return kitLevel(designOf(k),false)<=stationLevel('studio',D.buildings);
   return AIR_LEVEL[k]?Math.max(D.legacyAir||0,stationLevel('hangar',D.buildings))>=AIR_LEVEL[k]:(U[k].unlock||1)<=barracksLv();
 }
-function recruitLock(k){if(k==='maker')return B.studio.name+' · '+duckText('ออกแบบก่อน');return (AIR_LEVEL[k]?B.hangar.name:B.barracks.name)+' Lv.'+(AIR_LEVEL[k]||U[k].unlock||1);}
+function recruitLock(k){if(isMaker(k))return B.studio.name+' · '+duckText('ออกแบบก่อน');return (AIR_LEVEL[k]?B.hangar.name:B.barracks.name)+' Lv.'+(AIR_LEVEL[k]||U[k].unlock||1);}
 function gearStats(k,n){
   var tough=k==='forge'?n%2===1:n%2===0;
   return {armor:tough?n+2:0,attack:tough?0:n+2};
@@ -768,9 +768,13 @@ var KIT_GEAR={10:{rate:.15},11:{atk:.3},12:{speed:.4},13:{atk:.15},14:{speed:.25
   30:{atk:.15,speed:.15},31:{hp:.25},32:{rate:.2},33:{atk:.06,hp:.08},34:{atk:.2},35:{rate:.16},36:{speed:.5,hp:.06},37:{hp:.3},38:{atk:.1,heal:15}};
 var KIT_SHOTS={3:2,22:2,23:5}, KIT_SPEED={2:20,3:8,20:8,21:9,22:13,23:13,24:6.5,25:22,26:24,27:8,28:12,29:9}, KIT_DELAY={24:1.35,27:1.5};
 var KIT_ARC={20:.35,21:.8,22:.2,23:.55,24:2.6,27:1.7,29:.9};
-// Crafted once in a troop workshop, then free to use in every design.
-var KIT_CRAFT={20:[12000,20],23:[20000,40],21:[35000,60],22:[55000,90],25:[80000,120],24:[110000,180],28:[150000,240],26:[200000,300],27:[260000,360],29:[340000,480],
-  30:[10000,20],33:[10000,20],36:[18000,40],32:[28000,60],35:[40000,90],37:[55000,120],31:[75000,150],34:[100000,180],38:[130000,240]};
+// Building a whole duck: dear and slow, by the workshop level each piece needs. The gun counts in full, clothes by a share.
+var DESIGN_PRICE=[0,40000,70000,120000,200000,300000,450000,650000,900000,1200000,1600000,2000000], DESIGN_MIN=[0,30,60,90,150,210,300,420,540,720,900,1080];
+function designQuote(a,level){
+  var price=DESIGN_PRICE[KIT_NEED[a[3]]],min=DESIGN_MIN[KIT_NEED[a[3]]];
+  for(var i=0;i<3;i++){price+=DESIGN_PRICE[KIT_NEED[a[i]]]*.5;min+=DESIGN_MIN[KIT_NEED[a[i]]]*.25;}
+  return {price:price,ms:Math.ceil(min*(1-.04*(Math.max(1,level)-1)))*60000};
+}
 var DUCK_COLORS=8;
 function kitSlot(i){return i>=30?Math.floor((i-30)/3):i>=10&&i<19?Math.floor((i-10)/3):3;}
 function kitGear(a,key){return (KIT_GEAR[a[0]][key]||0)+(KIT_GEAR[a[1]][key]||0)+(KIT_GEAR[a[2]][key]||0);}
@@ -799,6 +803,12 @@ function kitPrice(a,tower,level,rank){
   return Math.ceil(HONEY_SLOT[level]*(8+tier(a[0],10)*.5+tier(a[1],13)*.5+tier(a[2],16)*.75+v[a[3]]/5)*(1+.12*(rank||0)));
 }
 U.maker=Object.assign({},U.sling,{name:duckText('เป็ดประดิษฐ์'),space:8,hp:178,dmg:75,range:4.2,rate:1.7,speed:1.5,unlock:1});
+// A player keeps at most five designed ducks. Each one is its own troop; the first slot is the old single design.
+var MAKERS=['maker','maker2','maker3','maker4','maker5'];
+MAKERS.slice(1).forEach(function(k){U[k]=Object.assign({},U.maker);});
+function isMaker(k){return MAKERS.indexOf(k)>=0;}
+function designOf(k){return (k==='maker'?D.maker:D.makers&&D.makers[k])||null;}
+function makerKeys(){return MAKERS.filter(designOf);}
 
 Object.keys(U).forEach(function (k) { U[k].key = k; if(!U[k].hidden)U[k].res='honey'; });
 // flyers cruise well above the rooftops (tiles of height), bobbing a little; they sink to the ground when shot down
@@ -832,8 +842,8 @@ var SAUCES = {
 var WEAPONS = { fork: { rocket: { icon: '🚀', need: 1, price: 40000, min: 60, unit: 'fork_rocket' } } };
 U.fork_rocket = Object.assign({}, U.fork, { art: 'fork_rocket', hp: 30, dmg: 11, rate: 2.3, range: 4, speed: 1.45, hit: 'rocket', splash: .9, hidden: true });
 if (typeof ART !== 'undefined' && ART.troops) ART.troops.fork_rocket = { file: 'u_fork_rocket.webp', ax: 90, ay: 150.4, h: 147.4 };
-function canArm(k) { return Object.hasOwn(U, k) && !U[k].hidden && !U[k].hero && k !== 'maker' && k !== 'nurse'; }
-function armItem(k, i) { if (k === 'maker') return Object.hasOwn(KIT_CRAFT, i) ? { icon: i < 30 ? '🔫' : kitSlot(+i) === 0 ? '👕' : kitSlot(+i) === 1 ? '🎩' : '🎒', need: KIT_NEED[i], price: KIT_CRAFT[i][0], min: KIT_CRAFT[i][1] } : null;
+function canArm(k) { return Object.hasOwn(U, k) && !U[k].hidden && !U[k].hero && !isMaker(k) && k !== 'nurse'; }
+function armItem(k, i) {
   return !canArm(k) ? null : Object.hasOwn(SAUCES, i) ? SAUCES[i] : WEAPONS[k] && Object.hasOwn(WEAPONS[k], i) ? WEAPONS[k][i] : null; }
 // Keeps only fittings this workshop level can make. The raid server runs the same check.
 function armsFor(army, set, level) {
@@ -849,7 +859,7 @@ function armsFor(army, set, level) {
 }
 function armedKind(k, set) { var s = set && set[k], w = s && s.w && armItem(k, s.w); return w && w.unit || k; }
 function craftQuote(k, i, level) {
-  var q = armItem(k, i), size = k === 'maker' ? 1 : 1 + U[k].space * .12;
+  var q = armItem(k, i), size = 1 + U[k].space * .12;
   return { price: Math.round(q.price * size / 100) * 100, ms: Math.ceil(q.min * size * (1 - .04 * (Math.max(1, level) - 1))) * 60000 };
 }
 B.studio.max = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3];   // second workshop at house 8, third at 12
@@ -1052,7 +1062,7 @@ function freeStudio(first) {
 }
 function startCraft(b, k, i) {
   var q = armItem(k, i); b = freeStudio(b);
-  if (!q || !b || armsOwned(k, i) || craftFor(k, i) || q.need > stationLevel('studio', D.buildings) || k !== 'maker' && !recruitOpen(k)) return false;
+  if (!q || !b || armsOwned(k, i) || craftFor(k, i) || q.need > stationLevel('studio', D.buildings) || !recruitOpen(k)) return false;
   var quote = craftQuote(k, i, b.lv);
   if (!pay('honey', quote.price)) return false;
   var t = now(); b.craft = { k: k, i: i, start: t, until: t + quote.ms };
@@ -1062,10 +1072,36 @@ function startCraft(b, k, i) {
 function finishCrafts(t) {
   D.buildings.forEach(function (b) {
     var c = b.craft; if (!c || c.until > t) return;
-    delete b.craft; D.arms = D.arms || {}; D.arms.own = D.arms.own || {}; D.arms.own[c.k + ':' + c.i] = 1;
-    b.pop = t; baseChanged(); dirty = true; buzz('success'); builtFx(b, true);
-    toast(U[c.k].name + ' · ' + (c.k === 'maker' ? kitName(+c.i) : armName(c.i)) + duckText(' เสร็จแล้ว!'));
+    delete b.craft; b.pop = t; baseChanged(); dirty = true; buzz('success'); builtFx(b, true);
+    if (c.k === 'design') { setDesign(c.i, c.p, c.n); toast((c.n || U.maker.name) + duckText(' เสร็จแล้ว!')); return; }
+    D.arms = D.arms || {}; D.arms.own = D.arms.own || {}; D.arms.own[c.k + ':' + c.i] = 1;
+    toast(U[c.k].name + ' · ' + armName(c.i) + duckText(' เสร็จแล้ว!'));
   });
+}
+// ---------- designed ducks: five slots ----------
+function designName(k) { return cleanTowerName(k === 'maker' ? D.makerName : D.makerNames && D.makerNames[k]); }
+function setDesign(k, parts, name) {
+  if (k === 'maker') { D.maker = parts || undefined; D.makerName = name || ''; return; }
+  D.makers = D.makers || {}; D.makerNames = D.makerNames || {};
+  if (parts) { D.makers[k] = parts; D.makerNames[k] = name || ''; } else { delete D.makers[k]; delete D.makerNames[k]; }
+}
+function designJob(k) { return D.buildings.find(function (b) { return b.craft && b.craft.k === 'design' && b.craft.i === k; }); }
+function designUsed(a) { return MAKERS.find(function (k) { var j = designJob(k); return String(designOf(k) || j && j.craft.p || '') === String(a); }); }
+function freeDesignSlot() { return MAKERS.find(function (k) { return !designOf(k) && !designJob(k); }); }
+function startDesign(b, a, name) {
+  var k = freeDesignSlot(); b = freeStudio(b);
+  if (!k || !b || designUsed(a) || kitLevel(a, false) > stationLevel('studio', D.buildings)) return false;
+  var q = designQuote(a, b.lv); if (!pay('honey', q.price)) return false;
+  var t = now(); b.craft = { k: 'design', i: k, p: a.slice(), n: cleanTowerName(name), start: t, until: t + q.ms };
+  if (writeSave() === false) { delete b.craft; D.res.honey += q.price; toast(duckText('พื้นที่บันทึกไม่พอ')); return false; }
+  baseChanged(); sfx('build'); return true;
+}
+// Deleting a design frees its slot and lets its ducks in the camp go.
+function dropDesign(k) {
+  var parts = designOf(k); if (!parts || D.playerAttack) return false;
+  var name = designName(k), n = D.army[k]; setDesign(k, null); delete D.army[k];
+  if (writeSave() === false) { setDesign(k, parts, name); if (n) D.army[k] = n; return false; }
+  baseChanged(); return true;
 }
 function craftCoins(b, t) { return b.craft && b.craft.until > t ? coinsFor(b.craft.until - t) : 0; }
 function rushCraft(b, most) {
@@ -1266,7 +1302,7 @@ function train(k, quantity) {
   }
   sfx('train'); buzz('light'); return true;
 }
-function fitnessRank(k) { return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
+function fitnessRank(k) { if (isMaker(k)) k = 'maker'; return (D.fitnessRanks && D.fitnessRanks[k]) || 0; }
 // Index by completed rank for recruitment, or by the target rank for a gym job.
 var FITNESS_TIERS = [
   {cost:1,  seconds:1,   syrup:0,    minutes:0},
@@ -1277,7 +1313,7 @@ var FITNESS_TIERS = [
   {cost:12, seconds:4,   syrup:7000, minutes:120}
 ];
 function recruitCost(k) {
-  if(k==='maker')return kitPrice(D.maker||[10,13,16,4],false,hqLv(),fitnessRank(k));
+  if(isMaker(k))return kitPrice(designOf(k)||[10,13,16,4],false,hqLv(),fitnessRank(k));
   var weights={sling:1.2,bomber:1.2,nurse:1.5,prop:1.2,chef:1.4,fan:1.4,witch:1.4,dog:1.5};
   return Math.round(HONEY_SLOT[hqLv()]*U[k].space*(weights[k]||1)*(1+.12*fitnessRank(k)));
 }
@@ -1299,7 +1335,7 @@ function fitnessBusy(b) { return (D.fitnessJobs || []).filter(function (job) { r
 function startFitness(b, k) {
   var u = U[k], rank = fitnessRank(k) + 1;
   if (b.k !== 'fitness' || !D.buildings.includes(b) || b.up || rank > b.lv || !u || u.hidden ||
-      !recruitOpen(k) || fitnessJob(k) || fitnessBusy(b) >= b.lv) return false;
+      !(isMaker(k) ? k === 'maker' && makerKeys().length : recruitOpen(k)) || fitnessJob(k) || fitnessBusy(b) >= b.lv) return false;
   if (!pay('honey', fitnessCost(k))) return false;
   if (!D.fitnessJobs) D.fitnessJobs = [];
   D.fitnessJobs.push({gym:b.id, k:k, rank:rank, until:now() + fitnessDuration(k)});
@@ -1791,8 +1827,11 @@ function startRaid(n, online) {
   var base = online || catBase(n);
   R = { level: n, buildings: base.buildings.map(function (b) { var hp = bHp(b.k, b.lv); return Object.assign({}, b, { hp: hp, max: hp, cool: 0, aim: Math.PI * .75, dead: false }); }),
         routeCache: new Map(), groundRevision: 0, troops: [], shots: [], fx: [], time: 180, deployed: 0, over: false, result: null, taken: { honey: 0, veggie: 0, syrup: 0 }, army: Object.assign({}, D.army), pick: null };
-  R.maker=online?base.maker:D.maker;
-  if(R.maker)R.makerStats=kitStats(R.maker,false,online?base.studioLevel:stationLevel('studio',D.buildings));
+  R.makers={};
+  MAKERS.forEach(function(k){
+    var p=online?base.makers&&base.makers[k]||k==='maker'&&base.maker:designOf(k);
+    if(p)R.makers[k]={p:p,s:kitStats(p,false,online?base.studioLevel:stationLevel('studio',D.buildings))};
+  });
   R.buildings.forEach(function(b){
     if(!b.kit)return;
     b.parts=kitStats(b.kit,true,stationLevel('forge',R.buildings),b);
@@ -1804,6 +1843,7 @@ function startRaid(n, online) {
   R.nextDuck = 0;
   R.fitnessVersion = online ? online.fitnessVersion : 2;
   R.fitness = (online ? online.fitness : D.fitnessRanks) || {};
+  if (!online) { R.fitness = Object.assign({}, R.fitness); MAKERS.forEach(function (k) { R.fitness[k] = R.fitness.maker || 0; }); }
   R.arms = online ? online.arms || {} : armsFor(D.army, armsSet(), stationLevel('studio', D.buildings));
   var share = { honey: 0, veggie: 0, syrup: 0 }, holders = R.buildings.filter(function (b) { var d = B[b.k]; return d.kind === 'store' || d.kind === 'make' || d.kind === 'hq'; });
   holders.forEach(function (b) { var d = B[b.k]; b.loot = {};
@@ -1872,7 +1912,7 @@ function deploy(x, y) {
   var hero = R.heroes[k]; if (hero ? hero.state !== 'ready' : !(R.army[k] > 0)) return false;
   if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); (hero ? heroCaption : toast)(duckText('ลงทหารได้ที่จุดยกพลด้านซ้าย เสาไฟว่าง หรือเสาไฟที่ยึดแล้ว')); return false; }
   var lv = hero ? hero.lv : 1, rank = hero ? 0 : (R.fitness[k] || 0);
-  var kind = armedKind(k, R.arms), hp = Math.round(uHp(kind, lv) * battleFitnessFactor(rank, .15) * (kind === 'maker' && R.makerStats && R.makerStats.hp || 1));
+  var kind = armedKind(k, R.arms), hp = Math.round(uHp(kind, lv) * battleFitnessFactor(rank, .15) * (R.makers[kind] ? R.makers[kind].s.hp : 1));
   var t = { side: 'duck', kind: kind, x: x, y: y, hp: hp, max: hp, lv: lv, fitness: rank, cool: 0.2, dir: 2, born: battleClock() };
   if (R.arms[k] && R.arms[k].s) t.sauce = R.arms[k].s;
   if (hero) { hero.state = 'out'; hero.unit = t; } else R.army[k]--;
@@ -2225,7 +2265,7 @@ function spawnAround(t, kind, n, r) { // witch's ducklings, the fan's little fan
     R.troops.push({ commandId:R.nextDuck++, side: 'duck', kind: kind, x: x, y: y, hp: u.hp, max: u.hp, cool: .4, dir: 2, born: battleClock(), owner: t }); R.fx.push({ t: 'puff', x: x, y: y, life: .5, max: .5 }); }
 }
 function step(t, x, y, speed, dt) {
-  if(t.kind==='maker'&&R.makerStats)speed*=R.makerStats.speed;
+  var mk=t.side==='duck'&&R.makers&&R.makers[t.kind];if(mk)speed*=mk.s.speed;
   var dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy); if (d < 1e-3) return;
   if (t.peppered) speed *= 1.4;
   if (t.sticky > R.aidClock) speed *= .6;
@@ -2245,8 +2285,9 @@ function attack(t, target, u) {
     if (t.fast > T) dmg *= t.invis > T ? 2 : 1.4;
     if (!u.hero && R.heroes.h_colonel && R.heroes.h_colonel.unit) { var col = R.heroes.h_colonel.unit; if (!col.dead && Math.hypot(col.x - t.x, col.y - t.y) < U.h_colonel.aura) dmg *= 1.25; }   // the colonel leads: ducks by his side fight harder
   }
-  if(t.kind==='maker'&&R.makerStats){
-    t.cool=R.makerStats.delay;kitVolley(t,target,R.maker[3],dmg*R.makerStats.power,0);return;
+  var mk=t.side==='duck'&&R.makers&&R.makers[t.kind];
+  if(mk){
+    t.cool=mk.s.delay;kitVolley(t,target,mk.p[3],dmg*mk.s.power,0);return;
   }
   if (u.shot === 'feather') { sfx('shot'); shoot(t, target, 'feather', dmg, 0, 11, t.x, t.y, 1.4); return; }
   if (u.hit === 'blast') { blast(t, u, dmg); return; }
@@ -3729,7 +3770,7 @@ function drawKingStream() {
   ctx.restore();
 }
 function drawTroop(t, projected) {
-  var custom=t.kind==='maker'&&R&&R.maker;
+  var custom=R&&R.makers&&R.makers[t.kind]&&R.makers[t.kind].p;
   var u = t.guardUnit ? U[t.kind] : t.side === 'cat' ? CATS[t.kind] : t.side === 'hero' ? HEROES[t.kind] : U[t.kind], a = ART.troops[u.art], L = ART.troopLayout; if (!a) return;
   if (t.under) return drawTunnel(t);
   if(t.jump) projected=toScreen(t.x,t.y,1.4*Math.sin(Math.PI*t.jump.progress));
@@ -4558,7 +4599,7 @@ function word(text, x, y, z, color, big) { // comic sound words were replaced by
 
 // ---------- what each weapon does ----------
 function muzzleFx(kind, x, y, z, from, shot) { // a shot leaves: flash + puff at the muzzle
-  if(shot&&from&&from.kind==='maker'){
+  if(shot&&from&&isMaker(from.kind)){
     var angle=Math.round((from.face||0)*4/Math.PI)*Math.PI/4+Math.PI/4;
     shot.paintX=(Math.cos(angle)*.6-Math.sin(angle)*.37)*.83;
     shot.paintY=(Math.sin(angle)*.6+Math.cos(angle)*.37)*.61-.30+z*ZUP;
@@ -5156,7 +5197,7 @@ function selectBuilding(b, keepGroup) {
     info.push(duckText('ของช่วยรบ')+' '+Math.min(b.lv,6)+'/6');
     if (b.lv<6) info.push('Lv.'+(b.lv+1)+' → '+duckText(AID_SHOP[AID_KEYS[b.lv]].name));
   }
-  if (b.craft) info.push(armItem(b.craft.k, b.craft.i).icon + ' ' + U[b.craft.k].name + ' ⏱ ' + clock(b.craft.until - now()));
+  if (b.craft) info.push(craftLabel(b.craft) + ' ⏱ ' + clock(b.craft.until - now()));
   if (d.kind === 'camp') info.push(duckText('จุทหาร ') + campSpace(b.lv));
   if (b.k === 'carrottower' && b.lv > 0) info.push('🥕 ×' + (b.lv+1) + (b.lv>=5 ? ' 🔥' : ''));
   if (!d.free) info.push('♥ ' + fmt(Math.round(bHp(b.k, Math.max(1, b.lv))*(b.kit&&b.kit[0]?1.32:1))));
@@ -5655,7 +5696,7 @@ function fitnessMenu(b) {
     var grid = h('div', 'cards'), yard = barracksLv();
     var active = new Set((D.fitnessJobs || []).filter(function (j) { return j.gym === b.id; }).map(function (j) { return j.k; }));
     Object.keys(U).sort(function (a, c) { return Number(active.has(c)) - Number(active.has(a)); }).forEach(function (k) {
-      var u = U[k]; if (u.hidden || !recruitOpen(k)) return;
+      var u = U[k]; if (u.hidden || (isMaker(k) ? k !== 'maker' || !makerKeys().length : !recruitOpen(k))) return;
       var rank = fitnessRank(k), job = fitnessJob(k), cost = fitnessCost(k);
       var blocked = job || b.up || rank >= b.lv || fitnessBusy(b) >= b.lv;
       var ownJob = job && job.gym === b.id;
@@ -5796,24 +5837,27 @@ var MAKER_FRAMES={"0":[2,2,86,98,-43,-78,92,2,91,93,-47,-73,187,2,86,98,-43,-78,
 var FORGE_FRAMES={"1":[2,2,89,76,-27,-25,95,2,67,88,-24,-27,166,2,36,91,-18,-27,206,2,67,88,-43,-27,277,2,89,76,-62,-25,370,2,101,58,-72,-21,475,2,103,42,-75,-19,582,2,101,64,-72,-37,687,2,89,82,-62,-52,780,2,67,93,-43,-61,851,2,36,96,-18,-64,891,2,67,93,-24,-61,2,102,89,82,-27,-52,95,102,101,64,-29,-37,200,102,103,42,-28,-19,307,102,101,58,-29,-21],"2":[2,2,89,73,-27,-25,95,2,64,87,-24,-27,163,2,36,91,-18,-27,203,2,64,87,-40,-27,271,2,89,73,-62,-25,364,2,107,55,-78,-21,475,2,112,42,-84,-19,591,2,107,62,-78,-35,702,2,89,79,-62,-49,795,2,64,92,-40,-60,863,2,36,96,-18,-64,903,2,64,92,-24,-60,2,102,89,79,-27,-49,95,102,107,62,-29,-35,206,102,112,42,-28,-19,322,102,107,55,-29,-21],"3":[2,2,95,75,-27,-25,101,2,70,86,-24,-27,175,2,46,87,-23,-27,225,2,70,86,-46,-27,299,2,95,75,-68,-25,398,2,110,56,-81,-21,512,2,110,45,-82,-22,626,2,110,65,-81,-38,740,2,95,83,-68,-53,839,2,70,94,-46,-62,913,2,46,96,-23,-64,2,102,70,94,-24,-62,76,102,95,83,-27,-53,175,102,110,65,-29,-38,289,102,110,45,-28,-22,403,102,110,56,-29,-21],"4":[2,2,89,76,-27,-25,95,2,67,88,-24,-27,166,2,36,91,-18,-27,206,2,67,88,-43,-27,277,2,89,76,-62,-25,370,2,101,58,-72,-21,475,2,103,42,-75,-19,582,2,101,64,-72,-37,687,2,89,82,-62,-52,780,2,67,93,-43,-61,851,2,36,96,-18,-64,891,2,67,93,-24,-61,2,102,89,82,-27,-52,95,102,101,64,-29,-37,200,102,103,42,-28,-19,307,102,101,58,-29,-21],"5":[2,2,89,73,-27,-25,95,2,64,87,-24,-27,163,2,36,91,-18,-27,203,2,64,87,-40,-27,271,2,89,73,-62,-25,364,2,107,55,-78,-21,475,2,112,42,-84,-19,591,2,107,62,-78,-35,702,2,89,79,-62,-49,795,2,64,92,-40,-60,863,2,36,96,-18,-64,903,2,64,92,-24,-60,2,102,89,79,-27,-49,95,102,107,62,-29,-35,206,102,112,42,-28,-19,322,102,107,55,-29,-21],"8":[2,2,89,73,-27,-25,95,2,64,87,-24,-27,163,2,36,91,-18,-27,203,2,64,87,-40,-27,271,2,89,73,-62,-25,364,2,107,55,-78,-21,475,2,112,42,-84,-19,591,2,107,62,-78,-35,702,2,89,79,-62,-49,795,2,64,92,-40,-60,863,2,36,96,-18,-64,903,2,64,92,-24,-60,2,102,89,79,-27,-49,95,102,107,62,-29,-35,206,102,112,42,-28,-19,322,102,107,55,-29,-21],"10":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,143,-80,-89,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"11":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,143,-80,-89,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"12":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,143,-80,-89,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"13":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,143,-80,-89,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"14":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,143,-80,-89,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"15":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,143,-80,-89,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"16":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,157,-80,-103,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"17":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,157,-80,-103,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"18":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,157,-80,-103,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"19":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,157,-80,-103,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"20":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,157,-80,-103,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"21":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,160,157,-80,-103,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157,210,2,0,0,-128,-157,214,2,0,0,-128,-157,218,2,0,0,-128,-157,222,2,0,0,-128,-157],"22":[2,2,0,0,-128,-157,6,2,0,0,-128,-157,10,2,0,0,-128,-157,14,2,0,0,-128,-157,18,2,144,115,-72,-64,166,2,0,0,-128,-157,170,2,0,0,-128,-157,174,2,0,0,-128,-157,178,2,0,0,-128,-157,182,2,0,0,-128,-157,186,2,0,0,-128,-157,190,2,0,0,-128,-157,194,2,0,0,-128,-157,198,2,0,0,-128,-157,202,2,0,0,-128,-157,206,2,0,0,-128,-157]};
 function makerSheet(id){return id<20?id:id<30?id-id%2:30+id%3;}
 function partImage(tower,id){return img(tower?'forge_'+id+'.webp':'maker_'+makerSheet(id)+'.webp');}
-// Dyed feathers: the yellow of the bare duck is remapped once per colour, beak, eyes and feet stay as they are.
-var DUCK_DYE=[null,[255,255,255],[255,142,196],[112,226,178],[88,178,255],[176,124,255],[92,98,122],[255,104,72]],duckDyed=[];
-function duckSheet(c){
-  var src=img('maker_0.webp');if(!c||!ready(src))return src;
-  if(duckDyed[c])return duckDyed[c];
-  var v=document.createElement('canvas');v.width=src.naturalWidth;v.height=src.naturalHeight;var z=v.getContext('2d',{willReadFrequently:true});z.drawImage(src,0,0);
-  var im=z.getImageData(0,0,v.width,v.height),d=im.data,t=DUCK_DYE[c];
+// Dyed feathers: the yellow of the bare duck is remapped pose by pose, so five colours never need five whole sheets.
+// Beak, eyes and feet stay as they are.
+var DUCK_DYE=[null,[255,255,255],[255,142,196],[112,226,178],[88,178,255],[176,124,255],[92,98,122],[255,104,72]],dyedPoses={},dyedCount=0;
+function dyedPose(index,color){
+  var key=color*1000+index,m=MAKER_FRAMES[0],j=index*6;if(dyedPoses[key])return dyedPoses[key];
+  if(dyedCount>=48){dyedPoses={};dyedCount=0;}
+  var v=document.createElement('canvas');v.width=m[j+2];v.height=m[j+3];var z=v.getContext('2d',{willReadFrequently:true});
+  z.drawImage(partImage(false,0),m[j],m[j+1],v.width,v.height,0,0,v.width,v.height);
+  var im=z.getImageData(0,0,v.width,v.height),d=im.data,t=DUCK_DYE[color];
   for(var i=0;i<d.length;i+=4){
     var R=d[i],G=d[i+1],B=d[i+2];if(d[i+3]<8||R<60||G>R+12||R-B<50||G-B<(R-B)*.63)continue;   // only hues between gold and lemon
     var mix=Math.min(1,((G-B)/(R-B)-.63)*18),k=R/255*(.80+.2*Math.min(1,G/R/.8)),w=B*.75;
     d[i]+=(Math.min(255,t[0]*k+w*(1-t[0]/255))-R)*mix;d[i+1]+=(Math.min(255,t[1]*k+w*(1-t[1]/255))-G)*mix;d[i+2]+=(Math.min(255,t[2]*k+w*(1-t[2]/255))-B)*mix;
   }
-  z.putImageData(im,0,0);return duckDyed[c]=v;
+  z.putImageData(im,0,0);dyedCount++;return dyedPoses[key]=v;
 }
-function framePart(g,tower,id,index,x,y,k,dyed){
+function framePart(g,tower,id,index,x,y,k,color){
   var m=(tower?FORGE_FRAMES:MAKER_FRAMES)[id],j=index*6;
   if(!m||!m[j+2])return;
-  var tex=dyed||partImage(tower,id);if(!dyed&&!ready(tex))return;
+  var tex=partImage(tower,id);if(!ready(tex))return;
+  if(color&&m[j+2]){g.drawImage(dyedPose(index,color),x+m[j+4]*k,y+m[j+5]*k,m[j+2]*k,m[j+3]*k);return;}
   g.drawImage(tex,m[j],m[j+1],m[j+2],m[j+3],x+m[j+4]*k,y+m[j+5]*k,m[j+2]*k,m[j+3]*k);
 }
 function forgeBase(a){return 10+a[0]*6+a[1];}
@@ -5823,16 +5867,16 @@ function modelReady(a,tower){
   return ok;
 }
 function paintMaker(g,a,index,x,y,k){
-  framePart(g,false,0,index,x,y,k,a[4]&&ready(partImage(false,0))?duckSheet(a[4]):null);
+  framePart(g,false,0,index,x,y,k,a[4]);
   framePart(g,false,a[0],index,x,y,k);
   framePart(g,false,a[2],index,x,y,k);
   framePart(g,false,a[1],index,x,y,k);
   framePart(g,false,a[3],index,x,y,k);
 }
-// Only materialize visible poses for the one equipped design in a battle.
+// Only materialize visible poses of the (at most five) designs in a battle.
 // Offscreen ducks and repeated units never allocate additional frames.
 function battleMaker(a,index,k){
-  var cache=R.makerFrames||(R.makerFrames=[]),cell=cache[index];
+  var all=R.makerFrames||(R.makerFrames={}),look=String(a),cache=all[look]||(all[look]=[]),cell=cache[index];
   if(!cell){
     if(!modelReady(a,false))return;
     var x=0,y=0,w=0,h=0,j=index*6;
@@ -6199,15 +6243,9 @@ function kitInstall(b,a,quoted,name){
   if(price!==quoted||!pay('honey',price))return false;
   return kitSave(function(){var before=b.towerName;if(name!==undefined)b.towerName=cleanTowerName(name);b.kit=a.slice();return function(){b.towerName=before;b.kit=old;D.res.honey+=price;};});
 }
-function kitMissing(a){return a.slice(0,4).filter(function(i){return KIT_CRAFT[i]&&!armsOwned('maker',i);});}
-function makerName(){return cleanTowerName(D&&D.makerName)||U.maker.name;}
-function kitRecruit(a,quoted){
-  if(kitMissing(a).length)return false;
-  if(kitLevel(a,false)>stationLevel('studio',D.buildings)||D.playerAttack||D.army.maker&&String(a)!==String(D.maker))return false;
-  var old=D.maker;D.maker=a.slice();
-  if(quoted!==recruitCost('maker')||!train('maker')){D.maker=old;return false;}
-  baseChanged();return true;
-}
+Object.keys(U).filter(isMaker).forEach(function(k){
+  var plain=U[k].name;Object.defineProperty(U[k],'name',{enumerable:true,configurable:true,get:function(){return D&&designName(k)||plain;}});
+});
 function towerInput(value){
   var el=h('input');el.type='text';el.maxLength=18;el.value=cleanTowerName(value);
   el.placeholder=kitText('✎ ตั้งชื่อป้อม','✎ Name tower');el.setAttribute('aria-label',el.placeholder);
@@ -6274,8 +6312,8 @@ function kitLab(factory,selectedTower){
   var owner=D,kind=factory.k,tower=kind==='forge',tr=kitText,slot=tower?2:3,tab=3;
   var full=tower&&kitFull(),towers=D.buildings.filter(function(b){return b.k==='slingshot'&&b.lv&&!b.up&&(!full||b.kit);});
   if(full&&(!towers.length||selectedTower&&!selectedTower.kit))return toast(tr('ป้อมครบแล้ว รอช่างหรือเลือกป้อมประดิษฐ์เดิม','Limit reached. Wait or edit an existing custom tower.'));
-  var target=selectedTower||(full?towers[0]:null),draft=target&&target.towerName||!tower&&D.makerName||'';
-  var a=(selectedTower&&selectedTower.kit||!tower&&D.maker||tower&&target&&target.kit||(tower?[0,0,4,0]:[10,13,16,4])).slice();
+  var target=selectedTower||(full?towers[0]:null),draft=tower?target&&target.towerName||'':makerKeys().length?designName(makerKeys()[0]):'';
+  var a=(selectedTower&&selectedTower.kit||!tower&&designOf(makerKeys()[0])||tower&&target&&target.kit||(tower?[0,0,4,0]:[10,13,16,4])).slice();
   var focus=a[slot],mode='edit',stamp=0,drag=null,closeTimer,frame=0,trial=null,loading=false;
   var root=h('div','');root.id='ndlab';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');
   document.body.append(root);
@@ -6332,7 +6370,6 @@ function kitLab(factory,selectedTower){
     if(locked)b.append(h('small','','🔒 Lv.'+minimum(i)));
     else if(!tower){
       b.dataset.tier=minimum(i)>8?4:minimum(i)>5?3:minimum(i)>2?2:1;
-      if(KIT_CRAFT[i]&&!armsOwned('maker',i))b.append(h('small','tocraft',craftFor('maker',i)||craftFor('maker',String(i))?'⏱':'🔨'));
     }
     b.onpointerdown=function(e){
       if(drag||e.button!==0)return;
@@ -6365,14 +6402,54 @@ function kitLab(factory,selectedTower){
   }
   var grids={};
   var lastRecruit=-Infinity,fxView=null,timeView=null;
-  function partCraft(i){return craftFor('maker',i)||craftFor('maker',String(i));}
-  function craft(i){
-    var at=partCraft(i);
-    if(at){var job=at.craft,gems=craftCoins(at,now());if(gems)duckConfirm(kitName(i),gems,function(){if(at.craft===job&&rushCraft(at,gems)&&same())edit();});return;}
+  // What the parts on the stand are: a finished duck, one being built, or a new idea.
+  function shown(){var k=tower?null:designUsed(a),job=k&&designJob(k);return {k:k,job:job};}
+  function ask(title,lines,yes,go){
+    popCard('pop-spend',function(card){
+      card.append(h('div','pop-title',title));lines.forEach(function(t){var p=h('p','pop-what');p.textContent=t;card.append(p);});
+      var row=h('div','pop-btns'),no=h('button','btn',tr('ยกเลิก','Cancel')),ok=h('button','btn green',yes);
+      no.onclick=function(){popClose();};ok.onclick=function(){popClose();if(same())go();};row.append(no,ok);card.append(row);
+    });
+  }
+  function build(){
+    if(!freeDesignSlot())return note(tr('เก็บได้ 5 แบบ ลบแบบเก่าก่อน','Five designs at most. Delete one first.'));
     var free=freeStudio(factory);
     if(!free)return note(tr('โรงงานไม่ว่าง รอหลังใดหลังหนึ่งเสร็จก่อน','Every workshop is busy. Wait for one to finish.'));
-    if(!canPay('honey',craftQuote('maker',i,free.lv).price))return note(tr('น้ำผึ้งไม่พอ','Not enough honey'));
-    if(startCraft(factory,'maker',i)){hud();edit();note(tr('เริ่มประดิษฐ์ ','Crafting ')+kitName(i));}
+    var q=designQuote(a,free.lv),plan=a.slice();
+    if(!canPay('honey',q.price))return note(tr('น้ำผึ้งไม่พอ','Not enough honey'));
+    ask(tr('ประดิษฐ์เป็ดแบบนี้?','Build this duck?'),[cleanTowerName(draft)||tr('เป็ดประดิษฐ์','Custom duck'),'🍯 '+q.price.toLocaleString('en-US')+'   ⏱ '+clock(q.ms)],tr('ประดิษฐ์','Build'),function(){
+      if(startDesign(factory,plan,draft)){hud();edit();note(tr('เริ่มประดิษฐ์แล้ว','Building started'));}else note(tr('ประดิษฐ์ไม่ได้ ลองอีกครั้ง','Could not start'));
+    });
+  }
+  function rush(job){
+    var work=job.craft,gems=craftCoins(job,now());
+    if(gems)duckConfirm(craftLabel(work),gems,function(){if(job.craft===work&&rushCraft(job,gems)&&same()){hud();edit();}});
+  }
+  function discard(k){
+    var n=D.army[k]||0;
+    ask(tr('ลบเป็ดแบบนี้?','Delete this duck?'),[U[k].name,tr('น้ำผึ้งที่ใช้ประดิษฐ์ไม่คืน','The building cost is not returned')].concat(n?[tr('ตัวในค่าย '+n+' ตัวจะถูกปล่อยไปด้วย',n+' in the camp will leave too')]:[]),tr('ลบ','Delete'),function(){
+      if(!dropDesign(k))return note(tr('ตอนนี้ลบไม่ได้ ลองอีกครั้ง','Cannot delete right now'));
+      hud();draft='';edit();note(tr('ลบแล้ว มีที่ว่างเพิ่ม 1 ช่อง','Deleted. One slot is free.'));
+    });
+  }
+  function look(k){
+    var job=designJob(k);a=(designOf(k)||job&&job.craft.p||a).slice();draft=designOf(k)?designName(k):job?job.craft.n||'':'';
+    focus=a[3];slot=tab=3;sfx('tap');edit();
+  }
+  function fresh(){
+    a=[10,13,16,4];for(var i=0;designUsed(a)&&i<60;i++)a=[10+i%3,13+Math.floor(i/3)%3,16,DUCK_GUNS.filter(function(g){return minimum(g)<=factory.lv;})[i%Math.max(1,Math.min(6,factory.lv))]||4];
+    draft='';focus=a[3];slot=tab=3;sfx('tap');edit();
+  }
+  function shelf(now0){
+    var box=h('div','shelf'),spare=freeDesignSlot();
+    MAKERS.forEach(function(k){
+      var job=designJob(k),parts=designOf(k)||job&&job.craft.p,on=parts?now0.k===k:!now0.k&&k===spare;
+      var b=btn(box,'',function(){if(parts)look(k);else if(now0.k)fresh();},(on?'on ':'')+(parts?'':'empty'));
+      if(!parts){b.append(h('i','','＋'));b.setAttribute('aria-label',tr('ช่องว่าง','Empty slot'));return;}
+      var v=h('canvas','');v.width=120;v.height=112;b.append(v);modelThumb(v,parts,false,58,106,84);b.setAttribute('aria-label',U[k].name);
+      if(job)b.append(h('small','','⏱'));else if(D.army[k])b.append(h('small','have','×'+D.army[k]));
+    });
+    return box;
   }
   function shuffle(){
     function any(list){list=list.filter(function(i){return minimum(i)<=factory.lv;});return list[Math.floor(Math.random()*list.length)];}
@@ -6385,11 +6462,12 @@ function kitLab(factory,selectedTower){
     if(quote!==price()){edit();note(tr('ราคามีการเปลี่ยนแปลง','Price updated'));return;}
     if(!canPay('honey',quote))return note(tr('น้ำผึ้งไม่พอ','Not enough honey'));
     if(!tower){
-      var want=kitMissing(a)[0];if(want!==undefined)return craft(want);
-      if(D.army.maker&&String(D.maker)!==String(a))return note(tr('ใช้เป็ดประดิษฐ์ในค่ายให้หมดก่อนเปลี่ยนแบบ','Deploy your current custom troops before switching.'));
+      var mine=shown();
+      if(!mine.k)return build();
+      if(mine.job)return rush(mine.job);
       if(armyUsed(true)+8>armySpace())return note(tr('ต้องมีที่ว่าง 8 ช่อง','Need 8 free spaces'));
-      if(!kitRecruit(a,quote))return note(tr('สร้างไม่ได้ ลองอีกครั้ง','Could not recruit'));
-      lastRecruit=performance.now();edit();note(tr('เข้าค่ายแล้ว ×','Recruited ×')+D.army.maker);return;
+      if(D.playerAttack||!train(mine.k))return note(tr('สร้างไม่ได้ ลองอีกครั้ง','Could not recruit'));
+      lastRecruit=performance.now();edit();hud();note(tr('เข้าค่ายแล้ว ×','Recruited ×')+D.army[mine.k]);return;
     }
     if(!target){
       if(kitFull())return note(tr('ครบจำนวนแล้ว เลือกป้อมเดิม','Limit reached. Select a tower.'));
@@ -6422,7 +6500,13 @@ function kitLab(factory,selectedTower){
     }else{
       root.classList.add('ducklab');
       var nameField=towerInput(draft);nameField.placeholder=tr('✎ ตั้งชื่อเป็ดของคุณ','✎ Name your duck');nameField.setAttribute('aria-label',nameField.placeholder);
-      nameField.onchange=function(){draft=cleanTowerName(nameField.value);var old=D.makerName;D.makerName=draft;if(!writeSave())D.makerName=old;};
+      var mine=shown();
+      nameField.oninput=function(){draft=cleanTowerName(nameField.value);};
+      nameField.onchange=function(){
+        draft=cleanTowerName(nameField.value);if(!mine.k)return;
+        if(mine.job)mine.job.craft.n=draft;else setDesign(mine.k,designOf(mine.k),draft);writeSave();
+      };
+      bench.append(shelf(mine));
       bar.insertBefore(nameField,bar.querySelector('strong').nextSibling);
       var tabs=h('div','tabs');left.append(tabs);
       [tr('อาวุธ','Gun'),tr('ชุด','Suit'),tr('หมวก','Hat'),tr('เป้','Pack'),tr('สีตัว','Dye')].forEach(function(t,n){
@@ -6454,7 +6538,7 @@ function kitLab(factory,selectedTower){
       });
     }else info.append(h('b','',kitName(focus)),h('span','',kitTip(focus)),h('span','','⚔ '+power+' · '+stats.delay.toFixed(2)+'s'));
     if(tower)info.append(h('span','','◎ '+stats.range+' · ♥ '+Math.round(bHp('slingshot',target?target.lv:1)*stats.hp)));
-    right.append(info,h('b','','🍯 '+Math.floor(D.res.honey).toLocaleString('en-US')+(tower?'':' · '+tr('ในค่าย ×','Camp ×')+(D.army.maker||0))));
+    right.append(info,h('b','','🍯 '+Math.floor(D.res.honey).toLocaleString('en-US')+(tower?'':' · '+tr('ในค่าย ×','Camp ×')+(shown().k&&D.army[shown().k]||0))));
     btn(foot,tr('บันทึกแบบ','Save design'),save);
     if(tower){
       var select=h('select','');select.setAttribute('aria-label',tr('เลือกป้อม','Select tower'));
@@ -6466,12 +6550,22 @@ function kitLab(factory,selectedTower){
     var cost=price();
     var action=btn(foot,(tower?(target?tr('ติดตั้ง','Install'):tr('วางป้อม','Place')):tr('สร้าง 1 ตัว','Recruit 1'))+' 🍯 '+cost.toLocaleString('en-US'),function(){commit(cost);},'lime main');
     action.dataset.action='commit';timeView=null;
-    var missing=tower?[]:kitMissing(a);
-    if(missing.length){
-      var part0=missing[0],busy=partCraft(part0);action.style.lineHeight='1.15';
-      if(busy){action.textContent='';timeView={el:action,at:busy,job:busy.craft,label:'⏱ '+kitName(part0)};}
-      else{var q=craftQuote('maker',part0,(freeStudio(factory)||factory).lv);
-        action.textContent='🔨 '+tr('ประดิษฐ์ ','Craft ')+kitName(part0);action.append(h('br'),h('small','','🍯 '+q.price.toLocaleString('en-US')+' · ⏱ '+clock(q.ms)));}
+    if(!tower){
+      if(!mine.k){
+        var spare=freeDesignSlot(),q=designQuote(a,(freeStudio(factory)||factory).lv);action.style.lineHeight='1.15';
+        action.textContent=spare?'🔨 '+tr('ประดิษฐ์เป็ดแบบนี้','Build this duck'):tr('ครบ 5 แบบแล้ว ลบก่อน','Five designs. Delete one.');
+        action.append(h('br'),h('small','','🍯 '+q.price.toLocaleString('en-US')+' · ⏱ '+clock(q.ms)));
+      }else if(mine.job){
+        action.textContent='';timeView={el:action,at:mine.job,job:mine.job.craft};
+        if(jobBoostEnd(mine.job.craft)<=now()){
+          var speed=videoButton('▶ '+tr('เร่งด้วยวิดีโอ','Speed up')),work=mine.job.craft;speed.classList.add('speed');speed.title=buildVideoLabel(work.until-now());
+          speed.onclick=function(){craftVideo(mine.job,work,function(){if(same()){hud();edit();}});};foot.insertBefore(speed,action);
+        }
+        foot.firstChild.remove();
+      }else{
+        foot.firstChild.remove();
+        var bin=btn(foot,'🗑 '+tr('ลบแบบนี้','Delete'),function(){discard(mine.k);});foot.insertBefore(bin,foot.firstChild);
+      }
     }
     if(tower&&!target){
       action.style.lineHeight='1.15';action.style.fontSize='1em';
@@ -6618,7 +6712,7 @@ function kitLab(factory,selectedTower){
     else g.clearRect(0,0,1240,440);
     if(mode==='edit'&&timeView){
       if(timeView.at.craft!==timeView.job)edit();
-      else timeView.el.textContent=timeView.label+' '+clock(Math.max(0,timeView.job.until-now()))+' · 💎 '+craftCoins(timeView.at,now());
+      else timeView.el.textContent='⏱ '+clock(Math.max(0,timeView.job.until-now()))+' · '+tr('เสร็จทันที','Finish')+' 💎 '+craftCoins(timeView.at,now());
     }
     if(mode==='edit'&&fxView)paintFx(ms);
     if(mode==='edit'){
@@ -6741,9 +6835,9 @@ function trainingDesk(body, grid, heading) {
   function select(card){
     if(current)current.setAttribute('aria-pressed','false');
     current=card;key=card.dataset.k;quantity=1;lastPrice=null;
-    card.setAttribute('aria-pressed','true');title.textContent=key==='maker'?makerName():U[key].name;
+    card.setAttribute('aria-pressed','true');title.textContent=U[key].name;
     model.replaceChildren(card.querySelector('.portrait').cloneNode(false));
-    if(key==='maker')kitPortrait(model,D.maker);
+    if(isMaker(key))kitPortrait(model,designOf(key));
     model.dataset.k=key;refresh();
   }
   cards.forEach(function(card){
@@ -6781,16 +6875,21 @@ function armyMenu(air) {
     actions.appendChild(trainingRaid);
     var grid = h('div', 'cards');
     Object.keys(U).forEach(function (k) {
-      if (U[k].hidden||!!U[k].air!==showAir) return;
+      if (U[k].hidden||!!U[k].air!==showAir||isMaker(k)&&!designOf(k)) return;
       var u = U[k], locked = !recruitOpen(k), card = h('button', 'card troop' + (locked ? ' off' : ''));
       card.dataset.k = k;
       card.innerHTML = '<span class="training-picture"><span class="portrait' + (armedKind(k, armsSet()) !== k ? ' armed' : '') + '" style="--troop-portrait:url(assets/p_' + armedArt(k, armsSet()) + '.webp)"></span>' +
-        '<span class="owned-count" title="' + duckText('ค่ายพัก') + '" hidden></span></span><b>' + (k==='maker'?makerName():u.name) + '</b>' +
+        '<span class="owned-count" title="' + duckText('ค่ายพัก') + '" hidden></span></span><b>' + u.name + '</b>' +
         (locked ? '<small>🔒 ' + recruitLock(k) + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + '</small>');
-      if(k==='maker')kitPortrait(card,D.maker); sauceBadge(card.querySelector('.training-picture'),k,armsSet());
-      card.onclick = function () { if (locked) { if(k==='maker'&&stationLevel('studio',D.buildings))kitLab(D.buildings.find(function(o){return o.k==='studio'&&o.lv;}));else toast(recruitLock(k));return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
+      if(isMaker(k))kitPortrait(card,designOf(k)); sauceBadge(card.querySelector('.training-picture'),k,armsSet());
+      card.onclick = function () { if (locked) { toast(recruitLock(k)); return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
       var wrap=h('div','troop-wrap');wrap.append(card,aidArrow(u.name,function(){troopUpgrade(k);}));grid.appendChild(wrap);
     });
+    var shop=!showAir&&D.buildings.find(function(o){return o.k==='studio'&&o.lv;});
+    if(shop){
+      var plus=h('button','design-add','<i>＋</i><b>'+kitText('ออกแบบเป็ด','Design a duck')+'</b><small>'+makerKeys().length+'/'+MAKERS.length+'</small>'),cell=h('div','troop-wrap');
+      plus.onclick=function(){closeSheet();kitLab(shop);};cell.append(plus);grid.appendChild(cell);
+    }
     body.appendChild(grid); trainingDesk(body,grid,heading); refreshArmyMenu(body);
   });
 }
@@ -6859,15 +6958,16 @@ function itemCard(side, b, slot, i, level) {
   });
   if (!free || !canPay('honey', quote.price)) x.classList.add('short');
 }
+function craftLabel(c) { return c.k === 'design' ? '🦆 ' + (c.n || kitText('เป็ดประดิษฐ์', 'Custom duck')) : armItem(c.k, c.i).icon + ' ' + U[c.k].name; }
 function studioJobs(box, b) {
   var all = D.buildings.filter(function (o) { return o.k === 'studio' && o.lv > 0; });
   all.forEach(function (o, n) {
     var c = o.craft, cell = h('div', 'arm-job' + (c ? ' busy' : '')), tag = kitText('หลังที่ ', 'Workshop ') + (n + 1);
     if (!c) { cell.innerHTML = '<b>' + tag + '</b><small>' + (o.up ? kitText('กำลังอัปเกรด', 'Upgrading') : kitText('ว่าง', 'Free')) + '</small>'; box.appendChild(cell); return; }
-    cell.innerHTML = '<b>' + armItem(c.k, c.i).icon + ' ' + (c.k === 'maker' ? kitName(+c.i) : U[c.k].name) + '</b><small class="arm-left" data-until="' + c.until + '"></small>';
+    cell.innerHTML = '<b>' + craftLabel(c) + '</b><small class="arm-left" data-until="' + c.until + '"></small>';
     if (jobBoostEnd(c) <= now()) { var v = videoButton('▶'); v.title = buildVideoLabel(c.until - now()); v.onclick = function () { craftVideo(o, c, function () { hud(); if (sheetOpen()) armsMenu(b); }); }; cell.appendChild(v); }
     var r = h('button', 'btn gold', icon('coin') + fmt(craftCoins(o, now())));
-    r.onclick = function () { var p = craftCoins(o, now()); if (!p || o.craft !== c) return; duckConfirm(c.k === 'maker' ? kitName(+c.i) : armName(c.i) + ' · ' + U[c.k].name, p, function () { if (o.craft === c && rushCraft(o, p)) { hud(); armsMenu(b); } }); };
+    r.onclick = function () { var p = craftCoins(o, now()); if (!p || o.craft !== c) return; duckConfirm(craftLabel(c), p, function () { if (o.craft === c && rushCraft(o, p)) { hud(); armsMenu(b); } }); };
     cell.appendChild(r); box.appendChild(cell);
   });
   var next = [5, 8, 12][all.length]; if (next && hqLv() < next) box.appendChild(h('div', 'arm-job ghost', '<b>🔒 ' + kitText('หลังที่ ', 'Workshop ') + (all.length + 1) + '</b><small>' + duckText('บ้านเป็ดเลเวล ') + next + '</small>'));
@@ -6972,7 +7072,7 @@ function raidPreload() {
   var files = [], extra = Object.keys(R.heroes);
   R.troops.forEach(function (t) { extra.push(t.kind); });
   if (R.heroes.h_king) files.push('king-mark.webp');
-  if(R.maker)modelReady(R.maker,false);
+  Object.keys(R.makers).forEach(function(k){if(R.army[k]>0)modelReady(R.makers[k].p,false);});
   preloadRaidArmy(R.army, extra);
   R.buildings.forEach(function (b) { var d = B[b.k];
     if(b.kit){modelReady(b.kit,true);partImage(true,22);return;}
@@ -7165,8 +7265,8 @@ function raidBar() {
   }
   Object.keys(R.army).forEach(function (k) {
     if (!(R.army[k] > 0) && R.pick !== k) return;
-    var c = h('button', 'tcard' + (!R.aidPick && R.pick === k ? ' on' : '') + (R.army[k] > 0 ? '' : ' off'), '<span class="cnt">x' + (R.army[k] || 0) + '</span><span class="portrait' + (armedKind(k, R.arms) !== k ? ' armed' : '') + '" style="--troop-portrait:url(assets/p_' + armedArt(k, R.arms) + '.webp)"></span><small>' + (k==='maker'?makerName():U[k].name) + '</small>');
-    if(k==='maker')kitPortrait(c,R.maker); sauceBadge(c,k,R.arms);
+    var c = h('button', 'tcard' + (!R.aidPick && R.pick === k ? ' on' : '') + (R.army[k] > 0 ? '' : ' off'), '<span class="cnt">x' + (R.army[k] || 0) + '</span><span class="portrait' + (armedKind(k, R.arms) !== k ? ' armed' : '') + '" style="--troop-portrait:url(assets/p_' + armedArt(k, R.arms) + '.webp)"></span><small>' + U[k].name + '</small>');
+    if(R.makers[k])kitPortrait(c,R.makers[k].p); sauceBadge(c,k,R.arms);
     c.dataset.k = k; c.dataset.rank = R.fitness[k] || 0;
     if (R.pick === k) R.pickedCount = c.querySelector('.cnt');
     c.onclick = function () { if (R.army[k] > 0) { R.aidPick=null; R.pick = k; raidBar(); } }; bar.appendChild(c);
@@ -7812,7 +7912,7 @@ function raidQueue(fn) {
 function snapshotBase() {
   // The raid service supports one targetable workshop from HQ4. Other crew housing stays at home.
   var raidBarn=hqLv()>=4 && D.buildings.find(function(b){return b.k==='workshop' && b.lv>0;});
-  return { kitVersion:1,specVersion:1,maker:D.maker,honeyVersion:1, mods:equipmentFor(D.buildings,D.gear), name: D.name, ground: D.ground || 0, gyms: D.buildings.filter(function (b) { return b.k === 'fitness' && b.lv > 0; }).map(function (b) {
+  return { kitVersion:1,specVersion:1,maker:D.maker,makers:D.makers,honeyVersion:1, mods:equipmentFor(D.buildings,D.gear), name: D.name, ground: D.ground || 0, gyms: D.buildings.filter(function (b) { return b.k === 'fitness' && b.lv > 0; }).map(function (b) {
     return {id:b.id, k:b.k, x:b.x, y:b.y, lv:b.lv};
   }), layout: D.buildings.filter(function (b) { return b.lv > 0 && b.k !== 'fitness' && (b.k!=='workshop' || b===raidBarn); }).map(function (b) {
     return { kit:b.kit,powerLv:b.powerLv,rangeLv:b.rangeLv,id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv };
@@ -8682,7 +8782,7 @@ function allyDonatePicker(m) {
     function refresh() {
       left.textContent = duckText('ส่งได้อีก') + ' ' + Math.max(0, m.req.limit - given) + ' ' + duckText('ตัว') + ' · ' + duckText('ที่ว่างในรัง') + ' ' + Math.max(0, m.req.cap - m.req.got);
       grid.innerHTML = '';
-      var kinds = Object.keys(D.army).filter(function (k) { return k!=='maker' && D.army[k] > 0 && U[k] && !U[k].hero; });
+      var kinds = Object.keys(D.army).filter(function (k) { return !isMaker(k) && D.army[k] > 0 && U[k] && !U[k].hero; });
       if (!kinds.length) grid.appendChild(allyText('p', 'note', duckText('ไม่มีทหารในค่าย ฝึกทหารก่อนแล้วค่อยส่ง')));
       kinds.forEach(function (k) {
         var fits = (U[k].space || 1) <= m.req.cap - m.req.got && given < m.req.limit;
@@ -9449,7 +9549,7 @@ function showDiamondNotice() {
 function unlockKeys() {
   var keys = [], lv = hqLv(), bl = barracksLv();
   Object.keys(B).forEach(function (k) { if (k !== 'hq' && !B[k].free && maxCount(k, lv) > 0) keys.push('b:' + k); });
-  Object.keys(U).forEach(function (k) { if (!U[k].hidden && !U[k].hero && recruitOpen(k)) keys.push('u:' + k); });
+  Object.keys(U).forEach(function (k) { if (!U[k].hidden && !U[k].hero && !isMaker(k) && recruitOpen(k)) keys.push('u:' + k); });
   HERO_KEYS.forEach(function (k) { if (heroOpen(k)) keys.push('h:' + k); });
   return keys;
 }
@@ -9767,8 +9867,9 @@ troopTick = (function (raw) { return function (t, dt) {
   if(t.blow){if(!t.dead)blowTick(t,dt);
     if(terrainBlocks(t.x,t.y)&&t.safeX!==undefined){t.x=t.safeX;t.y=t.safeY;t.blow=null;}
     return;}
-  if(!t.dead&&t.kind==='maker'&&R.makerStats&&R.makerStats.heal){
-    t.med=(t.med||0)+dt;if(t.med>=2){t.med-=2;t.hp=Math.min(t.max,t.hp+R.makerStats.heal);}
+  var mk=!t.dead&&R.makers&&R.makers[t.kind];
+  if(mk&&mk.s.heal){
+    t.med=(t.med||0)+dt;if(t.med>=2){t.med-=2;t.hp=Math.min(t.max,t.hp+mk.s.heal);}
   }
   if (t.side === 'duck' && !t.dead && t.order && !t.jump && !t.pend && !ambushed(t)) { troopAid(t, dt); t.cool -= dt; t.moving = false; orderTick(t, dt); }
   else raw(t, dt);

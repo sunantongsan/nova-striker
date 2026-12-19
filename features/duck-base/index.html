@@ -456,6 +456,15 @@ button.ally-member{width:100%;font:inherit;color:var(--ink);text-align:left;bord
 #ndlab .meter i{font-style:normal;width:1.2em}#ndlab .meter em{flex:1;height:1.15vh;min-height:4px;border-radius:9px;background:#0f4c64;overflow:hidden}
 #ndlab .meter u{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#49e0c1,#ffe45c)}#ndlab .meter span{min-width:3.9em;text-align:right;font-variant-numeric:tabular-nums}
 #ndlab.ducklab .kitmessage{bottom:19%}
+#ndlab .shelf{position:absolute;top:1.4vh;left:36.6%;width:35.8%;height:17.5vh;display:flex;gap:.5vw;justify-content:center;z-index:1}
+#ndlab .shelf button{position:relative;flex:1;max-width:8vw;padding:0;border:2px solid #d9a94e;border-radius:1.8vh;background:radial-gradient(circle at 50% 40%,#12718a,#05344a);overflow:hidden;box-shadow:0 2px 5px #001c2b99}
+#ndlab .shelf button.on{border-color:#5dffe0;box-shadow:0 0 9px #47f0d1;background:radial-gradient(circle at 50% 40%,#2fb6a8,#07566a)}
+#ndlab .shelf .empty{background:#06324780;border-style:dashed;color:#ffe7a8}#ndlab .shelf .empty i{font-style:normal;font-size:1.9em}
+#ndlab .shelf canvas{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#ndlab .shelf small{position:absolute;right:2px;bottom:1px;font-size:.78em;line-height:1.2;border-radius:8px;padding:0 5px;background:#ffb52b;color:#4c2a05}#ndlab .shelf .have{background:#062638e6;color:#fff8dc}
+#ndlab .foot button.speed{justify-content:center;text-align:center;background:linear-gradient(#c79bff,#7d3be8)!important;color:#fff!important;border-color:#e6ceff!important;text-shadow:0 1px 2px #2b0b5c}
+#sheet .army-catalog .design-add{width:100%;height:100%;min-height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:2px dashed #ffd672;border-radius:2vh;background:#0a566a99;color:#fff3d5;font:inherit;font-weight:800}
+#sheet .army-catalog .design-add i{font-style:normal;font-size:30px;line-height:1;color:#ffd672}
 body:has(#ndlab) .pop-back{z-index:9600}
 /* the arming desk wears the same workshop look */
 #sheet .sheet-body.arm-desk{background:linear-gradient(#063a50cc,#04283acc),url(assets/kit_hall.webp) center 18%/cover}

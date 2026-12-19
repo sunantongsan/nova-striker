@@ -6,7 +6,7 @@ const actions = source.slice(source.indexOf('var BOOST_FACTOR ='), source.indexO
 let time = 1000;
 const gym = {id:1, k:'fitness', lv:1}, other = {id:2, k:'fitness', lv:2};
 const D = {buildings:[gym, other], army:{}, recruitSerial:0, queue:[], res:{veggie:10000, syrup:3000, coin:12}};
-const ctx = {recruitOpen:()=>true,HONEY_SLOT:[0,24],hqLv:()=>1,HONEY_LIMIT:[0,200000],
+const ctx = {isMaker:k=>k==="maker",recruitOpen:()=>true,HONEY_SLOT:[0,24],hqLv:()=>1,HONEY_LIMIT:[0,200000],
   D, armyUsed:()=>0, armySpace:()=>50, buzz(){}, U:{fork:{name:'Fork',res:'honey',cost:25,space:1,time:5}, sling:{name:'Sling',res:'honey',cost:50,space:1,time:6}, mop:{name:'Mop',res:'honey',cost:90,space:8,time:60}}, window:{},
   now:()=>time, barracksLv:()=>3, coinsFor:ms=>Math.max(1,Math.ceil(ms/60000)),
   pay:(resource,n)=>{ if (ctx.D.res[resource]<n) return false; ctx.D.res[resource]-=n; return true; },

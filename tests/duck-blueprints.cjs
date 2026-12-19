@@ -7,9 +7,10 @@ var ART={buildings:stub(),turrets:stub(),walls:{},troops:{}},MAP=64,TEST=false,w
 `+['02-data','03-home','04-battle','08-field'].map(section).join('')+`
 var failure=false,writeSave=()=>!failure,sfx=()=>{},toast=()=>{},buzz=()=>{},hud=()=>{},baseChanged=()=>{},builtFx=()=>{};
 `+game.slice(game.indexOf('function kitSave('),game.indexOf('function kitLab('))+`
-var giveAllianceNest=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {towerBuildQuote,bCost,bTime,kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,kitRecruit,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
+var giveAllianceNest=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {towerBuildQuote,bCost,bTime,kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,recruitCost,train,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
 `)();
-const {kitPrice,kitInstall,kitStats,kitLevel,kitRecruit,kitImpact,kitStatus}=engine;
+const {kitPrice,kitInstall,kitStats,kitLevel,kitImpact,kitStatus}=engine;
+const recruit=(a,quoted)=>{if(!d.maker)d.maker=a.slice();return quoted===engine.recruitCost('maker')&&!!engine.train('maker');};   // an old save's one design is slot one
 const d=engine.newGame();engine.set(d);
 d.buildings[0].lv=10;
 const b={k:'slingshot',id:11,lv:1};
@@ -24,13 +25,12 @@ assert.ok(kitStats(soldier,false,6).speed>1);
 assert.equal(kitStats([10,13,18,4],false,6).heal,30);
 engine.fail(true);
 assert.equal(kitInstall(b,a,full),false);assert.equal(d.res.honey,initial);assert.equal(b.kit,undefined);
-assert.equal(kitRecruit(soldier,unit),false);assert.equal(d.res.honey,initial);assert.equal(d.maker,undefined);
+
 engine.fail(false);
 assert.equal(kitInstall(b,a,full-1),false);
 assert.ok(kitInstall(b,a,full));assert.equal(kitInstall(b,a,full),false);assert.deepEqual(b.kit,a);
-assert.ok(kitRecruit(soldier,unit));assert.equal(d.army.maker,1);
-assert.equal(kitRecruit([10,14,17,2],unit),false);
-assert.equal(kitRecruit(soldier,unit),false); // eight spaces per duck
+assert.ok(recruit(soldier,unit));assert.equal(d.army.maker,1);
+assert.equal(recruit(soldier,unit),false); // eight spaces per duck
 assert.equal(initial-d.res.honey,full+unit);
 for(const id of [1,2,3,4,5,8]){
  const ducks=[0,1,2,3].map(x=>({x,y:0,hp:100}));
