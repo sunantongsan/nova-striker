@@ -1,0 +1,31 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const src = fs.readFileSync(path.join(__dirname,'../features/duck-base/game.js'),'utf8');
+const trainCode = src.slice(src.indexOf('function train('),src.indexOf('function fitnessRank('));
+const D={res:{honey:960},army:{fork:1},tut:4};
+let writes=0;
+const ctx={D,U:{fork:{space:1,res:'honey'}},recruitOpen:()=>true,armyUsed:()=>D.army.fork,armySpace:()=>6,
+ now:()=>22,finishFitness:()=>{},recruitCost:()=>160,pay:(r,n)=>D.res[r]>=n && (D.res[r]-=n)>=0,
+ writeSave:()=>{writes++;return true;},duckText:s=>s,toast:()=>{},sfx:()=>{},buzz:()=>{}};
+vm.runInNewContext(trainCode,ctx);
+for (const n of [NaN,0,-1,0.3,6,'3']) assert.ok(!ctx.train('fork',n));
+assert.equal(writes,0);
+assert.ok(ctx.train('fork'));
+assert.equal(D.tutorialLastRecruit,22);
+D.tut='done';
+assert.ok(ctx.train('fork',3));
+assert.equal(writes,2);
+assert.equal(D.res.honey,320);
+assert.equal(D.army.fork,5);
+assert.ok(!ctx.train('fork',2));
+ctx.writeSave=()=>false;
+assert.equal(ctx.train('fork'),false);
+assert.equal(D.res.honey,320);
+assert.equal(D.army.fork,5);
+ctx.writeSave=()=>true;
+D.res.honey=100;
+assert.ok(!ctx.train('fork'));
+assert.equal(D.res.honey,100);
+console.log('PASS training quantity, capacity, honey, first recruit and storage rollback');

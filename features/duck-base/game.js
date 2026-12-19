@@ -1112,15 +1112,17 @@ function finishNow(b, maxPrice) {
   if (!pay('coin', c)) return; b.up.until = now(); homeTick(); writeSave(); return true;
 }
 var BOOST_FACTOR = 3, BOOST_MS = 3600000;
-function train(k) {
+function train(k, quantity) {
+  if (quantity === undefined) quantity = 1;
+  if (!Number.isSafeInteger(quantity) || quantity < 1) return false;
   var u = U[k]; if (!recruitOpen(k)) { toast(recruitLock(k)); return; }
-  if (armyUsed(true) + u.space > armySpace()) { toast(duckText('ค่ายพักเต็ม')); return; }
+  if (armyUsed(true) + quantity*u.space > armySpace()) { toast(duckText('ค่ายพักเต็ม')); return; }
   var time = now();
   finishFitness(time);
-  var cost = recruitCost(k), oldCount = D.army[k], oldRecruit = D.tutorialLastRecruit;
+  var cost = recruitCost(k)*quantity, oldCount = D.army[k], oldRecruit = D.tutorialLastRecruit;
   if (!pay(u.res, cost)) return;
   // Clash-style: a troop joins the camp the moment it is paid for. No training queue, no timer, no speed-up.
-  D.army[k] = (D.army[k] || 0) + 1;
+  D.army[k] = (D.army[k] || 0) + quantity;
   if (D.tut === 4 && k === 'fork') D.tutorialLastRecruit = time;
   if (writeSave() === false) {
     D.res[u.res] += cost;
@@ -5134,7 +5136,8 @@ function updateTrainingBar(track, job, time) {
   track.animation = track.firstElementChild.animate(frames, {duration:remaining, fill:'forwards'});
 }
 function refreshArmyMenu(body) {
-  hudText(body.querySelector('.army-head b'), duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace()+' · '+duckText('ของช่วยรบ')+' '+(D.aidBag||[]).length+'/2');
+  if(body.refreshDesk)body.refreshDesk();
+  hudText(body.querySelector('.army-head b'), body.refreshDesk ? duckText('ค่ายพัก ')+armyUsed(true)+'/'+armySpace() : duckText('ค่ายพัก ') + armyUsed() + '/' + armySpace()+' · '+duckText('ของช่วยรบ')+' '+(D.aidBag||[]).length+'/2');
   var guiding = D.tut === 4 || D.tut === 5;
   body.querySelector('.training-raid').hidden = D.tut !== 5;
   var full = armyUsed() >= armySpace();
@@ -6014,6 +6017,68 @@ function armyOffer(body){
 }
 
 var showAir=false;
+// Store only the current sheet's selection. No extra frame loop or persistent save fields.
+function trainingDesk(body, grid, heading) {
+  var cards = Array.from(grid.querySelectorAll('.troop'));
+  if (!cards.length) return;
+  body.classList.add('roster');
+  var head = body.parentNode.querySelector('.sheet-head');
+  var funds = h('div','army-funds','<span>'+icon('honey')+'<b></b></span><span>'+icon('coin')+'<b></b></span>');
+  head.insertBefore(funds,head.lastChild);
+  var totals=funds.querySelectorAll('b');
+  var meter=h('progress','camp-meter'); heading.insertBefore(meter,heading.lastChild);
+  var side=h('div','unit-view'), title=h('b','unit-name'), model=h('div','unit-model');
+  var count=h('div','unit-count'), minus=h('button','','−'), amount=h('b','',1), plus=h('button','','+');
+  var buy=h('button','unit-buy'), fee=h('span',''), reason=h('span','unit-reason');
+  var words={th:'ฝึก',en:'Train',id:'Latih',hi:'भर्ती','es-419':'Entrenar','pt-BR':'Treinar','zh-Hans':'训练','zh-Hant':'訓練',ja:'訓練',ar:'تدريب'};
+  buy.append(document.createTextNode(words[document.documentElement.lang]||words.en),fee);
+  count.append(minus,amount,plus);side.append(title,model,count,buy,reason);body.append(side);
+  var current, key, quantity=1, limit=0, lastPrice;
+  function refresh(){
+    var unit=U[key], price=recruitCost(key), used=armyUsed(true), space=armySpace();
+    var room=Math.floor((space-used)/unit.space), affordable=Math.floor(D.res[unit.res]/price);
+    limit=Math.max(0,Math.min(room,affordable));
+    quantity=Math.min(quantity,Math.max(1,limit));
+    var total=quantity*price;
+    hudText(totals[0],D.res.honey.toLocaleString('en-US'));
+    hudText(totals[1],fmt(window.duckAvailable?window.duckAvailable():D.res.coin));
+    if(meter.max!==space)meter.max=Math.max(1,space);
+    if(meter.value!==Math.min(used,meter.max))meter.value=Math.min(used,meter.max);
+    hudText(amount,String(quantity));
+    if(lastPrice!==total){fee.innerHTML=icon(unit.res)+total.toLocaleString('en-US');lastPrice=total;}
+    if(minus.disabled!==(quantity<=1))minus.disabled=quantity<=1;
+    if(plus.disabled!==(quantity>=limit))plus.disabled=quantity>=limit;
+    var error=!recruitOpen(key)?recruitLock(key):room<1?duckText('ค่ายพักเต็ม'):affordable<1?RES[unit.res].name+duckText('ไม่พอ'):'';
+    if(buy.disabled!==!!error)buy.disabled=!!error;
+    hudText(reason,error);if(reason.hidden!==!error)reason.hidden=!error;
+  }
+  function select(card){
+    if(current)current.setAttribute('aria-pressed','false');
+    current=card;key=card.dataset.k;quantity=1;lastPrice=null;
+    card.setAttribute('aria-pressed','true');title.textContent=U[key].name;
+    model.replaceChildren(card.querySelector('.portrait').cloneNode(false));
+    if(key==='maker')kitPortrait(model,D.maker);
+    model.dataset.k=key;refresh();
+  }
+  cards.forEach(function(card){
+    var k=card.dataset.k, original=card.onclick;
+    card.onclick=function(){
+      // The guided first recruitment must remain a single tap.
+      if(typeof D.tut==='number'||!recruitOpen(k))return original();
+      select(card);
+    };
+  });
+  minus.onclick=function(){quantity=Math.max(1,quantity-1);refresh();};
+  plus.onclick=function(){quantity=Math.min(quantity+1,Math.max(1,limit));refresh();};
+  buy.onclick=function(){
+    if(!body.isConnected||buy.disabled)return;
+    if(train(key,quantity)){quantity=1;refreshArmyMenu(body);hud();}
+    else refresh();
+  };
+  select(cards.find(function(c){return recruitOpen(c.dataset.k);})||cards[0]);
+  body.refreshDesk=refresh;
+}
+
 function armyMenu(air) {
   showAir=air===true && typeof D.tut!=='number';
   var existing = $('sheet').querySelector('.army-head'), level = barracksLv()+'-'+stationLevel('hangar',D.buildings)+'-'+hqLv();
@@ -6040,7 +6105,7 @@ function armyMenu(air) {
       card.onclick = function () { if (locked) { if(k==='maker'&&stationLevel('studio',D.buildings))kitLab(D.buildings.find(function(o){return o.k==='studio'&&o.lv;}));else toast(recruitLock(k));return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
       var wrap=h('div','troop-wrap');wrap.append(card,aidArrow(u.name,function(){troopUpgrade(k);}));grid.appendChild(wrap);
     });
-    body.appendChild(grid); refreshArmyMenu(body);
+    body.appendChild(grid); trainingDesk(body,grid,heading); refreshArmyMenu(body);
   });
 }
 
@@ -6274,7 +6339,7 @@ function raidBar() {
     if (!(R.army[k] > 0) && R.pick !== k) return;
     var c = h('button', 'tcard' + (!R.aidPick && R.pick === k ? ' on' : '') + (R.army[k] > 0 ? '' : ' off'), '<span class="cnt">x' + (R.army[k] || 0) + '</span><span class="portrait" style="--troop-portrait:url(assets/p_' + U[k].art + '.webp)"></span><small>' + U[k].name + '</small>');
     if(k==='maker')kitPortrait(c,R.maker);
-    c.dataset.rank = R.fitness[k] || 0;
+    c.dataset.k = k; c.dataset.rank = R.fitness[k] || 0;
     if (R.pick === k) R.pickedCount = c.querySelector('.cnt');
     c.onclick = function () { if (R.army[k] > 0) { R.aidPick=null; R.pick = k; raidBar(); } }; bar.appendChild(c);
   });

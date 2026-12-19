@@ -917,5 +917,180 @@ if (document.documentElement.classList.contains('language-reentry')) {
 <script data-base-script src="bridge.js"></script><script data-base-script src="game.js"></script>
 <script data-base-script src="transition.js"></script>
 <script>if (window.finishLanguageReentry) window.finishLanguageReentry();</script>
+<style>
+/* Duck Clans • enamel & brass. Static layers only. */
+:root{
+ --brass:#ffcf66;--milk:#fff4cd;--sea:linear-gradient(#08536a,#052a3c 60%,#031c30);
+ --pearl:linear-gradient(#fffef3,#f8e4b7);--jade:linear-gradient(#48ffe0,#00bfae 47%,#007777);
+ --rim:inset 0 1px 1px #fff9,inset 0 -2px 1px #0003,0 2px 0 #8c4918,0 3px 4px #00121c70;
+ --candy:linear-gradient(#ff9872,#f74732 48%,#ba1712);
+ --atlas:url(assets/army-gold.webp)
+}
+body #sheet,body #sheet:has(.sheet-body):not(:has(.battle-report)){
+ border:clamp(2px,.48vh,5px) solid var(--brass);border-radius:clamp(16px,3vh,30px);
+ background:var(--pearl);box-shadow:0 0 0 2px #673416,0 4px 0 #955726,0 8px 12px #00142277
+}
+body #sheet:not(:has(.battle-report)) .sheet-head,#ndlab .bar,#ndlab .foot{
+ background:var(--sea);color:var(--milk);text-shadow:0 2px #001528;border-color:var(--brass);font-weight:900
+}
+#sheet .sheet-head b{color:inherit}
+body #sheet .sheet-head button.x,#base-name-form .x,body #raid-ui #btn-end{
+ background:var(--candy);color:white;border:2px solid var(--brass);border-radius:11px;box-shadow:var(--rim);text-shadow:0 1px 2px #610905;font-weight:900
+}
+#home-ui .home-actions :is(button.round,.duck-home-tools button),body #raid-ui #raid-top,body #status-cluster :is(.pill,#btn-sound,#duck-wallet-shortcut),body #raid-ui #troops .tcard:not(.hero){
+ color:var(--milk);background:var(--sea);border:1.5px solid var(--brass);box-shadow:var(--rim);text-shadow:0 1px #001323;border-radius:11px
+}
+#home-ui .home-actions button small,#status-cluster .pill b,#raid-ui .tcard small,#raid-top .stars{color:var(--milk)}
+body #home-ui #btn-attack,#sheet .btn.gold,#ndlab .amber{background:linear-gradient(#ffe590,#ffb022 52%,#ee7511);border:2px solid #ffed9f;box-shadow:var(--rim);color:#4f2709;text-shadow:0 1px #ffdb83}
+body #raid-ui #raid-hand,#sheet .btn.green,#ndlab .main,#sheet .build-filters button[aria-pressed=true],#sheet .aid-tabs .btn[aria-pressed=true],body #sheet .aid-arrow{
+ background:var(--jade);color:white;border:2px solid var(--brass);text-shadow:0 1px 2px #003249;box-shadow:var(--rim)
+}
+body #raid-ui #troops .tcard:not(.hero).on{border-color:#fff17a;box-shadow:0 0 0 2px #ffaf00,0 0 7px #ffc000;background:linear-gradient(#00889b,#043447)}
+#sheet .btn,#panel .btn,#sheet .build-filters button,#sheet .lvl,#sheet .aid-tabs .btn{
+ border-radius:12px;font-weight:800;box-shadow:var(--rim);border-color:var(--brass)
+}
+#sheet .aid-tabs .btn[aria-pressed=false],#sheet .build-filters button[aria-pressed=false]{background:var(--pearl);color:#132c41;text-shadow:0 1px white}
+#sheet .aid-tabs .btn:nth-child(4){background:linear-gradient(#db9eff,#a337fa,#6c18ae);color:#fff;text-shadow:0 1px #431880}
+#sheet .sheet-body:not(.roster) .card,#sheet .aid-product .card,#sheet .lvl:not(.off){
+ background:linear-gradient(#fffffb,#ffedbf);color:#182f41;border:1px solid #d5a453;box-shadow:inset 0 2px white,0 2px 0 #b58241;border-radius:13px
+}
+#sheet .sheet-body:not(.roster) .card b{color:#193748}
+#ndlab .foot{border-top:2px solid var(--brass)}
+#ndlab .bar button:not(.exit),#ndlab .foot button:not(.main):not(.amber){background:var(--pearl);color:#173146;border-color:var(--brass);text-shadow:none;box-shadow:var(--rim)}
+#base-name-form,#panel.open{border-color:var(--brass)}
+body #sheet:has(.roster),body #sheet:has(.base-catalog),body #sheet:has(.army-catalog){
+ width:min(97vw,calc(100vw - var(--safe-l) - var(--safe-r) - 12px),1180px);height:min(95dvh,calc(100dvh - var(--safe-t) - var(--safe-b) - 12px),680px);
+ background:radial-gradient(ellipse at 50% 90%,#086170,#00303d 68%,#001823)!important;color:var(--milk)
+}
+#sheet :is(.base-catalog,.army-catalog) :is(.note,.aid-stock,.army-head){color:var(--milk)}
+#sheet .sheet-body.base-catalog .cards{grid-template-columns:repeat(auto-fill,minmax(clamp(98px,16vw,175px),1fr));gap:9px;padding:4px}
+#sheet .sheet-body.base-catalog .cards .card{grid-template-rows:minmax(52px,13vh) 1fr auto;padding:5px}
+#sheet .sheet-body.base-catalog .card .thumb{height:100%;width:auto;max-width:100%;aspect-ratio:1.15;object-fit:contain}
+#sheet:has(.roster) .sheet-head{flex:none;min-height:clamp(38px,10vh,70px);padding:2px 1.6%;gap:1vw;font-size:clamp(16px,4.1vh,32px)}
+#sheet:has(.roster) .sheet-head:before{content:'';height:clamp(33px,9vh,70px);aspect-ratio:1.72;background:var(--atlas) 5.1% .3%/790% auto;clip-path:polygon(0 10%,30% 18%,39% 0,65% 0,70% 18%,100% 12%,95% 62%,70% 77%,50% 100%,28% 78%,6% 61%)}
+.army-funds,.army-funds span,.unit-count,.unit-buy,.unit-buy span{display:flex;align-items:center;justify-content:center;gap:.55em}
+.army-funds{margin-inline-start:auto;font-size:clamp(12px,3.1vh,22px)}
+.army-funds span,.unit-count,.unit-name{background:var(--sea);border:1.5px solid var(--brass);border-radius:99px;padding:.18em .8em;box-shadow:var(--rim)}
+#sheet .army-catalog.roster{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:1vh 1.1vw;padding:1vh 1.4vw 1.3vh}
+#sheet .army-catalog.roster .aid-tabs{grid-area:1/1/2/3;flex-wrap:nowrap;padding-bottom:.6vh;gap:.85vw}
+#sheet .army-catalog.roster .aid-tabs button.btn{font-size:clamp(11px,min(2.1vw,3.2vh),22px);padding:.22em 1.15em;min-height:30px;border-radius:99px;line-height:1.2}
+#sheet .army-catalog.roster .army-head{grid-area:3/1;align-items:center;flex-wrap:nowrap;gap:1vw;white-space:nowrap;font-size:clamp(12px,3.4vh,23px);text-shadow:0 2px #001822}
+#sheet .army-catalog.roster .army-head:before{content:'';height:clamp(24px,8.5vh,58px);aspect-ratio:1.6;background:var(--atlas) 5.4% 96.5%/900% auto;clip-path:polygon(0 90%,42% 0,66% 7%,100% 90%,85% 100%,16% 100%)}
+.camp-meter{min-width:0;width:auto;flex:1;height:clamp(10px,3.4vh,22px);appearance:none;border:1px solid #b7ffff;border-radius:20px;overflow:hidden}
+.camp-meter::-webkit-progress-bar{background:#061f2b}
+.camp-meter::-webkit-progress-value{background:var(--jade);border-radius:20px}
+#sheet .army-catalog.roster .training-actions{margin:0}
+#sheet .army-catalog.roster .training-raid{font-size:12px;padding:4px}
+#sheet .army-catalog.roster .cards{grid-area:2/1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:calc((100% - 1.5vh)/2);gap:1.5vh .9vw;overflow:auto;touch-action:pan-y;padding:1.2vh .8vw;background:#001d2a;border:1px solid #589099;border-radius:2.6vh}
+#sheet .army-catalog.roster .cards .troop{display:flex;flex-direction:column;align-items:stretch;border:2px solid #ffd163;background:radial-gradient(ellipse at bottom,#19999e,#003948 70%,#001b2b);box-shadow:var(--rim);gap:0;padding:0;overflow:hidden;border-radius:2.6vh;opacity:1;touch-action:pan-y}
+#sheet .army-catalog.roster .cards .troop[aria-pressed=true]{border-color:#fffebb;box-shadow:0 0 0 2px #ffbd00,0 0 8px 2px #ffb400}
+#sheet .army-catalog.roster .cards .troop.off{border-color:#768c92;opacity:.75}
+#sheet .army-catalog.roster .troop.off b:before{content:'🔒';font-size:.7em}
+#sheet .army-catalog.roster .cards .troop b{font-size:clamp(10px,min(3.1vh,1.9vw),21px);display:block;background:var(--sea);color:var(--milk);text-shadow:0 1px 2px #000;line-height:1.25;border-top:1px solid var(--brass);padding:2px;overflow:hidden;border-radius:1.4vh;white-space:nowrap;text-overflow:ellipsis;flex:none}
+#sheet .army-catalog.roster .troop :is(.cost,small){display:none}
+#sheet .army-catalog.roster .training-picture{flex:1;min-height:0;background:none;overflow:hidden}
+#sheet .army-catalog.roster .training-picture .portrait,.unit-model .portrait{position:absolute;inset:0;width:100%;height:100%;background:var(--troop-portrait) no-repeat center/contain}
+#sheet .army-catalog.roster .owned-count{font-size:clamp(11px,2.7vh,18px);background:#002231;color:var(--milk);border-color:#ffe4a1;border-radius:99px;top:3px;left:3px}
+#sheet .army-catalog.roster .aid-arrow{top:4px;inset-inline-end:4px;border-radius:9px;font-size:clamp(14px,3.5vh,22px);height:clamp(30px,6.5vh,44px);min-width:clamp(30px,6.5vh,44px);z-index:2}
+#sheet .army-catalog.roster .unit-view{grid-area:2/2/4/3;display:flex;flex-direction:column;align-items:center;min-height:0;padding:1.4vh 1vw;gap:1vh;border-radius:3.5vh;border:2px solid #75e6e1;background:radial-gradient(ellipse at center,#58fff0,#00878c 54%,#003b4a);box-shadow:inset 0 1px 4px #001a27,0 3px 5px #001c23}
+.unit-name,.unit-count,.unit-buy{font-weight:900;color:var(--milk);font-size:clamp(14px,3.8vh,28px);line-height:1.24;text-shadow:0 2px 2px #001722;text-align:center}
+.unit-model{flex:1;position:relative;container-type:size;width:100%;min-height:0}
+.unit-count{padding:0;min-width:72%;justify-content:space-between;direction:ltr}
+.unit-count button{background:linear-gradient(#50bff9,#075495);width:clamp(40px,9vh,74px);height:clamp(30px,8vh,55px);border:2px solid var(--brass);border-radius:12px;box-shadow:var(--rim);color:white;font:bold clamp(22px,5vh,34px)/1 sans-serif}
+.unit-buy{width:97%;min-height:clamp(40px,12vh,84px);background:linear-gradient(#a5ff22,#65d600 27%,#129500 75%,#0e6c04);font-size:clamp(17px,5vh,37px);border:3px solid #ffe28b;border-radius:4vh;box-shadow:var(--rim);margin-top:.7vh}
+.unit-buy span{gap:.18em}
+.unit-buy .ic,.army-funds .ic{width:1.1em;height:1.1em}
+.unit-reason{font-size:clamp(10px,2.6vh,17px);line-height:1.1;font-weight:800;color:white}
+.unit-view button:disabled{opacity:.66}
+/* The atlas uses three square cells across two rows. All labels and counters are live. */
+[data-k=fork]{--frame:0% 0%}
+[data-k=sling]{--frame:50% 0%}
+[data-k=giant]{--frame:100% 0%}
+[data-k=thief]{--frame:0% 100%}
+[data-k=bomber]{--frame:50% 100%}
+[data-k=digger]{--frame:100% 100%}
+#sheet .roster :is(.troop,.unit-model):is([data-k=fork],[data-k=sling],[data-k=giant],[data-k=thief],[data-k=bomber],[data-k=digger]) .portrait{
+ inset:0 auto auto 50%;transform:translateX(-50%);height:120%;width:auto;aspect-ratio:1;background:url(assets/army-units.webp) var(--frame)/300% 200% no-repeat;
+ clip-path:inset(0 1%);animation:none
+}
+#sheet .roster .unit-view .unit-model .portrait{height:100%;max-width:100%}
+#sheet .unit-view .unit-model{background:radial-gradient(ellipse 36% 7% at 50% 89%,#003535b0,transparent)}
+#sheet .unit-view{background:repeating-conic-gradient(from 8deg,#ffffff0c 0deg 10deg,transparent 10deg 20deg),radial-gradient(ellipse at center,#58fff0,#00878c 54%,#003b4a)}
+#sheet .raid-choices .raid-choice{color:white;border:2px solid var(--brass);box-shadow:var(--rim)}
+#sheet:has(.raid-choices) .raid-choices{background:var(--sea)}
+#sheet .raid-choices button.raid-choice b{color:white;text-shadow:0 2px 2px #002233}
+body #raid-ui #raid-hand[aria-pressed=false]{background:var(--jade);color:white;border:2px solid var(--brass);text-shadow:0 1px 2px #003249;box-shadow:var(--rim)}
+#raid-ui #raid-hand[aria-pressed=true]{background:var(--pearl);color:#132e43}
+#sheet .army-catalog .aid-stock,#sheet .army-catalog .aid-stock b{color:var(--milk)}
+#sheet .army-catalog .aid-product .aid-buy:not(:disabled){background:var(--jade);border:1px solid var(--brass);color:white;text-shadow:0 1px #001e32}
+#sheet .roster .unit-view .unit-model[data-k] .portrait{height:100%}
+#sheet .army-catalog.roster .troop-wrap{min-height:0}
+#sheet .army-catalog.roster .troop .portrait{pointer-events:none}
+#sheet .army-catalog.roster .unit-view{background:repeating-conic-gradient(from 8deg,#ffffff0e 0deg 9deg,transparent 9deg 18deg),radial-gradient(ellipse at center,#63fff4,#007e83 55%,#00333f)}
+@media(max-height:380px){#sheet .army-catalog.roster{gap:3px 7px;padding:4px 6px}#sheet .roster .aid-tabs button.btn{padding:2px 7px}#sheet .roster .army-head:before{display:none}#sheet .roster .cards{padding:5px}#sheet .roster .unit-view{gap:3px}}
+@media(max-aspect-ratio:5/4){#sheet .army-catalog.roster .cards{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:30%}#sheet .army-catalog.roster .aid-tabs{overflow-x:auto;justify-content:start}#sheet .army-catalog.roster .aid-tabs button.btn{white-space:nowrap;flex:none}}
+#troops .tcard:is([data-k=fork],[data-k=sling],[data-k=giant],[data-k=thief],[data-k=bomber],[data-k=digger]) .portrait{
+ background:url(assets/army-units.webp) var(--frame)/300% 200% no-repeat;clip-path:inset(0 1%);animation:none
+}
+#troops .tcard .cnt{color:#fff8dc;border-radius:6px;background:#062638e6;padding:1px 3px;text-shadow:0 1px #000;z-index:1}
+#troops .tcard.hero .cnt{color:#fff2c2}
+body #raid-ui button#raid-hand:not([aria-pressed=true]){background:var(--jade);color:white;border:2px solid var(--brass);box-shadow:var(--rim)}
+#sheet .sheet-body.army-catalog:not(.roster) .cards:has(.aid-product){grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:4px;grid-auto-rows:minmax(112px,1fr)}
+#sheet .army-catalog .cards .aid-product.card{grid-template-rows:auto auto auto auto;gap:3px;align-content:center;background:radial-gradient(ellipse at center,#086777,#052e40);border:2px solid var(--brass);color:#fff2c9}
+#sheet .army-catalog .cards .aid-product.card b{color:#fff3d5;font-size:clamp(12px,2.9vh,20px)}
+#sheet .army-catalog .cards .aid-product .aid-art{font-size:clamp(25px,7vh,53px)}
+#sheet .army-catalog .cards .aid-product .aid-buy{min-width:56%;display:flex;align-items:center;justify-content:center;gap:6px;min-height:30px}
+#sheet .army-catalog .cards .aid-product small{opacity:1;color:#f5deb3}
+#sheet .army-catalog .cards .aid-product .cost{color:inherit}
+#sheet .army-catalog .cards .aid-product .aid-buy:disabled{background:#234254;color:white}
+#sheet .base-catalog .cards button.card{background:radial-gradient(ellipse at center,#0e6978,#052e40);border:2px solid #eabc5b;box-shadow:var(--rim);color:var(--milk);opacity:1}
+#sheet .base-catalog .cards button.card b{font-size:clamp(12px,2.8vh,19px);color:var(--milk)}
+#sheet .base-catalog .cards button.card .build-detail{color:#fff2ce;opacity:1}
+#sheet .base-catalog .cards button.card .cost{color:#ffdf81}
+#sheet .base-catalog .cards button.card .cost.short{color:#ffab93}
+#sheet .base-catalog .cards button.card.off{background:var(--sea);border-color:#62858c}
+#sheet .build-filters{padding:3px}
+#sheet .sheet-head .x{flex:none}
+#sheet .sheet-body .duck-language-choices button[aria-pressed=true]{background:var(--jade);color:white}
+#sheet .sheet-body .nd-part,#sheet .sheet-body .lvl{border:2px solid var(--brass);box-shadow:var(--rim)}
+#sheet .sheet-body .nd-on{background:linear-gradient(#d8fff7,#85f2cc);border-color:#00a786}
+#sheet .sheet-body .levels .lvl:not(.off){background:var(--sea);color:#ffd767}
+#sheet .sheet-body .levels .lvl:not(.off) b{color:white}
+#sheet .sheet-body .levels .lvl:not(.off) small{color:#ffdb43}
+#sheet .army-catalog.roster .unit-view button span{white-space:nowrap}
+#sheet .army-catalog.roster .unit-view .unit-name{max-width:100%;font-size:clamp(12px,min(2.25vw,3.65vh),27px)}
+#sheet:has(.roster) .sheet-head>b{line-height:1.1}
+@media(max-width:720px),(max-height:380px){
+ #sheet .army-catalog.roster .aid-tabs button.btn{min-height:27px;padding:2px .7em;font-size:clamp(10px,1.9vw,13px)}
+ #sheet .army-catalog.roster .unit-buy{font-size:clamp(14px,2.55vw,20px)}
+ #sheet .army-catalog.roster .army-head:before{display:none}
+ #sheet .army-catalog.roster .cards .troop b{font-size:clamp(10px,1.8vw,12px)}
+ #sheet .army-catalog.roster .aid-arrow{min-width:27px;height:27px}
+ #sheet .army-catalog.roster .unit-view{gap:3px}
+ #sheet .army-catalog.roster .unit-count button{min-width:36px}
+ #sheet .army-catalog.roster .unit-count{width:90%}
+ #sheet .roster .army-head{font-size:11px}
+}
+#sheet .roster .unit-view .unit-model[data-k] .portrait{height:min(100cqw,100cqh);top:50%;transform:translate(-50%,-50%);left:50%}
+#sheet .roster .unit-view .unit-model[data-k]:not(:is([data-k=fork],[data-k=sling],[data-k=giant],[data-k=thief],[data-k=bomber],[data-k=digger])) .portrait{width:100%}
+#sheet .roster .unit-view .unit-model[data-k=fork] .portrait{background-image:var(--atlas);background-size:402.1% auto;background-position:88.9% 53.6%;aspect-ratio:382/297;height:min(77cqw,100cqh);mask-image:radial-gradient(ellipse closest-side,#000 79%,transparent);clip-path:none}
+#ndlab .bar .exit{background:var(--candy);border-color:var(--brass);box-shadow:var(--rim)}
+#ndlab .bar strong{color:var(--milk);text-shadow:0 2px #052537}
+#ndlab .panelkit{background:var(--sea);color:var(--milk);border:2px solid var(--brass);box-shadow:var(--rim)}
+#ndlab .panelkit button:not(.on){color:#12334a}
+#ndlab .panelkit .stat{background:#043147;color:#fff3d5;border:1px solid #4e929d}
+#ndlab .stat b{color:#ffce5a}
+#ndlab .panelkit .parts .on,#ndlab .tabs .on{background:var(--jade);border-color:var(--brass);color:white;text-shadow:0 1px #03334a;box-shadow:var(--rim)}
+#ndlab .hint{background:var(--sea);border-color:var(--brass);color:var(--milk)}
+#ndlab .foot select{color:#183047}
+#ndlab .foot button.main{background:linear-gradient(#b6ff51,#3aba08,#0a8800);border-color:#ffe478;color:white}
+#sheet .roster .unit-model .portrait:after,.roster .training-picture .portrait:after{animation:none!important}
+#sheet .roster [data-rank] .portrait{animation:none}
+#sheet .roster .training-picture>.portrait:after{display:none}
+#sheet .roster .cards .troop[data-rank]:not([data-rank="0"]) b:after{content:' ★' attr(data-rank);color:#ffdc69}
+#sheet .roster .unit-count button:active,#sheet .roster .unit-buy:active,#sheet .aid-arrow:active{transform:translateY(2px)}
+#sheet .army-catalog.roster .troop-wrap .aid-arrow{touch-action:pan-y}
+
+</style>
 </body>
 </html>
