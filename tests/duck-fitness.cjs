@@ -125,7 +125,7 @@ assert.deepEqual(mixed.queue.map(j=>j.workMs),[5000,6000,5000]);
 assert.deepEqual(ctx.migrateSave(mixed).queue.map(j=>j.id),[1,2,3]);
 
 mixed.army={};mixed.res={coin:5,honey:5000};mixed.t=time;ctx.finishFitness=()=>{};
-ctx.giveAllianceNest=()=>{};
+ctx.giveAllianceNest=()=>{};ctx.finishCrafts=()=>{};
 vm.runInNewContext(source.slice(source.indexOf('function homeTick()'),source.indexOf('function canPay(')),ctx);
 // Troops queued by an older version join the camp on the next tick; new ones are instant.
 ctx.homeTick();

@@ -295,7 +295,7 @@
       const sameTarget = purpose === pending.purpose && ((purpose === 'training' && target.gym === pending.target.gym && target.key === pending.target.key && target.id === pending.target.id && target.armyThrough === pending.target.armyThrough) ||
         (purpose === 'hero' && target.key === pending.target.key) ||
         (purpose === 'fill' && target.resource === pending.target.resource) ||
-        (purpose === 'building' && target.gear === pending.target.gear && target.slot === pending.target.slot && target.id === pending.target.id && target.map === pending.target.map && target.builderSlot === pending.target.builderSlot && target.x === pending.target.x && target.y === pending.target.y));
+        (purpose === 'building' && target.gear === pending.target.gear && target.slot === pending.target.slot && target.id === pending.target.id && target.craft === pending.target.craft && target.map === pending.target.map && target.builderSlot === pending.target.builderSlot && target.x === pending.target.x && target.y === pending.target.y));
       if (!sameTarget && price <= localSpendable()) return useOnDevice(price);
       if (pending.applied) { toast(duckText('กำลังยืนยันรายการก่อนหน้า ลองอีกครั้งในอีกครู่')); openPurchase(); return false; }
       if (navigator.onLine === false) toast(duckText('มีรายการเดิมรออินเทอร์เน็ต เล่นฐานต่อได้'));
@@ -359,7 +359,8 @@
       if (FIELDS[target.map] && p.price === FIELDS[target.map].gems) buyField(target.map);
     } else if (p.purpose === 'building') {
       const b = D.buildings.find(b => b.id === target.id);
-      if (b && b.up && b.up.until === target.until && b.up.until > now()) finishNow(b, p.price);
+      if (target.craft) { if (b && b.craft && b.craft.until === target.until && rushCraft(b, p.price) && sheetOpen()) armsMenu(b); }
+      else if (b && b.up && b.up.until === target.until && b.up.until > now()) finishNow(b, p.price);
     } else if (p.purpose === 'training' && target.gym !== undefined) {
       const job = fitnessJob(target.key);
       if (job && job.gym === target.gym && job.rank === target.rank && job.until === target.until) finishFitnessNow(job);

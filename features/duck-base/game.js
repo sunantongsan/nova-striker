@@ -802,6 +802,40 @@ var CATS = { guard_colonel: { art:'royal_colonel', hero:true, h:3, hp:184, dmg:1
              cat_king: { art: 'cat_king', h: 1.35, hp: 900, dmg: 40, rate: 1.4, range: 0.7, speed: 1.0, hit: 'smash' } };
 var RES = { honey: { name: duckText('น้ำผึ้ง'), color: '#ffc93a' }, veggie: { name: duckText('cola'), color: '#49302e' }, syrup: { name: duckText('ไซรัป'), color: '#e3425a' }, coin: { name: duckText('เพชร'), color: '#20c8ef' } };
 
+// ---------- arming the old troops (troop workshop) ----------
+// A seasoning trades a little power for an effect on whatever the duck hits; a weapon swaps how the duck fights.
+// Each one is crafted once per troop, in one workshop at a time, and is then fitted or taken off for free.
+var SAUCES = {
+  chili:  { icon: '🌶️', need: 1, price: 12000,  min: 15,  dmg: .85, color: '#ff5a2a' },
+  honey:  { icon: '🍯', need: 2, price: 24000,  min: 30,  dmg: .9,  color: '#ffb52e' },
+  ice:    { icon: '🧊', need: 3, price: 48000,  min: 60,  dmg: .85,  color: '#6fd8ff' },
+  soda:   { icon: '🥤', need: 4, price: 90000,  min: 120, dmg: .85, color: '#c78bff' },
+  garlic: { icon: '🧄', need: 5, price: 150000, min: 180, dmg: .9,  color: '#b7dc7a' }
+};
+var WEAPONS = { fork: { rocket: { icon: '🚀', need: 1, price: 40000, min: 60, unit: 'fork_rocket' } } };
+U.fork_rocket = Object.assign({}, U.fork, { art: 'fork_rocket', hp: 30, dmg: 11, rate: 2.3, range: 4, speed: 1.45, hit: 'rocket', splash: .9, hidden: true });
+if (typeof ART !== 'undefined' && ART.troops) ART.troops.fork_rocket = { file: 'u_fork_rocket.webp', ax: 90, ay: 150.4, h: 147.4 };
+function canArm(k) { return Object.hasOwn(U, k) && !U[k].hidden && !U[k].hero && k !== 'maker' && k !== 'nurse'; }
+function armItem(k, i) { return !canArm(k) ? null : Object.hasOwn(SAUCES, i) ? SAUCES[i] : WEAPONS[k] && Object.hasOwn(WEAPONS[k], i) ? WEAPONS[k][i] : null; }
+// Keeps only fittings this workshop level can make. The raid server runs the same check.
+function armsFor(army, set, level) {
+  var out = {};
+  Object.keys(army || {}).forEach(function (k) {
+    var s = set && Object.hasOwn(set, k) && set[k], got = {};
+    if (!s || !canArm(k)) return;
+    if (Object.hasOwn(SAUCES, s.s) && SAUCES[s.s].need <= level) got.s = s.s;
+    var w = !Object.hasOwn(SAUCES, s.w) && armItem(k, s.w); if (w && w.need <= level) got.w = s.w;
+    if (got.s || got.w) out[k] = got;
+  });
+  return out;
+}
+function armedKind(k, set) { var s = set && set[k], w = s && s.w && armItem(k, s.w); return w && w.unit || k; }
+function craftQuote(k, i, level) {
+  var q = armItem(k, i), size = 1 + U[k].space * .12;
+  return { price: Math.round(q.price * size / 100) * 100, ms: Math.ceil(q.min * size * (1 - .04 * (Math.max(1, level) - 1))) * 60000 };
+}
+B.studio.max = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3];   // second workshop at house 8, third at 12
+
 // ---- src/03-home.js ----
 // Duck Clans — the home base: resources, building/upgrading with builder ducks, training, offline progress.
 var D = null;
@@ -990,6 +1024,60 @@ function specStart(b,key,next,discount){
 }
 function count(k) { return D.buildings.filter(function (b) { return b.k === k && !(k==='slingshot'&&b.kit); }).length; }
 
+// ---------- crafting in the troop workshops: one piece at a time in each ----------
+function armsOwned(k, i) { return !!(D.arms && D.arms.own && D.arms.own[k + ':' + i]); }
+function armsSet() { return D.arms && D.arms.set || {}; }
+function craftFor(k, i) { return D.buildings.find(function (b) { return b.craft && b.craft.k === k && b.craft.i === i; }); }
+function freeStudio(first) {
+  function ok(b) { return b && b.k === 'studio' && b.lv > 0 && !b.up && !b.craft; }
+  return ok(first) ? first : D.buildings.find(ok);
+}
+function startCraft(b, k, i) {
+  var q = armItem(k, i); b = freeStudio(b);
+  if (!q || !b || armsOwned(k, i) || craftFor(k, i) || q.need > stationLevel('studio', D.buildings) || !recruitOpen(k)) return false;
+  var quote = craftQuote(k, i, b.lv);
+  if (!pay('honey', quote.price)) return false;
+  var t = now(); b.craft = { k: k, i: i, start: t, until: t + quote.ms };
+  if (writeSave() === false) { delete b.craft; D.res.honey += quote.price; toast(duckText('พื้นที่บันทึกไม่พอ')); return false; }
+  baseChanged(); sfx('build'); return true;
+}
+function finishCrafts(t) {
+  D.buildings.forEach(function (b) {
+    var c = b.craft; if (!c || c.until > t) return;
+    delete b.craft; D.arms = D.arms || {}; D.arms.own = D.arms.own || {}; D.arms.own[c.k + ':' + c.i] = 1;
+    b.pop = t; baseChanged(); dirty = true; buzz('success'); builtFx(b, true);
+    toast(U[c.k].name + ' · ' + armName(c.i) + duckText(' เสร็จแล้ว!'));
+  });
+}
+function craftCoins(b, t) { return b.craft && b.craft.until > t ? coinsFor(b.craft.until - t) : 0; }
+function rushCraft(b, most) {
+  var c = craftCoins(b, now()); if (!c || most != null && c > most) return false;
+  if (window.duckFundAction && !window.duckFundAction('building', c, { id: b.id, until: b.craft.until, craft: 1 })) return false;
+  if (!pay('coin', c)) return false;
+  b.craft.until = now(); homeTick(); writeSave(); return true;
+}
+function craftVideo(b, job, done) {
+  var valid = function () { return b.craft === job && job.until > now() && jobBoostEnd(job) <= now(); };
+  if (!valid()) return;
+  showRewardedVideo(function (earned) {
+    if (!earned) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; }
+    if (!valid()) { toast(duckText('เสร็จไปแล้ว')); return; }
+    var t = now(), eta = buildVideoTime(job.until - t);
+    job.until = t + eta; job.boostUntil = Math.min(job.until, t + BOOST_MS);
+    if (!eta) homeTick(); if (!writeSave()) toast(duckText('พื้นที่บันทึกไม่พอ'));
+    sfx('boost'); buzz('success'); dirty = true; if (done) done();
+  }, null, valid);
+}
+// Fitting is free and instant, but not while a raid is still being settled.
+function fitArms(k, slot, i) {
+  if (D.playerAttack || (slot !== 's' && slot !== 'w') || i && (!armsOwned(k, i) || (slot === 's') !== Object.hasOwn(SAUCES, i))) return false;
+  D.arms = D.arms || {}; var set = D.arms.set = D.arms.set || {}, old = set[k], next = Object.assign({}, old);
+  if (i) next[slot] = i; else delete next[slot];
+  if (next.s || next.w) set[k] = next; else delete set[k];
+  if (writeSave() === false) { if (old) set[k] = old; else delete set[k]; toast(duckText('พื้นที่บันทึกไม่พอ')); return false; }
+  sfx('build'); return true;
+}
+
 // Advance the base to the current time (also after the app was closed).
 // Each producer holds eight hours of normal output. Only a collection moves it to the shared store.
 function producerBoostUntil(b) { return b.boost || 0; }
@@ -1055,6 +1143,7 @@ function homeTick() {
     updateTankMarker(b);
   });
   finishFitness(t);
+  finishCrafts(t);
   giveAllianceNest();
   var pending = 0;
   for (var i = 0; i < D.queue.length; i++) {
@@ -1116,6 +1205,7 @@ function upgradeBuilding(b,discount) {
   if (B[b.k].make) homeTick();
   var to = b.lv + 1, d = B[b.k];
   if (b.up) return false;
+  if (b.craft) { toast(kitText('รอประดิษฐ์ให้เสร็จก่อน', 'Finish crafting first')); return false; }
   if (to > bMaxLv(b.k, hqLv())) { toast(b.k === 'hq' ? duckText('เลเวลสูงสุดแล้ว') : duckText('อัปเกรดบ้านเป็ดก่อน')); return false; }
   if (d.time > 0 && busyBuilders() >= D.builders) { toast(duckText('เป็ดช่างไม่ว่าง')); return false; }
   var charge=chargeBuilding(b.k,to,discount), oldPop=b.pop; if (!charge) return false;
@@ -1696,6 +1786,7 @@ function startRaid(n, online) {
   R.nextDuck = 0;
   R.fitnessVersion = online ? online.fitnessVersion : 2;
   R.fitness = (online ? online.fitness : D.fitnessRanks) || {};
+  R.arms = online ? online.arms || {} : armsFor(D.army, armsSet(), stationLevel('studio', D.buildings));
   var share = { honey: 0, veggie: 0, syrup: 0 }, holders = R.buildings.filter(function (b) { var d = B[b.k]; return d.kind === 'store' || d.kind === 'make' || d.kind === 'hq'; });
   holders.forEach(function (b) { var d = B[b.k]; b.loot = {};
     ['honey', 'veggie', 'syrup'].forEach(function (r) { var w = d.kind === 'hq' ? .15 : d.store === r ? 1 : d.make === r ? .25 : 0; share[r] += w; b.loot[r] = w; }); });
@@ -1763,8 +1854,9 @@ function deploy(x, y) {
   var hero = R.heroes[k]; if (hero ? hero.state !== 'ready' : !(R.army[k] > 0)) return false;
   if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); (hero ? heroCaption : toast)(duckText('ลงทหารได้ที่จุดยกพลด้านซ้าย เสาไฟว่าง หรือเสาไฟที่ยึดแล้ว')); return false; }
   var lv = hero ? hero.lv : 1, rank = hero ? 0 : (R.fitness[k] || 0);
-  var hp = Math.round(uHp(k, lv) * battleFitnessFactor(rank, .15));
-  var t = { side: 'duck', kind: k, x: x, y: y, hp: hp, max: hp, lv: lv, fitness: rank, cool: 0.2, dir: 2, born: battleClock() };
+  var kind = armedKind(k, R.arms), hp = Math.round(uHp(kind, lv) * battleFitnessFactor(rank, .15));
+  var t = { side: 'duck', kind: kind, x: x, y: y, hp: hp, max: hp, lv: lv, fitness: rank, cool: 0.2, dir: 2, born: battleClock() };
+  if (R.arms[k] && R.arms[k].s) t.sauce = R.arms[k].s;
   if (hero) { hero.state = 'out'; hero.unit = t; } else R.army[k]--;
   if (R.online) R.events.push({ t: R.tick, k: k, x: x, y: y });
   if (R.online && typeof saveRaidProgress === 'function') saveRaidProgress();
@@ -1865,6 +1957,9 @@ function chooseTarget(t) {
 }
 function damage(target, amount, from) {
   if (target.dead) return;
+  var spice = from && from.sauce && !R.spiceOff && !(target.side === 'duck') ? from.sauce : null, base = amount;
+  if (spice) amount = base = amount * SAUCES[spice].dmg;
+  if (from && from.garlic > R.aidClock) amount *= .72;
   if(R.armyGear&&target.side==='duck'&&!target.decoy)amount*=1-R.armyGear.armor/100;
   if(R.armyGear&&from&&from.side==='duck')amount*=1+R.armyGear.attack/100;
   if(R.towerGear&&target.k&&B[target.k].kind==='defense')amount*=1-R.towerGear.armor/100;
@@ -1891,10 +1986,28 @@ function damage(target, amount, from) {
       if (target.side === 'duck' && U[target.kind].split) spawnAround(target, U[target.kind].split, 6, 1.0);
       sfx(target.side === 'cat' && target.kind!=='guard_colonel' ? 'meow' : 'duckdie'); R.fx.push({ t: 'puff', x: target.x, y: target.y, life: 1.2, max: 1.2 }); }
   }
+  if (spice) season(target, base, from, spice);
+}
+// What a seasoned hit leaves behind. Extra damage from burning or fizz never seasons again.
+function season(o, base, from, spice) {
+  var T = R.aidClock || 0, c = o.k ? center(o) : o;
+  if (spice === 'soda') {
+    var was = R.spiceOff; R.spiceOff = true;
+    for (var i = 0; i < R.buildings.length; i++) { var b = R.buildings[i]; if (b !== o && !b.dead && b.k !== 'wall' && rectDist(c.x, c.y, b) <= 1.3) damage(b, base * .5, from); }
+    R.spiceOff = was;
+    if (R.fx.length < 110) burst(c.x, c.y, .6, 4, 'drop', ['#e6c8ff', '#ffffff', '#a86cf0'], 2, 2.2, .5, 3);
+  }
+  if (o.dead || o.decoy) return;
+  if (spice === 'chili') {
+    var hot = base * .20 * (o.sticky > T ? 1.5 : 1);   // honey holds the fire
+    o.burning = { left: 3, dmg: Math.max(hot, o.burning && o.burning.spice ? o.burning.dmg : 0), wait: o.burning && o.burning.spice ? o.burning.wait : .5, from: from, spice: 1 };
+  } else if (spice === 'honey') o.sticky = T + 2;
+  else if (spice === 'garlic') o.garlic = T + 2.5;
+  else if (spice === 'ice' && !(o.ice > 0) && !(o.thawAt > T)) { o.ice = .5; o.thawAt = T + 3.5; }
 }
 var TURRET_SFX = { carrottower: 'twang', slingshot: 'twang', boxtower: 'pew', mortar: 'toaster', watergun: 'spray', chili: 'flame', flamecrew: 'flame', popcorn: 'twang', microwave: 'zap', dryer: 'blower' };
-var LAND_SFX = { rock: 'stone', toast: 'boom', water: 'water', chili: 'sizzle', tomato: 'squish', popcorn: 'cracker', cracker: 'cracker', pebble: 'thud', feather: 'thud', magic: 'chime' };
-var CRY = { fork: 'quackHi', thief: 'quackHi', digger: 'quackHi', duckling: 'peep', sling: 'quackHi', giant: 'quackLo', pot: 'quackLo', bomber: 'quackHi', chef: 'quack', nurse: 'quack',
+var LAND_SFX = { rock: 'stone', toast: 'boom', water: 'water', chili: 'sizzle', tomato: 'squish', popcorn: 'cracker', rocket: 'cracker', cracker: 'cracker', pebble: 'thud', feather: 'thud', magic: 'chime' };
+var CRY = { fork: 'quackHi', fork_rocket: 'quackHi', thief: 'quackHi', digger: 'quackHi', duckling: 'peep', sling: 'quackHi', giant: 'quackLo', pot: 'quackLo', bomber: 'quackHi', chef: 'quack', nurse: 'quack',
   witch: 'cackle', dog: 'bark', h_king: 'bark', egret: 'squawk', h_queen: 'squawk', pig: 'oink', mop: 'quackHi', plane: 'wee', kite: 'wee', prop: 'wee', fan: 'quackLo', fanlet: 'peep', balloon: 'quackHi', h_colonel: 'quackLo' };
 var ATK_SFX = { sling: 'pew', mop: 'whirl', plane: 'swoosh', kite: 'swoosh', fan: 'gust', fanlet: 'gust', giant: 'swing', pot: 'swing', h_colonel: 'swing', pig: 'oink', prop: 'swing' };
 var BIG_HIT = { giant: 1, pot: 1, egret: 1, dog: 1, pig: 1, cat_king: 1 };
@@ -1910,7 +2023,7 @@ function kitVolley(from,target,id,power,side){
 function kitStatus(o,dt,applyHit){
   if(o.burning){
     var fire=o.burning;fire.wait-=dt;
-    if(fire.wait<=0){fire.wait+=.5;(applyHit||damage)(o,fire.dmg,fire.from);if(!--fire.left)delete o.burning;}
+    if(fire.wait<=0){fire.wait+=.5;if(applyHit)applyHit(o,fire.dmg,fire.from);else{R.spiceOff=true;damage(o,fire.dmg,fire.from);R.spiceOff=false;}if(!--fire.left)delete o.burning;}
   }
   if(o.ice>0){o.ice-=dt;return true;}
   return !!o.dead;
@@ -2056,6 +2169,7 @@ function step(t, x, y, speed, dt) {
   if(t.kind==='maker'&&R.makerStats)speed*=R.makerStats.speed;
   var dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy); if (d < 1e-3) return;
   if (t.peppered) speed *= 1.4;
+  if (t.sticky > R.aidClock) speed *= .6;
   if (t.fast > (R.now || battleClock())) speed *= 1.4;
   var m = Math.min(d, speed * dt); t.x += dx / d * m; t.y += dy / d * m; t.moving = true; t.face = Math.atan2(dy, dx); t.walk = (t.walk || 0) + m;
 }
@@ -2079,6 +2193,7 @@ function attack(t, target, u) {
   if (u.hit === 'blast') { blast(t, u, dmg); return; }
   if (u.hit === 'magic') { sfx('heal'); shoot(t, target, 'magic', dmg, 0, 8, t.x, t.y, .9); return; }
   if (u.hit === 'tomato') { sfx('shot'); shoot(t, target, 'tomato', dmg, u.splash, 6, t.x, t.y, -.2); return; }   // dropped from under the fan
+  if (u.hit === 'rocket') { sfx('cracker'); shoot(t, target, 'rocket', dmg, u.splash, 7.5, t.x, t.y, 1.05); return; }
   if (u.hit === 'cracker') { sfx('shot'); shoot(t, target, 'cracker', dmg, u.splash, 5, t.x, t.y, 1.9); return; }
   if (u.hit === 'shot' || u.hit === 'fire') { sfx(u.hit === 'fire' ? 'fire' : 'shot'); shoot(t, target, u.hit === 'fire' ? 'chili' : 'pebble', dmg, u.splash, 9, t.x, t.y, .7); return; }
   var kind = u.hit;
@@ -2252,7 +2367,7 @@ function blowTick(t, dt) {
 }
 function turretTick(b, dt) {
   if(!b.dead&&(b.ice||b.burning)&&kitStatus(b,dt))return;
-  var d = B[b.k]; if (b.beamOn && b.frozenUntil>R.aidClock) { b.beamOn = null; b.heat = 0; } if (d.kind !== 'defense' || b.dead || b.frozenUntil>R.aidClock) return; b.cool -= dt;
+  var d = B[b.k]; if (b.beamOn && b.frozenUntil>R.aidClock) { b.beamOn = null; b.heat = 0; } if (d.kind !== 'defense' || b.dead || b.frozenUntil>R.aidClock) return; b.cool -= b.sticky>R.aidClock ? dt*.7 : dt;
   var c = center(b), lv = b.lv, range = b.parts?b.parts.range:d.range, r2 = range * range, m2 = (d.minRange || 0) * (d.minRange || 0), target = null, best = 1e9, T = R.now || battleClock(), ducks = R.ducks || R.troops;
   for (var i = 0; i < ducks.length; i++) { var o = ducks[i]; if (o.dead || o.side !== 'duck' || o.under || o.invis > T) continue; var air = !!U[o.kind].air; if (air ? !d.air && !(b.kit&&b.kit.includes(3,2)) : !d.ground) continue;
     var dx = o.x - c.x, dy = o.y - c.y, dd = dx * dx + dy * dy; if (dd <= r2 && dd >= m2 && dd < best) { best = dd; target = o; } }
@@ -2377,9 +2492,10 @@ function shotTick(s, dt) {
   if (k < 1) return false;
   if(s.kit){kitImpact(s);return true;}
   if (s.kind === 'carrot') return carrotContact(s);
+  if (s.kind === 'rocket' && s.target && !s.target.k && !s.target.dead) damage(s.target, s.dmg, s.from);   // a guard in the open takes the hit too
   if (s.splash) { R.troops.concat(R.buildings).forEach(function (o) { if (o.dead) return; var ox = o.k ? center(o).x : o.x, oy = o.k ? center(o).y : o.y;
       if ((s.from.k ? !o.k && o.side === 'duck' && !o.under && (U[o.kind].air ? B[s.from.k].air : B[s.from.k].ground) : o.k) && Math.hypot(ox - s.tx, oy - s.ty) <= s.splash) damage(o, s.dmg, s.from); });
-    R.fx.push({ t: s.kind === 'cracker' || s.kind === 'toast' ? 'boom' : s.kind === 'popcorn' ? 'popcorn' : 'splat', x: s.tx, y: s.ty, z: s.tz, life: s.kind === 'tomato' ? .9 : .5, max: s.kind === 'tomato' ? .9 : .5, kind: s.kind, size: s.kind === 'cracker' ? 1 : s.splash, seed: Math.random() * 100 }); impactFx(s.kind, s.tx, s.ty, s.tz); sfx(LAND_SFX[s.kind] || 'splat'); }
+    R.fx.push({ t: s.kind === 'cracker' || s.kind === 'rocket' || s.kind === 'toast' ? 'boom' : s.kind === 'popcorn' ? 'popcorn' : 'splat', x: s.tx, y: s.ty, z: s.tz, life: s.kind === 'tomato' ? .9 : .5, max: s.kind === 'tomato' ? .9 : .5, kind: s.kind, size: s.kind === 'cracker' ? 1 : s.splash, seed: Math.random() * 100 }); impactFx(s.kind === 'rocket' ? 'cracker' : s.kind, s.tx, s.ty, s.tz); sfx(LAND_SFX[s.kind] || 'splat'); }
   else if (s.target) { sfx(LAND_SFX[s.kind] || 'thud'); impactFx(s.kind, s.tx, s.ty, s.tz); damage(s.target, s.dmg, s.from); if (R.fx.length < 160) R.fx.push({ t: 'hit', x: s.tx, y: s.ty, life: .25, max: .25, kind: s.kind }); }
   return true;
 }
@@ -3596,6 +3712,7 @@ function drawTroop(t, projected) {
   if (u.hero && !t.dead) { // a gold ring on the ground marks a hero; the colonel's shows how far his leadership reaches
     var rr = (u.aura || .75) * cam.s; ctx.strokeStyle = 'rgba(255,205,60,' + (u.aura ? .45 : .7) + ')'; ctx.lineWidth = 2.5; ctx.setLineDash(u.aura ? [8, 6] : []);
     ctx.beginPath(); ctx.ellipse(p.x, p.y, rr, rr * ISO, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  if (t.sauce && !t.dead) { ctx.fillStyle = SAUCES[t.sauce].color; ctx.globalAlpha = alpha * .42; ctx.beginPath(); ctx.ellipse(p.x, p.y, .34 * cam.s * Math.min(1.5, u.h), .22 * cam.s * Math.min(1.5, u.h), 0, 0, 7); ctx.fill(); ctx.globalAlpha = alpha; }
   if (t.fast > n && !t.dead) { ctx.fillStyle = 'rgba(255,120,40,.22)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, .55 * cam.s, .3 * cam.s, 0, 0, 7); ctx.fill(); }
   if (t.selected && !t.dead && R && R.manual) {
     var ring = cam.s * Math.min(.64, .38*u.h);
@@ -3641,15 +3758,16 @@ function drawTroop(t, projected) {
 var ROYAL_WALK = [4, 33, 5, 34, 6, 35, 7, 36, 8, 37, 9, 38, 10, 39, 11, 40];
 var ROYAL_IDLE = [0, 41, 1, 42, 2, 43, 3, 44];
 var ROYAL_STRIKE = [12, 13, 14, 15, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
-var ATK_KIND = { fork: 'fork', egret: 'peck', dog: 'bite', mop: 'spin', pig: 'stomp', chef: 'throw', witch: 'magic', nurse: 'heal',
+var ATK_KIND = { fork: 'fork', fork_rocket: 'launch', egret: 'peck', dog: 'bite', mop: 'spin', pig: 'stomp', chef: 'throw', witch: 'magic', nurse: 'heal',
   plane: 'dive', kite: 'swoop', prop: 'hurl', fan: 'blow', fanlet: 'blow', balloon: 'flail', bomber: 'blast', duckling: 'stab' };
 var ATK_HIT = { stab: 'stab', shot: 'shoot', smash: 'smash', bite: 'bite', fire: 'throw', magic: 'magic', heal: 'heal', spin: 'spin', blast: 'blast', cracker: 'flail' };
-var ATK_FRAMES = { fork: [0, 1, 1, 2, 2, 3, 3, 0], stab: [1, 0, 1, 0], shoot: [1, 1, 0, 0], smash: [1, 1, 3, 3], stomp: [1, 1, 3, 3], throw: [1, 1, 0, 0], magic: [1, 1, 1, 0], heal: [1, 0, 0, 0],
+var ATK_FRAMES = { launch: [1, 1, 1, 2, 2, 3, 3, 0], fork: [0, 1, 1, 2, 2, 3, 3, 0], stab: [1, 0, 1, 0], shoot: [1, 1, 0, 0], smash: [1, 1, 3, 3], stomp: [1, 1, 3, 3], throw: [1, 1, 0, 0], magic: [1, 1, 1, 0], heal: [1, 0, 0, 0],
   spin: [-1], peck: [0, 1, 1, 0], bite: [0, 2, 2, 3], dive: [-1], swoop: [-1], hover: [-1], blow: [-1], flail: [-1], hurl: [0, 1, 2, 3], blast: [1, 1, 3, 3] };
 function atkStyle(t, u) { var k = t.side === 'cat' ? 'smash' : ATK_KIND[t.kind] || ATK_HIT[u.hit] || 'stab'; return { pose: k, frames: ATK_FRAMES[k] }; }
 function bell(q, a, b) { return q < a || q > b ? 0 : Math.sin((q - a) / (b - a) * Math.PI); }
 function streak(c, x, y, fx, fy, len, w, col, a) { c.strokeStyle = col; c.globalAlpha = a; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + fx * len, y + fy * len); c.stroke(); c.globalAlpha = 1; }
 var ATK_POSE = {
+  launch: function (q) { var kick = Math.exp(-q * 7), hop = bell(q, 0, .35); return { f: -.30 * kick, lift: .12 * hop, rot: -.10 * kick, sx: 1 + .20 * kick, sy: 1 - .14 * kick }; },
   fork: function (q) {
     // The atlas carries the fork in the wing. Hold its extended pose across the damage tick.
     var contact = .23 / .52, wind = Math.min(1, q / .28);
@@ -3691,7 +3809,7 @@ var ATK_POSE = {
 };
 
 // ---------- shots and effects ----------
-var SHOT = { rock: ['#8a7a6a', 6], pebble: ['#c9b38f', 3.5], toast: ['#ffcb74', 11], water: ['#6fd0ff', 5], chili: ['#ff3d1f', 5], cracker: ['#e8322a', 4], magic: ['#b46bff', 5], feather: ['#ffffff', 4], tomato: ['#e8231a', 6], popcorn: ['#fff6d6', 8] };
+var SHOT = { rock: ['#8a7a6a', 6], pebble: ['#c9b38f', 3.5], toast: ['#ffcb74', 11], water: ['#6fd0ff', 5], chili: ['#ff3d1f', 5], cracker: ['#e8322a', 4], magic: ['#b46bff', 5], feather: ['#ffffff', 4], tomato: ['#e8231a', 6], popcorn: ['#fff6d6', 8], rocket: ['#e8322a', 6] };
 // Draw once for the flying slice and reuse the same crust and toast marks on its fragments.
 function paintToast() {
   ctx.beginPath(); ctx.moveTo(-.72,.80); ctx.quadraticCurveTo(-.84,.80,-.84,.66);
@@ -3780,6 +3898,8 @@ function drawShot(s) {
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(g.x, g.y, r, r * .5, 0, 0, 7); ctx.fill();
   if (s.kind === 'carrot') {drawCarrot(s,p);return;}
   if (s.kind === 'popcorn') {drawPopcornShot(s,p);return;}
+  if (s.kind === 'rocket') { var rq=Math.min(1,s.t/s.dur), rx=s.tx-s.fx, ry=s.ty-s.fy, rz=s.tz-s.fz+Math.PI*s.arc*Math.cos(Math.PI*rq);
+    paintRocket(p.x,p.y,Math.atan2((rx+ry)*H*ISO-rz*ZUP,(rx-ry)*H),Math.max(6,cam.s*.20),s.t);return; }
   if (s.kind === 'toast') {
     var flight = Math.min(1, s.t / s.dur);
     var tilt = (s.tx < s.fx ? -1 : 1) * (-.42 + flight*1.10);
@@ -4424,6 +4544,7 @@ function trailFx(s) { // called every frame per shot in flight; cheap, throttled
     }
     return;
   }
+  if (s.kind === 'rocket' && s.t >= (s.nextSmoke || .04)) { emitSmoke(s.x, s.y, s.z, 'light', .34, 1); s.nextSmoke = s.t + .07; }
   if (PARTS.length > PART_MAX * .7 || Math.random() < .35) return;
   if (s.kind === 'chili') part({ k: 'ember', x: s.x, y: s.y, z: s.z, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: .6, life: .35, age: 0, c: Math.random() < .5 ? '#ffae2b' : '#ff5a1a', s: 4, r: 0 });
   else if (s.kind === 'magic') part({ k: 'star', x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: .2, life: .4, age: 0, c: '#d9a8ff', s: 3, r: Math.random() * 6 });
@@ -4975,6 +5096,7 @@ function selectBuilding(b, keepGroup) {
     info.push(duckText('ของช่วยรบ')+' '+Math.min(b.lv,6)+'/6');
     if (b.lv<6) info.push('Lv.'+(b.lv+1)+' → '+duckText(AID_SHOP[AID_KEYS[b.lv]].name));
   }
+  if (b.craft) info.push(armItem(b.craft.k, b.craft.i).icon + ' ' + U[b.craft.k].name + ' ⏱ ' + clock(b.craft.until - now()));
   if (d.kind === 'camp') info.push(duckText('จุทหาร ') + campSpace(b.lv));
   if (b.k === 'carrottower' && b.lv > 0) info.push('🥕 ×' + (b.lv+1) + (b.lv>=5 ? ' 🔥' : ''));
   if (!d.free) info.push('♥ ' + fmt(Math.round(bHp(b.k, Math.max(1, b.lv))*(b.kit&&b.kit[0]?1.32:1))));
@@ -5061,10 +5183,13 @@ function selectBuilding(b, keepGroup) {
   if (b.k === 'fitness' && b.lv > 0) {
     var fitness = h('button', 'btn green', duckText('ฝึกความแข็งแกร่ง'));
     fitness.onclick = function () { fitnessMenu(b); }; row.appendChild(fitness);
+    var desk = D.buildings.find(function (o) { return o.k === 'studio' && o.lv > 0; });
+    if (desk) { var toArms = h('button', 'btn', kitText('🗡️ ติดอาวุธ', '🗡️ Arm')); toArms.onclick = function () { armsMenu(desk); }; row.appendChild(toArms); }
   }
   if (b.lv && ['forge','studio','hangar'].includes(b.k)) {
     var menu=h('button','btn green',b.k==='hangar'?duckText('✈ ทหารอากาศ'):kitText('⚙ ประกอบเอง','⚙ Assemble'));
     menu.onclick=function(){if(b.k==='hangar')armyMenu(true);else kitLab(b);};row.appendChild(menu);
+    if(b.k==='studio'){var arm=h('button','btn gold',kitText('🗡️ ติดอาวุธทหาร','🗡️ Arm troops'));arm.onclick=function(){armsMenu(b);};row.insertBefore(arm,menu);}
   }
   if(b.k==='slingshot'&&b.lv&&!b.up&&stationLevel('forge',D.buildings)){
     if(b.kit){
@@ -6227,6 +6352,7 @@ function workMenu(b) {
   function refresh(){hud();workMenu(b);}
   openSheet(B[k].name,function(body){
     body.classList.add('nd-works');
+    if(!isForge)studioTabs(body,b,2);
     var head=h('div','nd-head');
     head.appendChild(h('img','nd-logo'));head.firstChild.src='assets/nd_'+k+'.webp';
     head.appendChild(h('b','', 'Lv.'+b.lv+' · '+(isForge?duckText('เลือกชุดเสริมป้อมทุกหลัง'):duckText('เลือกชุดเสริมทหารทั้งกอง'))+'<br>'+WORK_PARTS[k][levels.slot-1]+' · '+gearCaption(k,levels.slot)));
@@ -6372,15 +6498,155 @@ function armyMenu(air) {
       if (U[k].hidden||!!U[k].air!==showAir) return;
       var u = U[k], locked = !recruitOpen(k), card = h('button', 'card troop' + (locked ? ' off' : ''));
       card.dataset.k = k;
-      card.innerHTML = '<span class="training-picture"><span class="portrait" style="--troop-portrait:url(assets/p_' + u.art + '.webp)"></span>' +
+      card.innerHTML = '<span class="training-picture"><span class="portrait' + (armedKind(k, armsSet()) !== k ? ' armed' : '') + '" style="--troop-portrait:url(assets/p_' + armedArt(k, armsSet()) + '.webp)"></span>' +
         '<span class="owned-count" title="' + duckText('ค่ายพัก') + '" hidden></span></span><b>' + u.name + '</b>' +
         (locked ? '<small>🔒 ' + recruitLock(k) + '</small>' : '<span class="cost">' + icon(u.res) + '<span class="recruit-price"></span></span><small>🏠' + u.space + '</small>');
-      if(k==='maker')kitPortrait(card,D.maker);
+      if(k==='maker')kitPortrait(card,D.maker); sauceBadge(card.querySelector('.training-picture'),k,armsSet());
       card.onclick = function () { if (locked) { if(k==='maker'&&stationLevel('studio',D.buildings))kitLab(D.buildings.find(function(o){return o.k==='studio'&&o.lv;}));else toast(recruitLock(k));return; } if (train(k)) { refreshArmyMenu(body); hud(); } };
       var wrap=h('div','troop-wrap');wrap.append(card,aidArrow(u.name,function(){troopUpgrade(k);}));grid.appendChild(wrap);
     });
     body.appendChild(grid); trainingDesk(body,grid,heading); refreshArmyMenu(body);
   });
+}
+
+// ---------- the arming desk (troop workshop) ----------
+var ARM_TEXT = {
+  chili:  ['พริก', 'Chili', 'เผาต่อเนื่อง 1.5 วิ', 'Burns for 1.5 s'],
+  honey:  ['น้ำผึ้ง', 'Honey', 'ป้อมยิงช้าลง 30%', 'Towers fire 30% slower'],
+  ice:    ['น้ำแข็ง', 'Ice', 'หยุดป้อม 0.5 วิ', 'Stops a tower 0.5 s'],
+  soda:   ['โซดา', 'Soda', 'กระเด็นโดนหลังข้าง ๆ', 'Splashes neighbours'],
+  garlic: ['กระเทียม', 'Garlic', 'ป้อมยิงเบาลง 28%', 'Towers hit 28% softer'],
+  rocket: ['จรวดประทัด', 'Firecracker rocket', 'ยิงไกล 4 ช่อง ระเบิดเป็นวง · เลือดน้อยลง', 'Range 4, bursts · less health']
+};
+function armName(i) { var t = ARM_TEXT[i]; return t ? kitText(t[0], t[1]) : ''; }
+function armTip(i) { var t = ARM_TEXT[i], s = SAUCES[i]; return kitText(t[2], t[3]) + (s ? ' · ⚔ −' + Math.round((1 - s.dmg) * 100) + '%' : ''); }
+function armedArt(k, set) { return U[armedKind(k, set)].art; }
+function sauceBadge(card, k, set) { var s = set && set[k]; if (s && s.s) { var i = h('i', 'sauce-badge', SAUCES[s.s].icon); card.appendChild(i); } }
+var armPick = 'fork', armStudio = 0;
+function studioTabs(body, b, at) {
+  var nav = h('div', 'arm-tabs');
+  [[kitText('🗡️ ติดอาวุธทหาร', '🗡️ Arm troops'), function () { armsMenu(b); }], [kitText('⚙ เป็ดประดิษฐ์', '⚙ Custom duck'), function () { closeSheet(); kitLab(b); }], [kitText('🎽 ชุดเสริมทั้งกอง', '🎽 Army gear'), function () { workMenu(b); }]].forEach(function (e, i) {
+    var t = h('button', 'btn' + (i === at ? ' green' : ''), e[0]); t.setAttribute('aria-pressed', String(i === at)); t.onclick = e[1]; nav.appendChild(t);
+  });
+  body.appendChild(nav);
+}
+function armsMenu(b) {
+  if (!b || !b.lv) return;
+  armStudio = b.id;
+  var level = stationLevel('studio', D.buildings), kinds = Object.keys(U).filter(canArm);
+  if (!canArm(armPick)) armPick = 'fork';
+  preload(['u_' + armedArt(armPick, armsSet()) + '.webp']);
+  openSheet(B.studio.name, function (body) {
+    body.classList.add('arm-desk'); studioTabs(body, b, 0);
+    var jobs = h('div', 'arm-jobs'), main = h('div', 'arm-main'), list = h('div', 'arm-troops'), mid = h('div', 'arm-stage'), side = h('div', 'arm-items');
+    main.append(list, mid, side); body.append(jobs, main);
+    studioJobs(jobs, b);
+    kinds.forEach(function (k) {
+      var open = recruitOpen(k), c = h('button', 'arm-troop' + (k === armPick ? ' on' : '') + (open ? '' : ' off'), '<span class="portrait" style="--troop-portrait:url(assets/p_' + armedArt(k, armsSet()) + '.webp)"></span><b>' + U[k].name + '</b>');
+      sauceBadge(c, k, armsSet()); c.onclick = function () { if (!open) { toast(recruitLock(k)); return; } armPick = k; armsMenu(b); }; list.appendChild(c);
+    });
+    var on = list.querySelector('.on'); if (on) setTimeout(function () { if (on.isConnected) list.scrollTop = Math.max(0, on.offsetTop - list.clientHeight / 2 + 30); }, 0);
+    var view = h('canvas', 'arm-view'); view.width = 420; view.height = 330; mid.append(h('b', 'arm-name', U[armPick].name), view, h('small', 'arm-stats', armStats(armPick)));
+    armPreview(view, armPick);
+    if (WEAPONS[armPick]) { side.appendChild(h('div', 'arm-head', kitText('อาวุธ', 'Weapon'))); itemCard(side, b, 'w', null, level); Object.keys(WEAPONS[armPick]).forEach(function (i) { itemCard(side, b, 'w', i, level); }); }
+    side.appendChild(h('div', 'arm-head', kitText('เครื่องปรุง', 'Seasoning'))); itemCard(side, b, 's', null, level); Object.keys(SAUCES).forEach(function (i) { itemCard(side, b, 's', i, level); });
+  });
+}
+function armStats(k) {
+  var set = armsSet()[k] || {}, u = U[armedKind(k, armsSet())], d = u.dmg * (set.s ? SAUCES[set.s].dmg : 1) / u.rate;
+  return '♥ ' + fmt(uHp(u.key || k, 1)) + ' · ⚔ ' + (Math.round(d * 10) / 10) + kitText('/วิ', '/s') + ' · ' + kitText('ระยะ ', 'Range ') + u.range + ' · 🏠 ' + U[k].space;
+}
+function itemCard(side, b, slot, i, level) {
+  var k = armPick, set = armsSet()[k] || {}, q = i && armItem(k, i), on = (set[slot] || null) === i;
+  var c = h('div', 'arm-item' + (on ? ' on' : ''), '<i>' + (q ? q.icon : slot === 'w' ? '🍴' : '➖') + '</i><span><b>' + (i ? armName(i) : slot === 'w' ? kitText('ส้อมเดิม', 'Original fork') : kitText('ไม่ใส่', 'None')) + '</b><small>' + (i ? armTip(i) : slot === 'w' ? kitText('ประชิด ตีไว', 'Close and quick') : kitText('พลังโจมตีเต็ม', 'Full damage')) + '</small></span>');
+  side.appendChild(c);
+  function button(cls, text, go) { var x = h('button', 'btn ' + cls, text); x.disabled = !go; if (go) x.onclick = go; c.appendChild(x); return x; }
+  if (on) return button('green', '✓', null);
+  if (!i || armsOwned(k, i)) return button('green', kitText('ใส่', 'Fit'), function () { if (D.playerAttack) { toast(duckText('กำลังยืนยันผลบุกครั้งก่อน กลับฐานได้เลย')); return; } if (fitArms(k, slot, i)) armsMenu(b); });
+  if (q.need > level) return button('', '🔒 Lv.' + q.need, null);
+  var at = craftFor(k, i); if (at) { var w = button('', '⏱', null); w.classList.add('arm-left'); w.dataset.until = at.craft.until; return w; }
+  var free = freeStudio(b), quote = craftQuote(k, i, free ? free.lv : level);
+  var x = button('gold', costTag('honey', quote.price) + '<small>⏱ ' + clock(quote.ms) + '</small>', function () {
+    if (!freeStudio(b)) { toast(kitText('โรงงานไม่ว่าง รอหลังใดหลังหนึ่งเสร็จก่อน', 'Every workshop is busy. Wait for one to finish.')); return; }
+    if (!canPay('honey', quote.price)) { toast(duckText('น้ำผึ้งไม่พอ')); return; }
+    if (startCraft(b, k, i)) { hud(); armsMenu(b); }
+  });
+  if (!free || !canPay('honey', quote.price)) x.classList.add('short');
+}
+function studioJobs(box, b) {
+  var all = D.buildings.filter(function (o) { return o.k === 'studio' && o.lv > 0; });
+  all.forEach(function (o, n) {
+    var c = o.craft, cell = h('div', 'arm-job' + (c ? ' busy' : '')), tag = kitText('หลังที่ ', 'Workshop ') + (n + 1);
+    if (!c) { cell.innerHTML = '<b>' + tag + '</b><small>' + (o.up ? kitText('กำลังอัปเกรด', 'Upgrading') : kitText('ว่าง', 'Free')) + '</small>'; box.appendChild(cell); return; }
+    cell.innerHTML = '<b>' + armItem(c.k, c.i).icon + ' ' + U[c.k].name + '</b><small class="arm-left" data-until="' + c.until + '"></small>';
+    if (jobBoostEnd(c) <= now()) { var v = videoButton('▶'); v.title = buildVideoLabel(c.until - now()); v.onclick = function () { craftVideo(o, c, function () { hud(); if (sheetOpen()) armsMenu(b); }); }; cell.appendChild(v); }
+    var r = h('button', 'btn gold', icon('coin') + fmt(craftCoins(o, now())));
+    r.onclick = function () { var p = craftCoins(o, now()); if (!p || o.craft !== c) return; duckConfirm(armName(c.i) + ' · ' + U[c.k].name, p, function () { if (o.craft === c && rushCraft(o, p)) { hud(); armsMenu(b); } }); };
+    cell.appendChild(r); box.appendChild(cell);
+  });
+  var next = [5, 8, 12][all.length]; if (next && hqLv() < next) box.appendChild(h('div', 'arm-job ghost', '<b>🔒 ' + kitText('หลังที่ ', 'Workshop ') + (all.length + 1) + '</b><small>' + duckText('บ้านเป็ดเลเวล ') + next + '</small>'));
+  function tick() {
+    if (!box.isConnected) return;
+    var done = false; box.parentNode.querySelectorAll('.arm-left').forEach(function (e) { var left = Number(e.dataset.until) - now(); if (left <= 0) done = true; e.textContent = '⏱ ' + clock(Math.max(0, left)); });
+    if (done) { homeTick(); writeSave(); if (box.isConnected) armsMenu(D.buildings.find(function (o) { return o.id === armStudio; }) || b); return; }
+    setTimeout(tick, 500);
+  }
+  tick();
+}
+// The practice yard: the chosen duck attacks a straw target with its real art, shot and seasoning.
+function armPreview(cv, k) {
+  var g = cv.getContext('2d'), set = armsSet()[k] || {}, kind = armedKind(k, armsSet()), u = U[kind], a = ART.troops[u.art], L = ART.troopLayout, sheet = img(a.file), cw = a.cw || L.cw, ch = a.ch || L.ch, t0 = now(), seen = 0;
+  var far = /shot|fire|magic|rocket|tomato|cracker/.test(u.hit), scale = Math.min(1.35, 175 / a.h) * (u.h > 1.6 ? .9 : 1), style = atkStyle({ kind: kind, side: 'duck' }, u);
+  function frame() {
+    if (!cv.isConnected) return;
+    var t = (now() - t0) / 1000, beat = 1.7, q = t % beat, hit = far ? .75 : .25, lap = Math.floor(t / beat);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+    g.fillStyle = '#8ec65a'; g.beginPath(); g.ellipse(210, 215, 205, 105, 0, 0, 7); g.fill(); g.fillStyle = '#9cd166'; g.beginPath(); g.ellipse(210, 210, 180, 88, 0, 0, 7); g.fill();
+    var dx = far ? 92 : 168, dy = far ? 168 : 188, tx = 318, ty = 258, atk = q < .52 ? q / .52 : 9, jolt = q > hit && q < hit + .25 ? Math.sin((q - hit) / .25 * Math.PI) : 0;
+    // straw target
+    g.save(); g.translate(tx, ty); g.rotate(.10 * jolt); g.scale(1 + .06 * jolt, 1 - .10 * jolt); g.fillStyle = 'rgba(40,60,20,.25)'; g.beginPath(); g.ellipse(0, 4, 40, 15, 0, 0, 7); g.fill();
+    g.fillStyle = '#8a5a30'; g.fillRect(-6, -60, 12, 62); g.fillStyle = '#e2b65c'; g.strokeStyle = '#9a6a2c'; g.lineWidth = 4; g.beginPath(); g.ellipse(0, -72, 36, 40, 0, 0, 7); g.fill(); g.stroke();
+    ['#d8483a', '#fff4dc', '#d8483a'].forEach(function (c, i) { g.fillStyle = c; g.beginPath(); g.ellipse(-4, -72, 25 - i * 9, 28 - i * 10, 0, 0, 7); g.fill(); }); g.restore();
+    if (ready(sheet)) {
+      var dir = 0, col = atk < 1 ? L.attack[0] + Math.max(0, style.frames[Math.min(style.frames.length - 1, Math.floor(atk * style.frames.length))]) : L.idle[0] + Math.floor(t * 5) % L.idle[1];
+      if (a.wrap) { var cell = dir * a.frames + col; dir = Math.floor(cell / a.wrap); col = cell % a.wrap; }
+      var lift = u.air ? 34 + 4 * Math.sin(t * 3) : 0, lunge = !far && atk < 1 ? Math.sin(Math.min(1, atk * 1.5) * Math.PI) * 30 : 0, squash = atk < 1 ? .10 * Math.sin(atk * 9) * (1 - atk) : .02 * Math.sin(t * 5);
+      g.fillStyle = 'rgba(40,60,20,.25)'; g.beginPath(); g.ellipse(dx + lunge, dy, 36 * scale, 13 * scale, 0, 0, 7); g.fill();
+      if (set.s) { g.fillStyle = SAUCES[set.s].color; g.globalAlpha = .35 + .1 * Math.sin(t * 5); g.beginPath(); g.ellipse(dx + lunge, dy, 44 * scale, 18 * scale, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+      g.save(); g.translate(dx + lunge, dy + lunge * .5 - lift); g.scale(scale * (1 - squash), scale * (1 + squash)); g.drawImage(sheet, col * cw, dir * ch, cw, ch, -a.ax, -a.ay, cw, ch); g.restore();
+    } else img(a.file);
+    if (far && q > .06 && q < hit) { var f = (q - .06) / (hit - .06), x = dx + 48 + (tx - dx - 60) * f, y = dy - 56 + (ty - 72 - dy + 56) * f - Math.sin(f * Math.PI) * 26, keep = ctx; try { ctx = g; if (u.hit === 'rocket') paintRocket(x, y, Math.atan2(ty - dy - 16 - Math.cos(f * Math.PI) * 80, tx - dx), 22, t); else { g.fillStyle = set.s ? SAUCES[set.s].color : '#fff2c0'; g.strokeStyle = '#7a5528'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.stroke(); } } finally { ctx = keep; } }
+    if (q > hit && q < hit + .3) { var e = (q - hit) / .3; g.globalAlpha = 1 - e; g.strokeStyle = u.hit === 'rocket' ? '#ffb02b' : '#fff7d0'; g.lineWidth = 6 * (1 - e) + 1; g.beginPath(); g.arc(tx, ty - 72, 14 + 52 * e, 0, 7); g.stroke(); g.globalAlpha = 1; }
+    if (set.s && (q > hit || lap)) spiceFx(g, set.s, tx, ty - 60, 46, t, set.s === 'soda' ? Math.max(0, 1 - Math.abs(q - hit - .25) * 3) : 1);
+    if (far && u.hit === 'rocket' && q > hit && seen !== lap) seen = lap;
+    requestAnimationFrame(frame);
+  }
+  frame();
+}
+// The mark a seasoning leaves, drawn round a point: used in battle and in the practice yard.
+function spiceFx(g, s, x, y, r, t, power) {
+  if (power <= 0) return; g.save(); g.translate(x, y); g.globalAlpha *= Math.min(1, power);
+  var i, u;
+  if (s === 'chili') for (i = 0; i < 3; i++) { g.save(); g.translate((i - 1) * r * .62, r * (.45 - .25 * (i % 2))); var z = r * (.42 + .08 * Math.sin(t * 13 + i * 2)); g.scale(z, z); g.fillStyle = '#ff6a24'; g.beginPath(); g.moveTo(0, .1); g.bezierCurveTo(-.85, 0, -.45, -.7, -.15, -.95); g.quadraticCurveTo(0, -.5, .2 * Math.sin(t * 9 + i), -1.5); g.bezierCurveTo(.95, -.6, .6, .05, 0, .1); g.fill(); g.fillStyle = '#ffe680'; g.beginPath(); g.ellipse(0, -.28, .24, .42, 0, 0, 7); g.fill(); g.restore(); }
+  else if (s === 'honey') { g.fillStyle = 'rgba(255,181,46,.85)'; g.beginPath(); g.ellipse(0, -r * .45, r * .78, r * .26, 0, 0, 7); g.fill(); for (i = 0; i < 4; i++) { u = .35 + .65 * (.5 + .5 * Math.sin(t * 1.6 + i * 1.9)); g.beginPath(); g.ellipse((i - 1.5) * r * .42, -r * .4 + u * r * .42, r * .11, r * .42 * u, 0, 0, 7); g.fill(); } g.fillStyle = 'rgba(255,248,205,.9)'; g.beginPath(); g.ellipse(-r * .3, -r * .5, r * .2, r * .06, -.2, 0, 7); g.fill(); }
+  else if (s === 'ice') { g.fillStyle = 'rgba(150,228,255,.42)'; g.strokeStyle = 'rgba(240,253,255,.95)'; g.lineWidth = Math.max(1.2, r * .05); for (i = 0; i < 4; i++) { var a = i * 1.57 + .5, px = Math.cos(a) * r * .55, py = Math.sin(a) * r * .34 + r * .12; g.beginPath(); g.moveTo(px - r * .2, py + r * .2); g.lineTo(px - r * .1, py - r * .42); g.lineTo(px + r * .06, py - r * .62); g.lineTo(px + r * .22, py + r * .16); g.closePath(); g.fill(); g.stroke(); } }
+  else if (s === 'soda') for (i = 0; i < 9; i++) { u = (t * 1.3 + i * .37) % 1; g.fillStyle = i % 3 ? 'rgba(214,176,255,' + (1 - u) + ')' : 'rgba(255,255,255,' + (1 - u) + ')'; g.beginPath(); g.arc(Math.cos(i * 2.4) * r * (.3 + u), Math.sin(i * 2.4) * r * .5 * (.3 + u) - r * .6 * u * (1 - u) * 2, r * .13 * (1 - u * .5), 0, 7); g.fill(); }
+  else for (i = 0; i < 4; i++) { u = (t * .6 + i / 4) % 1; g.strokeStyle = 'rgba(176,222,104,' + .9 * Math.sin(u * Math.PI) + ')'; g.lineWidth = Math.max(1.5, r * .1); g.lineCap = 'round'; px = (i - 1.5) * r * .4; py = r * .3 - u * r * 1.1; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + r * .2, py - r * .15, px, py - r * .3); g.quadraticCurveTo(px - r * .2, py - r * .45, px, py - r * .6); g.stroke(); }
+  g.restore();
+}
+function drawSpices(b) {
+  var T = R.aidClock || 0; if (b.dead || !(b.burning && b.burning.spice || b.sticky > T || b.garlic > T || b.ice > 0 && b.thawAt > T)) return;
+  var c = center(b), s = B[b.k].size, p = toScreen(c.x, c.y, .35 * s); if (p.x < -cam.s || p.x > view.w + cam.s || p.y < -cam.s || p.y > view.h + cam.s) return;
+  var t = (R.now || now()) / 1000 + b.id, r = cam.s * .34 * s;
+  if (b.sticky > T) spiceFx(ctx, 'honey', p.x, p.y, r, t, (b.sticky - T) * 3); if (b.ice > 0) spiceFx(ctx, 'ice', p.x, p.y, r, t, 1);
+  if (b.burning && b.burning.spice) spiceFx(ctx, 'chili', p.x, p.y, r, t, 1); if (b.garlic > T) spiceFx(ctx, 'garlic', p.x, p.y, r, t, (b.garlic - T) * 3);
+}
+function paintRocket(x, y, angle, r, t) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(r, r); ctx.lineJoin = 'round';
+  ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.moveTo(-.9, -.22); ctx.lineTo(-1.7 - .35 * Math.sin(t * 40), 0); ctx.lineTo(-.9, .22); ctx.fill(); ctx.fillStyle = '#fff0a0'; ctx.beginPath(); ctx.moveTo(-.9, -.11); ctx.lineTo(-1.3, 0); ctx.lineTo(-.9, .11); ctx.fill();
+  ctx.lineWidth = .12; ctx.strokeStyle = '#6d2416'; ctx.fillStyle = '#ffc23a'; ctx.beginPath(); ctx.moveTo(-.95, -.62); ctx.lineTo(-.35, -.28); ctx.lineTo(-.35, .28); ctx.lineTo(-.95, .62); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e63228'; ctx.fillRect(-.9, -.3, 1.35, .6); ctx.strokeRect(-.9, -.3, 1.35, .6); ctx.fillStyle = '#fff3d0'; ctx.fillRect(-.25, -.3, .2, .6);
+  ctx.fillStyle = '#ffc23a'; ctx.beginPath(); ctx.moveTo(.45, -.36); ctx.quadraticCurveTo(.95, -.28, 1.2, 0); ctx.quadraticCurveTo(.95, .28, .45, .36); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
 }
 
 // ---------- attack ----------
@@ -6410,7 +6676,7 @@ function preloadRaidArmy(army, extra) {
     if (u.split) troop(u.split);
     if (u.summon) troop(u.summon);
   }
-  Object.keys(army).forEach(function (k) { if (army[k] > 0) troop(k); });
+  Object.keys(army).forEach(function (k) { if (army[k] > 0) troop(armedKind(k, R && R.arms || armsSet())); });
   extra.forEach(troop);
   preload(Object.keys(files));
 }
@@ -6611,8 +6877,8 @@ function raidBar() {
   }
   Object.keys(R.army).forEach(function (k) {
     if (!(R.army[k] > 0) && R.pick !== k) return;
-    var c = h('button', 'tcard' + (!R.aidPick && R.pick === k ? ' on' : '') + (R.army[k] > 0 ? '' : ' off'), '<span class="cnt">x' + (R.army[k] || 0) + '</span><span class="portrait" style="--troop-portrait:url(assets/p_' + U[k].art + '.webp)"></span><small>' + U[k].name + '</small>');
-    if(k==='maker')kitPortrait(c,R.maker);
+    var c = h('button', 'tcard' + (!R.aidPick && R.pick === k ? ' on' : '') + (R.army[k] > 0 ? '' : ' off'), '<span class="cnt">x' + (R.army[k] || 0) + '</span><span class="portrait' + (armedKind(k, R.arms) !== k ? ' armed' : '') + '" style="--troop-portrait:url(assets/p_' + armedArt(k, R.arms) + '.webp)"></span><small>' + U[k].name + '</small>');
+    if(k==='maker')kitPortrait(c,R.maker); sauceBadge(c,k,R.arms);
     c.dataset.k = k; c.dataset.rank = R.fitness[k] || 0;
     if (R.pick === k) R.pickedCount = c.querySelector('.cnt');
     c.onclick = function () { if (R.army[k] > 0) { R.aidPick=null; R.pick = k; raidBar(); } }; bar.appendChild(c);
@@ -8398,7 +8664,7 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{towerVersion:1,kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,rivalId:base.rivalId,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{arms:armsFor(D.army,armsSet(),stationLevel('studio',D.buildings)),towerVersion:1,kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,rivalId:base.rivalId,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
@@ -8709,6 +8975,7 @@ function drawScene(dt, terrainScale) {
       list.push({d:worker.x+worker.y+.02, f:function () { drawWelder(worker); }});
       constructionJobs.push({x:pos.x,y:constructionRoof(b,pos),end:b.up.until});
     }
+    if (screen === 'home' && !b.movingPreview && b.craft && b.craft.until > renderTime) constructionJobs.push({x:pos.x,y:constructionRoof(b,pos),end:b.craft.until});
     if (b.k === 'wall' && !b.preview && !b.movingPreview &&
         renderTime-(b.pop || 0) >= 700 && renderTime-(b.hitAt || 0) >= 250) {
       list.push({d:b.x+b.y+1, wall:b}); return;
@@ -9751,6 +10018,7 @@ drawBuilding = (function (raw) { return function (b, scene) {
   if (!im) return raw(b, scene);
   var d = view.dpr; ctx.drawImage(im.cv, Math.round(p.x * d + im.x) / d, Math.round(p.y * d + im.y) / d, im.cv.width / d, im.cv.height / d);
 }; })(drawBuilding);
+drawBuilding = (function (raw) { return function (b, scene) { raw(b, scene); if (screen === 'raid' && scene === R) drawSpices(b); }; })(drawBuilding);
 function bakeStill(b, scene, raw, p) {
   var d = view.dpr, size = Math.ceil(6.4 * cam.s * d), o = document.createElement('canvas'); o.width = o.height = size; var g = o.getContext('2d', { willReadFrequently: true }), main = ctx, x = cam.x, y = cam.y;
   try { ctx = g; g.setTransform(d, 0, 0, d, 0, 0); g.imageSmoothingQuality = 'medium'; cam.x += size / d / 2 - p.x; cam.y += size / d * .62 - p.y; raw(b, scene); } finally { ctx = main; cam.x = x; cam.y = y; }
