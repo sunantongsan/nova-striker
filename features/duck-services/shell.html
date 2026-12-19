@@ -172,4 +172,15 @@ html.duck-over-base #modal button[onclick="Game.renameBase274()"],
 html.duck-over-base #modal button[onclick="Game.cloudLoad()"],
 html.duck-over-base #modal .novaContent360:has(button[onclick="Game.cloudLogin()"]) > p:last-of-type {display:none!important}
 html.duck-over-base body:not(:has(#modal[style*="flex"])) #duck-services-back {display:block;visibility:visible}
+/* Use independent scale so positioning and game transforms are preserved. */
+:where(button,[role="button"],a[href],.tcard,.card,.map-card,.btn,select):not(:disabled){
+ transition:scale 155ms cubic-bezier(.18,1.65,.4,1)
+}
+:is(button,[role="button"],a[href],.tcard,.card,.map-card,.btn,select):not(:disabled):active{
+ scale:.93;filter:brightness(1.14);transition:scale 45ms ease-out
+}
+@media(prefers-reduced-motion:reduce){
+ :is(button,[role="button"],a[href],.tcard,.card,.map-card,.btn,select):not(:disabled):active{scale:none;transition:none}
+ .base-tap-ring{animation:none;opacity:.8}
+}
 </style>

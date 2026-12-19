@@ -4963,7 +4963,7 @@ function towerCards(grid){
     cost.style.whiteSpace='pre-line';
     status.style.cssText='color:#92471b;font-weight:bold';
     card.style.gridTemplateRows='48px auto auto auto';
-    card.append(canvas,h('span','n','Lv.1'),name,cost,status);grid.append(card);
+    card.append(canvas,h('span','n','Lv.1'),h('i','build-lock'),name,cost,status);grid.append(card);
     modelThumb(canvas,b.kit,true,90,134,137);
     card.updateTower=function(){
       var q=towerBuildQuote(b.kit),level=stationLevel('forge',D.buildings),need=kitLevel(b.kit,true);
@@ -4972,14 +4972,72 @@ function towerCards(grid){
         busyBuilders()>=D.builders?duckText('เป็ดช่างไม่ว่าง'):!canPay('honey',q.amount)?duckText('น้ำผึ้งไม่พอ'):'';
       hudText(cost,towerBuildLabel(q).replace(' · ','\n'));
       hudText(status,reason);
-      card.disabled=!!reason;
+      card.blockReason=reason;card.classList.toggle('off',!!reason);
+      cost.hidden=!!reason;status.hidden=!reason;
     };
     card.onclick=function(){
-      card.updateTower();if(card.disabled||!D.buildings.includes(b))return;
+      card.updateTower();if(card.blockReason||!D.buildings.includes(b))return;
       closeSheet();placeTowerDesign(b.kit,b.towerName,toWorld(view.w/2,view.h/2));
     };
   });
 }
+function catalogInspector(body, grid) {
+  var pane=h('div','catalog-inspector'), name=h('strong'), art=h('div','catalog-art'),
+      desc=h('p'), stat=h('div','catalog-stat'), action=h('button','catalog-action'), current;
+  pane.append(name,art,desc,stat,action);
+  pane.setAttribute('aria-live','polite');
+  body.appendChild(pane);
+  var shortTH={
+    honeypump:'ผลิตน้ำผึ้งส่งเข้าคลังอัตโนมัติ ใช้สร้างอาคารและฝึกทหาร',
+    camp:'เพิ่มพื้นที่พักทหาร แต่ละหน่วยใช้พื้นที่ต่างกัน',
+    barracks:'ปลดล็อกทหารบกให้ฝึกได้ในเมนูกองทัพ',
+    lab:'ปลดล็อกของช่วยรบ ใช้น้ำผึ้งซื้อและอัปเกรดได้',
+    slingshot:'ยิงหินใส่ศัตรูภาคพื้นดินทีละตัว วางหลังกำแพงเพื่อให้โจมตีได้นานขึ้น',
+    mortar:'ยิงขนมปังโจมตีศัตรูภาคพื้นดินเป็นกลุ่ม',
+    watergun:'ฉีดน้ำโจมตีศัตรูที่บินข้ามกำแพง วางใกล้บ้านเป็ดเพื่อป้องกันทางอากาศ',
+    chili:'ยิงรัวใส่ศัตรูทั้งบนพื้นและกลางอากาศ'
+  };
+  body.inspectCard=function(card){
+    pane.hidden=!card;
+    if(!card)return;
+    if(current)current.setAttribute('aria-pressed','false');
+    current=card;card.setAttribute('aria-pressed','true');
+    name.textContent=card.querySelector('b').textContent;
+    var src=card.querySelector('.thumb'), copy=src.cloneNode(true);
+    if(src.tagName==='CANVAS')copy.getContext('2d').drawImage(src,0,0);
+    art.replaceChildren(copy);
+    desc.textContent=card.dataset.tower ? kitText('สร้างป้อมจากแบบที่คุณออกแบบไว้ ปรับพลังและระยะยิงแยกแต่ละป้อมได้','Build your saved tower design. Adjust power and range separately.') : (document.documentElement.lang==='th' && shortTH[card.dataset.k]) || BUILDING_BRIEF[card.dataset.k] || '';
+    desc.scrollTop=0;
+    body.syncChoice();
+  };
+  body.syncChoice=function(){
+    if(!current)return;
+    var k=current.dataset.k, why=current.blockReason, value=current.querySelector('.n').textContent;
+    if(k==='honeypump'){
+      var stamp=now(), output=0;
+      D.buildings.forEach(function(b){if(b.k===k&&b.lv&&!b.up)output+=rate(b)*(producerBoostUntil(b)>stamp?BOOST_FACTOR:1);});
+      value+=' · '+RES.honey.name+' '+fmt(output)+duckText('/ชม.');
+    } else if(current.classList.contains('locked'))value=duckText('บ้านเป็ดเลเวล ')+hqLv();
+    else if(!k)value=current.querySelector('.build-detail').textContent.replace('\n',' · ');
+    hudText(stat,value);
+    var price=current.querySelector('.build-detail').dataset.value||'';
+    var signature=why+'|'+price+'|'+k;
+    if(action.dataset.state!==signature){
+      action.dataset.state=signature;action.disabled=!!why;
+      if(why)action.textContent=why;
+      else {action.textContent=duckText('สร้าง');if(k)action.append(' ',current.querySelector('.build-detail').cloneNode(true));}
+    }
+  };
+  action.onclick=function(){if(current&&!current.hidden&&!current.blockReason)current.placeChoice();};
+  grid.querySelectorAll('.card').forEach(function(card){
+    card.placeChoice=card.onclick;
+    card.onclick=function(){
+      if(D.tut===2)return card.placeChoice();
+      body.inspectCard(card);
+    };
+  });
+}
+
 function refreshBuildCatalog(body) {
   var tab=body.querySelector('[data-group="3"].tower-filter');
   if(tab){
@@ -4987,10 +5045,10 @@ function refreshBuildCatalog(body) {
     body.querySelectorAll('[data-tower]').forEach(function(card){card.updateTower();});
   }
   var busy = busyBuilders(), level = hqLv();
-  var hire = body.querySelector('.hire-builder'), price = BUILDER_PRICES[D.builders + 1];
+  var hire = body.parentNode && body.parentNode.querySelector('.hire-builder'), price = BUILDER_PRICES[D.builders + 1];
   if (hire && hire.dataset.builders !== String(D.builders)) {
     hire.dataset.builders = String(D.builders);
-    hire.innerHTML = '<img src="assets/duck_carpenter.webp" alt=""><b>' + (price ? B.workshop.name+' +1' : duckText('ช่างเป็ด')) + ' ' + D.builders + '/7</b>' +
+    hire.innerHTML = '<img src="assets/duck_carpenter.webp" alt=""><b>' + (price ? duckText('ช่างเป็ด')+' +1' : duckText('ช่างเป็ด')) + ' ' + D.builders + '/7</b>' +
       (price ? costTag('coin', price) : '');
     hire.disabled = !price;
   }
@@ -5000,16 +5058,21 @@ function refreshBuildCatalog(body) {
   }
   body.querySelectorAll('.card[data-k]').forEach(function (card) {
     var k = card.dataset.k, have = count(k), state = buildAvailability(k, have, level, busy);
-    card.disabled = !!state.reason; card.classList.toggle('off', card.disabled);
+    card.blockReason=state.reason||'';
+    if(state.locked && document.documentElement.lang==='th')card.blockReason='อัปบ้านเป็ดเป็นเลเวล '+(B[k].unlock||B[k].max.findIndex(function(n){return n>0;})+1)+' เพื่อปลดล็อก';
+    if(state.reason===duckText('ครบแล้ว'))card.blockReason=duckText('สร้างครบแล้ว');
+    card.classList.toggle('off',!!state.reason);
+    card.querySelector('.n').hidden=!!state.locked;
     card.classList.toggle('locked', !!state.locked);
     hudText(card.querySelector('.n'), have + '/' + maxCount(k, level));
     var detail = card.querySelector('.build-detail');
-    var label = state.reason || constructionPrice(k,1);
+    var label = state.locked ? duckText('บ้านเป็ดเลเวล ')+(B[k].unlock||B[k].max.findIndex(function(n){return n>0;})+1) : state.reason || constructionPrice(k,1);
     if (detail.dataset.value !== label) {
       detail.dataset.value = label;
-      if (state.reason) detail.textContent = label; else detail.innerHTML = label;
+      if (state.reason) detail.textContent = state.locked ? label : card.blockReason; else detail.innerHTML = label;
     }
   });
+  if(body.syncChoice)body.syncChoice();
 }
 function buildMenu() {
   openSheet(duckText('สร้างและพัฒนาฐาน'), function (body) {
@@ -5019,10 +5082,13 @@ function buildMenu() {
     var custom=D.tut!==2&&D.buildings.some(function(b){return b.kit&&b.lv&&b.k==='slingshot';});
     if(custom)groups.push(kitText('ป้อมของฉัน','My towers'));
     function selectGroup(index) {
-      Array.from(filters.querySelectorAll('[data-group]')).forEach(function (button, i) { button.setAttribute('aria-pressed', String(i === index)); });
-      Array.from(grid.children).forEach(function (card) { card.hidden = Number(card.dataset.group) !== index; });
+      Array.from(filters.querySelectorAll('[data-group]')).forEach(function (button, i) { button.setAttribute('aria-pressed', String(Number(button.dataset.group) === index)); });
+      Array.from(grid.children).forEach(function (card) { card.hidden = index!==-1 && Number(card.dataset.group) !== index; });
       grid.scrollTop = 0;
+      body.inspectCard(grid.querySelector('.card:not([hidden])'));
     }
+    var all=h('button','',duckText('ทั้งหมด'));all.dataset.group='-1';
+    all.onclick=function(){selectGroup(-1);};filters.appendChild(all);
     groups.forEach(function (name, index) {
       var button = h('button', '', name);
       if(index===3)button.className="tower-filter";
@@ -5030,7 +5096,7 @@ function buildMenu() {
       filters.appendChild(button);
     });
     var hire = h('button', 'hire-builder'); hire.onclick = showHireBuilder;
-    if (D.tut !== 2) filters.appendChild(hire);
+    if (D.tut !== 2) body.parentNode.querySelector('.sheet-head').insertBefore(hire,body.parentNode.querySelector('.sheet-head .x'));
     body.appendChild(filters);
     Object.keys(B).forEach(function (k) {
       var d = B[k]; if (d.retired || k === 'hq' || d.free || (D.tut === 2 && k !== 'slingshot')) return;
@@ -5046,11 +5112,18 @@ function buildMenu() {
       };
       grid.appendChild(card);
     });
+    // Show a mix of economy, army and defenses in the first two rows.
+    var first=['honeypump','camp','barracks','lab','slingshot','mortar','watergun','chili'];
+    first.reverse().forEach(function(key){
+      var item=grid.querySelector('[data-k="'+key+'"]');
+      if(item)grid.prepend(item);
+    });
     if(custom)towerCards(grid);
     body.appendChild(grid);
+    catalogInspector(body,grid);
     refreshBuildCatalog(body);
     filters.hidden = D.tut === 2;
-    selectGroup(D.tut === 2 || (!D.name && D.tut === 'done' && count('slingshot') < maxCount('slingshot', hqLv())) ? 2 : 0);
+    selectGroup(D.tut === 2 || (!D.name && D.tut === 'done' && count('slingshot') < maxCount('slingshot', hqLv())) ? 2 : -1);
   });
 }
 function startPlacing(k) {
@@ -8178,7 +8251,11 @@ input.tap = function (w, point) {
       COLONEL.atk = now(); COLONEL.salutes = 1; COLONEL.wait = 2; COLONEL.face = Math.PI / 4; sfx('colonel'); buzz('light'); toast(duckText('🎖 ผู้พันเป็ด: ') + COLONEL_LINES[Math.floor(Math.random() * COLONEL_LINES.length)]); return; }
     var b = buildingAt(w, D.buildings);
     if (b && B[b.k].make) collectProducer(b,true);
-    selectBuilding(b); if (b) { b.pop = now() - 450; sfx('tap'); buzz('light'); } dirty = true;
+    selectBuilding(b); if (b) {
+      var tapPos=toScreen(w.x,w.y), ring=h('i','base-tap-ring');
+      ring.style.left=tapPos.x+'px';ring.style.top=tapPos.y+'px';
+      document.body.appendChild(ring);setTimeout(function(){ring.remove();},320);
+      b.pop = now() - 450; sfx('tap'); buzz('light'); } dirty = true;
   } else if (screen === 'raid' && R && !R.over) { if (R.manual) commandTap(w, point || toScreen(w.x,w.y)); else dropTroop(w.x, w.y); }
 };
 input.press = function (w, e) {

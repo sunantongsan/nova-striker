@@ -1166,6 +1166,95 @@ body #home-ui .home-actions button small{white-space:normal}
 @media(max-height:375px){body #home-ui .home-actions button small{font-size:10.5px}}
 body #status-cluster #stores .pill small{color:#ffeca8}
 
+/* The map remains interactive around the three HUD groups. */
+#home-ui .home-actions,body:has(#home-ui:not([hidden])) #status-cluster:not(:has(#res[hidden])){
+ background:linear-gradient(180deg,#154a5bea,#082b3cf5 75%,#072136f5);
+ border:1px solid #ffda87;box-shadow:inset 0 2px #ffffff30,0 2px 0 #713e16,0 3px 5px #142b3460;border-radius:17px
+}
+#home-ui .home-actions{padding:4px 7px 1px;gap:0;--cell:clamp(46px,8.15vw,72px)}
+#home-ui .home-actions .duck-home-tools{margin-inline-start:5px;padding-inline-start:5px;border-inline-start:1px solid #a7dddf55}
+body #home-ui .home-actions button small{color:#fff7d7;-webkit-text-stroke:0;text-shadow:0 1px 2px #00141d}
+body #home-ui #army-count{background:#102937f5;border-radius:8px;line-height:1.12;padding:1px 4px;font-size:clamp(9px,1.9vh,12px);color:#ffe584}
+body:has(#home-ui:not([hidden])) #status-cluster:not(:has(#res[hidden])){align-items:center;padding:2px 4px 2px 7px;gap:4px;border-radius:15px}
+#status-cluster #res{gap:0}
+body #status-cluster #stores .pill{height:21px;box-shadow:none;border:none;background:#001f3099}
+body #status-cluster #base-stats button.pill,body #status-cluster #duck-wallet-shortcut{height:26px}
+body #status-cluster #base-stats img,body #status-cluster #base-stats .ic-medal{width:24px;height:24px}
+body #status-cluster #duck-wallet-shortcut:before{display:none}
+body #status-cluster #duck-wallet-shortcut .ic-coin{width:20px;height:20px}
+body #status-cluster #btn-sound{--glyph:31px;border-inline-start:1px solid #ffffff40!important;border-radius:0}
+body #home-ui #btn-attack{padding:2px 0 4px;border-radius:50% 50% 16px 16px;background:radial-gradient(ellipse at top,#ffb732,#df4914 62%,#a6290a)!important;border:2px solid #ffe690!important;box-shadow:inset 0 -3px #a1280988,0 2px #743515,0 3px 5px #37201188!important;color:#fff7cf;--glyph:clamp(38px,9.7vh,58px)}
+@media(max-width:570px){
+ #home-ui .home-actions .duck-home-tools{background:#082b3cee;border-radius:13px;margin:0;border:1px solid #ffda87;padding:3px}
+}
+body #home-ui .home-actions,body #status-cluster:not(:has(#res[hidden])),body #ally-tab{background:#ffedc4!important;border:2px solid #ab632e!important;box-shadow:inset 0 0 0 2px #fff9dc,0 2px #754022,0 4px 6px #3a240e50!important}
+body #home-ui .home-actions{padding:5px 9px 3px;gap:2px}
+body #home-ui .home-actions button small,body #status-cluster :is(#base-stats,#duck-wallet-shortcut) b{color:#532e1b!important;text-shadow:none!important;-webkit-text-stroke:0!important}
+#home-ui #army-count{color:#fff2a9!important;background:#703910!important}
+body #home-ui .home-actions .duck-home-tools,body #status-cluster #btn-sound{border-inline-start:1px solid #cd935e!important}
+body #status-cluster #stores .pill{background:#764527!important}
+body #ally-tab i{color:#713d13}
+body #home-ui #btn-attack{background:#e9541e!important}
+@media(max-width:570px){body #home-ui .home-actions .duck-home-tools{background:#ffedc4;border:2px solid #ab632e}}
+body #home-ui #army-count{color:#fff8b4}
+body #ally-tab{height:54px;width:34px;margin-top:-27px;border-radius:0 14px 14px 0}
+body #sheet:has(.sheet-body.base-catalog){background:#ffedc4!important}
+body #sheet:has(.base-catalog) .sheet-head{background:#7d4125!important;text-shadow:0 1px #482411}
+#sheet .sheet-head .hire-builder{margin-inline-start:auto;display:flex;align-items:center;font-size:clamp(11px,3vh,16px);gap:4px;background:#fff3d2;color:#67330c;box-shadow:none;border:0;border-radius:9px;padding:0 6px;min-height:30px}
+#sheet .hire-builder img{height:28px;width:28px;object-fit:contain}
+#sheet .hire-builder:disabled{opacity:1}
+body #sheet .sheet-body.base-catalog{background:#ffedc4;padding:7px 9px 9px;display:grid;grid-template-columns:minmax(0,1.63fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:7px 10px;color:#532e1b}
+body #sheet .base-catalog .build-filters{padding:0 0 2px;gap:4px;flex-wrap:nowrap;overflow-x:auto}
+body #sheet .base-catalog .build-filters button{flex:1 0 auto;padding:2px 6px;background:#fff9e4;border:1px solid #dfad69;box-shadow:0 2px #c48a48;border-radius:9px;color:#613413;font-size:clamp(12px,3vh,17px);font-weight:800;white-space:nowrap}
+body #sheet .base-catalog .build-filters button[aria-pressed=true]{background:#008e83;color:white;border-color:#006d69;box-shadow:0 2px #005b59}
+body #sheet .sheet-body.base-catalog .cards{grid-column:1;grid-row:2;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(108px,calc(50% - 4px));gap:8px;padding:1px 1px 4px;touch-action:pan-y}
+body #sheet .sheet-body.base-catalog .cards button.card{
+ background:#fffaf0;border:1px solid #daa866;border-radius:12px;box-shadow:0 2px #d9a459;color:#542e1c;padding:1px 3px 4px;gap:2px;grid-template-rows:minmax(0,1fr) auto auto!important;touch-action:pan-y;cursor:pointer;min-width:0
+}
+body #sheet .sheet-body.base-catalog .cards button.card.off{background:#f5ecde;border-color:#c5ac8c;box-shadow:0 2px #bba07d}
+body #sheet .sheet-body.base-catalog .cards button.card[aria-pressed=true]{background:#d6fff4;border:2px solid #068979;box-shadow:0 2px #007668}
+body #sheet .base-catalog .cards button.card .n{top:3px;left:3px;z-index:2;font-size:clamp(10px,2.4vh,14px);font-weight:800;background:#673f2a;color:#fff8d7;border:0;border-radius:7px;padding:1px 5px}
+body #sheet .base-catalog .cards button.card .thumb{filter:none;opacity:1;height:100%;width:auto;max-width:100%;aspect-ratio:1;min-height:0;object-fit:contain}
+body #sheet .base-catalog .cards button.card b{font-size:clamp(11px,2.85vh,16px);color:#542e1c;line-height:1.13;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+body #sheet .base-catalog .cards button.card small{font-size:clamp(10px,2.7vh,15px);font-weight:850;line-height:1.17;min-width:80%;max-width:100%;padding:3px 2px;text-align:center;color:#155634;background:#dcf5bf;border-radius:7px;overflow-wrap:anywhere;opacity:1}
+body #sheet .base-catalog .cards button.card .cost{color:#155634}
+body #sheet .base-catalog .cards button.card.off small{color:#833610;background:#ffe0a7}
+body #sheet .base-catalog .cards .off .build-lock,.catalog-action:disabled:before{display:inline-block}
+body #sheet .base-catalog .cards .off .build-lock{position:absolute;right:5px;top:10px;z-index:2;width:15px;height:12px;background:#ffbe37;border:1.5px solid #6c3b0a;border-radius:3px;box-shadow:inset 0 2px #ffeb90}
+body #sheet .base-catalog .build-lock:before{top:-8px;left:1px;width:10px;height:8px;border-color:#684015}
+body #sheet .base-catalog .build-lock:after{left:5px;top:3px;background:#65340e}
+#sheet .catalog-inspector{background:#fffdf2;border:1px solid #dfad69;box-shadow:0 2px #d9a459;border-radius:15px;grid-column:2;grid-row:1/3;text-align:center;display:grid;grid-template-rows:auto minmax(50px,1fr) auto auto auto;justify-items:center;align-items:center;gap:4px;padding:6px;min-height:0;overflow:auto}
+#sheet .catalog-inspector strong{font-size:clamp(15px,4vh,22px);color:#713817;line-height:1.18;overflow-wrap:anywhere;max-width:100%}
+#sheet .catalog-art{width:100%;height:100%;min-height:0;display:flex;justify-content:center;align-items:center}
+#sheet .catalog-art .thumb{height:100%;width:auto;aspect-ratio:1;max-width:100%;object-fit:contain;background-position:center;font-size:clamp(44px,17vh,94px)}
+#sheet .catalog-inspector p{color:#5c4632;font-size:clamp(12px,3.05vh,17px);font-weight:600;line-height:1.3;margin:0;max-height:4em;overflow:auto;touch-action:pan-y}
+#sheet .catalog-stat{font-size:clamp(11px,3vh,16px);font-weight:800;color:#784212}
+#sheet .catalog-action{color:white;background:#18834a;border:1px solid #087348;padding:5px 4px;border-radius:10px;width:97%;font-size:clamp(12px,3vh,17px);font-weight:850;min-height:34px;box-shadow:0 2px #095929}
+#sheet .catalog-action:disabled{background:#ffe3ac;border-color:#d99445;color:#74390b;opacity:1;box-shadow:none}
+#sheet .catalog-action:disabled:before{content:'🔒';margin-inline-end:3px}
+#sheet .catalog-action .cost{color:white}
+@media(max-width:700px){body #sheet .sheet-body.base-catalog .cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:340px){body #sheet .sheet-body.base-catalog{padding:4px;gap:4px}#sheet .catalog-inspector{gap:2px;padding:4px}}
+.base-tap-ring{position:fixed;pointer-events:none;z-index:19;width:42px;height:42px;margin:-21px;border-radius:50%;border:3px solid #fffbd9;box-shadow:0 0 0 2px #ffad22,inset 0 0 8px #ffce37;animation:tapBuilding .29s ease-out forwards}
+@keyframes tapBuilding{from{transform:scale(.4);opacity:1}to{transform:scale(1.85);opacity:0}}
+body #sheet .base-catalog .cards .card .build-detail:has(.cost){font-size:clamp(11px,2.8vh,15px)}
+body #sheet .base-catalog .cards button.card.off small{line-height:1.2}
+body #sheet .base-catalog .cards .card .build-lock{pointer-events:none}
+body #sheet .base-catalog .cards .card .thumb.wallthumb{font-size:clamp(24px,7vh,48px)}
+body #sheet .base-catalog .cards button.card .cost{font-size:inherit}
+@media(max-height:380px){body #sheet .base-catalog .cards button.card b{font-size:11px}}
+/* Use independent scale so positioning and game transforms are preserved. */
+:where(button,[role="button"],a[href],.tcard,.card,.map-card,.btn,select):not(:disabled){
+ transition:scale 155ms cubic-bezier(.18,1.65,.4,1)
+}
+:is(button,[role="button"],a[href],.tcard,.card,.map-card,.btn,select):not(:disabled):active{
+ scale:.93;filter:brightness(1.14);transition:scale 45ms ease-out
+}
+@media(prefers-reduced-motion:reduce){
+ :is(button,[role="button"],a[href],.tcard,.card,.map-card,.btn,select):not(:disabled):active{scale:none;transition:none}
+ .base-tap-ring{animation:none;opacity:.8}
+}
+
 </style>
 </body>
 </html>
