@@ -429,6 +429,41 @@ button.ally-member{width:100%;font:inherit;color:var(--ink);text-align:left;bord
 .arm-items{overflow-y:auto;display:flex;flex-direction:column;gap:5px}.arm-head{font-weight:700;font-size:13px;color:#7a4a1c}
 .arm-item{display:flex;align-items:center;gap:7px;padding:4px 7px;border-radius:12px;background:#fffaf0;border:2px solid #deb686;color:#694622}.arm-item.on{border-color:#48982b;background:#e5f9c8}.arm-item i{font-style:normal;font-size:21px;width:26px;text-align:center}.arm-item span{flex:1;min-width:0;display:flex;flex-direction:column}.arm-item b{font-size:13px}.arm-item small{font-size:11px;line-height:1.25}
 #sheet .arm-item .btn{justify-content:center;text-align:center;min-width:74px;min-height:0;font-size:12px;padding:4px 7px;line-height:1.2}#sheet .arm-item .btn small{display:block;color:inherit}#sheet .arm-item .btn.short{filter:saturate(.35)}
+
+/* duck design page: many parts, rarity frames, live weapon window */
+#ndlab.ducklab .bench{grid-template-columns:36% 37% 27%}
+#ndlab.ducklab .hint{display:none}
+#ndlab.ducklab .bar input{height:calc(var(--title-h) - 10px)!important;max-height:38px!important;width:21vw!important}
+#ndlab.ducklab .panelkit{padding:1.1vh;gap:1vh}
+#ndlab.ducklab .panelkit>.tabs button{font-size:.9em;height:8.4vh}
+#ndlab.ducklab .parts{grid-template-columns:repeat(3,1fr);grid-template-rows:none;grid-auto-rows:20.4vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;gap:1vh .9vh;padding:2px;scrollbar-width:none;align-content:start;-webkit-mask-image:linear-gradient(#000 93%,transparent)}
+#ndlab.ducklab .parts::-webkit-scrollbar{display:none}
+#ndlab.ducklab .parts button{touch-action:pan-y;padding:.2vh .2vh .5vh;font-size:.82em;line-height:1.08;border-width:2px;border-radius:1.8vh;background:radial-gradient(circle at 50% 36%,#fff,#e8f3e4)}
+#ndlab.ducklab .parts canvas{height:12.4vh}
+#ndlab.ducklab .parts [data-tier="1"]{border-color:#7fc98a}
+#ndlab.ducklab .parts [data-tier="2"]{border-color:#4ba8ef;background:radial-gradient(circle at 50% 36%,#fff,#cfe8ff)}
+#ndlab.ducklab .parts [data-tier="3"]{border-color:#a56bf0;background:radial-gradient(circle at 50% 36%,#fff,#e4d3ff)}
+#ndlab.ducklab .parts [data-tier="4"]{border-color:#ffb51f;background:radial-gradient(circle at 50% 36%,#fffef2,#ffdf8c);box-shadow:0 0 7px #ffcf4a99}
+#ndlab.ducklab .parts button.on{outline:3px solid #35e0c4;outline-offset:-1px;color:#0c3b46;text-shadow:none;background:radial-gradient(circle at 50% 36%,#f4fffb,#8ff0da)}
+#ndlab.ducklab .parts .locked{background:#b9c4c8;border-color:#7d8e95}
+#ndlab.ducklab .parts .locked small{position:absolute;right:2px;top:2px;background:#263d4be0;color:#fff;border-radius:9px;padding:1px 5px}
+#ndlab.ducklab .parts .tocraft{position:absolute;right:2px;top:2px;background:#ffb52b;border-radius:9px;padding:1px 4px;font-size:.95em}
+#ndlab.ducklab .socket .tabs{width:97%}#ndlab.ducklab .socket button{min-width:0;padding:.3vh .2vw}#ndlab.ducklab .parts.dyes{grid-template-columns:repeat(4,1fr);grid-auto-rows:27vh}#ndlab.ducklab .parts.dyes canvas{height:19vh}#ndlab.ducklab .socket .amber{flex:1.35;white-space:nowrap}
+#ndlab.ducklab .stat{justify-content:flex-start;padding:.7vh;gap:.6vh;overflow:hidden}
+#ndlab .fxview{width:100%;flex:1 1 0;min-height:0;object-fit:cover;border-radius:1.4vh;border:1px solid #ffd98a}
+#ndlab.ducklab .stat>span{font-size:.9em;line-height:1.14}
+#ndlab .meter{display:flex;align-items:center;gap:5px;font-size:.86em;line-height:1}
+#ndlab .meter i{font-style:normal;width:1.2em}#ndlab .meter em{flex:1;height:1.15vh;min-height:4px;border-radius:9px;background:#0f4c64;overflow:hidden}
+#ndlab .meter u{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#49e0c1,#ffe45c)}#ndlab .meter span{min-width:3.9em;text-align:right;font-variant-numeric:tabular-nums}
+#ndlab.ducklab .kitmessage{bottom:19%}
+body:has(#ndlab) .pop-back{z-index:9600}
+/* the arming desk wears the same workshop look */
+#sheet .sheet-body.arm-desk{background:linear-gradient(#063a50cc,#04283acc),url(assets/kit_hall.webp) center 18%/cover}
+#sheet .arm-desk :is(.arm-troop,.arm-item){background:radial-gradient(circle at 30% 30%,#fff,#e9f1e6);border-color:#c9a45a;color:#163a4c}
+#sheet .arm-desk :is(.arm-troop,.arm-item).on{background:radial-gradient(circle at 30% 30%,#f4fffb,#9cf2de);border-color:#2fd3b5;box-shadow:0 0 8px #47f0d188}
+#sheet .arm-desk .arm-head{color:#ffd672;text-shadow:0 1px 2px #001b28}
+#sheet .arm-desk .arm-stage{background:linear-gradient(#0d6b86aa,#0a4a5faa);border-color:#ffd98a;color:#fff3d5}
+#sheet .arm-desk .arm-job{background:#0a4a5fe0;border-color:#4fb8a8;color:#e9fff8}#sheet .arm-desk .arm-job.busy{background:#6b4310e0;border-color:#ffc04a;color:#fff0cc}#sheet .arm-desk .arm-job.ghost{background:#243a46d0;border-color:#5f7a86;color:#c4d4da}
 </style>
 <style>#ndlab{position:fixed;inset:0;z-index:9500;display:grid;grid-template-rows:13% 71% 16%;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);color:#243f61;background:#54b7ec;font:bold clamp(11px,3.1vh,20px)/1.16 system-ui,sans-serif;isolation:isolate;touch-action:none}
 #ndlab *{box-sizing:border-box;min-width:0}

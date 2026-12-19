@@ -16,7 +16,7 @@ struct F{int a,b,c,m;};
 struct M{float layer,r,g,b;};
 struct P{float x,y,z,l,s;};
 using Color=unsigned int;
-const int SS=2,N=256*SS,MAX=32;
+const int SS=2,N=256*SS,MAX=64;
 struct Tile{int x=0,y=0,w=0,h=0;vector<Color> pixels;};
 Tile tile[MAX][168];
 int nv,nf,nm;
@@ -96,22 +96,27 @@ int main(int argc,char**argv){
  for(int j=0;j<steps;j++){poses[j].resize(nv);f=fopen(("pose"+to_string(j)).c_str(),"rb");fread(poses[j].data(),sizeof(V),nv,f);fclose(f);}
  #pragma omp parallel for num_threads(6)
  for(int i=0;i<dirs*steps;i++)frame(i);
+ vector<vector<int>> sheets;for(int id=0;id<20||(tower&&id<MAX);id++)sheets.push_back({id});
+ if(!tower){for(int id=20;id<30;id+=2)sheets.push_back({id,id+1});for(int id=30;id<33;id++)sheets.push_back({id,id+3,id+6});}
  printf("{");bool first=true;
- for(int id=0;id<MAX;id++){
-   int W=1024,x=2,y=2,row=0;
+ for(auto &group:sheets){
+   int W=1024,x=2,y=2,row=0,count=0;
    vector<Color> out;
-   if(!any_of(tile[id],tile[id]+dirs*steps,[](Tile&t){return t.w>0;}))continue;
-   printf("%s\"%d\":[",first?"":",",id);first=false;
-   for(int i=0;i<dirs*steps;i++){
-     Tile&t=tile[id][i];if(x+t.w+2>=W){x=2;y+=row+4;row=0;}
-     row=max(row,t.h);out.resize(W*(y+row+2));
-     for(int j=0;j<t.h;j++)memcpy(&out[(y+j)*W+x],&t.pixels[j*t.w],4*t.w);
-     printf("%s%d,%d,%d,%d,%d,%d",i?",":"",x,y,t.w,t.h,t.x-128,t.y-157);
-     x+=t.w+4;
+   for(int id:group){
+     if(!any_of(tile[id],tile[id]+dirs*steps,[](Tile&t){return t.w>0;}))continue;
+     count++;printf("%s\"%d\":[",first?"":",",id);first=false;
+     for(int i=0;i<dirs*steps;i++){
+       Tile&t=tile[id][i];if(x+t.w+2>=W){x=2;y+=row+4;row=0;}
+       row=max(row,t.h);out.resize(max(out.size(),(size_t)W*(y+row+2)));
+       for(int j=0;j<t.h;j++)memcpy(&out[(y+j)*W+x],&t.pixels[j*t.w],4*t.w);
+       printf("%s%d,%d,%d,%d,%d,%d",i?",":"",x,y,t.w,t.h,t.x-128,t.y-157);
+       x+=t.w+4;
+     }
+     printf("]");
    }
-   printf("]");
+   if(!count)continue;
    unsigned char* data=nullptr;size_t size=WebPEncodeRGBA((unsigned char*)out.data(),W,out.size()/W,4*W,91,&data);
-   FILE *file=fopen(((tower?"forge_":"maker_")+to_string(id)+".webp").c_str(),"wb");
+   FILE *file=fopen(((tower?"forge_":"maker_")+to_string(group[0])+".webp").c_str(),"wb");
    fwrite(data,1,size,file);fclose(file);WebPFree(data);
  }
  puts("}");

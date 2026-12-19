@@ -3,7 +3,7 @@ const src=fs.readFileSync(__dirname+'/../features/duck-base/game.js','utf8');
 let beams=0,bursts=0;
 const ctx={};
 const env={view:{w:844,h:390},cam:{s:31},toScreen:(x,y)=>({x,y}),crowdedRaid:true,
- ctx,kitBeam(){beams++},kitBurst(){bursts++},KIT_COLOR:{3:'orange'}};
+ ctx,kitBeam(){beams++},TOY_SIZE:{},kitBurst(){bursts++},KIT_COLOR:{3:'orange'}};
 vm.runInNewContext(src.slice(src.indexOf('function drawShot(s)'),src.indexOf('  trailFx(s);'))+'}'+
  src.slice(src.indexOf('var kitFlashes ='),src.indexOf("  if (f.t === 'flamefan')"))+'}',env);
 const shot=Object.freeze({kit:3,fx:10,fy:10,x:100,y:200});

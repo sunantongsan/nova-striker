@@ -14,7 +14,9 @@ def accessories():
     palette=dict(brass='ffb52b', gold='ffda51', iron='3c4763', ink='242339', silver='cbdef1',
         red='ed3235', scarlet='ad1430', cobalt='2863d9', navy='193894', teal='00cbff', ice='b7ffff',
         plum='7732bd', pink='ff74fd', moss='7f9439', pine='465125', green='7dc838', hide='945027',
-        sand='edb659', oak='602f23',cream='fff1cd',fire='ff791d')
+        sand='edb659', oak='602f23',cream='fff1cd',fire='ff791d',
+        white='f6fbff', mint='66ecc4', rose='ff7dbd', sky='64bcff', lemon='ffe54a', tiger='ff8a1c', melon='35b24c', rind='125c2a',
+        durian='b4b336', spike='76851c', copper='d27a3c', coal='20202e', amber='ff9d0a', violet='6a35d8', bubble='b9f2ff')
     def color(c):
         k='part%d_%s'%(layer,c)
         if k not in M:
@@ -130,6 +132,142 @@ def accessories():
             for side in [-1,1]:
                 for y in [-.31,-.38,-.45]:
                     drum((x+side*.099,y,.536),.022,.014,'ink',(0,90,0))
+    if 'forge' not in sys.argv:parcels(ball,block,drum,emblem,color)
+def parcels(ball,block,drum,emblem,color):
+    """Second delivery of duck parts: ten kitchen-and-toy weapons (20-29), suits 30-32, hats 33-35 and packs 36-38."""
+    global layer
+    def use(n,bone):
+        global layer
+        layer=n
+        cell[0]=bone
+    # ball, block and drum read the joint of the enclosing call, so every piece is re-tagged afterwards
+    cell=['weapon'];seen=[len(parts)]
+    def tag():
+        for i in range(seen[0],len(parts)):parts[i]=(parts[i][0],cell[0])
+        seen[0]=len(parts)
+    def ring(p,R,r,c,rot=(90,0,0),squash=1):
+        bpy.ops.mesh.primitive_torus_add(major_radius=R,minor_radius=r,major_segments=28,minor_segments=10,location=p)
+        o=bpy.context.object;o.scale=(1,1,squash);o.rotation_euler=[math.radians(i) for i in rot];finish(o,color(c),cell[0],0)
+    def spike(p,r1,r2,d,c,rot):
+        cone(p,r1,r2,d,color(c),cell[0],rot,0)
+    x=.369
+    def stock(c,trim):
+        block((x,-.13,.45),(.1,.11,.2),c,.02);block((x,-.19,.53),(.17,.28,.15),trim,.045)
+    # 20 bubble blower: soap bottle, wide pink hoop and a bubble about to leave
+    use(20,'weapon');stock('rose','mint')
+    drum((x,-.34,.54),.085,.26,'mint');drum((x,-.2,.68),.062,.17,'sky',(0,0,0));ball((x,-.2,.785),(.045,.045,.035),'rose')
+    ring((x,-.52,.55),.15,.034,'rose');ball((x,-.55,.55),(.128,.06,.128),'bubble');ball((x+.13,-.6,.71),(.055,.055,.055),'bubble');tag()
+    # 21 honey dipper: round jar and a carved dipper
+    use(21,'weapon');stock('oak','hide')
+    ball((x,-.27,.56),(.15,.17,.15),'amber');drum((x,-.27,.7),.09,.05,'cream',(0,0,0));ring((x,-.27,.58),.145,.02,'gold',(0,0,0))
+    drum((x,-.47,.56),.028,.2,'sand')
+    for i,r in enumerate([.07,.1,.112,.1,.07]):drum((x,-.5-i*.042,.56),r,.026,'sand')
+    ball((x,-.66,.53),(.075,.05,.085),'amber');tag()
+    # 22 boomerang spatula
+    use(22,'weapon');drum((x,-.2,.5),.047,.3,'red',(96,0,0));ball((x,-.04,.49),(.058,.05,.058),'gold')
+    drum((x,-.4,.53),.025,.2,'silver',(98,0,0));block((x,-.61,.57),(.31,.3,.036),'silver',.016,(-9,0,0))
+    for i in [-1,0,1]:block((x+i*.085,-.6,.59),(.034,.19,.02),'iron',.006,(-9,0,0))
+    tag()
+    # 23 popcorn blunderbuss: striped bucket full to the brim
+    use(23,'weapon');stock('oak','red');drum((x,-.3,.55),.08,.18,'brass')
+    spike((x,-.46,.56),.175,.1,.26,'white',(90,0,0))
+    for i in range(8):
+        t=math.radians(i*45);block((x+math.cos(t)*.143,-.46,.56+math.sin(t)*.143),(.03,.25,.06),'red',.008,(0,-i*45,0))
+    for dx,dz,r,c in [(0,0,.09,'cream'),(.09,.05,.066,'lemon'),(-.09,.04,.068,'white'),(.05,-.09,.062,'white'),(-.06,-.08,.066,'lemon'),(0,.11,.066,'cream')]:ball((x+dx,-.6,.56+dz),(r,r*.9,r),c)
+    tag()
+    # 24 watermelon mortar: the whole fruit sits in the barrel
+    use(24,'weapon');stock('iron','rind');drum((x,-.31,.56),.145,.28,'iron');ring((x,-.44,.56),.15,.03,'brass')
+    ball((x,-.5,.57),(.172,.115,.172),'melon')
+    for i in range(8):
+        t=math.radians(i*45+10);ball((x+math.cos(t)*.142,-.5,.57+math.sin(t)*.142),(.04,.125,.026),'rind',(0,-i*45-10+90,0))
+    drum((x,-.6,.57),.168,.04,'melon');drum((x,-.618,.57),.152,.03,'white');drum((x,-.63,.57),.138,.03,'red')
+    for i in range(6):
+        t=math.radians(i*60);ball((x+math.cos(t)*.085,-.647,.57+math.sin(t)*.085),(.015,.008,.026),'coal',(0,90-i*60,0))
+    tag()
+    # 25 vacuum: clear dust tank, hose and a hungry flat nozzle
+    use(25,'weapon');stock('coal','violet');drum((x,-.26,.57),.115,.25,'sky');ring((x,-.14,.57),.112,.026,'violet');ring((x,-.38,.57),.112,.026,'violet')
+    for i in range(4):drum((x,-.41-i*.034,.555-i*.004),.062,.02,'coal' if i%2 else 'iron')
+    block((x,-.6,.54),(.34,.13,.13),'violet',.035);block((x,-.667,.54),(.28,.02,.075),'coal',.01);ball((x,-.2,.7),(.03,.07,.03),'lemon');tag()
+    # 26 rainbow lance
+    use(26,'weapon');stock('violet','white');drum((x,-.35,.55),.088,.36,'white')
+    for i,c in enumerate(['red','fire','lemon','green','sky','violet']):ring((x,-.22-i*.056,.55),.092,.024,c)
+    ball((x,-.57,.55),(.07,.08,.07),'bubble');
+    for a in range(0,360,72):
+        t=math.radians(a);ball((x+math.sin(t)*.07,-.645,.55+math.cos(t)*.07),(.05,.02,.095),'lemon',(0,a,0))
+    tag()
+    # 27 durian catapult
+    use(27,'weapon');stock('oak','hide');drum((x,-.3,.5),.05,.28,'oak')
+    for i in [-1,1]:drum((x+i*.115,-.43,.55),.032,.2,'hide',(0,i*14,0))
+    ball((x,-.49,.6),(.165,.185,.165),'durian')
+    for a in range(0,360,45):
+        for b in [-50,-15,20,55]:
+            t=math.radians(a+(b%2)*22);u=math.radians(b);d=Vector((math.cos(t)*math.cos(u),math.sin(t)*math.cos(u),math.sin(u)))
+            e=d.to_track_quat('Z','Y').to_euler();spike(Vector((x,-.49,.6))+d*.185,.042,.004,.085,'spike',[math.degrees(q) for q in e])
+    tag()
+    # 28 karaoke microphone
+    use(28,'weapon');spike((x,-.26,.54),.1,.065,.42,'coal',(90,0,0));block((x,-.26,.635),(.04,.09,.022),'red',.008);ring((x,-.46,.54),.112,.03,'gold')
+    ball((x,-.56,.54),(.14,.145,.14),'silver')
+    for a in (0,45,90,135):ring((x,-.56,.54),.139,.009,'iron',(90 if a%90 else 0,a,0) if a else (90,0,0))
+    ring((x,-.56,.54),.139,.009,'iron',(0,90,0));ball((x,-.03,.54),(.05,.04,.05),'rose');tag()
+    # 29 fireworks battery: five bright tubes with pointed caps
+    use(29,'weapon');stock('oak','coal')
+    for i,c in enumerate(['red','lemon','sky','green','rose']):
+        t=math.radians(i*72+90);dx,dz=math.cos(t)*.085,math.sin(t)*.085
+        drum((x+dx,-.36,.56+dz),.058,.34,c);spike((x+dx,-.585,.56+dz),.068,.003,.12,'gold' if i%2 else 'white',(90,0,0))
+    ring((x,-.27,.56),.15,.022,'brass');ring((x,-.44,.56),.15,.022,'brass');tag()
+    def shell(c,band):
+        ball((0,.02,.402),(.324,.343,.32),c,(-12,0,0))
+        if band:ball((0,.013,.33),(.324,.347,.093),band)
+    # 30 tiger suit
+    use(30,'body');shell('tiger',None);ball((0,-.262,.4),(.18,.09,.21),'cream',(-12,0,0))
+    for s in [-1,1]:
+        for z,l in [(.52,.1),(.42,.125),(.32,.115)]:ball((s*.3,-.06+(.52-z)*.1,z),(.03,l,.026),'coal',(0,0,s*-8))
+    for z in [.56,.46,.36]:ball((0,.315,z),(.13,.04,.026),'coal')
+    ring((0,-.02,.63),.2,.045,'cream',(-12,0,0));ball((0,-.25,.6),(.05,.05,.05),'gold');tag()
+    # 31 space suit
+    use(31,'body');shell('white',None);ring((0,-.015,.64),.2,.05,'silver',(-12,0,0));ring((0,.015,.27),.315,.026,'cobalt',(-5,0,0))
+    block((0,-.335,.45),(.2,.06,.13),'iron',.02,(-14,0,0))
+    for i,c in enumerate(['red','lemon','green']):ball((-.058+i*.058,-.372,.465),(.021,.015,.021),c)
+    for s in [-1,1]:ball((s*.29,-.02,.53),(.085,.12,.09),'white');ball((s*.335,-.03,.54),(.05,.07,.05),'red')
+    tag()
+    # 32 bee suit
+    use(32,'body');shell('amber',None)
+    for z,r in [(.5,.318),(.36,.34),(.22,.3)]:ring((0,.02,z),r-.028,.044,'coal',(-8,0,0),.9)
+    for i in range(9):
+        t=math.radians(i*40);ball((math.sin(t)*.19,-.02-math.cos(t)*.19,.635),(.075,.075,.06),'cream')
+    tag()
+    # 33 chef hat
+    use(33,'head');drum((0,-.07,1.1),.255,.13,'white',(-6,0,0));ring((0,-.07,1.055),.258,.025,'red',(-6,0,0))
+    for i in range(6):
+        t=math.radians(i*60);ball((math.cos(t)*.17,-.06+math.sin(t)*.17,1.26),(.14,.14,.125),'white')
+    ball((0,-.05,1.34),(.17,.17,.12),'white');tag()
+    # 34 crown
+    use(34,'head');ring((0,-.07,1.1),.235,.04,'gold',(-6,0,0),1.5);ring((0,-.07,1.06),.24,.024,'red',(-6,0,0))
+    for i in range(7):
+        t=math.radians(i*360/7-90);p=(math.cos(t)*.235,-.07+math.sin(t)*.235)
+        spike((p[0],p[1],1.23),.066,.012,.2,'gold',(0,0,0));ball((p[0]*1.02,p[1],1.345),(.036,.036,.036),['red','sky','green'][i%3])
+    ball((0,-.07,1.12),(.2,.2,.11),'red');tag()
+    # 35 wizard hat with a bent tip
+    use(35,'head');drum((0,-.07,1.085),.36,.035,'violet',(-6,0,0));ring((0,-.07,1.12),.235,.035,'lemon',(-6,0,0))
+    spike((0,-.06,1.27),.245,.13,.33,'violet',(-6,0,0));spike((.02,.0,1.5),.135,.06,.22,'violet',(-26,8,0));spike((.05,.11,1.62),.066,.004,.18,'violet',(-70,14,0))
+    for a,z,r in [(-90,1.25,.2),(-30,1.36,.17),(-150,1.35,.17),(40,1.24,.21),(140,1.25,.21)]:
+        t=math.radians(a);ball((math.cos(t)*r,-.06+math.sin(t)*r,z),(.034,.034,.034),'lemon')
+    tag()
+    # 36 feather wings
+    use(36,'body');block((0,.34,.5),(.16,.08,.22),'brass',.03)
+    for s in [-1,1]:
+        for i,(l,a) in enumerate([(.46,66),(.45,44),(.39,21),(.3,-5)]):
+            t=math.radians(a);ball((s*(.1+math.cos(t)*l*.78),.385+i*.012,.5+math.sin(t)*l*.78),(l*.58,.045,.092),'white' if i%2==0 else 'bubble',(0,-s*a,0))
+    tag()
+    # 37 turtle shell
+    use(37,'body');ball((0,.27,.45),(.315,.235,.33),'melon',(-10,0,0));ring((0,.25,.45),.315,.045,'cream',(80,0,0))
+    for dx,dz in [(0,0),(.16,.1),(-.16,.1),(.16,-.12),(-.16,-.12),(0,.21),(0,-.22)]:
+        q=math.sqrt(max(.05,1-(dx/.315)**2-(dz/.33)**2));ball((dx,.27+.235*q,.45+dz),(.072,.026,.072),'rind')
+    tag()
+    # 38 tea kettle boiler
+    use(38,'body');ball((0,.4,.46),(.215,.19,.2),'copper');ring((0,.4,.44),.205,.026,'brass',(0,0,0));drum((0,.4,.66),.1,.05,'brass',(0,0,0));ball((0,.4,.71),(.04,.04,.04),'red')
+    drum((.2,.42,.58),.034,.24,'copper',(0,38,0));ball((.29,.42,.72),(.07,.07,.06),'white');ball((.33,.43,.82),(.05,.05,.045),'white')
+    ring((-.21,.4,.5),.09,.022,'oak',(90,0,0));drum((0,.4,.27),.11,.05,'fire',(0,0,0));tag()
 def fortifications():
     from mathutils import Matrix
     # Reuse the six handheld weapon meshes on a rotating trunnion.
