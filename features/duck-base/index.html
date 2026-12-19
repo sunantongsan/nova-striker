@@ -488,7 +488,7 @@ button.ally-member{width:100%;font:inherit;color:var(--ink);text-align:left;bord
       <button type="button" id="duck-language-shortcut" aria-label="ภาษา"><span aria-hidden="true">🌐</span><small>ภาษา</small></button>
     </nav>
   </div>
-  <button id="btn-attack">⚔ บุก!</button>
+  <button id="btn-attack">บุก!</button>
 </div>
 <div id="raid-ui" hidden><div id="raid-top"></div><div id="troops"></div><button id="raid-hand" hidden aria-pressed="false"><span aria-hidden="true">✋</span><small></small></button><div id="raid-selection" hidden></div><button id="btn-end">จบการบุก</button></div>
 <div id="confirm" hidden><span id="confirm-text"></span><button class="btn" id="btn-new-wall-row" hidden>เริ่มแถวใหม่</button><button class="btn green" id="btn-ok">✓ วาง</button><button class="btn" id="btn-no">✕</button></div>
@@ -1090,6 +1090,81 @@ body #raid-ui button#raid-hand:not([aria-pressed=true]){background:var(--jade);c
 #sheet .roster .cards .troop[data-rank]:not([data-rank="0"]) b:after{content:' ★' attr(data-rank);color:#ffdc69}
 #sheet .roster .unit-count button:active,#sheet .roster .unit-buy:active,#sheet .aid-arrow:active{transform:translateY(2px)}
 #sheet .army-catalog.roster .troop-wrap .aid-arrow{touch-action:pan-y}
+
+/* Compact headers share one height across base dialogs. Keep the close hit area. */
+:root{--title-h:clamp(36px,7.4vh,46px);--title-font:clamp(15px,3.2vh,20px);--menu-art:url(assets/menu146.webp)}
+body #sheet:not(:has(.battle-report)) .sheet-head{
+ box-sizing:border-box;min-height:var(--title-h);padding:0 6px 0 12px;gap:6px;font-size:var(--title-font);line-height:1.14;flex:none;border-bottom:1px solid #ffcd69
+}
+body #sheet:not(:has(.battle-report)) .sheet-head>b{min-width:0;overflow-wrap:anywhere;padding-block:2px}
+body #sheet:has(.roster) .sheet-head:before{height:calc(var(--title-h) - 6px);flex:none}
+body #sheet .army-funds{font-size:clamp(11px,2.6vh,16px);gap:5px}
+body #sheet .army-funds span{padding:.1em .5em}
+body #sheet .sheet-head button.x,body #ndlab .bar .exit{
+ width:40px;height:calc(var(--title-h) - 1px);min-height:0;border:0;background:transparent;box-shadow:none;position:relative;isolation:isolate;font-size:16px;padding:0
+}
+body #sheet .sheet-head button.x:before,body #ndlab .bar .exit:before{
+ content:"";position:absolute;inset:4px 5px;background:var(--candy);border:1px solid var(--brass);border-radius:8px;box-shadow:var(--rim);z-index:-1
+}
+body #ndlab{grid-template-rows:var(--title-h) minmax(0,1fr) 16%}
+body #ndlab .bar strong{font-size:var(--title-font);line-height:1.12}
+body #ndlab .bar button{min-height:0;max-height:calc(var(--title-h) - 5px);padding-block:2px}
+body #duck-referral h2,.brief-speech h2,.battle-summary h2{font-size:var(--title-font);line-height:1.2;margin:0 0 4px}
+@media(max-width:560px){body #sheet:has(.roster) .sheet-head:before{display:none}}
+/* All artwork is a single static transparent atlas. Original buttons handle input. */
+#home-ui .home-actions{--cell:clamp(46px,8.75vw,76px);--glyph:clamp(35px,min(6.8vw,9vh),56px);gap:1vw}
+#home-ui .home-actions :is(.dock,.duck-home-tools){border:0;padding:0;gap:1px}
+body #home-ui .home-actions button,body #home-ui #btn-attack,body #status-cluster #btn-sound{
+ border:0!important;background:transparent!important;box-shadow:none!important;
+ padding:0;min-width:44px;min-height:44px;font-size:0;color:#fff9db;line-height:1;overflow:visible
+}
+body #home-ui .home-actions button{width:var(--cell);height:calc(var(--glyph) + 19px);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0}
+body #home-ui .home-actions button[hidden]{display:none}
+#home-ui .home-actions button>:is(span,img){display:none}
+#home-ui .home-actions button:before,#home-ui #btn-attack:before,#status-cluster #btn-sound:before{
+ content:'';display:block;width:var(--glyph,36px);height:var(--glyph,36px);margin:0 auto;flex:none;
+ background:var(--menu-art) var(--col,0%) var(--row,0%)/400% 300% no-repeat;pointer-events:none
+}
+#home-ui #btn-army,#home-ui [data-home-service=checkin],#status-cluster #btn-sound{--col:33.3333%}
+#home-ui #btn-guard,#home-ui #duck-invite-shortcut{--col:66.6667%}
+#home-ui #btn-map,#home-ui #duck-language-shortcut{--col:100%}
+#home-ui .duck-home-tools button{--row:50%}
+#home-ui #btn-attack,#status-cluster #btn-sound{--row:100%}
+body #home-ui .home-actions button small,body #home-ui #btn-attack{
+ color:#fffbe8;font-weight:900;text-shadow:0 2px 1px #261507,0 1px 3px #20190b;
+ -webkit-text-stroke:2.6px #34210f;paint-order:stroke fill;font-size:clamp(11px,2.3vh,14px);line-height:1.1;text-align:center;margin:0
+}
+body #home-ui .home-actions button small{max-width:100%;position:relative;overflow-wrap:anywhere}
+#home-ui #army-count{position:absolute;bottom:110%;left:50%;transform:translateX(-50%);color:#fff17e;font-size:10px}
+body #home-ui #btn-attack{--glyph:clamp(46px,11vh,70px);width:clamp(72px,11vw,112px);height:auto;color:#ffea78;font-size:clamp(14px,3vh,19px)}
+body #home-ui button:active:before,body #status-cluster #btn-sound:active:before{transform:scale(.91)}
+#home-ui .home-actions button:focus-visible,#btn-attack:focus-visible,#btn-sound:focus-visible{outline:2px solid #fff}
+@media(max-width:570px){
+ #home-ui .home-actions .duck-home-tools{position:fixed;left:calc(var(--edge) + var(--safe-lt));top:calc(65px + var(--safe-t));bottom:auto;display:grid;grid-template-columns:repeat(2,auto);gap:2px}
+}
+/* Medal of valor, wallet and builder remain live, tappable counters. */
+body .ic-medal,.medal-summary strong:before,.medal-score:before{
+ background:var(--menu-art) 100% 100%/400% 300% no-repeat
+}
+.medal-summary strong:before,.medal-score:before{content:'';display:inline-block;width:1em;height:1em;vertical-align:-.14em;margin-inline-end:3px}
+body #status-cluster #base-stats button.pill,body #status-cluster #duck-wallet-shortcut{
+ background:transparent;border:0;box-shadow:none;padding:0 3px;overflow:visible;gap:2px;height:30px
+}
+body #status-cluster :is(#base-stats,#duck-wallet-shortcut) b{
+ color:white;text-shadow:0 2px 2px #142314;-webkit-text-stroke:2.5px #202619;paint-order:stroke fill;font-weight:900;font-size:13px
+}
+body #base-stats .pill :is(.ic-medal,img){width:28px;height:28px;object-fit:contain}
+body #status-cluster #duck-wallet-shortcut:before{content:'';width:24px;height:24px;background:var(--menu-art) 66.6667% 100%/400% 300% no-repeat}
+body #status-cluster #duck-wallet-shortcut .ic-coin{margin:0;width:15px;height:15px}
+body #status-cluster #stores .pill small{color:#ffeba8}
+body #home-ui .home-actions button small{line-height:1.13}
+body #home-ui .home-actions button{justify-content:flex-start}
+body #home-ui #army-count{bottom:100%}
+@media(max-width:570px){#home-ui .home-actions .duck-home-tools{top:calc(70px + var(--safe-t))}}
+body #home-ui .home-actions button small{white-space:normal}
+@media(min-height:400px){#home-ui .home-actions{--glyph:clamp(41px,min(7.2vw,10vh),60px)}}
+@media(max-height:375px){body #home-ui .home-actions button small{font-size:10.5px}}
+body #status-cluster #stores .pill small{color:#ffeca8}
 
 </style>
 </body>
