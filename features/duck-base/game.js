@@ -9414,6 +9414,7 @@ function drawScene(dt, terrainScale) {
       drawBuilding(b, sc);
       if (b.preview || b.movingPreview) ctx.globalAlpha = 1;
     } }); });
+  if (screen === 'home') homeGuards(list);
   if (screen === 'home' && COLONEL && ART.troops.royal_colonel) list.push({ d: COLONEL.x + COLONEL.y + .2, f: function () { drawTroop(COLONEL); } });
   if (screen === 'raid' && R) {
     var margin = cam.s * 2, wingTime = R.online ? battleClock() : renderTime;
@@ -10208,7 +10209,7 @@ input.tap = (function (raw) { return function (w, point) {
   if (i >= 0) { D.guards.splice(i, 1); sfx('tap'); }
   else if (D.guards.length >= postCap(hqLv())) { toast(duckText('วางครบแล้ว แตะหน่วยเดิมเพื่อเอาออก')); return; }
   else if (!postOpen(CUR, w.x, w.y) || onFootprint(w.x, w.y)) { sfx('error'); toast(duckText('วางตรงนี้ไม่ได้')); return; }
-  else { D.guards.push({ k: guardPick, x: Math.round(w.x * 100) / 100, y: Math.round(w.y * 100) / 100 }); sfx('thud'); }
+  else { D.guards.push({ k: guardPick, x: Math.round(w.x * 100) / 100, y: Math.round(w.y * 100) / 100 }); guardRevision = -1; sfx('thud'); }
   buzz('light'); guardBar(); dirty = true;
 }; })(input.tap);
 
@@ -10511,10 +10512,76 @@ function drawGuardStill(k, x, y) {
   ctx.globalAlpha = .28; ctx.drawImage(shadowImg(), p.x - r, p.y - r * .5, r * 2, r); ctx.globalAlpha = 1;
   ctx.drawImage(cv, f * 90, 0, 90, 96, p.x - a.ax * sx, p.y - a.ay * sy, (a.cw || L.cw) * sx, (a.ch || L.ch) * sy);
 }
+// ---------- guards make room ----------
+// When a building lands on a guard post, the squad walks round the base to the nearest open ground and stays there.
+// The new spot is saved, so a raid meets the guards where the player sees them.
+var guardRevision = -1, GUARD_WALKS = new Map(), GUARD_PACE = 2.6;
+function guardGrid() { // 1 building, 2 wall
+  var g = new Uint8Array(MAP * MAP);
+  D.buildings.forEach(function (b) { var s = B[b.k].size, v = b.k === 'wall' ? 2 : 1; for (var y = 0; y < s; y++) for (var x = 0; x < s; x++) g[(b.y + y) * MAP + b.x + x] = v; });
+  return g;
+}
+function guardHit(grid, x, y, m) { // what a duck standing at (x, y) would touch: 0 nothing, 1 building, 2 wall
+  var hit = 0; for (var i = 0; i < 4; i++) { var v = grid[Math.floor(y + (i < 2 ? -m : m)) * MAP + Math.floor(x + (i % 2 ? m : -m))]; if (v === 1) return 1; hit = hit || v; } return hit || 0;
+}
+function guardCrowded(g, grid) { return postSpots(g).some(function (p) { return guardHit(grid, p.x, p.y, .28) === 1 || guardHit(grid, p.x, p.y, .05) === 2; }); }
+function guardRoom(g, grid, others) { // the nearest open ground for the whole squad, away from other squads; a hidden spot behind a building is a last choice
+  var best = null, score = 1e9;
+  for (var dy = -MAP * 2; dy <= MAP * 2; dy++) for (var dx = -MAP * 2; dx <= MAP * 2; dx++) {
+    var d = Math.hypot(dx, dy) / 2; if (d >= score || d > 30) continue;
+    var x = Math.round((g.x + dx / 2) * 100) / 100, y = Math.round((g.y + dy / 2) * 100) / 100, at = { k: g.k, x: x, y: y };
+    if (x < 2 || y < 2 || x > MAP - 2 || y > MAP - 2 || !postOpen(CUR, x, y) || others.some(function (o) { return Math.hypot(o.x - x, o.y - y) < 2.4; })) continue;
+    if (postSpots(at).some(function (p) { return terrainBlocks(p.x, p.y) || guardHit(grid, p.x, p.y, .3); })) continue;
+    if (guardHit(grid, x + 1.6, y + 1.6, .5) === 1) d += 2;
+    if (d < score) { score = d; best = at; }
+  }
+  return best;
+}
+function guardPath(from, to, grid) { // tile steps round buildings, walls and water; leaving the tiles it already stands on is allowed
+  var N = MAP, s = Math.floor(from.y) * N + Math.floor(from.x), e = Math.floor(to.y) * N + Math.floor(to.x), prev = new Int32Array(N * N).fill(-1), q = [s], open = function (n) { return !grid[n] && !terrainBlocks(n % N + .5, Math.floor(n / N) + .5); };
+  prev[s] = s;
+  for (var i = 0; i < q.length && prev[e] < 0; i++) { var c = q[i], x = c % N, y = Math.floor(c / N);
+    [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (d) {
+      var nx = x + d[0], ny = y + d[1], n = ny * N + nx; if (nx < 1 || ny < 1 || nx >= N - 1 || ny >= N - 1 || prev[n] >= 0) return;
+      var stuck = grid[c] === 1 && grid[n] === 1; if (!stuck && !open(n)) return; if (d[0] && d[1] && !stuck && !(open(c + d[0]) && open(c + d[1] * N))) return;
+      prev[n] = c; q.push(n); }); }
+  var out = [{ x: to.x, y: to.y }]; if (prev[e] >= 0) for (var n = prev[e]; n !== s && e !== s; n = prev[n]) out.unshift({ x: n % N + .5, y: Math.floor(n / N) + .5 });
+  out.unshift({ x: from.x, y: from.y }); return out;
+}
+function settleGuards() {
+  if (screen !== 'home' || !D.guards || OPENING || moving || guardRevision === layoutRevision) return;
+  guardRevision = layoutRevision; var grid = null, moved = false;
+  D.guards.forEach(function (g) {
+    grid = grid || guardGrid(); if (!guardCrowded(g, grid)) return;
+    var to = guardRoom(g, grid, D.guards.filter(function (o) { return o !== g; })); if (!to) return;
+    var now0 = guardAt(g), path = guardPath(now0, to, grid), ends = [0]; for (var i = 1; i < path.length; i++) ends.push(ends[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+    GUARD_WALKS.set(g, { path: path, ends: ends, at: now() }); g.x = to.x; g.y = to.y; moved = true; img(raidTroopFile(ART.troops[U[g.k].art]));
+  });
+  if (!moved) return; sfx('quack'); writeSave(); if (window.duckReady && RAID_SERVER.enabled) deferBaseSync();
+}
+function guardAt(g) { // where the squad is now: at its post, or on the way there
+  var w = GUARD_WALKS.get(g); if (!w) return { x: g.x, y: g.y };
+  var go = (now() - w.at) / 1000 * GUARD_PACE, i = 1; if (go < 0 || go >= w.ends[w.ends.length - 1]) { GUARD_WALKS.delete(g); if (!GUARD_WALKS.size) Object.keys(POST).forEach(function (k) { delete IMG[raidTroopFile(ART.troops[U[k].art])]; }); return { x: g.x, y: g.y }; }
+  while (w.ends[i] < go) i++; var a = w.path[i - 1], b = w.path[i], f = (go - w.ends[i - 1]) / Math.max(.001, w.ends[i] - w.ends[i - 1]);
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, face: Math.atan2(b.y - a.y, b.x - a.x), step: go };
+}
+function homeGuards(list) {
+  if (!D.guards) return; settleGuards();
+  D.guards.forEach(function (g) {
+    var c = guardAt(g), q = toScreen(c.x, c.y), r = 1.35 * cam.s; if (q.x < -r * 2 || q.y < -r * 2 || q.x > view.w + r * 2 || q.y > view.h + r * 2) return;
+    ctx.beginPath(); ctx.ellipse(q.x, q.y, r, r * ISO, 0, 0, 7); ctx.fillStyle = 'rgba(70,150,255,.16)'; ctx.fill(); ctx.strokeStyle = 'rgba(215,235,255,.85)'; ctx.lineWidth = 2; ctx.stroke();
+    if (guardPick) { ctx.beginPath(); ctx.ellipse(q.x, q.y, GUARD_SEES * cam.s, GUARD_SEES * cam.s * ISO, 0, 0, 7); ctx.strokeStyle = 'rgba(160,205,255,.5)'; ctx.setLineDash([6, 8]); ctx.stroke(); ctx.setLineDash([]); }
+    postSpots({ k: g.k, x: c.x, y: c.y }).forEach(function (p, i) { list.push({ d: p.x + p.y + .2, f: function () { if (c.step === undefined || !drawGuardWalk(g.k, p, c, i)) drawGuardStill(g.k, p.x, p.y); } }); });
+  });
+}
+function drawGuardWalk(k, at, c, i) {
+  var u = U[k], a = ART.troops[u.art], L = ART.troopLayout, im = img(raidTroopFile(a)); if (!ready(im)) return false;
+  var p = toScreen(at.x, at.y), z = u.h * cam.s * 1.05 / a.h, dir = (Math.round(c.face / (Math.PI / 4)) % 8 + 8) % 8, f = L.walk[0] + Math.floor(c.step * 3.4 + i * 1.7) % L.walk[1], r = .32 * cam.s * Math.min(u.h, 1.6);
+  ctx.globalAlpha = .28; ctx.drawImage(shadowImg(), p.x - r, p.y - r * .5, r * 2, r); ctx.globalAlpha = 1;
+  ctx.drawImage(im, f * 90, dir * 96, 90, 96, p.x - a.ax * z, p.y - a.ay * z, (a.cw || L.cw) * z, (a.ch || L.ch) * z); return true;
+}
 drawScene = (function (raw) { return function (dt, scale) {
   raw(dt, scale);
-  if (screen === 'home' && D.guards) D.guards.forEach(function (g) { var q = toScreen(g.x, g.y), r = 1.35 * cam.s; if (q.x < -r * 2 || q.y < -r * 2 || q.x > view.w + r * 2 || q.y > view.h + r * 2) return; ctx.beginPath(); ctx.ellipse(q.x, q.y, r, r * ISO, 0, 0, 7); ctx.fillStyle = 'rgba(70,150,255,.16)'; ctx.fill(); ctx.strokeStyle = 'rgba(215,235,255,.85)'; ctx.lineWidth = 2; ctx.stroke();
-    postSpots(g).forEach(function (p) { drawGuardStill(g.k, p.x, p.y); }); if (guardPick) { ctx.beginPath(); ctx.ellipse(q.x, q.y, GUARD_SEES * cam.s, GUARD_SEES * cam.s * ISO, 0, 0, 7); ctx.strokeStyle = 'rgba(160,205,255,.5)'; ctx.setLineDash([6, 8]); ctx.stroke(); ctx.setLineDash([]); } });
   drawPower();
 }; })(drawScene);
 
