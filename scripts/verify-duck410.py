@@ -36,8 +36,8 @@ with ZipFile(sys.argv[1]) as archive:
     for f in base['files']:
         assert hashlib.sha256(archive.read(prefix + f['path'])).hexdigest() == f['sha256']
     assert base['contentVersion'] == 145
-    assert meta['id'] == '939a4976cc8776f39bc9d2148079857fcdf866000f227571ca95738ff8cf9719', 'Bundled test differs from the release baseline'
-    assert base['id'] == '0aa946e6b6bc4fc58dcef3521dfecda17dc510a1b9247fb4bd8075d1a9e03d2c', 'Bundled duck differs from the release baseline'
+    assert meta['id'] == 'd6c09e867b6d6651be0832a8384d5eab0a00b8bc9e6035fd79ef2ed78592484d', 'Bundled test differs from the release baseline'
+    assert base['id'] == '4c53cd8179855616eb9c8707c1e5fdfb304be6e85f6e54780b662091cda4b1bb', 'Bundled duck differs from the release baseline'
     assert archive.read(prefix+'assets/welcome.webp') == (root/'features/duck-base/assets/welcome.webp').read_bytes()
     for script in ['index.html','game.js','transition.js','services.js','bridge.js']:
         assert b'Duck War' not in archive.read(prefix+script),script
