@@ -481,8 +481,9 @@ button.ally-member{width:100%;font:inherit;color:var(--ink);text-align:left;bord
       <button class="round" id="btn-build">🔨<small>สร้าง</small></button>
       <button class="round" id="btn-army">🪖<small>กองทัพ <span id="army-count"></span></small></button>
     </div>
-    <nav class="duck-home-tools" aria-label="บริการหน้าฐาน">
       <button type="button" data-home-service="shop" aria-label="ร้านค้า"><span class="duck-shop-icon" aria-hidden="true"></span><small>ร้านค้า</small></button>
+    <button type="button" id="quick-toggle" aria-controls="quick-tools" aria-expanded="false"></button>
+    <nav id="quick-tools" hidden class="duck-home-tools" aria-label="บริการหน้าฐาน">
       <button type="button" data-home-service="checkin" aria-label="เช็กอินรายวัน"><img src="../assets/checkin-calendar-340.webp" alt=""><small>เช็กอิน</small></button>
       <button type="button" id="duck-invite-shortcut" aria-label="ชวนเพื่อน"><span aria-hidden="true">🎁</span><small>ชวนเพื่อน</small></button>
       <button type="button" id="duck-language-shortcut" aria-label="ภาษา"><span aria-hidden="true">🌐</span><small>ภาษา</small></button>
@@ -1137,7 +1138,7 @@ body #home-ui .home-actions button small,body #home-ui #btn-attack{
 body #home-ui .home-actions button small{max-width:100%;position:relative;overflow-wrap:anywhere}
 #home-ui #army-count{position:absolute;bottom:110%;left:50%;transform:translateX(-50%);color:#fff17e;font-size:10px}
 body #home-ui #btn-attack{--glyph:clamp(46px,11vh,70px);width:clamp(72px,11vw,112px);height:auto;color:#ffea78;font-size:clamp(14px,3vh,19px)}
-body #home-ui button:active:before,body #status-cluster #btn-sound:active:before{transform:scale(.91)}
+
 #home-ui .home-actions button:focus-visible,#btn-attack:focus-visible,#btn-sound:focus-visible{outline:2px solid #fff}
 @media(max-width:570px){
  #home-ui .home-actions .duck-home-tools{position:fixed;left:calc(var(--edge) + var(--safe-lt));top:calc(65px + var(--safe-t));bottom:auto;display:grid;grid-template-columns:repeat(2,auto);gap:2px}
@@ -1166,38 +1167,76 @@ body #home-ui .home-actions button small{white-space:normal}
 @media(max-height:375px){body #home-ui .home-actions button small{font-size:10.5px}}
 body #status-cluster #stores .pill small{color:#ffeca8}
 
-/* The map remains interactive around the three HUD groups. */
-#home-ui .home-actions,body:has(#home-ui:not([hidden])) #status-cluster:not(:has(#res[hidden])){
- background:linear-gradient(180deg,#154a5bea,#082b3cf5 75%,#072136f5);
- border:1px solid #ffda87;box-shadow:inset 0 2px #ffffff30,0 2px 0 #713e16,0 3px 5px #142b3460;border-radius:17px
+/* Corner actions, no continuous toolbar. */
+#home-ui{--main-size:clamp(50px,13.2vh,74px);--side:clamp(70px,10vw,102px)}
+body #home-ui .home-actions{--cell:var(--side);--glyph:var(--main-size);bottom:calc(10px + var(--safe-b));left:calc(9px + var(--safe-lb))}
+body #home-ui .home-actions .dock{gap:5px;align-items:end}
+body #home-ui .home-actions button{height:auto;min-height:46px;justify-content:flex-end}
+body #home-ui .home-actions .dock button small,body #home-ui .home-actions [data-home-service=shop] small{
+ padding:3px 7px 4px;background:#103746;color:#fff8d4;text-shadow:0 1px #091c26;-webkit-text-stroke:0;
+ border-radius:12px;box-shadow:0 0 0 1px #ffe08f,0 2px 0 1px #733d22;font-size:clamp(12px,3vh,16px);margin-top:-4px;min-width:82%
 }
-#home-ui .home-actions{padding:4px 7px 1px;gap:0;--cell:clamp(46px,8.15vw,72px)}
-#home-ui .home-actions .duck-home-tools{margin-inline-start:5px;padding-inline-start:5px;border-inline-start:1px solid #a7dddf55}
-body #home-ui .home-actions button small{color:#fff7d7;-webkit-text-stroke:0;text-shadow:0 1px 2px #00141d}
-body #home-ui #army-count{background:#102937f5;border-radius:8px;line-height:1.12;padding:1px 4px;font-size:clamp(9px,1.9vh,12px);color:#ffe584}
-body:has(#home-ui:not([hidden])) #status-cluster:not(:has(#res[hidden])){align-items:center;padding:2px 4px 2px 7px;gap:4px;border-radius:15px}
-#status-cluster #res{gap:0}
-body #status-cluster #stores .pill{height:21px;box-shadow:none;border:none;background:#001f3099}
-body #status-cluster #base-stats button.pill,body #status-cluster #duck-wallet-shortcut{height:26px}
-body #status-cluster #base-stats img,body #status-cluster #base-stats .ic-medal{width:24px;height:24px}
+body #home-ui #btn-build small{background:#036f6c}
+body #home-ui #btn-army small{background:#17559a}
+body #home-ui #army-count{bottom:calc(100% + 1px);border-radius:8px;color:#fff9bd;background:#1b243ad9;padding:1px 5px;font-size:clamp(10px,2.5vh,14px)}
+body #home-ui #btn-attack{
+ right:calc(10px + var(--safe-rb));bottom:calc(8px + var(--safe-b));width:var(--side);min-width:0;
+ --glyph:var(--main-size);padding:0 0 5px;color:white;font-size:clamp(15px,3.7vh,22px);
+ background:linear-gradient(#ffb91c,#f5600d 65%,#cd3416)!important;border:2px solid #fff0ac!important;
+ box-shadow:0 0 0 1px #9c4d17,0 3px 0 1px #702f15,inset 0 2px #ffec95!important;border-radius:46% 46% 16px 16px
+}
+body #home-ui #btn-attack:before{margin:-6px auto -3px}
+body #home-ui .home-actions [data-home-service=shop]{
+ position:fixed;right:calc(var(--side) + 20px + var(--safe-rb));bottom:calc(10px + var(--safe-b));--glyph:clamp(42px,11vh,62px);--row:50%
+}
+body #home-ui .home-actions [data-home-service=shop] small{background:#8e4020}
+body #status-cluster{gap:0}
+body #status-cluster #res{gap:5px}
+body #status-cluster #stores .pill,body #status-cluster #base-stats .pill,body #status-cluster #duck-wallet-shortcut{
+ background:#102d3de8!important;color:#fffbea;border:1px solid #f4cf80;box-shadow:0 2px #673f24a8;
+ height:26px;gap:3px;border-radius:15px;padding:0 8px 0 4px;overflow:visible
+}
+body #status-cluster #stores .pill{overflow:hidden}
+body #status-cluster #stores .pill small{color:#ffdf9e;font-size:11px}
+body #status-cluster #stores .pill .ic{width:19px;height:19px}
+body #status-cluster #base-stats .pill :is(.ic,img){width:23px;height:23px}
 body #status-cluster #duck-wallet-shortcut:before{display:none}
-body #status-cluster #duck-wallet-shortcut .ic-coin{width:20px;height:20px}
-body #status-cluster #btn-sound{--glyph:31px;border-inline-start:1px solid #ffffff40!important;border-radius:0}
-body #home-ui #btn-attack{padding:2px 0 4px;border-radius:50% 50% 16px 16px;background:radial-gradient(ellipse at top,#ffb732,#df4914 62%,#a6290a)!important;border:2px solid #ffe690!important;box-shadow:inset 0 -3px #a1280988,0 2px #743515,0 3px 5px #37201188!important;color:#fff7cf;--glyph:clamp(38px,9.7vh,58px)}
-@media(max-width:570px){
- #home-ui .home-actions .duck-home-tools{background:#082b3cee;border-radius:13px;margin:0;border:1px solid #ffda87;padding:3px}
+body #status-cluster #duck-wallet-shortcut .ic-coin{height:18px;width:18px}
+body #status-cluster :is(#base-stats,#duck-wallet-shortcut) b{-webkit-text-stroke:0}
+body #status-cluster #btn-sound,body #home-ui .home-actions #quick-toggle{
+ position:fixed;right:calc(7px + var(--safe-rt));top:calc(6px + var(--safe-t));width:44px;height:44px;min-height:44px;--glyph:32px;
+ background:#113747eb!important;border:1.5px solid #ffdb84!important;border-radius:15px;box-shadow:0 2px #795125!important
 }
-body #home-ui .home-actions,body #status-cluster:not(:has(#res[hidden])),body #ally-tab{background:#ffedc4!important;border:2px solid #ab632e!important;box-shadow:inset 0 0 0 2px #fff9dc,0 2px #754022,0 4px 6px #3a240e50!important}
-body #home-ui .home-actions{padding:5px 9px 3px;gap:2px}
-body #home-ui .home-actions button small,body #status-cluster :is(#base-stats,#duck-wallet-shortcut) b{color:#532e1b!important;text-shadow:none!important;-webkit-text-stroke:0!important}
-#home-ui #army-count{color:#fff2a9!important;background:#703910!important}
-body #home-ui .home-actions .duck-home-tools,body #status-cluster #btn-sound{border-inline-start:1px solid #cd935e!important}
-body #status-cluster #stores .pill{background:#764527!important}
-body #ally-tab i{color:#713d13}
-body #home-ui #btn-attack{background:#e9541e!important}
-@media(max-width:570px){body #home-ui .home-actions .duck-home-tools{background:#ffedc4;border:2px solid #ab632e}}
-body #home-ui #army-count{color:#fff8b4}
-body #ally-tab{height:54px;width:34px;margin-top:-27px;border-radius:0 14px 14px 0}
+body #home-ui .home-actions #quick-toggle{right:calc(59px + var(--safe-rt));align-items:center;justify-content:center}
+#home-ui #quick-toggle:before{width:10px;height:10px;background:#ffdc78;border-radius:3px;box-shadow:14px 0 #ffdc78,0 14px #ffdc78,14px 14px #ffdc78;position:relative;left:-7px;top:-7px}
+body #home-ui .home-actions #quick-toggle[aria-expanded=true]{background:#037b76!important}
+body #home-ui .home-actions .duck-home-tools{
+ position:fixed;inset:calc(58px + var(--safe-t)) calc(7px + var(--safe-rt)) auto auto;display:grid;
+ grid-template-columns:repeat(3, minmax(0,1fr));gap:8px 4px;padding:9px 7px;pointer-events:auto;
+ width:min(265px,70vw);max-height:calc(100dvh - 77px - var(--safe-t) - var(--safe-b));overflow:auto;background:#fff5d9;
+ border:2px solid #ffc966;border-radius:18px;box-shadow:0 3px 0 #905425,0 5px 10px #12273766;--glyph:39px;--cell:100%
+}
+body #home-ui .home-actions .duck-home-tools[hidden]{display:none}
+body #home-ui .duck-home-tools :is(#btn-guard,#btn-map){--row:0%}
+body #home-ui .home-actions .duck-home-tools button small{color:#4d321c;text-shadow:none;-webkit-text-stroke:0;font-size:12px}
+body #ally-tab{height:54px;width:34px;margin-top:-27px;border-radius:0 14px 14px 0;background:#14506d;border:2px solid #ffe092;border-left:0}
+@media(max-height:340px){#home-ui{--main-size:43px;--side:65px}}
+/* Small static colour discs separate icons from grass and buildings. */
+body #home-ui .home-actions :is(#btn-build,#btn-army,[data-home-service=shop]){
+ isolation:isolate;padding-top:4px
+}
+body #home-ui .home-actions .dock button{position:relative}
+body #home-ui .home-actions :is(#btn-build,#btn-army,[data-home-service=shop]):after{
+ content:'';position:absolute;top:3px;width:var(--glyph);height:var(--glyph);z-index:-1;pointer-events:none;
+ border-radius:50%;background:linear-gradient(#fffce5,#f8cf77);border:2px solid #ffedaf;box-shadow:0 0 0 1px #884419,0 2px 3px #4a2c1580
+}
+body #home-ui .home-actions :is(#btn-build,#btn-army,[data-home-service=shop]):before{
+ width:calc(var(--glyph) * .85);height:calc(var(--glyph) * .85);margin:calc(var(--glyph) * .08) 0 calc(var(--glyph) * .064)
+}
+body #home-ui #army-count{bottom:auto;top:calc(-1 * var(--glyph));left:85%;background:#113959;border:1px solid #ffe997;line-height:1.16}
+body #home-ui .home-actions .duck-home-tools button{height:auto;min-height:54px}
+body #home-ui .home-actions .duck-home-tools button[hidden]{display:none}
+
 body #sheet:has(.sheet-body.base-catalog){background:#ffedc4!important}
 body #sheet:has(.base-catalog) .sheet-head{background:#7d4125!important;text-shadow:0 1px #482411}
 #sheet .sheet-head .hire-builder{margin-inline-start:auto;display:flex;align-items:center;font-size:clamp(11px,3vh,16px);gap:4px;background:#fff3d2;color:#67330c;box-shadow:none;border:0;border-radius:9px;padding:0 6px;min-height:30px}
@@ -1248,7 +1287,7 @@ body #sheet .base-catalog .cards button.card .cost{font-size:inherit}
  transition:scale 155ms cubic-bezier(.18,1.65,.4,1)
 }
 :is(button,[role="button"],a[href],.tcard,.card,.map-card,.btn,select):not(:disabled):active{
- scale:.93;filter:brightness(1.14);transition:scale 45ms ease-out
+ scale:.94;transition:scale 45ms ease-out
 }
 @media(prefers-reduced-motion:reduce){
  :is(button,[role="button"],a[href],.tcard,.card,.map-card,.btn,select):not(:disabled):active{scale:none;transition:none}

@@ -8395,6 +8395,13 @@ function frame(t) {
   if (crowded !== crowdedRaid) { crowdedRaid = crowded; fit(); }
 
   var assemblyLoading = !OPENING && assemblyStep(t);
+  // Freeze only the covered home canvas. Timers, production and HUD stay live.
+  if(screen==='home' && !OPENING && !assembly && !assemblyLoading && !cameraFrame &&
+     !moving && !placing && !NEST_TOUR && sheetOpen()){
+    nextIdleDraw=0;idleDrawElapsed=0;
+    if(t>=nextTutorialTick){nextTutorialTick=t+100;tutTick();popTick();}
+    return;
+  }
   positionTankMarkers();
   positionBoostClocks();
   var cameraGesture = gesture && (gesture.pinch || (gesture.moved && !gesture.hold && t - gesture.lastPan < 120));
@@ -8414,7 +8421,11 @@ function frame(t) {
       if(OPENING)OPENING.warm=false;
       draw(dt+idleDrawElapsed); idleDrawElapsed=0;
       if(OPENING)openingDrawn(t);
-      if (idleHome) nextIdleDraw=Math.max(t, (nextIdleDraw || t)+1000/QUALITY[quality].idleFps);
+      if (idleHome) {
+        var fps=QUALITY[quality].idleFps;
+        if(!OPENING && !selected && !guardPick && D.buildings.length>=100)fps=Math.min(30,fps);
+        nextIdleDraw=Math.max(t,(nextIdleDraw || t)+1000/fps);
+      }
     }
     if (screen === 'raid' && R.over) {
       R.finalFrameDrawn = true;
@@ -8746,7 +8757,9 @@ function boot() {
   $('raid-hand').onclick = toggleRaidHand;
   $('btn-end').onclick = function () { if(R&&R.drill)return exitDrill();if (R && !R.over) endRaid(); };
   $('btn-sound').onclick = soundMenu;
-  window.duckBack = function () { if(duckVideoWait)return cancelDuckVideoWait();if(OPENING)return; if(R&&R.drill)return exitDrill();if(guardPick)return guardMode(false);if($('ndlab')){$('ndlab').back();return;}  if (assembly) { endAssembly(); return; } if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if ($('base-naming').open) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (screen === 'raid' && R && R.over && !R.result) goHome(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
+  window.duckBack = function () {
+    if($('quick-tools')&&!$('quick-tools').hidden){$('quick-toggle').click();return;}
+     if(duckVideoWait)return cancelDuckVideoWait();if(OPENING)return; if(R&&R.drill)return exitDrill();if(guardPick)return guardMode(false);if($('ndlab')){$('ndlab').back();return;}  if (assembly) { endAssembly(); return; } if (POP_OPEN && POP_OPEN.classList.contains('building-brief')) { closeBuildingBrief(); return; } if ($('base-naming').open) return; if (SCOUT_EL) { scoutClose(); return; } if ($('sheet').classList.contains('open')) closeSheet(); else if (screen === 'raid' && R && R.over && !R.result) goHome(); else if (placing) cancelPlace(); else if (moving) cancelMove(); else if (selected) selectBuilding(null); };
   window.duckPause = flushRaidProgress;
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushRaidProgress(); });
   sheetPrime(['h_colonel']);   // other heroes load when needed for a raid
@@ -9379,15 +9392,15 @@ drawGround = function (want) {
   var dpr = view.dpr, theme = groundTheme(), zooming = (gesture && gesture.pinch) || performance.now() < wheelZoomUntil, s = LAND.scale; want = want || cam.s;
   // While the camera moves, tiles of a nearby size are good enough; a still picture gets its exact size.
   if (!s || !zooming && Math.abs(want - s) > .001 && !(cam.s !== want && want < s && want > s * .7)) s = LAND.scale = want;
-  var ox = view.w / 2 + cam.x, oy = view.h / 2 + cam.y, small = landSmall(theme), q = cam.s / small.s, px = Math.round(LAND.side * dpr), step = LAND.side * cam.s / s, head = FIELD_INDEX + ':' + theme + ':' + s + ':' + px + ':';
+  var ox = view.w / 2 + cam.x, oy = view.h / 2 + cam.y, small = landSmall(theme), q = cam.s / small.s, px = Math.round(LAND.side * (screen==='home' && D && D.buildings.length>=100 ? Math.min(dpr,1.25) : dpr)), step = LAND.side * cam.s / s, head = FIELD_INDEX + ':' + theme + ':' + s + ':' + px + ':';
   var i0 = Math.floor(-ox / step), i1 = Math.floor((view.w - ox) / step), j0 = Math.floor(-oy / step), j1 = Math.floor((view.h - oy) / step), gaps = [], got = [], i, j, key, cv, t0 = performance.now();
   LAND.keep = Math.max(30, (i1 - i0 + 3) * (j1 - j0 + 3)); if (zooming && (i1 - i0 + 1) * (j1 - j0 + 1) > 60) { i1 = i0 - 1; }
   for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) { key = head + i + ',' + j; cv = LAND.tiles.get(key); if (cv) { LAND.tiles.delete(key); LAND.tiles.set(key, cv); got.push([i, j, cv]); } else gaps.push([i, j, key]); }
-  if (!zooming && gaps.length) { // nearest to the middle first, one a frame
+  if (!zooming && !(cameraFrame && screen==='home') && gaps.length) { // nearest to the middle first, one a frame
     var mx = (i0 + i1) / 2, my = (j0 + j1) / 2; gaps.sort(function (a, b) { return Math.abs(a[0] - mx) + Math.abs(a[1] - my) - Math.abs(b[0] - mx) - Math.abs(b[1] - my); });
     var first = LAND.seen !== FIELD_INDEX + ':' + theme; if (first) { LAND.seen = FIELD_INDEX + ':' + theme; LAND.next = t0 + 4000; }   // a screen that has just opened is painted whole, while nothing moves yet
     do { var g = gaps.shift(); got.push([g[0], g[1], landTile(g[2], theme, s, g[0], g[1], px)]); } while (gaps.length && first && (!OPENING || performance.now()-t0<12)); if (gaps.length) dirty = true;
-  } else if (!zooming && !(gesture && gesture.moved) && (OPENING || !(LAND.next > t0))) { LAND.next = t0 + 250; if (OPENING) OPENING.warm = true; // then the ring just outside the screen, so a slow drag never meets a gap
+  } else if (!zooming && !cameraFrame && !(gesture && gesture.moved) && (OPENING || !(LAND.next > t0))) { LAND.next = t0 + 250; if (OPENING) OPENING.warm = true; // then the ring just outside the screen, so a slow drag never meets a gap
     ring: for (j = j0 - 1; j <= j1 + 1; j++) for (i = i0 - 1; i <= i1 + 1; i++) { key = head + i + ',' + j; if (LAND.tiles.has(key)) continue; landTile(key, theme, s, i, j, px); if (OPENING) { OPENING.warm = false; if (performance.now() - t0 < 12) continue; } break ring; }
   }
   if (gaps.length || i1 < i0) { ctx.fillStyle = GROUNDS[theme].outer[1]; ctx.fillRect(0, 0, view.w, view.h); ctx.drawImage(small.cv, ox + small.x * q, oy + small.y * q, 1280 * q, 960 * q); }
@@ -9509,17 +9522,21 @@ paintGround = (function (raw) { return function (c, themeIndex) {
 // ---------- cheaper buildings in battle ----------
 // A building at rest is painted once at the current zoom and then copied; one that is firing, hit, damaged or fallen is
 // drawn the normal way. Anything fully off screen is skipped.
-var STILL = new Map(), STILL_S = 0;
+var STILL = new Map(), STILL_S = 0, stillBakedAt = -1;
 drawBuilding = (function (raw) { return function (b, scene) {
   if (screen !== 'raid' || scene !== R || B[b.k].wall) return raw(b, scene);
   var c = center(b), p = toScreen(c.x, c.y), m = 3.4 * cam.s; if (p.x < -m || p.x > view.w + m || p.y < -m || p.y > view.h + m) return;
   var t = R.now || now(), px = cam.s * view.dpr;
   if (b.kit || b.dead || b.hp < b.max * .5 || b.press || b.winding || b.frozenUntil || b.k === 'flamecrew' || t - b.hitAt < 320 || t - b.fire < 420 || (b.k === 'hq' && hqCombatFrame(b)) || gesture && gesture.pinch || ctx.globalAlpha !== 1) return raw(b, scene);
+  // Never read pixels from the canvas while dragging or pinching.
+  if(cameraFrame || (gesture && gesture.pinch))return raw(b,scene);
   if (Math.abs(px - STILL_S) > .01) { STILL.clear(); STILL_S = px; }
   var key = b.k + b.lv + (B[b.k].turret ? ':' + ((Math.round((b.aim === undefined ? 2.36 : b.aim) / (Math.PI / 8)) % 16 + 16) % 16) : ''), im = STILL.get(key);
   if (im === undefined) {
     var art = B[b.k].turret ? levelArt(b.lv, ART.turrets[B[b.k].turret].stages) : levelArt(b.lv, ART.buildings[B[b.k].art].stages);
     if (px > 90 || STILL.size > 140 || !ready(img(art.file)) || art.pedestal && !ready(img(art.pedestal))) return raw(b, scene);
+    if(stillBakedAt===last)return raw(b,scene);
+    stillBakedAt=last;
     im = bakeStill(b, scene, raw, p); STILL.set(key, im);
   }
   if (!im) return raw(b, scene);
@@ -9615,7 +9632,22 @@ scoutShow = (function (raw) { return function (base, visiting) { if (!base.field
   var bar = h('div'); bar.id = 'rts-bar'; bar.hidden = true;
   bar.innerHTML = '<button class="sub" id="rts-auto">' + duckText('บุกเอง') + '</button><button class="sub" id="rts-all">' + duckText('ทั้งหมด') + '</button><button id="rts-order" aria-pressed="false"><span>✋ </span><span>' + duckText('สั่งทัพ') + '</span></button>'; document.body.appendChild(bar);
   var gb = h('div'); gb.id = 'guard-bar'; gb.hidden = true; document.body.appendChild(gb);
-  var dock = document.querySelector('#home-ui .dock'), b1 = h('button', 'round', '🛡<small>' + kitText('ซ้อมฟรี','Drill') + '</small>'), b2 = h('button', 'round', '🗺<small>' + duckText('แผนที่') + '</small>'); b1.id = 'btn-guard'; b2.id = 'btn-map'; b1.hidden = b2.hidden = true; b1.onclick=startDrill;b1.setAttribute('aria-label',kitText('ซ้อมป้องกันฟรี ไม่เสียทรัพยากร','Free defense drill')); b2.onclick = fieldMenu; dock.append(b1, b2);
+  var dock = document.querySelector('#home-ui .dock'), b1 = h('button', 'round', '🛡<small>' + kitText('ซ้อมฟรี','Drill') + '</small>'), b2 = h('button', 'round', '🗺<small>' + duckText('แผนที่') + '</small>'); b1.id = 'btn-guard'; b2.id = 'btn-map'; b1.hidden = b2.hidden = true; b1.onclick=startDrill;b1.setAttribute('aria-label',kitText('ซ้อมป้องกันฟรี ไม่เสียทรัพยากร','Free defense drill')); b2.onclick = fieldMenu;   var tools=document.querySelector('#home-ui .duck-home-tools'),toggle=$('quick-toggle');
+  tools.append(b1,b2);
+  toggle.setAttribute('aria-label',tools.getAttribute('aria-label'));
+  function expandTools(open){
+    tools.hidden=!open;
+    toggle.setAttribute('aria-expanded',String(open));
+  }
+  toggle.onclick=function(){expandTools(tools.hidden);};
+  tools.addEventListener('click',function(e){if(e.target.closest('button'))expandTools(false);});
+  document.addEventListener('pointerdown',function(e){
+    if(!tools.hidden&&!tools.contains(e.target)&&!toggle.contains(e.target))expandTools(false);
+  },true);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&!tools.hidden){expandTools(false);toggle.focus();e.stopImmediatePropagation();}
+  },true);
+
   $('rts-order').onclick = toggleRaidHand;
   $('rts-all').onclick = function () { ducksOut().forEach(function (t) { t.selected = true; }); refreshCommandButton(); dirty = true; };
   $('rts-auto').onclick = function () { var l = squad(); if (!l.length) l = ducksOut(); sendOrder(l, { cmd: 'auto' }); setManual(false); toast(duckText('เป็ดบุกเองแล้ว')); };
