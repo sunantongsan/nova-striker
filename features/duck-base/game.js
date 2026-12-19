@@ -3101,6 +3101,13 @@ function sprite(a, wx, wy, opt) {
   ctx.drawImage(im, x, y, im.width * k * sx, im.height * k * sy);
   if (alpha !== 1) ctx.restore();
 }
+// A tapped building at home squirms like jelly: the foot stays planted while the body squashes, hops and sways to rest.
+var TAP_WIGGLE = 950, tapWiggleUntil = 0;
+function tapWiggle(b, time) {
+  var t = (time - (b.tapAt || 0)) / 1000; if (!(t >= 0 && t * 1000 < TAP_WIGGLE)) return null;
+  var fade = Math.exp(-3.3 * t) * Math.min(1, (TAP_WIGGLE / 1000 - t) * 8), k = fade / Math.max(1, Math.sqrt(B[b.k].size / 2)), jelly = Math.sin(t * 23);
+  return { lean: .34 * k * Math.sin(t * 25), sx: 1 + .19 * k * jelly, sy: 1 - .22 * k * jelly, hop: t > .07 && t < .31 ? .24 * k * Math.sin((t - .07) / .24 * Math.PI) : 0 };
+}
 function wobble(o) { // jelly pop when placed / upgraded, squish when hit
   var t = (now() - (o.pop || 0)) / 1000, h = (now() - (o.hitAt || 0)) / 1000, sx = 1, sy = 1;
   if (t < .7) { var w = Math.exp(-6 * t) * Math.sin(t * 22); sx = 1 + w * .18; sy = 1 - w * .22; }
@@ -3426,7 +3433,7 @@ function drawWall(b, scene) {
   var list = scene.buildings;
   if (!WALLSET || WALLSET.list !== list) buildWallSet(list);
   var mask = wallMask(b, set), cx = b.x + .5, cy = b.y + .5;
-  var t = now(), animated = t - (b.pop || 0) < 700 || t - (b.hitAt || 0) < 250;
+  var t = now(), animated = t - (b.pop || 0) < 700 || t - (b.tapAt || 0) < TAP_WIGGLE || t - (b.hitAt || 0) < 250;
   if (mask & 1) { sprite(set.linky, cx, cy - .5); sprite(set.linky, cx, cy); }
   if (mask & 2) { sprite(set.linkx, cx - .5, cy); sprite(set.linkx, cx - 1, cy); }
   if (set.post) sprite(set.post, cx, cy, animated ? {squash:wobble(b)} : null);
@@ -9140,7 +9147,7 @@ input.tap = function (w, point) {
       var tapPos=toScreen(w.x,w.y), ring=h('i','base-tap-ring');
       ring.style.left=tapPos.x+'px';ring.style.top=tapPos.y+'px';
       document.body.appendChild(ring);setTimeout(function(){ring.remove();},320);
-      b.pop = now() - 450; sfx('tap'); buzz('light'); } dirty = true;
+      b.tapAt = now(); tapWiggleUntil = b.tapAt + TAP_WIGGLE; nextIdleDraw = 0; sfx('tap'); buzz('light'); } dirty = true;
   } else if (screen === 'raid' && R && !R.over) { if (R.manual) commandTap(w, point || toScreen(w.x,w.y)); else dropTroop(w.x, w.y); }
 };
 input.press = function (w, e) {
@@ -9311,6 +9318,7 @@ function frame(t) {
       if (idleHome) {
         var fps=QUALITY[quality].idleFps;
         if(!OPENING && !selected && !guardPick && D.buildings.length>=100)fps=Math.min(30,fps);
+        if(now()<tapWiggleUntil)fps=60;
         nextIdleDraw=Math.max(t,(nextIdleDraw || t)+1000/fps);
       }
     }
@@ -9397,7 +9405,7 @@ function drawScene(dt, terrainScale) {
     }
     if (screen === 'home' && !b.movingPreview && b.craft && b.craft.until > renderTime) constructionJobs.push({x:pos.x,y:constructionRoof(b,pos),end:b.craft.until});
     if (b.k === 'wall' && !b.preview && !b.movingPreview &&
-        renderTime-(b.pop || 0) >= 700 && renderTime-(b.hitAt || 0) >= 250) {
+        renderTime-(b.pop || 0) >= 700 && renderTime-(b.tapAt || 0) >= TAP_WIGGLE && renderTime-(b.hitAt || 0) >= 250) {
       list.push({d:b.x+b.y+1, wall:b}); return;
     }
     list.push({ d: b.x + b.y + s, f: function () {
@@ -10440,6 +10448,13 @@ drawBuilding = (function (raw) { return function (b, scene) {
   var d = view.dpr; ctx.drawImage(im.cv, Math.round(p.x * d + im.x) / d, Math.round(p.y * d + im.y) / d, im.cv.width / d, im.cv.height / d);
 }; })(drawBuilding);
 drawBuilding = (function (raw) { return function (b, scene) { raw(b, scene); if (screen === 'raid' && scene === R) drawSpices(b); }; })(drawBuilding);
+drawBuilding = (function (raw) { return function (b, scene) {
+  var w = screen === 'home' && b.tapAt && !b.movingPreview && !(producerMotionPreference && producerMotionPreference.matches) && tapWiggle(b, now());
+  if (!w) return raw(b, scene);
+  var c = center(b), p = toScreen(c.x, c.y);
+  ctx.save(); ctx.translate(p.x, p.y - w.hop * cam.s); ctx.transform(w.sx, 0, w.lean, w.sy, 0, 0); ctx.translate(-p.x, -p.y);
+  try { raw(b, scene); } finally { ctx.restore(); }
+}; })(drawBuilding);
 function bakeStill(b, scene, raw, p) {
   var d = view.dpr, size = Math.ceil(6.4 * cam.s * d), o = document.createElement('canvas'); o.width = o.height = size; var g = o.getContext('2d', { willReadFrequently: true }), main = ctx, x = cam.x, y = cam.y;
   try { ctx = g; g.setTransform(d, 0, 0, d, 0, 0); g.imageSmoothingQuality = 'medium'; cam.x += size / d / 2 - p.x; cam.y += size / d * .62 - p.y; raw(b, scene); } finally { ctx = main; cam.x = x; cam.y = y; }
