@@ -7863,13 +7863,45 @@ function opponentTask(task,done,starting) {
 }
 
 // Draw the complete field using the same terrain, building levels and wall links as the game.
-function basePreview(el, base, zoom) {
+function basePreview(el, base) {
   var cv = h('canvas', 'scout-pic'), area = h('div', 'scout-map-area');
   el.prepend(cv, area);
   var buildings = base.layout.filter(function (b) { return B[b.k]; }).slice().sort(function (a,b) {
     return a.x+a.y+B[a.k].size - b.x-b.y-B[b.k].size;
   });
-  var scene = {buildings:buildings}, bounds = layoutBounds(buildings), closeUp = false, frame = 0;
+  var scene = {buildings:buildings}, bounds = layoutBounds(buildings), frame = 0;
+  var field = FIELDS[base.field.map] || FIELDS[0], half = field.size * H;
+  var focus = buildings.find(function (b) { return b.k === 'hq'; }) || buildings[0];
+  var fingers = new Map(), lens = null;
+  function limitView() {
+    var v = lens, width = v.room.width, height = v.room.height;
+    v.s = clamp(v.s, v.min, v.max);
+    // Keep the centre over terrain and bring the entire island back into view at minimum zoom.
+    var dx = Math.max(0, half + 2 - width / (2 * v.s));
+    var dy = Math.max(0, half * ISO + 3 - height / (2 * v.s));
+    v.x = clamp(v.x, -dx, dx);
+    v.y = clamp(v.y, half * ISO - dy, half * ISO + dy);
+    var edge = (Math.abs(v.x) + Math.abs(v.y / ISO - half)) / half;
+    if (edge > 1) { v.x /= edge; v.y = half * ISO + (v.y - half * ISO) / edge; }
+  }
+  function measure(room) {
+    var min = Math.min(room.width/(2*half+4), room.height/(2*half*ISO+6));
+    var fit = Math.min(room.width/(bounds.right-bounds.left+4), room.height/(bounds.bottom-bounds.top+5));
+    var near = Math.min(room.width/26, room.height/19);
+    if (!lens) {
+      var detail = focus && fit < near;
+      lens = { s: Math.max(min, near, Math.min(fit, near*1.55)),
+        x: detail ? (focus.x-focus.y)*H : focus ? (bounds.left+bounds.right)/2 : 0,
+        y: detail ? (focus.x+focus.y+B[focus.k].size)*H*ISO-1 : focus ? (bounds.top+bounds.bottom-3)/2 : half*ISO };
+    } else if (lens.room.width !== room.width || lens.room.height !== room.height) {
+      lens.s *= min / lens.min;
+      fingers.clear();
+    }
+    lens.room = room; lens.min = min; lens.max = Math.max(60, near*3);
+    lens.cx = room.left + room.width/2; lens.cy = room.top + room.height/2;
+    limitView();
+  }
+
   var files = new Set();
   buildings.forEach(function (b) {
     var def = B[b.k];
@@ -7886,18 +7918,14 @@ function basePreview(el, base, zoom) {
     var w = el.clientWidth, height = el.clientHeight, room = area.getBoundingClientRect();
     if (!room.width || !room.height) return;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = Math.round(w*dpr); cv.height = Math.round(height*dpr);
-    var left = closeUp ? bounds.left : -MAP*H, right = closeUp ? bounds.right : MAP*H;
-    var top = closeUp ? bounds.top : 0, bottom = closeUp ? bounds.bottom : 2*MAP*H*ISO;
-    // Leave room beyond footprints for tall roofs and for walls on the map edge.
-    top -= 4; bottom += 1; left -= 2; right += 2;
-    var scale = Math.min(room.width/(right-left),room.height/(bottom-top));
+    if (cv.width !== Math.round(w*dpr)) cv.width = Math.round(w*dpr);
+    if (cv.height !== Math.round(height*dpr)) cv.height = Math.round(height*dpr);
+    measure(room);
     var keep = [ctx,cam,view,WALLSET], keepField = FIELD_INDEX;
     try {
       setField(base.field.map);
       ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
-      cam = {s:scale,x:room.left+room.width/2-w/2-(left+right)*scale/2,
-        y:room.top+room.height/2-height/2-(top+bottom)*scale/2};
+      cam = {s:lens.s, x:lens.cx-w/2-lens.x*lens.s, y:lens.cy-height/2-lens.y*lens.s};
       view = {w:w,h:height,dpr:dpr};
       paintGround(ctx,clamp(base.ground || 0,0,GROUNDS.length-1));
       buildWallSet(buildings);
@@ -7905,11 +7933,36 @@ function basePreview(el, base, zoom) {
     } finally { ctx=keep[0]; cam=keep[1]; view=keep[2]; WALLSET=keep[3]; setField(keepField); }
   }
   function redraw() { if (el.isConnected && !frame) frame=requestAnimationFrame(paint); }
-  zoom.onclick = function () {
-    closeUp = !closeUp;
-    zoom.textContent = duckText(closeUp ? 'ดูทั้งฐาน' : 'ดูผังใกล้');
-    redraw();
-  };
+  function moveView(from, to, ratio) {
+    var v = lens, scale = clamp(v.s*ratio, v.min, v.max);
+    v.x += (from.x-v.cx)/v.s - (to.x-v.cx)/scale;
+    v.y += (from.y-v.cy)/v.s - (to.y-v.cy)/scale;
+    v.s = scale; limitView(); redraw();
+  }
+  function touch() {
+    var points = Array.from(fingers.values()), a = points[0], b = points[1] || a;
+    return {x:(a.x+b.x)/2, y:(a.y+b.y)/2, distance:Math.max(8,Math.hypot(a.x-b.x,a.y-b.y))};
+  }
+  cv.addEventListener('pointerdown', function (e) {
+    if (!lens || fingers.size >= 2 || e.button !== 0) return;
+    cv.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!fingers.has(e.pointerId)) return;
+    var before = touch();
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    var after = touch();
+    moveView(before,after,after.distance/before.distance);
+  });
+  function release(e) { fingers.delete(e.pointerId); }
+  ['pointerup','pointercancel','lostpointercapture'].forEach(function (type) { cv.addEventListener(type,release); });
+  cv.addEventListener('wheel', function (e) {
+    if (!lens) return;
+    e.preventDefault();
+    var point = {x:e.clientX,y:e.clientY};
+    moveView(point,point,Math.exp(-clamp(e.deltaY,-150,150)*.002));
+  },{passive:false});
   files.forEach(function (file) {
     var image = img(file);
     if (ready(image)) return;
@@ -7965,8 +8018,7 @@ function scoutShow(base,visiting) {
     el.appendChild(next);
     var go = h('button', 'scout-go', duckText('⚔ บุก!')); go.onclick = function () { scoutClose(); beginPlayerRaid(base); }; el.appendChild(go);
   }
-  var zoom = h('button','btn scout-zoom',duckText('ดูผังใกล้')); el.appendChild(zoom);
-  basePreview(el,base,zoom);
+  basePreview(el,base);
 }
 function escapeText(t) { var d = document.createElement('div'); d.textContent = String(t || ''); return d.innerHTML; }
 function findBase(options) {
