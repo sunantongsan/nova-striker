@@ -398,9 +398,11 @@ var SFX = {
   sizzle: function () { noise({ type: 'highpass', f: 4500, vol: .14, a: .02, d: .4 }); noise({ type: 'lowpass', f: 600, f2: 200, vol: .18, d: .15 }); },
   squish: function () { noise({ type: 'lowpass', f: 1500, f2: 250, vol: .32, d: .22 }); tone({ f: 260, f2: 90, type: 'sine', vol: .22, d: .18 }); tone({ f: 900, f2: 1300, type: 'sine', vol: .05, d: .08, at: .12 }); },
   chime: function () { [1568, 2093].forEach(function (f, i) { tone({ f: f, type: 'sine', vol: .07, d: .2, at: i * .05 }); }); },
+  zap: function () { tone({ f: 90, f2: 180, type: 'sawtooth', vol: .07, d: .34, vib: 26, vibAmt: 24 }); tone({ f: 1250, f2: 1700, type: 'sine', vol: .035, d: .3, vib: 40, vibAmt: 60 }); },
+  blower: function () { noise({ type: 'bandpass', f: 500, f2: 1500, q: .9, vol: .34, a: .05, d: .55 }); tone({ f: 170, f2: 330, type: 'triangle', vol: .06, d: .45 }); },
   error: function () { tone({ f: 220, type: 'square', vol: .08, d: .12 }); tone({ f: 180, type: 'square', vol: .08, d: .16, at: .12 }); }
 };
-var SFX_GAP = { gem: 600, built: 700, quackHi: 140, quackLo: 220, peep: 150, cackle: 500, bark: 260, squawk: 300, oink: 300, wee: 250, pew: 70, whirl: 300, swoosh: 160, gust: 300, swing: 90,
+var SFX_GAP = { zap: 420, blower: 400, gem: 600, built: 700, quackHi: 140, quackLo: 220, peep: 150, cackle: 500, bark: 260, squawk: 300, oink: 300, wee: 250, pew: 70, whirl: 300, swoosh: 160, gust: 300, swing: 90,
   twang: 90, cooker: 300, spray: 140, flame: 180, stone: 80, boom: 160, sizzle: 200, squish: 120, chime: 160, crash: 120, cracker: 90, quack: 90, deploy: 70, stab: 60, smash: 80, bite: 80, shot: 50, fire: 120, egg: 90, water: 60, thud: 50, wall: 80, duckdie: 150, meow: 400, dig: 250, heal: 300, hiss: 300 };
 var SFX_MUST = { gem: 1, built: 1, crash: 1, boom: 1, win: 1, lose: 1, horn: 1, tap: 1, done: 1, coin: 1, error: 1, colonel: 1, build: 1 };
 function sfx(name) {
@@ -529,6 +531,25 @@ var carrotStages = Array.from({length:MAX_LV}, function (_, i) {
 });
 carrotStages.byLevel = [null].concat(carrotStages);
 ART.turrets.carrottower = {stages:carrotStages};
+// Household towers: five sculpts with three paint steps each. reach/height/side place the muzzle in tiles, pivot is
+// where the head sits on its base, coils are the spark tips on the microwave roof (forward, side, height).
+var HOUSEHOLD = {
+  popcorn: {restAim:5, pivot:1.50, reach:[.66,.70,.50,.50,.52], height:[2.42,2.47,2.30,2.30,2.34]},
+  microwave: {restAim:3, pivot:.62, reach:[1.07,1.07,1.07,1.07,1.07], height:[1.20,1.20,1.20,1.20,1.20], side:.21,
+    coils:[[[-.12,0]],[[-.12,-.46],[-.12,.46]],[[-.12,-.46],[-.12,.46]],[[-.12,-.48],[-.23,0],[-.12,.48]],[[.17,-.48],[.17,.48],[-.33,-.48],[-.33,.48]]]},
+  dryer: {restAim:4, pivot:.70, reach:[1.11,1.11,1.11,1.11,1.11], height:[1.82,1.82,1.82,1.82,1.82]}
+};
+Object.keys(HOUSEHOLD).forEach(function (key) {
+  var form = HOUSEHOLD[key], stages = [];
+  for (var lv = 1; lv <= MAX_LV; lv++) {
+    var tier = stageOf(lv) - 1;
+    stages.push({ file: key + '_' + String(lv).padStart(2, '0') + '.webp', cell: 224, ax: 112, ay: 156.4, ppu: 64, columns: 5,
+      restAim: form.restAim * Math.PI / 8, household: true, muzzleReach: form.reach[tier], muzzleHeight: form.height[tier],
+      muzzleSide: form.side || 0, pivot: form.pivot, coils: form.coils && form.coils[tier] });
+  }
+  stages.byLevel = [null].concat(stages);
+  ART.turrets[key] = { stages: stages };
+});
 var WALL_ART = [null];
 for (var wallLv = 1; wallLv <= MAX_LV; wallLv++) {
   var wallTier = Math.ceil(wallLv * 6 / MAX_LV), wallSet = ART.walls[wallTier] || ART.walls['1'];
@@ -562,6 +583,9 @@ var B = {
   watergun:      { name: duckText('ป้อมวาฬพ่นฟ้า'), size: 2, turret: 'watergun',  hp: 600, res: 'honey', cost: 22000, time: 60, kind: 'defense', range: 9, dmg: 60, rate: 1, shot: 'water', air: true, unlock: 4, max: [0, 0, 0, 1, 1, 2, 2, 3] },
   chili:         { name: duckText('ป้อมมังกรพริก'),       size: 2, turret: 'chili',      hp: 650, res: 'honey', cost: 40000, time: 90, kind: 'defense', range: 5, dmg: 40, rate: 0.55, shot: 'chili', ground: true, air: true, unlock: 6, max: [0, 0, 0, 0, 0, 1, 1, 2] },
   flamecrew:     { name: duckText('ป้อมเป็ดพ่นไฟ'), size: 2, turret: 'flamecrew', hp: 720, res: 'honey', cost: 32000, time: 90, kind: 'defense', range: 4.2, dmg: 55, rate: 1.15, shot: 'flamefan', ground: true, unlock: 7, max: [0, 0, 0, 0, 0, 0, 1, 1, 2] },
+  popcorn:       { name: duckText('ป้อมป๊อปคอร์น'), size: 2, turret: 'popcorn', hp: 760, res: 'honey', cost: 120000, time: 120, kind: 'defense', range: 8.5, dmg: 46, rate: 1.4, shot: 'popcorn', splash: 1.6, air: true, unlock: 9, max: [0] },
+  microwave:     { name: duckText('ป้อมไมโครเวฟ'), size: 2, turret: 'microwave', hp: 900, res: 'honey', cost: 260000, time: 150, kind: 'defense', range: 6.5, dmg: 8, rate: .25, shot: 'beam', ground: true, air: true, unlock: 11, max: [0] },
+  dryer:         { name: duckText('ป้อมไดร์เป่าผมยักษ์'), size: 2, turret: 'dryer', hp: 950, res: 'honey', cost: 420000, time: 180, kind: 'defense', range: 5.5, dmg: 24, rate: 2.6, shot: 'wind', ground: true, unlock: 13, max: [0] },
   alliance:      { name: duckText('รังพันธมิตร'), size: 3, art: 'alliance', hp: 1000, res: 'honey', cost: 12000, time: 3600, kind: 'alliance', unlock: 3, free: true, max: [0, 0, 1, 1, 1, 1, 1, 1] },
   wall:          { name: duckText('กำแพง'),               size: 1, wall: true,           hp: 300, res: 'honey', cost: 50, time: 0, kind: 'wall', max: [0, 25, 50, 75, 100, 125, 150, 175] }
 };
@@ -589,6 +613,8 @@ Object.keys(B).forEach(function(k){
 if(typeof ART!=='undefined')['forge','studio','hangar','barracks'].forEach(function(k){
   var art={file:'nd_'+(k==='barracks'?'yard':k)+'.webp',ax:208,ay:272,w:416,h:416,ppu:133};
   var stages=[art]; stages.byLevel=[null].concat(Array(15).fill(art));
+  // The workshops are rebuilt as a giant helmet and a giant toolbox at level 6, and gilded at level 9.
+  if(k==='forge'||k==='studio')for(var lv=6;lv<=15;lv++)stages.byLevel[lv]={file:'nd_'+k+(lv<9?'_2':'_3')+'.webp',ax:240,ay:310,w:480,h:480,ppu:133};
   ART.buildings[k]={stages:stages,rubble:ART.buildings.lab.rubble};
 });
 function bCost(k,lv){
@@ -1866,8 +1892,8 @@ function damage(target, amount, from) {
       sfx(target.side === 'cat' && target.kind!=='guard_colonel' ? 'meow' : 'duckdie'); R.fx.push({ t: 'puff', x: target.x, y: target.y, life: 1.2, max: 1.2 }); }
   }
 }
-var TURRET_SFX = { carrottower: 'twang', slingshot: 'twang', boxtower: 'pew', mortar: 'toaster', watergun: 'spray', chili: 'flame', flamecrew: 'flame' };
-var LAND_SFX = { rock: 'stone', toast: 'boom', water: 'water', chili: 'sizzle', tomato: 'squish', cracker: 'cracker', pebble: 'thud', feather: 'thud', magic: 'chime' };
+var TURRET_SFX = { carrottower: 'twang', slingshot: 'twang', boxtower: 'pew', mortar: 'toaster', watergun: 'spray', chili: 'flame', flamecrew: 'flame', popcorn: 'twang', microwave: 'zap', dryer: 'blower' };
+var LAND_SFX = { rock: 'stone', toast: 'boom', water: 'water', chili: 'sizzle', tomato: 'squish', popcorn: 'cracker', cracker: 'cracker', pebble: 'thud', feather: 'thud', magic: 'chime' };
 var CRY = { fork: 'quackHi', thief: 'quackHi', digger: 'quackHi', duckling: 'peep', sling: 'quackHi', giant: 'quackLo', pot: 'quackLo', bomber: 'quackHi', chef: 'quack', nurse: 'quack',
   witch: 'cackle', dog: 'bark', h_king: 'bark', egret: 'squawk', h_queen: 'squawk', pig: 'oink', mop: 'quackHi', plane: 'wee', kite: 'wee', prop: 'wee', fan: 'quackLo', fanlet: 'peep', balloon: 'quackHi', h_colonel: 'quackLo' };
 var ATK_SFX = { sling: 'pew', mop: 'whirl', plane: 'swoosh', kite: 'swoosh', fan: 'gust', fanlet: 'gust', giant: 'swing', pot: 'swing', h_colonel: 'swing', pig: 'oink', prop: 'swing' };
@@ -2205,9 +2231,28 @@ function catTick(t, dt) {
 function toasterFacing(b) {
   return b.aim !== undefined && Math.cos(b.aim) - Math.sin(b.aim) > 0 ? -1 : 1;
 }
+// The microwave holds one target and heats it: the longer the beam stays, the harder it burns.
+function beamHeat(b) { return b.heat > 2.4 ? 6 : b.heat > 1 ? 2.5 : 1; }
+function beamKeeps(b, o, c, r2, time) {
+  return o && !o.dead && !o.under && !(o.invis > time) && (o.x - c.x) * (o.x - c.x) + (o.y - c.y) * (o.y - c.y) <= r2;
+}
+// The dryer pushes ground troops back along its breath. Big ones barely budge.
+function blowBack(t, dx, dy) {
+  var far = U[t.kind].hero || U[t.kind].space >= 10 ? .55 : 1.5;
+  t.blow = { x: dx * far / .3, y: dy * far / .3, left: .3 };
+  t.path = null; t.wall = null;
+}
+function blowTick(t, dt) {
+  var x = t.x + t.blow.x * dt, y = t.y + t.blow.y * dt;
+  var tile = Math.floor(y) * MAP + Math.floor(x), open = x > 1 && y > 1 && x < MAP - 1 && y < MAP - 1 &&
+    (!grid()[tile] || tile === Math.floor(t.y) * MAP + Math.floor(t.x));
+  if (open) { t.x = x; t.y = y; }
+  t.blow.left -= dt;
+  if (!open || t.blow.left <= 0) { t.blow = null; t.path = null; t.wall = null; }
+}
 function turretTick(b, dt) {
   if(!b.dead&&(b.ice||b.burning)&&kitStatus(b,dt))return;
-  var d = B[b.k]; if (d.kind !== 'defense' || b.dead || b.frozenUntil>R.aidClock) return; b.cool -= dt;
+  var d = B[b.k]; if (b.beamOn && b.frozenUntil>R.aidClock) { b.beamOn = null; b.heat = 0; } if (d.kind !== 'defense' || b.dead || b.frozenUntil>R.aidClock) return; b.cool -= dt;
   var c = center(b), lv = b.lv, range = b.parts?b.parts.range:d.range, r2 = range * range, m2 = (d.minRange || 0) * (d.minRange || 0), target = null, best = 1e9, T = R.now || battleClock(), ducks = R.ducks || R.troops;
   for (var i = 0; i < ducks.length; i++) { var o = ducks[i]; if (o.dead || o.side !== 'duck' || o.under || o.invis > T) continue; var air = !!U[o.kind].air; if (air ? !d.air && !(b.kit&&b.kit.includes(3,2)) : !d.ground) continue;
     var dx = o.x - c.x, dy = o.y - c.y, dd = dx * dx + dy * dy; if (dd <= r2 && dd >= m2 && dd < best) { best = dd; target = o; } }
@@ -2215,6 +2260,11 @@ function turretTick(b, dt) {
     if (!zone.decoy || zone.dead) continue;
     var distance=(zone.x-c.x)**2+(zone.y-c.y)**2;
     if (distance>=m2 && distance<=r2) { target=zone; break; }
+  }
+  if (d.shot === 'beam') {
+    if (target && !target.decoy && beamKeeps(b, b.beamOn, c, r2, T)) target = b.beamOn;
+    if (target !== b.beamOn) { b.beamOn = target; b.heat = 0; }
+    if (target) b.heat += dt;
   }
   if (!target) { b.press = 0; b.winding = false; return; }
   var want = Math.atan2(target.y - c.y, target.x - c.x), diff = Math.atan2(Math.sin(want - b.aim), Math.cos(want - b.aim));
@@ -2232,7 +2282,7 @@ function turretTick(b, dt) {
     if (b.press < .38) return;
   }
   if (b.cool <= 0 && Math.abs(diff) < .35) {
-    b.cool = d.rate; b.fire = T; signalHqDefense(T); sfx(TURRET_SFX[b.k] || 'shot');
+    b.cool = d.rate; b.fire = T; signalHqDefense(T); if (d.shot !== 'beam' || b.heat < .4 || R.tick % 20 < 5) sfx(TURRET_SFX[b.k] || 'shot');
     if(b.parts){
       b.cool=b.parts.delay;
       var amount=grow(d.dmg,lv,1.17)*b.parts.power;
@@ -2243,7 +2293,20 @@ function turretTick(b, dt) {
     if (target.decoy) {
       shoot(b,target,'pebble',grow(d.dmg,lv,1.17),0,10,c.x,c.y,1.3); return;
     }
-    if (d.shot === 'flamefan') {
+    if (d.shot === 'beam') {
+      damage(target, grow(d.dmg, lv, 1.17) * beamHeat(b), b);
+      if (!b.beamFx || b.beamFx.life <= 0) { b.beamFx = { t: 'beam', source: b, life: .34, max: .34, age: 0 }; R.fx.push(b.beamFx); }
+      b.beamFx.target = target; b.beamFx.life = .34;
+    } else if (d.shot === 'wind') {
+      var wx = Math.cos(b.aim), wy = Math.sin(b.aim), breadth = Math.cos(Math.PI / 5), gust = grow(d.dmg, lv, 1.17);
+      ducks.forEach(function (o) {
+        if (o.dead || o.side !== 'duck' || o.under || o.jump || U[o.kind].air || o.invis > T) return;
+        var dx = o.x - c.x, dy = o.y - c.y, rr = dx * dx + dy * dy;
+        if (rr > r2 || dx * wx + dy * wy < Math.sqrt(rr) * breadth) return;
+        damage(o, gust, b); if (!o.dead) blowBack(o, wx, wy);
+      });
+      R.fx.push({ t: 'wind', source: b, angle: b.aim, range: range, life: .62, max: .62 });
+    } else if (d.shot === 'flamefan') {
       b.winding = false; b.press = 0;
       var dxAim = Math.cos(b.aim), dyAim = Math.sin(b.aim), arcCos = Math.cos(Math.PI / 8);
       var amount = grow(d.dmg, lv, 1.17);
@@ -2315,8 +2378,8 @@ function shotTick(s, dt) {
   if(s.kit){kitImpact(s);return true;}
   if (s.kind === 'carrot') return carrotContact(s);
   if (s.splash) { R.troops.concat(R.buildings).forEach(function (o) { if (o.dead) return; var ox = o.k ? center(o).x : o.x, oy = o.k ? center(o).y : o.y;
-      if ((s.from.k ? !o.k && o.side === 'duck' && !o.under && (!U[o.kind].air || B[s.from.k].air) : o.k) && Math.hypot(ox - s.tx, oy - s.ty) <= s.splash) damage(o, s.dmg, s.from); });
-    R.fx.push({ t: s.kind === 'cracker' || s.kind === 'toast' ? 'boom' : 'splat', x: s.tx, y: s.ty, life: s.kind === 'tomato' ? .9 : .5, max: s.kind === 'tomato' ? .9 : .5, kind: s.kind, size: s.kind === 'cracker' ? 1 : s.splash, seed: Math.random() * 100 }); impactFx(s.kind, s.tx, s.ty, s.tz); sfx(LAND_SFX[s.kind] || 'splat'); }
+      if ((s.from.k ? !o.k && o.side === 'duck' && !o.under && (U[o.kind].air ? B[s.from.k].air : B[s.from.k].ground) : o.k) && Math.hypot(ox - s.tx, oy - s.ty) <= s.splash) damage(o, s.dmg, s.from); });
+    R.fx.push({ t: s.kind === 'cracker' || s.kind === 'toast' ? 'boom' : s.kind === 'popcorn' ? 'popcorn' : 'splat', x: s.tx, y: s.ty, z: s.tz, life: s.kind === 'tomato' ? .9 : .5, max: s.kind === 'tomato' ? .9 : .5, kind: s.kind, size: s.kind === 'cracker' ? 1 : s.splash, seed: Math.random() * 100 }); impactFx(s.kind, s.tx, s.ty, s.tz); sfx(LAND_SFX[s.kind] || 'splat'); }
   else if (s.target) { sfx(LAND_SFX[s.kind] || 'thud'); impactFx(s.kind, s.tx, s.ty, s.tz); damage(s.target, s.dmg, s.from); if (R.fx.length < 160) R.fx.push({ t: 'hit', x: s.tx, y: s.ty, life: .25, max: .25, kind: s.kind }); }
   return true;
 }
@@ -2935,6 +2998,7 @@ function drawTurret(b, c, dead, atHome) {
   var p = toScreen(c.x, c.y), k = cam.s / st.ppu * (st.fit || tu.fit || 1), cs = st.cell, w = wobble(b);
   var dir = ((Math.round((b.aim === undefined ? (st.restAim !== undefined ? st.restAim : st.lookout ? 0 : 2.36) : b.aim) / (Math.PI / 8)) % 16) + 16) % 16, rec = b.fire ? Math.max(0, 1 - (now() - b.fire) / 220) : 0;
   if (st.flameCrew) { drawFlameCrew(b, p, st, im, k, w, dead); return; }
+  if (st.household) { drawHousehold(b, p, st, im, k, w, dir, dead, atHome); return; }
   if (st.toaster) {
     var elapsed = b.fire ? (R && screen === 'raid' ? R.now || now() : now()) - b.fire : Infinity;
     var pose = dead ? 5 : b.press > .20 ? 2 : b.press > 0 ? 1 : elapsed < 130 ? 3 : elapsed < 300 ? 4 : 0;
@@ -3627,7 +3691,7 @@ var ATK_POSE = {
 };
 
 // ---------- shots and effects ----------
-var SHOT = { rock: ['#8a7a6a', 6], pebble: ['#c9b38f', 3.5], toast: ['#ffcb74', 11], water: ['#6fd0ff', 5], chili: ['#ff3d1f', 5], cracker: ['#e8322a', 4], magic: ['#b46bff', 5], feather: ['#ffffff', 4], tomato: ['#e8231a', 6] };
+var SHOT = { rock: ['#8a7a6a', 6], pebble: ['#c9b38f', 3.5], toast: ['#ffcb74', 11], water: ['#6fd0ff', 5], chili: ['#ff3d1f', 5], cracker: ['#e8322a', 4], magic: ['#b46bff', 5], feather: ['#ffffff', 4], tomato: ['#e8231a', 6], popcorn: ['#fff6d6', 8] };
 // Draw once for the flying slice and reuse the same crust and toast marks on its fragments.
 function paintToast() {
   ctx.beginPath(); ctx.moveTo(-.72,.80); ctx.quadraticCurveTo(-.84,.80,-.84,.66);
@@ -3715,6 +3779,7 @@ function drawShot(s) {
   }
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(g.x, g.y, r, r * .5, 0, 0, 7); ctx.fill();
   if (s.kind === 'carrot') {drawCarrot(s,p);return;}
+  if (s.kind === 'popcorn') {drawPopcornShot(s,p);return;}
   if (s.kind === 'toast') {
     var flight = Math.min(1, s.t / s.dur);
     var tilt = (s.tx < s.fx ? -1 : 1) * (-.42 + flight*1.10);
@@ -3760,6 +3825,9 @@ function drawFx(f, dt) {
     kitBurst(ctx,f.id,at.x,at.y,cam.s*(f.id===8?1.8:.7),q);return true;
   }
   if (f.t === 'flamefan') { drawFlameFan(f, q); return true; }
+  if (f.t === 'beam') { drawBeam(f, dt); return true; }
+  if (f.t === 'wind') { drawGust(f, q); return true; }
+  if (f.t === 'popcorn') { drawPopcornBurst(f, q); return true; }
   if (f.t === 'chip') { f.vz -= 9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0 && f.vz < 0) { f.vz *= -.45; f.vx *= .6; f.vy *= .6; }
     var p = toScreen(f.x, f.y, f.z); ctx.fillStyle = f.color; ctx.globalAlpha = Math.min(1, f.life * 3); ctx.fillRect(p.x - 2.5 * s, p.y - 2.5 * s, 5 * s, 4 * s); ctx.globalAlpha = 1; return true; }
   var c = toScreen(f.x, f.y);
@@ -3947,6 +4015,131 @@ function drawFlameFan(f, phase) {
   ctx.restore();
 }
 
+// ---- src/054-household.js ----
+// The popcorn, microwave and hair dryer towers share one atlas layout: 16 turning heads, a fixed base, a ruin, a portrait.
+// Only the head squashes and recoils; every effect is drawn live and starts at the painted muzzle.
+function householdMuzzle(st, dir) {
+  var a = dir * Math.PI / 8, x = Math.cos(a) * st.muzzleReach - Math.sin(a) * st.muzzleSide, y = Math.sin(a) * st.muzzleReach + Math.cos(a) * st.muzzleSide;
+  return { x: (x - y) * H, y: (x + y) * H * ISO - st.muzzleHeight * ZUP };
+}
+function householdStretch(b, t) {
+  var shot = B[b.k].shot, age = b.fire ? Math.max(0, t - b.fire) / 1000 : 9;
+  if (shot === 'beam') return age < .3 ? .018 * Math.sin(t / 22) * Math.min(3, beamHeat(b)) : .012 * Math.sin(t / 420 + (b.id || 0));
+  var swing = shot === 'wind' ? .24 : .20;
+  if (age < .75) return -swing * Math.exp(-age * 5) * Math.cos(age * 21);
+  // Take a breath just before the next shot.
+  if (screen === 'raid' && b.beamOn === undefined && b.cool > 0 && b.cool < .3 && age < B[b.k].rate + .2) return .13 * (1 - b.cool / .3);
+  return .014 * Math.sin(t / 380 + (b.id || 0));
+}
+function drawHousehold(b, p, st, im, k, w, dir, dead, atHome) {
+  var cs = st.cell;
+  function tile(n) { ctx.drawImage(im, n % 5 * cs, Math.floor(n / 5) * cs, cs, cs, -st.ax * k, -st.ay * k, cs * k, cs * k); }
+  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(w[0], w[1]); if (b.lv === 0) ctx.globalAlpha = .55;
+  if (dead) { tile(17); ctx.restore(); return; }
+  tile(16);
+  var t = screen === 'raid' && R ? R.now || now() : now(), still = producerMotionPreference && producerMotionPreference.matches;
+  var stretch = still ? 0 : householdStretch(b, t), foot = -st.pivot * ZUP * st.ppu * k;
+  ctx.translate(0, foot); ctx.scale(1 - .6 * stretch, 1 + stretch); ctx.translate(0, -foot);
+  tile(dir);
+  if (atHome && !still && b.lv > 0 && !b.up && b.id && p.x > -cam.s && p.x < view.w + cam.s && p.y > -cam.s && p.y < view.h + 2.4 * cam.s) {
+    ctx.scale(cam.s, cam.s); householdIdle(b, st, dir, t / 1000 + b.id * 1.37);
+  } else if (b.k === 'microwave' && b.lv > 0 && t - (b.fire || 0) < 300) { ctx.scale(cam.s, cam.s); coilSparks(st, dir, t / 1000, 1); }
+  ctx.restore();
+}
+// Idle life at home: kernels hop out of the barrel, sparks jump between the coils, the dryer lets out warm puffs.
+function householdIdle(b, st, dir, time) {
+  var m = householdMuzzle(st, dir), side = m.x < 0 ? -1 : 1, i, u;
+  if (b.k === 'popcorn') {
+    for (i = 0; i < 3; i++) {
+      u = (time % 4.2 - i * .17) / .95; if (u <= 0 || u >= 1) continue;
+      paintKernel(m.x + side * (.10 + .34 * u) * (1 + i * .3), m.y - 2.5 * u * (1 - u) * (.8 + i * .16) + .62 * u * u, .085 * Math.min(1, (1 - u) * 5), u * 7 + i);
+    }
+  } else if (b.k === 'microwave') {
+    u = time % 3.6; if (u < .8) coilSparks(st, dir, time, Math.sin(u / .8 * Math.PI));
+    ctx.fillStyle = 'rgba(255,214,120,' + (.22 + .20 * Math.sin(time * 4)) + ')'; ctx.beginPath(); ctx.arc(m.x, m.y, .13, 0, 7); ctx.fill();
+  } else {
+    for (i = 0; i < 3; i++) {
+      u = (time * .55 + i / 3) % 1;
+      ctx.strokeStyle = 'rgba(255,244,236,' + .6 * Math.sin(u * Math.PI) + ')'; ctx.lineWidth = .035; ctx.lineCap = 'round';
+      var x = m.x * (1 + .55 * u), y = m.y + (m.y + st.muzzleHeight * ZUP) * .55 * u + (i - 1) * .12;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + side * .10, y - .07, x + side * .20, y); ctx.quadraticCurveTo(x + side * .28, y + .06, x + side * .36, y); ctx.stroke();
+    }
+  }
+}
+function coilSparks(st, dir, time, power) {
+  var a = dir * Math.PI / 8, c = Math.cos(a), s = Math.sin(a), tips = st.coils.map(function (q) {
+    var x = c * q[0] - s * q[1], y = s * q[0] + c * q[1]; return { x: (x - y) * H, y: (x + y) * H * ISO - 2.20 * ZUP }; });
+  ctx.globalAlpha *= clamp(power, 0, 1); ctx.lineCap = ctx.lineJoin = 'round';
+  var beat = Math.floor(time * 18);
+  for (var i = 0; i < tips.length; i++) {
+    var from = tips[i], to = tips.length > 1 ? tips[(i + 1) % tips.length] : { x: from.x + .3 * Math.cos(beat * 2.1), y: from.y - .28 - .08 * Math.sin(beat) };
+    if (tips.length === 2 && i) break;
+    ctx.beginPath(); ctx.moveTo(from.x, from.y);
+    for (var j = 1; j < 5; j++) { var n = Math.sin(beat * 12.99 + i * 78.2 + j * 37.7) * 43758.5; n -= Math.floor(n); ctx.lineTo(from.x + (to.x - from.x) * j / 5, from.y + (to.y - from.y) * j / 5 - .06 + (n - .5) * .22); }
+    ctx.lineTo(to.x, to.y); ctx.strokeStyle = 'rgba(110,220,255,.75)'; ctx.lineWidth = .085; ctx.stroke(); ctx.strokeStyle = '#f4ffff'; ctx.lineWidth = .032; ctx.stroke();
+  }
+}
+// One popped kernel, painted once and stamped.
+var kernelArt = null;
+function kernelTexture() {
+  if (kernelArt) return kernelArt;
+  var im = document.createElement('canvas'); im.width = im.height = 64; var g = im.getContext('2d');
+  var lobes = [[-12, -7, 13], [9, -12, 14], [14, 6, 12], [-3, 12, 13], [-15, 7, 10], [1, -1, 13]]; g.translate(32, 32);
+  lobes.forEach(function (o) { g.fillStyle = '#b98336'; g.beginPath(); g.arc(o[0], o[1], o[2] + 2.5, 0, 7); g.fill(); });
+  lobes.forEach(function (o) { g.fillStyle = '#ffe9b4'; g.beginPath(); g.arc(o[0], o[1], o[2], 0, 7); g.fill(); });
+  lobes.forEach(function (o) { g.fillStyle = '#fffdf0'; g.beginPath(); g.arc(o[0] - 2, o[1] - 3, o[2] * .74, 0, 7); g.fill(); });
+  g.fillStyle = '#f5a52a'; g.beginPath(); g.ellipse(2, 5, 6, 4, .4, 0, 7); g.fill();
+  return kernelArt = im;
+}
+function paintKernel(x, y, r, spin) { ctx.save(); ctx.translate(x, y); ctx.rotate(spin); ctx.drawImage(kernelTexture(), -r, -r, 2 * r, 2 * r); ctx.restore(); }
+function drawPopcornShot(s, p) {
+  var r = Math.max(5, cam.s * .17), t = s.t * 9;
+  for (var i = 0; i < 3; i++) paintKernel(p.x + Math.cos(t + i * 2.1) * r * .75, p.y + Math.sin(t + i * 2.1) * r * .6, r, t + i);
+}
+function drawPopcornBurst(f, q) {
+  var c = toScreen(f.x, f.y, f.z || 1.5), R0 = cam.s * f.size;
+  if (c.x < -R0 || c.x > view.w + R0 || c.y < -R0 || c.y > view.h + R0) return;
+  var open = 1 - Math.pow(1 - q, 3);
+  ctx.save();
+  if (q < .45) { ctx.globalAlpha = 1 - q / .45; ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.ellipse(c.x, c.y, R0 * (.2 + .7 * open), R0 * (.15 + .5 * open), 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fffbe6'; ctx.beginPath(); ctx.ellipse(c.x, c.y, R0 * .42 * open, R0 * .32 * open, 0, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = Math.min(1, (1 - q) * 2.4);
+  for (var i = 0; i < 11; i++) { var a = i * 2.4 + f.seed, d = R0 * open * (.45 + .5 * (i * .37 % 1));
+    paintKernel(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * .72 + R0 * .55 * q * q, cam.s * (.10 + .05 * (i % 3)), a + q * 6); }
+  ctx.restore();
+}
+function drawBeam(f, dt) {
+  var b = f.source, o = f.target; f.age += dt; if (b.dead || !o) { f.life = 0; return; }
+  var st = levelArt(b.lv, ART.turrets[b.k].stages), dir = ((Math.round(b.aim / (Math.PI / 8)) % 16) + 16) % 16, m = householdMuzzle(st, dir), c = center(b), p = toScreen(c.x, c.y);
+  var x0 = p.x + m.x * cam.s, y0 = p.y + m.y * cam.s, to = toScreen(o.x, o.y, o.decoy ? .4 : airAlt(o) * .9 + .45), dx = to.x - x0, dy = to.y - y0, len = Math.hypot(dx, dy) || 1;
+  var heat = beamHeat(b), hot = heat > 5 ? 2 : heat > 2 ? 1 : 0, wide = cam.s * [.07, .12, .19][hot] * (1 + .12 * Math.sin(f.age * 40));
+  ctx.save(); ctx.globalAlpha = Math.min(1, f.life / .12); ctx.translate(x0, y0); ctx.rotate(Math.atan2(dy, dx)); ctx.lineCap = 'round';
+  function line(color, size) { ctx.strokeStyle = color; ctx.lineWidth = size; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke(); }
+  line(['rgba(255,190,70,.30)', 'rgba(255,130,40,.36)', 'rgba(255,70,40,.40)'][hot], wide * 3); line(['#ffc04a', '#ff8a2a', '#ff5a2e'][hot], wide * 1.35); line('#fffbe0', wide * .6);
+  // Two waves run along the beam, like the rings inside a microwave.
+  ctx.lineWidth = Math.max(1.2, cam.s * .032); ctx.strokeStyle = ['#ffe9a0', '#ffd27a', '#ffb59a'][hot];
+  for (var s = -1; s <= 1; s += 2) { ctx.beginPath(); for (var i = 0; i <= 14; i++) { var u = i / 14, y = s * Math.sin(u * len / cam.s * 5 - f.age * 26) * wide * 1.7 * Math.sin(u * Math.PI); if (i) ctx.lineTo(u * len, y); else ctx.moveTo(0, y); } ctx.stroke(); }
+  ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.arc(0, 0, wide * 1.15, 0, 7); ctx.fill();
+  ctx.translate(len, 0); ctx.rotate(f.age * 5); ctx.fillStyle = ['#ffd76a', '#ffab45', '#ff7a45'][hot]; ctx.beginPath();
+  for (i = 0; i < 16; i++) { var r = wide * (i % 2 ? 1.1 : 2.5), a = i * Math.PI / 8; if (i) ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.moveTo(r, 0); }
+  ctx.fill(); ctx.fillStyle = '#fffbe6'; ctx.beginPath(); ctx.arc(0, 0, wide * .9, 0, 7); ctx.fill(); ctx.restore();
+}
+function drawGust(f, q) {
+  var b = f.source, st = levelArt(b.lv, ART.turrets[b.k].stages), dir = ((Math.round(f.angle / (Math.PI / 8)) % 16) + 16) % 16, m = householdMuzzle(st, dir), c = center(b), p = toScreen(c.x, c.y);
+  var x0 = p.x + m.x * cam.s, y0 = p.y + m.y * cam.s, head = .25 + .85 * (1 - Math.pow(1 - q, 2)), fade = Math.min(1, (1 - q) * 2.2);
+  ctx.save(); ctx.lineCap = 'round';
+  for (var i = -3; i <= 3; i++) {
+    var a = f.angle + i * .185, far = toScreen(c.x + Math.cos(a) * f.range, c.y + Math.sin(a) * f.range, .25);
+    var e = Math.min(1, head * (1 - .05 * Math.abs(i))), s0 = Math.max(0, e - .46), bend = (i % 2 ? 1 : -1) * cam.s * .22;
+    var at = function (u) { return { x: x0 + (far.x - x0) * u, y: y0 + (far.y - y0) * u + Math.sin(u * 9 - q * 14 + i) * bend * u }; };
+    ctx.beginPath(); for (var j = 0; j <= 8; j++) { var v = at(s0 + (e - s0) * j / 8); if (j) ctx.lineTo(v.x, v.y); else ctx.moveTo(v.x, v.y); }
+    ctx.strokeStyle = 'rgba(255,170,120,' + .42 * fade + ')'; ctx.lineWidth = cam.s * .20; ctx.stroke(); ctx.strokeStyle = 'rgba(255,252,244,' + .9 * fade + ')'; ctx.lineWidth = cam.s * .07; ctx.stroke();
+    // The tip of each streak curls over.
+    var tip = at(e), curl = cam.s * .17 * fade, sgn = far.x < x0 ? -1 : 1;
+    ctx.beginPath(); ctx.arc(tip.x, tip.y - curl, curl, Math.PI / 2, Math.PI / 2 - sgn * 4.2, sgn > 0); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ---- src/055-fx.js ----
 // Duck Clans — weapon effects: muzzle flashes, trails and impact bursts at their world positions.
 // Built to stay smooth on phones: one pooled particle list with a hard cap (fewer particles when the battle is crowded),
@@ -4027,7 +4220,7 @@ function upgradePresentation(b, model) {
   var hq = b.k === 'hq', crew = b.k === 'watergun' || b.k === 'chili';
   var restDir = crew ? 15 : 0;
   var atRest = b.aim === undefined || ((Math.round(b.aim/(Math.PI/8))%16)+16)%16 === restDir;
-  var carrot = b.k === 'carrottower', barrel = carrot && b.lv <= 5;
+  var carrot = b.k === 'carrottower' || !!HOUSEHOLD[b.k], barrel = b.k === 'carrottower' && b.lv <= 5;
   var sheet = null, row = 0, size = model.size;
   if (hq || b.k==='lab' || b.k==='workshop') sheet = img('assembly_' + b.k + '_' + b.lv + '.webp');
   else if (!carrot && atRest) { sheet = img('upgrade_' + b.k + '.webp'); row = (b.lv-2)*size; }
@@ -4191,7 +4384,7 @@ function muzzleFx(kind, x, y, z, from, shot) { // a shot leaves: flash + puff at
     shot.paintY=(Math.sin(angle)*.6+Math.cos(angle)*.37)*.61-.30+z*ZUP;
     x+=shot.paintX/(2*H);y-=shot.paintX/(2*H);z-=shot.paintY/ZUP;
   }
-  if (shot && from && (from.k === 'slingshot' || from.k === 'boxtower' || from.k === 'watergun' || from.k === 'chili')) {
+  if (shot && from && (from.k === 'slingshot' || from.k === 'boxtower' || from.k === 'watergun' || from.k === 'chili' || from.k === 'popcorn')) {
     var art = levelArt(from.lv, ART.turrets[from.k].stages);
     var dir = ((Math.round(from.aim / (Math.PI / 8)) % 16) + 16) % 16;
     var c = center(from), sx, sy;
@@ -4211,7 +4404,8 @@ function muzzleFx(kind, x, y, z, from, shot) { // a shot leaves: flash + puff at
     shot.paintX = sx-side; shot.paintY = sy-down;
     x += shot.paintX/(2*H); y -= shot.paintX/(2*H); z -= shot.paintY/ZUP;
   }
-  if (kind === 'carrot') burst(x,y,z,4,'dot',['#fff1cb','#f7d39c'],1.2,.65,.18,2.4);
+  if (kind === 'popcorn') { burst(x,y,z,7,'crumb',['#fff8dc','#ffd27a'],1.8,1.8,.45,3.5); emitSmoke(x,y,z,'light',.5,2); }
+  else if (kind === 'carrot') burst(x,y,z,4,'dot',['#fff1cb','#f7d39c'],1.2,.65,.18,2.4);
   else if (kind === 'rock') { burst(x, y, z, 6, 'dot', ['#bda88a', '#8a7a6a'], 1.6, 1, .45, 3); ring(x, y, .5, 'rgba(255,240,200,', .3, 3); }
   else if (kind === 'pebble') burst(x, y, z, 3, 'spark', ['#fff1c4', '#ffd36b'], 3, .6, .2, 2);
   else if (kind === 'toast') { emitSmoke(x, y, z, 'light', .45, 2); burst(x, y, z, 5, 'crumb', ['#ffcf75', '#bc6938'], .9, 1.4, .35, 2); }
@@ -4339,6 +4533,7 @@ function impactFx(kind, x, y, height) { // a shot lands
   }
   if (kind === 'rock') { burst(x, y, .3, 8, 'dot', ['#8a7a6a', '#bda88a', '#5e5246'], 2.4, 2.6, .6, 3.5); emitSmoke(x, y, .1, 'dust', .45, 2); word(duckText('ปั้ก!'), x, y, 1.1, '#fff2c2'); }
   else if (kind === 'pebble') burst(x, y, .4, 4, 'spark', ['#fff4cf', '#ffd36b'], 2.6, 1.2, .2, 2);
+  else if (kind === 'popcorn') burst(x, y, height, 12, 'crumb', ['#fff8dc', '#ffe9a8', '#ffb52e'], 3, 1.6, .7, 4);
   else if (kind === 'toast') {
     burst(x, y, .22, 16, 'crumb', ['#ffdb8b', '#b55c2e', '#e09a50', '#fff0bd'], 3.8, 3.5, .75, 4.5);
     burst(x, y, .15, 6, 'spark', ['#fff4b9', '#ffa832'], 3.6, 1.8, .24, 3.5);
@@ -4714,6 +4909,9 @@ var BUILDING_BRIEF = {
   watergun: duckText('วาฬเงยหน้าฉีดน้ำใส่ศัตรูที่บินข้ามกำแพง วางใกล้บ้านเป็ดหรือคลัง แล้วให้ป้อมข้าง ๆ ช่วยรับมือทหารเดินเท้า อัปเกรดแล้วน้ำแต่ละนัดแรงขึ้น'),
   chili: duckText('มังกรพริกยิงรัวใส่ศัตรูได้ทั้งบนพื้นและบนฟ้า ระยะยิงสั้น เหมาะกับจุดที่ศัตรูต้องผ่านใกล้ ๆ อัปเกรดแล้วพริกแต่ละลูกทำความเสียหายเพิ่ม'),
   flamecrew: duckText('เป็ดพ่นไฟกวาดเป็นรูปพัด โดนทหารภาคพื้นดินหลายตัวที่ยืนชิดกัน วางใกล้ทางแคบให้ศัตรูเข้ามารวมกลุ่ม อัปเกรดแล้วเปลวไฟแรงขึ้น'),
+  popcorn: duckText('ยิงป๊อปคอร์นระเบิดกลางอากาศ โดนศัตรูที่บินมาเป็นฝูงทีละหลายตัว แต่ยิงทหารเดินเท้าไม่ได้'),
+  microwave: duckText('ยิงลำแสงใส่ศัตรูทีละตัว ยิ่งยิงตัวเดิมนานยิ่งแรง สูงสุด 6 เท่า เหมาะกับล้มตัวเลือดเยอะทั้งบนพื้นและบนฟ้า'),
+  dryer: duckText('เป่าลมร้อนดันทหารภาคพื้นดินถอยหลังเป็นแนว ถ่วงเวลาให้ป้อมอื่นช่วยยิง ตัวใหญ่จะถอยน้อยกว่า'),
   wall: duckText('ต่อกำแพงให้เป็นแนวรอบบ้านหรือคลัง ทหารเดินเท้าต้องอ้อมหรือตีให้แตก ระหว่างนั้นป้อมเราก็ยิงได้ อัปเกรดกำแพงให้ทนขึ้น แต่หน่วยบินยังข้ามได้')
 };
 function closeBuildingBrief() {
@@ -4771,7 +4969,7 @@ function selectBuilding(b, keepGroup) {
     var spec=kitStats(b.kit,true,stationLevel('forge',D.buildings),b);
     if(b.up&&b.up.spec)info.push(specLabel(b.up.spec)+' → Lv.'+b.up.next);
     info.push('⚔ '+towerPower(b,spec)+' · ◎ '+spec.range);
-  }else if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + duckText(' · ระยะ ') + d.range + (d.air && d.ground ? duckText(' · ยิงพื้น+อากาศ') : d.air ? duckText(' · ยิงอากาศ') : ''));
+  }else if (d.kind === 'defense') info.push('⚔ ' + grow(d.dmg, Math.max(1, b.lv), 1.17) + (d.shot === 'beam' ? '–' + 6 * grow(d.dmg, Math.max(1, b.lv), 1.17) : '') + duckText(' · ระยะ ') + d.range + (d.air && d.ground ? duckText(' · ยิงพื้น+อากาศ') : d.air ? duckText(' · ยิงอากาศ') : ''));
   if (b.k==='workshop') info.push('🔨 '+duckText('ช่างเป็ด')+' '+D.builders+'/7');
   if (b.k==='lab' && b.lv) {
     info.push(duckText('ของช่วยรบ')+' '+Math.min(b.lv,6)+'/6');
@@ -4995,7 +5193,10 @@ function catalogInspector(body, grid) {
     slingshot:'ยิงหินใส่ศัตรูภาคพื้นดินทีละตัว วางหลังกำแพงเพื่อให้โจมตีได้นานขึ้น',
     mortar:'ยิงขนมปังโจมตีศัตรูภาคพื้นดินเป็นกลุ่ม',
     watergun:'ฉีดน้ำโจมตีศัตรูที่บินข้ามกำแพง วางใกล้บ้านเป็ดเพื่อป้องกันทางอากาศ',
-    chili:'ยิงรัวใส่ศัตรูทั้งบนพื้นและกลางอากาศ'
+    chili:'ยิงรัวใส่ศัตรูทั้งบนพื้นและกลางอากาศ',
+    popcorn:'ระเบิดกลางอากาศ โดนฝูงศัตรูที่บินมาพร้อมกัน',
+    microwave:'ลำแสงยิ่งยิงนานยิ่งแรง ไว้ล้มตัวเลือดเยอะ',
+    dryer:'เป่าทหารเดินเท้าถอยหลัง ถ่วงเวลาให้ป้อมอื่น'
   };
   body.inspectCard=function(card){
     pane.hidden=!card;
@@ -8126,7 +8327,7 @@ function scoutLoading(text) {
 function visitRankedBase(key) {
   closeSheet(); scoutLoading(duckText('กำลังโหลดฐาน…'));
   var token=++SCOUT_TOKEN;
-  raidCall('visitBase',{visitKey:key,kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
+  raidCall('visitBase',{towerVersion:1,visitKey:key,kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
     if (token===SCOUT_TOKEN && screen==='home') scoutShow(base,true);
   }).catch(function () {
     if (token!==SCOUT_TOKEN || screen!=='home') return;
@@ -8167,7 +8368,7 @@ function findBase(options) {
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
   raidQueue(function () {
     if (!live()) return null;
-    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12),rivalId:rival?rival.rivalId:undefined,rivalKey:rival?rival.rivalKey:undefined}); });
+    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{towerVersion:1,kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12),rivalId:rival?rival.rivalId:undefined,rivalKey:rival?rival.rivalKey:undefined}); });
   }).then(function (base) {
     if (!base || !live()) return;
     if(Math.abs(base.hq-hqLv())>4 || (rival && base.rivalId!==rival.rivalId)){
@@ -8197,7 +8398,7 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,rivalId:base.rivalId,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{towerVersion:1,kitVersion:1,specVersion:1,honeyVersion:1,fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,rivalId:base.rivalId,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
@@ -8843,15 +9044,20 @@ function plotFor(m, k, x, y) { // the one plot that holds this whole footprint, 
 }
 // Two more of every defence, each 40% dearer, so there are towers to spare for the outer plots.
 Object.keys(B).forEach(function (k) { if (B[k].kind === 'defense') B[k].max = B[k].max.map(function (n) { return n ? n + 2 : 0; }); });
+// The late towers arrive one at a time, so there is something new to build at almost every house level from 9 to 13.
+B.popcorn.max = [0, 0, 0, 0, 0, 0, 0, 0, 1, 2];
+B.microwave.max = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2];
+B.dryer.max = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
 bCost = (function (raw) { return function (k, lv) { var n = raw(k, lv); return B[k].kind === 'defense' ? Math.round(n * 1.4 / 10) * 10 : n; }; })(bCost);
 
 // Lay any base out on a map: used once for a player's old 40x40 base, for bases the server still holds in the old form,
 // for helper bases and for the cat stages. Nothing is dropped and nothing depends on chance, so every device agrees.
 // start: put the duck house on that lamp post's plot instead (the first cat stages sit close to the landing meadow).
 function spreadLayout(list, field, start) { // roomy first; closer together when that leaves anything outside the plots
-  var m = FIELDS[field], out; [1, 0].some(function (gap) { out = spreadWith(list, m, start, gap); return out.fits; }); return out.list;
+  var m = FIELDS[field], out; [1, 0, -1].some(function (gap) { out = spreadWith(list, m, start, gap); return out.fits; }); return out.list;
 }
-function spreadWith(list, m, start, GAP) {
+function spreadWith(list, m, start, GAP) { // GAP -1: the fullest bases line up in two-tile steps, which wastes no ground
+  var even = GAP < 0; if (even) GAP = 0;
   var MAP = m.size, MAIN = m.main, MAIN_CAP = m.mainCap, fits = true, a = plotMask(m), used = new Uint8Array(MAP * MAP), out = list.map(function (b) { return Object.assign({}, b); }), load = {};
   var hq = out.find(function (b) { return b.k === 'hq'; }), lv = hq ? hq.lv : 1, home = start === undefined ? MAIN : m.points[start], z0 = start === undefined ? 1 : start + 2;
   function free(x, y, s, z, gap) {
@@ -8859,7 +9065,7 @@ function spreadWith(list, m, start, GAP) {
   function take(b, x, y) { b.x = x; b.y = y; var s = B[b.k].size; for (var j = y; j < y + s; j++) for (var i = x; i < x + s; i++) used[j * MAP + i] = 1; }
   function into(b, z, gap) { // the free spot nearest the middle of a plot
     var c = z === 1 ? MAIN : m.points[z - 2], s = B[b.k].size, best = null, bd = 1e9;
-    for (var y = Math.floor(c.y) - 8; y <= c.y + 7; y++) for (var x = Math.floor(c.x) - 8; x <= c.x + 7; x++) { var dx = x + s / 2 - c.x, dy = y + s / 2 - c.y, d = dx * dx + dy * dy; if (d < bd && free(x, y, s, z, gap)) { bd = d; best = [x, y]; } }
+    for (var y = Math.floor(c.y) - 8; y <= c.y + 7; y++) for (var x = Math.floor(c.x) - 8; x <= c.x + 7; x++) { var dx = x + s / 2 - c.x, dy = y + s / 2 - c.y, d = dx * dx + dy * dy; if (d < bd && (!even || s !== 2 || !((x - Math.floor(c.x)) % 2 || (y - Math.floor(c.y)) % 2)) && free(x, y, s, z, gap)) { bd = d; best = [x, y]; } }
     if (!best) return false; take(b, best[0], best[1]); if (b.k !== 'hq') load[z] = (load[z] || 0) + 1; return true; }
   if (hq) { if (z0 === 1) take(hq, Math.floor(MAIN.x) - 1, Math.floor(MAIN.y) - 1); else into(hq, z0, 0); }
   var rest = out.filter(function (b) { return b.k !== 'hq' && b.k !== 'wall'; });
@@ -9003,6 +9209,9 @@ function ambushed(t) { // a squad on the march defends itself against guards tha
 }
 troopTick = (function (raw) { return function (t, dt) {
   if(!t.dead&&(t.ice||t.burning)&&kitStatus(t,dt))return;
+  if(t.blow){if(!t.dead)blowTick(t,dt);
+    if(terrainBlocks(t.x,t.y)&&t.safeX!==undefined){t.x=t.safeX;t.y=t.safeY;t.blow=null;}
+    return;}
   if(!t.dead&&t.kind==='maker'&&R.makerStats&&R.makerStats.heal){
     t.med=(t.med||0)+dt;if(t.med>=2){t.med-=2;t.hp=Math.min(t.max,t.hp+R.makerStats.heal);}
   }
