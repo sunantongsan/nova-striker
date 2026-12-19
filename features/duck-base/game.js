@@ -1733,7 +1733,7 @@ function battleFitnessFactor(rank, legacyGain) {
 function deploy(x, y) {
   var k = R.pick; if (!k || R.over) return false;
   var hero = R.heroes[k]; if (hero ? hero.state !== 'ready' : !(R.army[k] > 0)) return false;
-  if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); (hero ? heroCaption : toast)(duckText('ปล่อยทหารได้ที่จุดยกพลด้านซ้าย หรือจุดที่ยึดแล้ว')); return false; }
+  if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); (hero ? heroCaption : toast)(duckText('ลงทหารได้ที่จุดยกพลด้านซ้าย เสาไฟว่าง หรือเสาไฟที่ยึดแล้ว')); return false; }
   var lv = hero ? hero.lv : 1, rank = hero ? 0 : (R.fitness[k] || 0);
   var hp = Math.round(uHp(k, lv) * battleFitnessFactor(rank, .15));
   var t = { side: 'duck', kind: k, x: x, y: y, hp: hp, max: hp, lv: lv, fitness: rank, cool: 0.2, dir: 2, born: battleClock() };
@@ -2117,7 +2117,7 @@ function allyRoster(list) {
 }
 function deployAlly(x, y) {
   if (!R || R.over || !R.ally || !R.ally.length || R.allyUsed) return false;
-  if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); toast(duckText('ปล่อยทหารได้ที่จุดยกพลด้านซ้าย หรือจุดที่ยึดแล้ว')); return false; }
+  if (!canDeploy(x, y)) { R.redFlash = battleClock(); sfx('error'); toast(duckText('ลงทหารได้ที่จุดยกพลด้านซ้าย เสาไฟว่าง หรือเสาไฟที่ยึดแล้ว')); return false; }
   R.allyUsed = true;
   if (R.online) R.events.push({ t: R.tick, ally: 1, x: x, y: y });
   if (R.online && typeof saveRaidProgress === 'function') saveRaidProgress();
@@ -6766,8 +6766,14 @@ var TIPS = [
 function tutStart() { // new players get the tutorial; a base that is already past it only keeps future tips
   if (!D.tips) D.tips = {};
   // Offline battles are committed at endRaid. Resume an interrupted lesson with the saved army.
-  if ((D.tut === 6 || D.tut === 7) && !D.hasReturnedFromRaid && !D.playerAttack &&
-      !Object.prototype.hasOwnProperty.call(D.catStars || {}, 1)) {
+  var firstResultSaved = Object.prototype.hasOwnProperty.call(D.catStars || {}, 1);
+  // A zero-star result is also committed. Recover the prompt only, never replay rewards.
+  if (!D.name && !D.hasReturnedFromRaid && !D.playerAttack && firstResultSaved) {
+    D.hasReturnedFromRaid = true;
+    D.tut = 'done';
+    writeSave();
+  }
+  if ((D.tut === 6 || D.tut === 7) && !D.hasReturnedFromRaid && !D.playerAttack && !firstResultSaved) {
     D.tut = armyUsed() ? 5 : 4;
     if (D.tut === 4) delete D.tutorialLastRecruit;
     writeSave();
@@ -8711,7 +8717,7 @@ startRaid = (function (raw) { return function (n, online) {
   if (online && online.field) placeGuards(online.field.guards); else if (typeof localGuards === 'function') localGuards(n);
 }; })(startRaid);
 enclosed = function () { return R.enc; };   // landing is decided by the meadow and captured posts, not by walls
-function landingOk(x, y) { return x - y < LANDING_U || R.points.some(function (o) { var dx = o.p.x - x, dy = o.p.y - y; return o.taken && dx * dx + dy * dy < POINT_RADIUS * POINT_RADIUS; }); }
+function landingOk(x, y) { return x - y < LANDING_U || R.points.some(function (o) { var dx = o.p.x - x, dy = o.p.y - y; return (o.taken || !o.b.length) && dx * dx + dy * dy < POINT_RADIUS * POINT_RADIUS; }); }
 canDeploy = function (x, y) {
   if (x < .3 || y < .3 || x > MAP - .3 || y > MAP - .3 || terrainBlocks(x, y) || !landingOk(x, y)) return false;
   return !R.buildings.some(function (b) { return !b.dead && b.k !== 'wall' && rectDist(x, y, b) < 1; });
@@ -9006,7 +9012,7 @@ function pointTaken(i) { if (R.drill) return; sfx('horn'); buzz('success'); hero
 paintDeployZone = function (c, raid, flash) { if (raid.drill) return;
   function tint() { c.fillStyle = flash ? 'rgba(90,255,130,.42)' : 'rgba(110,255,150,.22)'; c.fill(); c.strokeStyle = 'rgba(235,255,235,.9)'; c.lineWidth = 2; c.setLineDash([10, 7]); c.stroke(); c.setLineDash([]); }
   var a = toScreen(0, -LANDING_U), b = toScreen(MAP + LANDING_U, MAP), d = toScreen(0, MAP); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.closePath(); tint();
-  raid.points.forEach(function (o) { if (!o.taken) return; var q = toScreen(o.p.x, o.p.y), r = POINT_RADIUS * cam.s; c.beginPath(); c.ellipse(q.x, q.y, r, r * ISO, 0, 0, 7); tint(); });
+  raid.points.forEach(function (o) { if (!o.taken && o.b.length) return; var q = toScreen(o.p.x, o.p.y), r = POINT_RADIUS * cam.s; c.beginPath(); c.ellipse(q.x, q.y, r, r * ISO, 0, 0, 7); tint(); });
 };
 
 // ---------- squad orders ----------
@@ -9351,7 +9357,7 @@ function wireSpan(a, b, ha, hb) { // two sagging cables between the cross-arms
 function drawPower() {
   if (screen === 'raid' && !(R && R.points)) return;
   var mine = screen === 'home' || R && R.drill, list = mine && screen === 'home' ? D.buildings : R.buildings, hq = list.find(function (b) { return b.k === 'hq'; }), live = hq && !hq.dead, root = hq ? center(hq) : MAIN;
-  function lit(i) { return screen === 'home' ? 'on' : !live ? 'off' : R.points[i].taken ? (mine ? 'foe' : 'on') : mine ? 'on' : 'foe'; }
+  function lit(i) { return screen === 'home' ? 'on' : !live ? 'off' : (R.points[i].taken || !R.points[i].b.length) ? (mine ? 'foe' : 'on') : mine ? 'on' : 'foe'; }
   CUR.lines.forEach(function (l) { l.mid.forEach(function (p) { drawPole(p, 'relay', 1); }); });
   POINTS.forEach(function (p, i) { drawPole(poleAt(p), lit(i), 1.25); });
   ctx.beginPath(); CUR.lines.forEach(function (l) { var prev = l.from < 0 ? root : poleAt(POINTS[l.from]), h0 = l.from < 0 ? 3.1 : WIRE_H; l.mid.forEach(function (p) { wireSpan(prev, p, h0, RELAY_H); prev = p; h0 = RELAY_H; }); wireSpan(prev, poleAt(POINTS[l.to]), h0, WIRE_H); });
