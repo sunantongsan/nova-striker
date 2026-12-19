@@ -16,6 +16,8 @@ with ZipFile(sys.argv[1]) as archive:
         assert archive.read(prefix + 'assets/' + asset.name) == ((root/'features/duck-base/assets'/asset.name) if (root/'features/duck-base/assets'/asset.name).exists() else asset).read_bytes(), asset.name
     assert len(list((source / 'assets').glob('b_hq_[1-5]*.webp'))) == 15
     game = archive.read(prefix + 'game.js').decode()
+    assert 'Duck Clans' in archive.read(prefix + 'transition.js').decode()
+    assert 'Nova Duck' not in archive.read(prefix + 'transition.js').decode()
     assert 'var TEST = false;' in game and "'duckwar.save.v1.'" in game
     assert '"label":"0.4.10"' in game and '"channel":"live"' in game
     assert 'levelArt(' in game and 'https://game.guardscan.xyz/duck-war/v1' in game
@@ -24,7 +26,7 @@ with ZipFile(sys.argv[1]) as archive:
     assert b'bridge.js' in archive.read(prefix + 'index.html')
     assert b'duck-services' in archive.read('base/assets/index.html')
     meta = json.loads(archive.read('base/assets/patch-bundled.json'))
-    assert meta['nativeVersion'] == 67 and meta['contentVersion'] == 277
+    assert meta['nativeVersion'] == 68 and meta['contentVersion'] == 277
     assert b'duck-player-actions' in archive.read(prefix + 'index.html')
     assert b'duckPlayerSettings' in archive.read(prefix + 'game.js')
     assert b'Game.openDaily340()' in archive.read(prefix + 'services.js')
@@ -33,7 +35,7 @@ with ZipFile(sys.argv[1]) as archive:
     assert base['nativeVersion'] == meta['nativeVersion'] and base['channel'] == 'duck'
     for f in base['files']:
         assert hashlib.sha256(archive.read(prefix + f['path'])).hexdigest() == f['sha256']
-    assert base['contentVersion'] == 140
+    assert base['contentVersion'] == 145
     assert meta['id'] == '939a4976cc8776f39bc9d2148079857fcdf866000f227571ca95738ff8cf9719', 'Bundled test differs from the release baseline'
     assert base['id'] == '0aa946e6b6bc4fc58dcef3521dfecda17dc510a1b9247fb4bd8075d1a9e03d2c', 'Bundled duck differs from the release baseline'
     assert archive.read(prefix+'assets/welcome.webp') == (root/'features/duck-base/assets/welcome.webp').read_bytes()
@@ -48,10 +50,10 @@ with ZipFile(sys.argv[1]) as archive:
     assert 'window.DuckAds' in archive.read(prefix + 'bridge.js').decode()
     assert 'duckPlayRaidVideo' in archive.read(prefix + 'transition.js').decode()
     assert 'hireBuilder' in game
-    assert b'data-content-version="140"' in archive.read(prefix + 'index.html')
+    assert b'data-content-version="145"' in archive.read(prefix + 'index.html')
     for suffix in ['9131827435','9387691342']:
         assert ('ca-app-pub-4585492700643566/'+suffix).encode() in dex
     assert b'ca-app-pub-4585492700643566/3978484391' not in dex, 'Interstitial unit must not ship'
     assert b'nova_ad_events_log' in dex
     assert b'ca-app-pub-4585492700643566~3184363195' in archive.read('base/manifest/AndroidManifest.xml')
-print('Verified Nova Duck 0.4.29,',len(assets),'original images, 15 HQ levels, production ad IDs, Meta adapter, SDK and wallet assets')
+print('Verified Duck Clans 0.4.30,',len(assets),'original images, 15 HQ levels, production ad IDs, Meta adapter, SDK and wallet assets')
