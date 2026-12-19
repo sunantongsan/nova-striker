@@ -342,7 +342,7 @@
   }
   function useFundedAction(p) {
     const target = p.target;
-    if (target.until && coinsFor(target.until-now()) > p.price) return;
+    if (p.purpose !== 'building' && target.until && coinsFor(target.until-now()) > p.price) return;
     if (p.purpose === 'fill' && fillCoins(target.resource) <= p.price && fillMissing(target.resource)) {
       fillWithCoins(target.resource);
     } else if (p.purpose === 'building' && target.builderSlot != null) {
@@ -359,7 +359,7 @@
       if (FIELDS[target.map] && p.price === FIELDS[target.map].gems) buyField(target.map);
     } else if (p.purpose === 'building') {
       const b = D.buildings.find(b => b.id === target.id);
-      if (b && b.up && b.up.until === target.until && b.up.until > now()) finishNow(b);
+      if (b && b.up && b.up.until === target.until && b.up.until > now()) finishNow(b, p.price);
     } else if (p.purpose === 'training' && target.gym !== undefined) {
       const job = fitnessJob(target.key);
       if (job && job.gym === target.gym && job.rank === target.rank && job.until === target.until) finishFitnessNow(job);

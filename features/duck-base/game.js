@@ -639,11 +639,52 @@ function baseBuildSeconds(k, lv) { var b = B[k];
   return lv === 1 && b.kind !== 'hq' ? b.time : Math.round(b.time * Math.pow(2.2, lv - 1)); }
 // Apply the current house tier once, after all building-specific scaling.
 // Active jobs keep their stored deadlines even if the house levels up.
-function bTime(k, lv) {
-  var level = hqLv();
-  var percent = level <= 3 ? 100 : level <= 6 ? 110 : level <= 9 ? 120 : level <= 12 ? 140 : 160;
-  return baseBuildSeconds(k, lv) * percent / 100;
+function buildTimePercent(level) {
+  return level <= 3 ? 100 : level <= 6 ? 110 : level <= 9 ? 120 : level <= 12 ? 140 : 160;
 }
+function bTime(k, lv) {
+  return baseBuildSeconds(k, lv) * buildTimePercent(hqLv()) / 100;
+}
+// Patch 141. Keep the original duration and price across boosts, saves and HQ changes.
+var HOUSE_RUSH = [0,0,5,10,20,40,70,120,200,350,600,1000,1800,3500,7542,16592];
+function houseRushMs(level) {
+  var h = level - 1;
+  return baseBuildSeconds('hq', level) * buildTimePercent(h) * 10;
+}
+function rushPercent(k) {
+  if (k === 'honeypump') return 40;
+  if (['camp','barracks','fitness','hangar'].includes(k)) return 60;
+  if (B[k].kind === 'defense' || k === 'lab' || k === 'forge' || k === 'studio') return 70;
+  return 0;
+}
+function priceConstruction(b) {
+  var job = b.up, duration = job.until - job.start, pct = rushPercent(b.k);
+  if (!(duration > 0) || (!pct && b.k !== 'hq')) return;
+  var full = HOUSE_RUSH[job.to];
+  if (b.k !== 'hq') {
+    // Interpolate between adjacent house build times. Continue at the last rate beyond L15.
+    var lo = 0, lowPrice = 0, equivalent = duration * HOUSE_RUSH[15] / houseRushMs(15);
+    for (var level = 2; level <= 15; level++) {
+      var hi = houseRushMs(level);
+      if (duration <= hi) {
+        equivalent = lowPrice + (HOUSE_RUSH[level] - lowPrice) * (duration - lo) / (hi - lo);
+        break;
+      }
+      lo = hi; lowPrice = HOUSE_RUSH[level];
+    }
+    full = Math.max(1, Math.round(equivalent * pct / 100));
+  }
+  job.rushMs = duration;
+  job.rushPrice = full;
+}
+function constructionCoins(b, time) {
+  var job = b.up;
+  if (!job || job.until <= time) return 0;
+  var left = job.until - time;
+  if (!(job.rushMs > 0 && job.rushPrice > 0)) return coinsFor(left);
+  return Math.max(1, Math.ceil(job.rushPrice * Math.min(left, job.rushMs) / job.rushMs));
+}
+
 function bHp(k, lv) { return grow(B[k].hp, lv, 1.2); }
 function bMaxLv(k, hqLv) {
   if(k==='forge'||k==='studio')return Math.max(0,hqLv-4);
@@ -917,6 +958,7 @@ function specStart(b,key,next,discount){
   var cost=discount?q.price/2:q.price;
   if(!pay('honey',cost))return false;
   var t=now();b.up={to:b.lv,spec:key,next:next,start:t,until:t+q.minutes*60000};
+  priceConstruction(b);
   if(!writeSave()){delete b.up;D.res.honey+=cost;return false;}
   baseChanged();sfx('build');return true;
 }
@@ -1032,6 +1074,7 @@ function placeBuilding(k, x, y, kit, towerName) {
   if (d.time > 0) {
     var start = now();
     b.up = {to:1, until:start + (kit?quote.ms:bTime(k, 1)*1000), start:start};
+    priceConstruction(b);
   }
   if(kit){b.kit=kit.slice();b.towerName=cleanTowerName(towerName);}
   var tutorialSling = k==='slingshot' && D.tut===2, oldSling=D.tutorialSlingId;
@@ -1054,6 +1097,7 @@ function upgradeBuilding(b,discount) {
   if (t > 0) {
     var start = now();
     b.up = {to:to, until:start + t * 1000, start:start};
+    priceConstruction(b);
   } else { b.lv = to; b.pop = now(); }
   if (!writeSave()) {
     delete b.up; b.lv=to-1; b.pop=oldPop; refundBuilding(charge); return false;
@@ -1061,8 +1105,9 @@ function upgradeBuilding(b,discount) {
   if (!t && b.k!=='wall') builtFx(b);
   baseChanged(); sfx('build'); buzz('medium'); return true;
 }
-function finishNow(b) {
-  if (!b.up) return; var c = coinsFor(b.up.until - now());
+function finishNow(b, maxPrice) {
+  var c = constructionCoins(b, now());
+  if (!c || (maxPrice != null && c > maxPrice)) return false;
   if (window.duckFundAction && !window.duckFundAction('building', c, {id:b.id,until:b.up.until})) return;
   if (!pay('coin', c)) return; b.up.until = now(); homeTick(); writeSave(); return true;
 }
@@ -4749,7 +4794,16 @@ function selectBuilding(b, keepGroup) {
       sv.onclick = function () { watchBuildVideo(b, job); };
       row.classList.add('build-actions'); row.appendChild(sv);
     }
-    var f = h('button', 'btn gold', duckText('เสร็จทันที ') + costTag('coin', coinsFor(b.up.until - now()))); f.onclick = function () { duckConfirm((b.up&&b.up.spec?specLabel(b.up.spec)+' ':duckText('สร้าง')) + buildingName(b) + duckText('ให้เสร็จทันที'), coinsFor(b.up.until - now()), function () { if (finishNow(b)) { selectBuilding(b); hud(); } }); }; row.appendChild(f);
+    var rushJob = b.up;
+    var f = h('button', 'btn gold', duckText('เสร็จทันที ') + costTag('coin', constructionCoins(b,now())));
+    f.onclick = function () {
+      var quote = constructionCoins(b,now());
+      if (!quote || b.up !== rushJob) return;
+      duckConfirm((rushJob.spec ? specLabel(rushJob.spec)+' ' : duckText('สร้าง')) + buildingName(b) + duckText('ให้เสร็จทันที'), quote, function () {
+        if (b.up === rushJob && finishNow(b, quote)) { selectBuilding(b); hud(); }
+      });
+    };
+    row.appendChild(f);
   } else if ((!group || group.length < 2) && b.lv < bMaxLv(b.k, hqLv())) {
     var u = h('button', 'btn green', duckText('อัปเกรด ') + constructionPrice(b.k,b.lv+1) + (d.time ? '<small>⏱ ' + clock(bTime(b.k, b.lv + 1) * 1000) + '</small>' : ''));
     u.onclick = function () { if (upgradeBuilding(b)) { selectBuilding(b); hud(); } }; row.appendChild(u);
@@ -8121,7 +8175,7 @@ function frame(t) {
         }
         var b = selected, def = B[b.k], funds = window.duckAvailable ? window.duckAvailable() : D.res.coin;
         // Refresh a selected panel only when its price, timer, level or availability changes.
-        var key = [b.id,b.lv,hqLv(),b.up && coinsFor(b.up.until-now()),b.boost > now(),jobBoostEnd(b.up) > now(),
+        var key = [b.id,b.lv,hqLv(),b.up && constructionCoins(b,now()),b.boost > now(),jobBoostEnd(b.up) > now(),
           def.make && Math.floor(b.stock || 0),def.make && fillCoins(def.make),D.res[def.res] >= bCost(b.k,b.lv+1),funds,
           def.kind==='hero' && HERO_KEYS.map(function(k){return Math.ceil(heroRest(k)/1000);}).join(','),
           group && group.length, b.k==='wall' && Math.floor(D.res[def.res])].join('|');
