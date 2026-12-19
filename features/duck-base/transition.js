@@ -543,13 +543,13 @@
     add('p',duckText('รหัสของฉัน')+' · '+data.code,'invite-code');
     const url = inviteOrigin + document.documentElement.lang + '/' + data.code;
     const pitch = duckText('กองทัพเป็ดบุกฐานแมว สร้างฐาน ฝึกเป็ด แล้วออกไปบุก');
-    const headline = duckText('รีบมาเล่น Nova Duck! รับ 2,000 เพชร ก่อนหมดโปร');
+    const headline = duckText('รีบมาเล่น Duck Clans! รับ 2,000 เพชร ก่อนหมดโปร');
     const instruction = duckText('ใช้รหัส {code} ในเมนู “ชวนเพื่อน” เป็นครั้งแรก').replace('{code}',data.code);
     const download = duckText('ดาวน์โหลดบน Google Play');
     const invitation = [headline, instruction, deadline, pitch, download].join('\n');
     const preview = add('div','','invite-preview');
     const art = document.createElement('img');
-    art.src='assets/victory-flock.webp'; art.alt='';
+    art.src='assets/welcome.webp'; art.alt='Duck Clans';
     const caption = document.createElement('div');
     const name = document.createElement('strong'); name.textContent=headline;
     const line = document.createElement('span'); line.textContent=instruction;
@@ -561,7 +561,7 @@
         return;
       }
       if (typeof navigator.share !== 'function') {
-        status.textContent = duckText('กรุณาอัปเดต Nova Duck ใน Google Play เพื่อแชร์จากเกม');
+        status.textContent = duckText('กรุณาอัปเดต Duck Clans ใน Google Play เพื่อแชร์จากเกม');
         status.scrollIntoView({block:'nearest'});
         return;
       }
