@@ -1,0 +1,100 @@
+name: Check signed Duck artifact only
+on:
+  push:
+    branches: [verify/duck-play-signature-69]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      actions: read
+    outputs:
+      code: ${{ steps.inspect.outputs.code }}
+      digest: ${{ steps.inspect.outputs.digest }}
+      artifact: ${{ steps.inspect.outputs.artifact }}
+    steps:
+      - name: Select a signed release build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: "50603420127"
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY_ID" == 1412643259 && "$GITHUB_REF" == refs/heads/verify/duck-play-signature-69 && "$BUILD" =~ ^[0-9]+$ ]]
+          root="repos/$GITHUB_REPOSITORY/actions/runs/$BUILD"
+          gh api "$root" > run.json
+          jq -e '.conclusion=="success" and .head_repository.id==1412643259 and .event=="push" and .path==".github/workflows/duck410-store.yml" and (.head_branch|test("^release/duck-clans-[0-9]+$"))' run.json
+          gh api "$root/artifacts?per_page=100" > artifacts.json
+          id=$(jq -er '[.artifacts[]|select(.expired==false and (.name|startswith("Duck-Clans-")))] | if length==1 then .[0].id else error("Need one unexpired signed build") end' artifacts.json)
+          echo "$id" > artifact-id
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > bundle.zip
+          unzip -j bundle.zip '*.aab'
+      - name: Check every signed entry against the Duck Clans upload certificate
+        run: |
+          cat > Verify.java <<'JAVA'
+          import java.util.jar.*;
+          import java.util.*;
+          import java.security.*;
+          import java.io.*;
+          class Verify {
+            public static void main(String[] args) throws Exception {
+              if(args.length!=1) throw new IOException("Expected one bundle");
+              try(var jar=new JarFile(args[0],true)){
+                var names=new HashSet<String>();
+                var entries=jar.entries();
+                while(entries.hasMoreElements()){
+                  var e=entries.nextElement();
+                  String name=e.getName();
+                  if(!names.add(name)) throw new IOException("Duplicate entry");
+                  if(e.isDirectory()) continue;
+                  try(var in=jar.getInputStream(e)){in.transferTo(OutputStream.nullOutputStream());}
+                  if(name.matches("META-INF/(MANIFEST.MF|[^/]+[.](SF|RSA|DSA|EC))")) continue;
+                  var signers=e.getCodeSigners();
+                  if(signers==null || signers.length!=1) throw new IOException("Missing or extra signer");
+                  byte[] cert=signers[0].getSignerCertPath().getCertificates().get(0).getEncoded();
+                  if(!HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(cert)).equals("69259ad37b63c96f474c3dae04db36abd858a4939b58c515a110614a410a725b")) throw new IOException("Wrong upload certificate");
+                }
+              }
+            }
+          }
+          JAVA
+          java Verify.java ./*.aab
+      - name: Verify package, version and release selection
+        id: inspect
+        env:
+          MODE: check
+          CONFIRM: ""
+        shell: python
+        run: |
+          import os, json, zipfile, hashlib, pathlib
+          def number(data):
+              n=0
+              for shift in range(0,70,7):
+                  b=next(data)
+                  n|=(b&127)<<shift
+                  if b<128: return n
+              raise ValueError("Bad varint")
+          def fields(raw):
+              data=iter(raw)
+              while (first:=next(data,None)) is not None:
+                  key=first if first<128 else (first&127)+(number(data)<<7)
+                  wire=key&7
+                  if wire==0: val=number(data)
+                  else:
+                      size=number(data) if wire==2 else {1:8,5:4}[wire]
+                      val=bytes(next(data) for _ in range(size))
+                  yield key>>3,val
+          file,=pathlib.Path().glob("*.aab")
+          with zipfile.ZipFile(file) as z:
+              root=dict(fields(z.read("base/manifest/AndroidManifest.xml")))[1]
+          attrs=[dict(fields(v)) for k,v in fields(root) if k==4]
+          package,=[a[3].decode() for a in attrs if a[2]==b"package" and not a.get(1)]
+          version,=[a for a in attrs if a[2]==b"versionCode" and a.get(1)==b"http://schemas.android.com/apk/res/android"]
+          code=dict(fields(dict(fields(version[6]))[7]))[6]
+          digest=hashlib.sha256(file.read_bytes()).hexdigest()
+          if package!="com.sunantongsan.novastriker" or code<69 or json.load(open("run.json"))["head_branch"]!=f"release/duck-clans-{code}": raise ValueError("Wrong package or version")
+          if code==69 and digest!="0d72bd9667f22b7fa97a71c482aeb169f67e22063761fdeae5c818219e2bb7a9": raise ValueError("Only verified r2 is allowed for 69")
+          if os.environ["MODE"]=="production" and os.environ.get("CONFIRM")!=f"PUBLISH {code}": raise ValueError("Release confirmation mismatch")
+          print(package,code,digest)
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              print(f"code={code}\ndigest={digest}\nartifact={int(open('artifact-id').read())}",file=out)
