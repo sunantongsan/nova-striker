@@ -4,13 +4,43 @@ on:
     branches: [verify/duck-google-160]
 permissions: {contents: read}
 jobs:
-  authorize:
+  phone:
+    permissions: {contents: read}
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false, sparse-checkout: app}
+        with: {submodules: true, persist-credentials: false}
+      - name: Bundle the tested Duck 160 base
+        uses: actions/checkout@v4
+        with:
+          ref: 7c6120c383ef9a9806f1f52f983fc5450dd71e7e
+          path: pinned
+          sparse-checkout: |
+            features/duck-base
+            tests
+            api
+            localization
+          persist-credentials: false
+      - run: |
+          rm -rf features/duck-base
+          mv pinned/features/duck-base features/
+          cp pinned/tests/duck-*.cjs tests/
+          mkdir -p api localization
+          cp pinned/api/duck-invite.js api/
+          cp pinned/localization/duck-invite.json localization/
+          rm -rf pinned
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
-      - run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" node google-entry.cjs
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.13'}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, log-accepted-android-sdk-licenses: false}
+      - name: Prepare device test
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'emulator' 'system-images;android-33;google_apis;x86_64'
+      - name: Exercise sign-in and persistence with isolated test responses
+        run: bash google-device.sh
