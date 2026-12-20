@@ -1,0 +1,22 @@
+name: Duck 158 phone dialog integration
+on:
+  push:
+    branches: [verify/duck-158-dialog]
+permissions: {contents: read}
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            features/duck-base
+            tests
+            api
+            localization
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm install --prefix "$RUNNER_TEMP/phone" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: NODE_PATH="$RUNNER_TEMP/phone/node_modules" node check-phone.cjs
