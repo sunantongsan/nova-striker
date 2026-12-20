@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-git show ae93d4c88848fa4c8b195cdb0f2c2d88038ae355:.github/setup-duck-play.sh | bash -s -- nova-login-512211
+sha256sum -c <<'HASH'
+4bb74a4e912f2320e97aa56b087b503af616baf5f951d2ecfb7028bfcf7520ce  .github/setup-duck-play.sh
+HASH
+exec bash .github/setup-duck-play.sh nova-login-512211
