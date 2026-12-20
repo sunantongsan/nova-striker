@@ -15,7 +15,7 @@ jobs:
       - name: Bundle the tested Duck 158 base
         uses: actions/checkout@v4
         with:
-          ref: e95ee3f240c6134f827450134a8fb9e2c125faec
+          ref: 4b51f0a49021068029ee01ee62b34744d49a12ef
           path: pinned
           sparse-checkout: |
             features/duck-base
@@ -103,7 +103,7 @@ jobs:
       - name: Bundle the tested Duck 158 base
         uses: actions/checkout@v4
         with:
-          ref: e95ee3f240c6134f827450134a8fb9e2c125faec
+          ref: 4b51f0a49021068029ee01ee62b34744d49a12ef
           path: pinned
           sparse-checkout: |
             features/duck-base
