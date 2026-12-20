@@ -7,7 +7,7 @@ var ART={buildings:stub(),turrets:stub(),walls:{},troops:{}},MAP=64,TEST=false,w
 `+['02-data','03-home','04-battle','08-field'].map(section).join('')+`
 var failure=false,writeSave=()=>!failure,sfx=()=>{},toast=()=>{},buzz=()=>{},hud=()=>{},baseChanged=()=>{},builtFx=()=>{};
 `+game.slice(game.indexOf('function kitSave('),game.indexOf('function kitLab('))+`
-var giveAllianceNest=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {towerBuildQuote,bCost,bTime,kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,recruitCost,train,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
+var giveAllianceNest=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {towerRefit,towerResearch,towerKits,towerBuildQuote,bCost,bTime,kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,recruitCost,train,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
 `)();
 const {kitPrice,kitInstall,kitStats,kitLevel,kitImpact,kitStatus}=engine;
 const recruit=(a,quoted)=>{if(!d.maker)d.maker=a.slice();return quoted===engine.recruitCost('maker')&&!!engine.train('maker');};   // an old save's one design is slot one
@@ -16,7 +16,8 @@ d.buildings[0].lv=10;
 const b={k:'slingshot',id:11,lv:1};
 d.buildings.push(b,{k:'forge',id:12,lv:6},{k:'studio',id:13,lv:6});
 const a=[1,3,2,8],soldier=[10,14,17,3],initial=d.res.honey=1000000;
-const full=kitPrice(a,true,10),unit=kitPrice(soldier,false,10,0);
+d.towerKits={t1:{p:a.slice(),n:''}};
+const full=engine.towerRefit(a),unit=kitPrice(soldier,false,10,0);
 assert.equal(kitLevel(a,true),6);assert.equal(kitLevel(soldier,false),4);
 assert.equal(kitLevel([0,0,4,0],true),1);
 assert.equal(kitLevel([1,8,4,8],true),99);
@@ -44,7 +45,7 @@ for(const id of [1,2,3,4,5,8]){
 }
 console.log('PASS workshop prices, slots, rollback, stale quotes, troop capacity, projectile effects and unlocks');
 assert(!game.includes('minimap'));
-assert.deepEqual([0,1,2,3,4,5,6,7,11].map(engine.kitCap),[0,2,3,4,5,6,7,7,7]);
+assert.deepEqual([0,1,2,3,4,5,6,7,11].map(engine.kitCap),[0,2,3,4,5,6,7,8,9]);
 assert.equal(engine.cleanTowerName(' <พายุ> '),'พายุ');
 assert.equal(kitStats([0,0,4,0],true,1).range,9.1);
 assert.equal(kitStats(a,true,6).range,10.5);
@@ -72,7 +73,8 @@ assert.deepEqual([30,60,75,120,150,240,270,360,420].map(x=>engine.buildVideoTime
 for(let hq=5;hq<=15;hq++){
  data.buildings[0].lv=hq;
  const light=[0,0,4,0],cheap=engine.towerBuildQuote(light),heavy=engine.towerBuildQuote([1,2,8,8]);
- assert.equal(cheap.amount,engine.bCost('slingshot',1)+kitPrice(light,true,hq));
+ assert.equal(cheap.amount,engine.bCost('slingshot',1)+engine.towerRefit(light));
+ assert(engine.towerRefit(light)<kitPrice(light,true,hq)*.26);assert.equal(engine.towerResearch(light,1).price,kitPrice(light,true,hq));
  assert.equal(cheap.ms,Math.ceil(cheap.amount*3/10000)*60000);
  assert(heavy.amount>cheap.amount&&heavy.ms>cheap.ms);
  assert.deepEqual(engine.towerBuildQuote([0,5,4,0]),cheap);
