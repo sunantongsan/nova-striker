@@ -7,8 +7,8 @@ android {
         applicationId 'com.sunantongsan.novastriker'
         minSdk 26
         targetSdk 36
-        versionCode 68
-        versionName '0.4.30'
+        versionCode 69
+        versionName '0.4.31'
         buildConfigField 'String', 'NOVA_PATCH_CHANNEL', '"test"'
         buildConfigField 'String', 'NOVA_PATCH_ORIGIN', '"https://nova-striker-updates.vercel.app"'
         // Configure a mirror only after it serves both manifests and their hashed objects.
@@ -55,6 +55,7 @@ tasks.register('generatePatchManifest', Exec) {
 }
 tasks.named('preBuild').configure { dependsOn 'generatePatchManifest' }
 dependencies {
+    implementation 'com.android.installreferrer:installreferrer:2.2'
     implementation 'com.google.android.play:app-update:2.1.0'
     implementation 'com.android.billingclient:billing:9.1.0'
     implementation 'androidx.fragment:fragment:1.8.9'

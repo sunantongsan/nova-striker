@@ -28,8 +28,15 @@ final class NovaCloud {
     private final SharedPreferences prefs;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private boolean closed;
+    private final DuckInstallInvite invite;
+    @JavascriptInterface public String pendingDuckInvite(String owner){
+        try{
+            if(owner==null || !owner.equals(read().getJSONObject("user").getString("id")))return "";
+            return invite.pending(owner);
+        }catch(Exception e){return "";}
+    }
     private static final String CALLBACK="novastriker://auth/callback";
-    NovaCloud(MainActivity activity){this.activity=activity;prefs=activity.getSharedPreferences("nova_cloud",0);}
+    NovaCloud(MainActivity activity){this.activity=activity;prefs=activity.getSharedPreferences("nova_cloud",0);invite=new DuckInstallInvite(activity);}
     private void emit(String event,JSONObject data){activity.runOnUiThread(()->{if(!closed)activity.cloudEvent(event,data);});}
     private void status(String text){try{emit("status",new JSONObject().put("message",text));}catch(Exception ignored){}}
     private String encode(byte[] bytes){return Base64.encodeToString(bytes,Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING);}
@@ -122,12 +129,17 @@ final class NovaCloud {
         }catch(Exception e){return "{}";}
     }
     @JavascriptInterface public boolean available(){return BuildConfig.NOVA_CLOUD_ENABLED;}
-    @JavascriptInterface public void login(){
+    @JavascriptInterface public void login(){beginLogin("google");}
+    @JavascriptInterface public void loginFacebook(){beginLogin("facebook");}
+    @JavascriptInterface public boolean facebookTestBuild(){return BuildConfig.DEBUG;}
+    private void beginLogin(String provider){
         if(!available()){status("เซฟ Google กำลังรอตั้งค่าเปิดใช้งาน");return;}
         activity.runOnUiThread(()->{try{
             byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);String verifier=encode(bytes),challenge=encode(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
             prefs.edit().putString("verifier",verifier).putLong("login_at",System.currentTimeMillis()).putBoolean("recovery",false).commit();
-            Uri uri=Uri.parse(BuildConfig.NOVA_CLOUD_URL+"/auth/v1/authorize").buildUpon().appendQueryParameter("provider","google").appendQueryParameter("prompt","select_account").appendQueryParameter("redirect_to",CALLBACK).appendQueryParameter("code_challenge",challenge).appendQueryParameter("code_challenge_method","s256").build();
+            Uri.Builder auth=Uri.parse(BuildConfig.NOVA_CLOUD_URL+"/auth/v1/authorize").buildUpon().appendQueryParameter("provider",provider).appendQueryParameter("redirect_to",CALLBACK).appendQueryParameter("code_challenge",challenge).appendQueryParameter("code_challenge_method","s256");
+            if("google".equals(provider))auth.appendQueryParameter("prompt","select_account");
+            Uri uri=auth.build();
             activity.startActivity(new Intent(Intent.ACTION_VIEW,uri));
         }catch(Exception e){status("เปิดหน้าล็อกอินไม่ได้ กรุณาลองใหม่");}});
     }
@@ -167,6 +179,9 @@ final class NovaCloud {
                 return;
             }
             JSONObject data=new JSONObject(request(action.startsWith("test_")?"/rest/v1/rpc/nova_test_command":"/rest/v1/rpc/nova_war_command","POST",new JSONObject().put("action",action).put("payload",new JSONObject(payload)),s.getString("access_token")));
+            if("test_claim".equals(action) && data.has("referral") && data.optString("owner").equals(s.getJSONObject("user").getString("id"))) {
+                invite.finish(data.optString("owner"),new JSONObject(payload).optString("code"),data.optJSONObject("referral"));
+            }
             warReply("war",action,requestId,new JSONObject().put("data",data));
         }catch(Exception e){String reason=e.getMessage();
             if("http_401".equals(reason)){warReply("war_login",action,requestId,new JSONObject());return;}

@@ -1,8 +1,8 @@
-name: Duck Clans 0.4.30 Play update
+name: Duck Clans 0.4.31 Play update
 on:
   workflow_dispatch:
   push:
-    branches: [release/duck-clans-68]
+    branches: [release/duck-clans-69]
 permissions: {contents: write}
 jobs:
   bundle:
@@ -12,19 +12,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {submodules: true, persist-credentials: false}
-      - name: Bundle the tested Duck 145 base
+      - name: Bundle the tested Duck 158 base
         uses: actions/checkout@v4
         with:
-          ref: 05992a8b119bec93c7d13ce85626ea3ed37c6a0e
+          ref: e95ee3f240c6134f827450134a8fb9e2c125faec
           path: pinned
           sparse-checkout: |
             features/duck-base
             tests
+            api
+            localization
           persist-credentials: false
       - run: |
           rm -rf features/duck-base
           mv pinned/features/duck-base features/
           cp pinned/tests/duck-*.cjs tests/
+          mkdir -p api localization
+          cp pinned/api/duck-invite.js api/
+          cp pinned/localization/duck-invite.json localization/
           rm -rf pinned
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
@@ -72,20 +77,20 @@ jobs:
           key="$RUNNER_TEMP/nova-upload"
           trap 'rm -f "$key"' EXIT
           printf %s "$KEYSTORE_B64" | base64 --decode > "$key"
-          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Duck-Clans-0.4.30-68.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
-          jarsigner -verify Duck-Clans-0.4.30-68.aab
-          sha256sum Duck-Clans-0.4.30-68.aab > SHA256SUMS
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Duck-Clans-0.4.31-69.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify Duck-Clans-0.4.31-69.aab
+          sha256sum Duck-Clans-0.4.31-69.aab > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: Duck-Clans-0.4.30-68
+          name: Duck-Clans-0.4.31-69
           path: |
-            Duck-Clans-0.4.30-68.aab
+            Duck-Clans-0.4.31-69.aab
             SHA256SUMS
           if-no-files-found: error
       - name: Keep signed build in a draft for device testing
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create duck-clans430-play-68 Duck-Clans-0.4.30-68.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Duck Clans 0.4.30 (68) - Welcome and invitations' --notes 'Duck Clans welcome screen and invitations, Duck content 145, services 277.'
+        run: gh release create duck-clans431-play-69 Duck-Clans-0.4.31-69.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Duck Clans 0.4.31 (69) - Guest access and install referrals' --notes 'Duck Clans welcome screen and invitations, Duck content 158, services 277.'
 
   rewarded-smoke:
     if: "!contains(github.event.head_commit.message, '[bundle-only]')"
@@ -95,19 +100,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {submodules: true, persist-credentials: false}
-      - name: Bundle the tested Duck 145 base
+      - name: Bundle the tested Duck 158 base
         uses: actions/checkout@v4
         with:
-          ref: 05992a8b119bec93c7d13ce85626ea3ed37c6a0e
+          ref: e95ee3f240c6134f827450134a8fb9e2c125faec
           path: pinned
           sparse-checkout: |
             features/duck-base
             tests
+            api
+            localization
           persist-credentials: false
       - run: |
           rm -rf features/duck-base
           mv pinned/features/duck-base features/
           cp pinned/tests/duck-*.cjs tests/
+          mkdir -p api localization
+          cp pinned/api/duck-invite.js api/
+          cp pinned/localization/duck-invite.json localization/
           rm -rf pinned
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
