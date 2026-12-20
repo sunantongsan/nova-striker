@@ -17,14 +17,6 @@
     if (navigator.onLine === false && (entry === 'shop' || entry === 'checkin')) {
       toast(entry === 'shop' ? duckText('ต่ออินเทอร์เน็ตเพื่อเปิดร้านค้า') : duckText('ต่ออินเทอร์เน็ตเพื่อเช็กอิน')); return;
     }
-    if ((entry === 'checkin' || entry === 'account') && baseOwner === 'guest' && !rewards && canFacebook()) {
-      openSheet(duckText('บัญชี'),body => {
-        addLinkButton(body);
-        const other=h('button','btn',duckText('บัญชี'));
-        other.onclick=()=>openService(other,'account',true);
-        body.append(other);
-      }); return;
-    }
     if (entry === 'checkin' && baseOwner === 'guest') {
       startGoogleLink(button);
       return;
@@ -163,24 +155,16 @@
   ]
 };
   const choice = i => (choiceText[document.documentElement.lang] || choiceText.en)[i];
-  // Enable for release builds only once Meta approves public access.
-  const facebookLive = false;
-  const canFacebook = () => typeof window.NovaCloud?.loginFacebook === 'function' &&
-    (facebookLive || window.NovaCloud.facebookTestBuild?.() === true);
   const guestButton = h('button','btn',choice(0));
   guestButton.type='submit'; guestButton.id='duck-guest';
-  const fbButton = h('button','btn','Facebook');
-  fbButton.type='submit'; fbButton.id='duck-facebook';
-  nameForm.append(fbButton,guestButton);
-  let selectedProvider;
+  nameForm.append(guestButton);
+  let playAsGuest;
   nameForm.addEventListener('submit', event => {
-    selectedProvider = event.submitter === guestButton || navigator.onLine === false ? 'guest'
-      : event.submitter === fbButton && canFacebook() ? 'facebook' : 'google';
+    playAsGuest = event.submitter === guestButton || navigator.onLine === false;
   },true);
   function updateNameAction() {
     const guest = baseOwner === 'guest' && navigator.onLine !== false;
     guestButton.hidden = !guest;
-    fbButton.hidden = !guest || !canFacebook();
     nameButton.textContent = guest ? duckText('เชื่อมด้วย Google') : duckText('ยืนยันชื่อฐาน');
     hint.hidden = false;
     const maxGift = Date.now() < Date.parse('2027-02-01T00:00:00+07:00') ? '3,027' : '1,000';
@@ -204,7 +188,7 @@
     offerLink();
     toast(duckText(D.name ? 'บันทึกชื่อแล้ว เชื่อม Google เมื่อพร้อม' : 'ลองอีกครั้ง'), true);
   }
-  function startGoogleLink(button,provider='google') {
+  function startGoogleLink(button) {
     if (googleLink || window.duckViewingPanel || paymentOpen) return;
     if (navigator.onLine === false || !window.DuckHost) {
       linkLater(); return;
@@ -212,7 +196,7 @@
     if (!writeSave()) { offerLink(); toast(duckText('พื้นที่บันทึกไม่พอ')); return; }
     try { localStorage.setItem('duck.linkingGuest','1'); }
     catch (_) { offerLink(); toast(duckText('พื้นที่บันทึกไม่พอ')); return; }
-    const attempt = googleLink = {started:false,provider};
+    const attempt = googleLink = {started:false};
     opener = button;
     try { DuckHost.openPlayerPanel('account'); }
     catch (_) { googleLink = null; localStorage.removeItem('duck.linkingGuest'); linkLater(); return; }
@@ -236,11 +220,6 @@
       startGoogleLink(link);
     };
     body.append(link);
-    if (canFacebook()) {
-      const fb = h('button','btn','Facebook'); fb.type='button';
-      fb.onclick=()=>startGoogleLink(fb,'facebook');
-      body.append(fb);
-    }
   }
   function returnBudget() {
     if (D.duckPurchase || paymentOpen || navigator.onLine === false) { toast(duckText('รอให้รายการเดิมเสร็จแล้วลองอีกครั้ง')); return; }
@@ -318,10 +297,10 @@
   restoreWalletLabel();
   if (baseOwner === 'guest') {
     window.duckLinkNamedBase = () => {
-      if (selectedProvider === 'guest') {
+      if (playAsGuest) {
         D.linkOfferSeen = true; writeSave(); return;
       }
-      startGoogleLink(gear,selectedProvider);
+      startGoogleLink(gear);
     };
     if (D.name && !D.linkOfferSeen) {
       if (D.tut === 'done') offerLink();
@@ -790,7 +769,7 @@
   window.duckBeginPanel = function (entry) {
     if (googleLink) {
       window.duckViewingPanel = true; closeSheet(); layer.hidden = false; wait.hidden = false;
-      status.textContent = googleLink.provider==='facebook' ? 'Facebook' : duckText('เชื่อมด้วย Google'); return;
+      status.textContent = duckText('เชื่อมด้วย Google'); return;
     }
     if (raidAd) { window.duckViewingPanel=true; return; }
     if (languageReload) { DuckHost.backToDucks(); return; }
@@ -822,7 +801,7 @@
       DuckHost.panelLoaded(generation,true);
       if (!googleLink.started) {
         googleLink.started = true;
-        try { if (googleLink.provider==='facebook') NovaCloud.loginFacebook(); else NovaCloud.login(); } catch (_) { DuckHost.backToDucks(); }
+        try { NovaCloud.login(); } catch (_) { DuckHost.backToDucks(); }
       }
       return;
     }

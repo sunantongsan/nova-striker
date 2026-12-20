@@ -8,14 +8,14 @@ for(const lang of Object.keys(require('../localization/duck-invite.json'))){
 }
 Date.now=now;
 const vm=require('node:vm');
-for (const mode of ['guest','google','facebook','old','offline','linked','other','cancel']){
+for (const mode of ['guest','google','old','offline','linked','other','cancel']){
  const el=()=>({dataset:{},classList:{contains:()=>false,add(){}},append(...items){for(const item of items)if(item.id)buttons[item.id]=item},style:{},querySelector:()=>el(),hasAttribute:()=>false,focus(){},setAttribute(){},addEventListener(k,v){this[k]=v},showModal(){this.open=true},close(){this.open=false}});
  const buttons={},els={},get=id=>els[id]??=el(), owner=['linked','other'].includes(mode)?'uid':'guest',calls=[],timers=new Map(),storage={getItem(){return null},setItem(){},removeItem(){}};
  let i=0;
  const ctx={diamondsInFlight:0,duckAccountGain(){},navigator:{onLine:mode!=='offline'},screen:'home',localStorage:storage,sessionStorage:storage,document:{getElementById:get,documentElement:{lang:'th'},querySelectorAll:()=>[],querySelector:()=>null,readyState:'complete',addEventListener(){}},addEventListener(){},setTimeout(f,delay){timers.set(++i,{f,delay});return i},clearTimeout(id){timers.delete(id)},crypto,console,$:get,h:el,duckText:x=>x,toast(){},hud(){},closeSheet(){},bootRaids(){},duckGain(){},restoreGameAds(){},writeSave:()=>true,sheetIs:()=>false,SAVE_KEY:'duckwar.save.v1.'+owner,D:{name:owner==='uid'?'Test':'',res:{coin:0},tut:'done'},
  DuckHost:{openPlayerPanel(e){ctx.duckBeginPanel(e);ctx.duckLoadPanel(e,1)},panelLoaded(){},backToDucks(){ctx.duckClosePanel()}},
- NovaCloud:{accountInfo:()=>JSON.stringify({id:owner}),login(){calls.push('google')},facebookTestBuild:()=>mode==='facebook',loginFacebook(){calls.push('facebook')},pendingDuckInvite:()=> 'ABCDEF123456',warRequest(action,json,id){let payload=JSON.parse(json);calls.push(payload);ctx.setTimeout(()=>ctx.duckPanelWindow().novaCloudEvent('war',{request_id:id,data:{owner:mode==='other'&&payload.duck_referral?'other':'uid',test_gems:payload.duck_referral?2000:0,duck_linked:true,referral:{state:'credited'}}}),5)}}};
- if(mode==='old')delete ctx.NovaCloud.loginFacebook;
+ NovaCloud:{accountInfo:()=>JSON.stringify({id:owner}),login(){calls.push('google')},pendingDuckInvite:()=> 'ABCDEF123456',warRequest(action,json,id){let payload=JSON.parse(json);calls.push(payload);ctx.setTimeout(()=>ctx.duckPanelWindow().novaCloudEvent('war',{request_id:id,data:{owner:mode==='other'&&payload.duck_referral?'other':'uid',test_gems:payload.duck_referral?2000:0,duck_linked:true,referral:{state:'credited'}}}),5)}}};
+ if(mode==='old')delete ctx.NovaCloud.pendingDuckInvite;
  ctx.window=ctx;vm.createContext(ctx);
  const base='features/duck-base/';
  const game=fs.readFileSync(base+'game.js','utf8');
@@ -30,10 +30,10 @@ for (const mode of ['guest','google','facebook','old','offline','linked','other'
  assert.match(get('base-name-hint').textContent,/1,000 เพชร$/);
  ctx.askBaseName();let form=get('base-name-form');
  // Capture submitter for the dynamically created buttons.
- let ev={submitter:mode==='facebook'?buttons['duck-facebook']:['guest','old'].includes(mode)?buttons['duck-guest']:null,preventDefault(){}};
- assert.equal(buttons['duck-facebook'].hidden,mode!=='facebook');
+ let ev={submitter:['guest','old'].includes(mode)?buttons['duck-guest']:null,preventDefault(){}};
+ assert.equal(buttons['duck-facebook'],undefined);
  form.submit(ev);form.onsubmit(ev);assert(ctx.D.name);
- assert.deepEqual(calls,['guest','old','offline'].includes(mode)?[]:[mode==='facebook'?'facebook':'google']);
+ assert.deepEqual(calls,['guest','old','offline'].includes(mode)?[]:['google']);
  if(mode==='cancel'){ctx.duckClosePanel();assert(ctx.D.name)}
  }else{
  for(let j=0;j<8;j++){let first=[...timers].sort((a,b)=>a[1].delay-b[1].delay)[0];if(!first||first[1].delay>1500)break;timers.delete(first[0]);first[1].f()}
