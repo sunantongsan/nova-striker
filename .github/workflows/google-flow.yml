@@ -1,0 +1,16 @@
+name: Duck Google sign-in QA
+on:
+  push:
+    branches: [verify/duck-google-160]
+permissions: {contents: read}
+jobs:
+  authorize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, sparse-checkout: app}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" node google-entry.cjs
