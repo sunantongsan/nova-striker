@@ -1,0 +1,192 @@
+name: Duck Clans - Google Play
+run-name: Duck Clans ${{ inputs.mode }} from build ${{ inputs.build }}
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Signed Duck Clans build run ID (digits from Actions URL)"
+        required: true
+        type: string
+      mode:
+        description: "Check only or submit to Google Play production for review"
+        required: true
+        type: choice
+        default: check
+        options: [check, production]
+      confirm:
+        description: "Production only - type PUBLISH followed by a space and versionCode"
+        type: string
+        required: false
+permissions: {}
+concurrency:
+  group: duck-clans-play
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      actions: read
+    outputs:
+      code: ${{ steps.inspect.outputs.code }}
+      digest: ${{ steps.inspect.outputs.digest }}
+      artifact: ${{ steps.inspect.outputs.artifact }}
+    steps:
+      - name: Select a signed release build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY_ID" == 1412643259 && "$GITHUB_REF" == refs/heads/main && "$BUILD" =~ ^[0-9]+$ ]]
+          root="repos/$GITHUB_REPOSITORY/actions/runs/$BUILD"
+          gh api "$root" > run.json
+          jq -e '.conclusion=="success" and .head_repository.id==1412643259 and .event=="push" and .path==".github/workflows/duck410-store.yml" and (.head_branch|test("^release/duck-clans-[0-9]+$"))' run.json
+          gh api "$root/artifacts?per_page=100" > artifacts.json
+          id=$(jq -er '[.artifacts[]|select(.expired==false and (.name|startswith("Duck-Clans-")))] | if length==1 then .[0].id else error("Need one unexpired signed build") end' artifacts.json)
+          echo "$id" > artifact-id
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > bundle.zip
+          unzip -j bundle.zip '*.aab'
+      - name: Check every signed entry against the Duck Clans upload certificate
+        run: |
+          cat > Verify.java <<'JAVA'
+          import java.util.jar.*;
+          import java.util.*;
+          import java.security.*;
+          import java.io.*;
+          class Verify {
+            public static void main(String[] args) throws Exception {
+              if(args.length!=1) throw new IOException("Expected one bundle");
+              try(var jar=new JarFile(args[0],true)){
+                var names=new HashSet<String>();
+                var entries=jar.entries();
+                while(entries.hasMoreElements()){
+                  var e=entries.nextElement();
+                  String name=e.getName();
+                  if(!names.add(name)) throw new IOException("Duplicate entry");
+                  if(e.isDirectory()) continue;
+                  try(var in=jar.getInputStream(e)){in.transferTo(OutputStream.nullOutputStream());}
+                  if(name.matches("META-INF/(MANIFEST.MF|[^/]+[.](SF|RSA|DSA|EC))")) continue;
+                  var signers=e.getCodeSigners();
+                  if(signers==null || signers.length!=1) throw new IOException("Missing or extra signer");
+                  byte[] cert=signers[0].getSignerCertPath().getCertificates().get(0).getEncoded();
+                  if(!HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(cert)).equals("69259ad37b63c96f474c3dae04db36abd858a4939b58c515a110614a410a725b")) throw new IOException("Wrong upload certificate");
+                }
+              }
+            }
+          }
+          JAVA
+          java Verify.java ./*.aab
+      - name: Verify package, version and release selection
+        id: inspect
+        env:
+          MODE: ${{ inputs.mode }}
+          CONFIRM: ${{ inputs.confirm }}
+        shell: python
+        run: |
+          import os, json, zipfile, hashlib, pathlib
+          def number(data):
+              n=0
+              for shift in range(0,70,7):
+                  b=next(data)
+                  n|=(b&127)<<shift
+                  if b<128: return n
+              raise ValueError("Bad varint")
+          def fields(raw):
+              data=iter(raw)
+              while (first:=next(data,None)) is not None:
+                  key=first if first<128 else (first&127)+(number(data)<<7)
+                  wire=key&7
+                  if wire==0: val=number(data)
+                  else:
+                      size=number(data) if wire==2 else {1:8,5:4}[wire]
+                      val=bytes(next(data) for _ in range(size))
+                  yield key>>3,val
+          file,=pathlib.Path().glob("*.aab")
+          with zipfile.ZipFile(file) as z:
+              root=dict(fields(z.read("base/manifest/AndroidManifest.xml")))[1]
+          attrs=[dict(fields(v)) for k,v in fields(root) if k==4]
+          package,=[a[3].decode() for a in attrs if a[2]==b"package" and not a.get(1)]
+          version,=[a for a in attrs if a[2]==b"versionCode" and a.get(1)==b"http://schemas.android.com/apk/res/android"]
+          code=dict(fields(dict(fields(version[6]))[7]))[6]
+          digest=hashlib.sha256(file.read_bytes()).hexdigest()
+          if package!="com.sunantongsan.novastriker" or code<69 or json.load(open("run.json"))["head_branch"]!=f"release/duck-clans-{code}": raise ValueError("Wrong package or version")
+          if code==69 and digest!="0d72bd9667f22b7fa97a71c482aeb169f67e22063761fdeae5c818219e2bb7a9": raise ValueError("Only verified r2 is allowed for 69")
+          if os.environ["MODE"]=="production" and os.environ.get("CONFIRM")!=f"PUBLISH {code}": raise ValueError("Release confirmation mismatch")
+          print(package,code,digest)
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              print(f"code={code}\ndigest={digest}\nartifact={int(open('artifact-id').read())}",file=out)
+  submit:
+    needs: verify
+    if: inputs.mode == 'production' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      id-token: write
+    steps:
+      - name: Fetch the exact verified AAB
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.verify.outputs.artifact }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > bundle.zip
+          unzip -p bundle.zip '*.aab' > signed.aab
+          echo "$DIGEST  signed.aab" | sha256sum -c -
+      - name: Submit verified Duck Clans build to production
+        env:
+          PROVIDER: ${{ vars.DUCK_PLAY_PROVIDER }}
+          SERVICE_ACCOUNT: ${{ vars.DUCK_PLAY_ACCOUNT }}
+          VERSION: ${{ needs.verify.outputs.code }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        shell: python
+        run: |
+          import os, json, re, urllib.request as http, urllib.parse as url, urllib.error
+          provider=os.environ["PROVIDER"]
+          account=os.environ["SERVICE_ACCOUNT"]
+          code=int(os.environ["VERSION"])
+          if not re.fullmatch(r"projects/[0-9]+/locations/global/workloadIdentityPools/duck-play/providers/github",provider) or not re.fullmatch(r"duck-play-release@[a-z0-9-]+\.iam\.gserviceaccount\.com",account):
+              raise SystemExit("Configure DUCK_PLAY_PROVIDER and DUCK_PLAY_ACCOUNT first")
+          def call(endpoint,method="GET",body=None,token=None):
+              headers={}
+              if token: headers["Authorization"]="Bearer "+token
+              if isinstance(body,bytes): headers["Content-Type"]="application/octet-stream"
+              elif body is not None:
+                  headers["Content-Type"]="application/json"
+                  body=json.dumps(body).encode()
+              try:
+                  with http.urlopen(http.Request(endpoint,body,headers,method=method),timeout=300) as res:
+                      return json.loads(res.read() or b"{}")
+              except urllib.error.HTTPError as exc:
+                  raise RuntimeError(f"HTTP {exc.code} on {url.urlsplit(endpoint).path}. Check access, version, and pending reviews.") from None
+          aud="//iam.googleapis.com/"+provider
+          jwt=call(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]+"&audience="+url.quote(aud,safe=""),token=os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"])["value"]
+          fed=call("https://sts.googleapis.com/v1/token","POST",{
+              "audience":aud,"grantType":"urn:ietf:params:oauth:grant-type:token-exchange",
+              "requestedTokenType":"urn:ietf:params:oauth:token-type:access_token",
+              "scope":"https://www.googleapis.com/auth/cloud-platform",
+              "subjectTokenType":"urn:ietf:params:oauth:token-type:jwt","subjectToken":jwt})["access_token"]
+          token=call(f"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{account}:generateAccessToken","POST",{
+              "scope":["https://www.googleapis.com/auth/androidpublisher"],"lifetime":"1200s"},fed)["accessToken"]
+          base="https://androidpublisher.googleapis.com"
+          path="/androidpublisher/v3/applications/com.sunantongsan.novastriker/edits"
+          edit=call(base+path,"POST",{},token)["id"]
+          path+="/"+edit
+          try:
+              tracks=call(base+path+"/tracks",token=token)["tracks"]
+              for track in tracks:
+                  for r in track.get("releases",[]):
+                      if track["track"]=="production" and r["status"]!="completed": raise ValueError("Check existing production rollout or draft")
+                      if any(int(v)>=code for v in r.get("versionCodes",[])): raise ValueError("Old or duplicate version")
+              result=call(base+"/upload"+path+"/bundles?uploadType=media","POST",open("signed.aab","rb").read(),token)
+              if int(result["versionCode"])!=code or result["sha256"].lower()!=os.environ["DIGEST"]: raise ValueError("Upload mismatch")
+              call(base+path+"/tracks/production","PUT",{"track":"production","releases":[{"name":f"Duck Clans ({code})","status":"completed","versionCodes":[str(code)]}]},token)
+              call(base+path+":validate","POST",None,token)
+              call(base+path+":commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW","POST",None,token)
+              print(f"Google Play accepted the production submission for {code}. Check review status in Play Console.")
+          except Exception:
+              try: call(base+path,"DELETE",token=token)
+              except Exception: print("Check edit state manually before any new submission")
+              raise
