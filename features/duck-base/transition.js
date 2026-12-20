@@ -17,6 +17,14 @@
     if (navigator.onLine === false && (entry === 'shop' || entry === 'checkin')) {
       toast(entry === 'shop' ? duckText('ต่ออินเทอร์เน็ตเพื่อเปิดร้านค้า') : duckText('ต่ออินเทอร์เน็ตเพื่อเช็กอิน')); return;
     }
+    if ((entry === 'checkin' || entry === 'account') && baseOwner === 'guest' && !rewards && canFacebook()) {
+      openSheet(duckText('บัญชี'),body => {
+        addLinkButton(body);
+        const other=h('button','btn',duckText('บัญชี'));
+        other.onclick=()=>openService(other,'account',true);
+        body.append(other);
+      }); return;
+    }
     if (entry === 'checkin' && baseOwner === 'guest') {
       startGoogleLink(button);
       return;
@@ -102,13 +110,80 @@
   const nameForm = $('base-name-form');
   const nameButton = nameForm.querySelector('[type="submit"]');
   const hint = $('base-name-hint');
+  const choiceText = {
+  "th": [
+    "เล่นแบบผู้เยี่ยมชม",
+    "เซฟผู้เยี่ยมชมอยู่ในเครื่องนี้เท่านั้น",
+    "ติดตั้งผ่านลิงก์นี้แล้วเชื่อมบัญชีเพื่อรับโบนัสอัตโนมัติในรุ่น 69 ขึ้นไป"
+  ],
+  "en": [
+    "Play as guest",
+    "Guest progress stays on this device only.",
+    "Install from this link and sign in for an automatic bonus on version 69 or later."
+  ],
+  "id": [
+    "Main sebagai tamu",
+    "Progres tamu hanya di perangkat ini.",
+    "Instal dari tautan ini dan masuk untuk bonus otomatis mulai versi 69."
+  ],
+  "es-419": [
+    "Jugar como invitado",
+    "El progreso de invitado solo se guarda en este dispositivo.",
+    "Instala desde este enlace e inicia sesión para recibir el bono automático desde la versión 69."
+  ],
+  "pt-BR": [
+    "Jogar como visitante",
+    "O progresso de visitante fica só neste dispositivo.",
+    "Instale pelo link e entre para receber o bônus automático a partir da versão 69."
+  ],
+  "hi": [
+    "अतिथि के रूप में खेलें",
+    "अतिथि की प्रगति इसी डिवाइस पर रहेगी।",
+    "इस लिंक से इंस्टॉल करके लॉग इन करें। संस्करण 69 से बोनस अपने आप मिलेगा।"
+  ],
+  "zh-Hans": [
+    "游客试玩",
+    "游客进度仅保存在本机。",
+    "通过此链接安装并登录，69 版起自动领取奖励。"
+  ],
+  "zh-Hant": [
+    "訪客遊玩",
+    "訪客進度僅儲存在本機。",
+    "透過此連結安裝並登入，69 版起自動領取獎勵。"
+  ],
+  "ja": [
+    "ゲストで遊ぶ",
+    "ゲストのデータはこの端末のみに保存されます。",
+    "このリンクからインストールしてログインすると、バージョン69以降で特典を自動受取。"
+  ],
+  "ar": [
+    "اللعب كضيف",
+    "يُحفظ تقدم الضيف على هذا الجهاز فقط.",
+    "ثبّت اللعبة عبر هذا الرابط وسجّل الدخول للحصول على المكافأة تلقائيًا بدءًا من الإصدار 69."
+  ]
+};
+  const choice = i => (choiceText[document.documentElement.lang] || choiceText.en)[i];
+  // Enable for release builds only once Meta approves public access.
+  const facebookLive = false;
+  const canFacebook = () => typeof window.NovaCloud?.loginFacebook === 'function' &&
+    (facebookLive || window.NovaCloud.facebookTestBuild?.() === true);
+  const guestButton = h('button','btn',choice(0));
+  guestButton.type='submit'; guestButton.id='duck-guest';
+  const fbButton = h('button','btn','Facebook');
+  fbButton.type='submit'; fbButton.id='duck-facebook';
+  nameForm.append(fbButton,guestButton);
+  let selectedProvider;
+  nameForm.addEventListener('submit', event => {
+    selectedProvider = event.submitter === guestButton || navigator.onLine === false ? 'guest'
+      : event.submitter === fbButton && canFacebook() ? 'facebook' : 'google';
+  },true);
   function updateNameAction() {
     const guest = baseOwner === 'guest' && navigator.onLine !== false;
-    const bonus = Date.now() < Date.parse('2027-02-01T00:00:00+07:00') ? '3,027' : '1,000';
-    nameButton.textContent = guest ? duckText('บันทึกชื่อและเชื่อม Google') : duckText('ยืนยันชื่อฐาน');
+    guestButton.hidden = !guest;
+    fbButton.hidden = !guest || !canFacebook();
+    nameButton.textContent = guest ? duckText('เชื่อมด้วย Google') : duckText('ยืนยันชื่อฐาน');
     hint.hidden = false;
-    hint.textContent = guest ? '💎 ' + duckText('บัญชีใหม่ที่มีสิทธิ์รับ {n} เพชรอัตโนมัติ').replace('{n}',bonus)
-      : duckText('ใช้ชื่อนี้หรือแก้ไขได้');
+    hint.textContent = baseOwner === 'guest' ? choice(1) : duckText('ใช้ชื่อนี้หรือแก้ไขได้');
   }
   updateNameAction();
   window.addEventListener('online',updateNameAction);
@@ -125,7 +200,7 @@
     offerLink();
     toast(duckText(D.name ? 'บันทึกชื่อแล้ว เชื่อม Google เมื่อพร้อม' : 'ลองอีกครั้ง'), true);
   }
-  function startGoogleLink(button) {
+  function startGoogleLink(button,provider='google') {
     if (googleLink || window.duckViewingPanel || paymentOpen) return;
     if (navigator.onLine === false || !window.DuckHost) {
       linkLater(); return;
@@ -133,7 +208,7 @@
     if (!writeSave()) { offerLink(); toast(duckText('พื้นที่บันทึกไม่พอ')); return; }
     try { localStorage.setItem('duck.linkingGuest','1'); }
     catch (_) { offerLink(); toast(duckText('พื้นที่บันทึกไม่พอ')); return; }
-    const attempt = googleLink = {started:false};
+    const attempt = googleLink = {started:false,provider};
     opener = button;
     try { DuckHost.openPlayerPanel('account'); }
     catch (_) { googleLink = null; localStorage.removeItem('duck.linkingGuest'); linkLater(); return; }
@@ -157,6 +232,11 @@
       startGoogleLink(link);
     };
     body.append(link);
+    if (canFacebook()) {
+      const fb = h('button','btn','Facebook'); fb.type='button';
+      fb.onclick=()=>startGoogleLink(fb,'facebook');
+      body.append(fb);
+    }
   }
   function returnBudget() {
     if (D.duckPurchase || paymentOpen || navigator.onLine === false) { toast(duckText('รอให้รายการเดิมเสร็จแล้วลองอีกครั้ง')); return; }
@@ -233,7 +313,12 @@
   }
   restoreWalletLabel();
   if (baseOwner === 'guest') {
-    window.duckLinkNamedBase = () => startGoogleLink(gear);
+    window.duckLinkNamedBase = () => {
+      if (selectedProvider === 'guest') {
+        D.linkOfferSeen = true; writeSave(); return;
+      }
+      startGoogleLink(gear,selectedProvider);
+    };
     if (D.name && !D.linkOfferSeen) {
       if (D.tut === 'done') offerLink();
       else window.addEventListener('duck-tutorial-finished',offerLink,{once:true});
@@ -440,7 +525,51 @@
     if (D.duckBudget && D.duckBudget.spent > D.duckBudget.acked) syncLater();
     DuckHost.backToDucks();
   }
-  const paymentWindow = {novaCloudEvent:(event,msg) => linkRequest ? receiveLink(event,msg) : budgetRequest ? receiveBudget(event,msg) : receivePayment(event,msg)};
+  let inviteClaim = null, inviteRetry, inviteAttempts = 0;
+  function queueInvite(delay=700) {
+    if (baseOwner === 'guest' || !walletChecked || typeof window.NovaCloud?.pendingDuckInvite !== 'function') return;
+    clearTimeout(inviteRetry);
+    inviteRetry=setTimeout(tryInvite,delay);
+  }
+  function tryInvite() {
+    if (inviteClaim || navigator.onLine===false || document.hidden) return;
+    if (window.duckViewingPanel || paymentOpen || googleLink || referral || raidAd || D.duckPurchase ||
+        screen!=='home' || D.tut!=='done' || !D.name) { queueInvite(4000); return; }
+    if (walletOwner()!==baseOwner) return;
+    let code;
+    try { code=NovaCloud.pendingDuckInvite(baseOwner); } catch (_) { return; }
+    if (!code) return;
+    if (code==='waiting') { if (++inviteAttempts<10) queueInvite(5000); return; }
+    if (!/^[A-F0-9]{12}$/.test(code)) return;
+    inviteClaim={id:'duck-install-'+newId(),code};
+    paymentOpen=true; sentPurchase=null;
+    paymentTimer=setTimeout(()=>finishInvite(false),15000);
+    try { DuckHost.openPlayerPanel('account'); } catch (_) { finishInvite(false); }
+  }
+  function finishInvite(done) {
+    if (!inviteClaim) return;
+    clearTimeout(paymentTimer);
+    inviteClaim=null;
+    const last=sentPurchase;
+    try { DuckHost.backToDucks(); } catch (_) {}
+    setTimeout(()=>{if (paymentOpen && !linkRequest && !budgetRequest && !inviteClaim && sentPurchase===last) paymentOpen=false;},350);
+    if (!done && ++inviteAttempts<12) queueInvite(Math.min(60000,3000*inviteAttempts));
+  }
+  function receiveInvite(event,msg) {
+    if (!inviteClaim || msg?.request_id!==inviteClaim.id) return;
+    const data=msg.data;
+    if (event!=='war' || !data?.referral || data.owner!==baseOwner || walletOwner()!==baseOwner)
+      return finishInvite(false);
+    const state=data.referral.state;
+    if (Number.isSafeInteger(data.test_gems)) {
+      window.duckWalletConfirmed(baseOwner,data.test_gems,false);
+      if (state==='credited') window.duckAccountGain(2000);
+    }
+    finishInvite(['credited','already','self','cycle','invalid','closed'].includes(state));
+  }
+  window.addEventListener('online',()=>{inviteAttempts=0;queueInvite();});
+  document.addEventListener('visibilitychange',()=>{if (!document.hidden) queueInvite();});
+  const paymentWindow = {novaCloudEvent:(event,msg) => inviteClaim ? receiveInvite(event,msg) : linkRequest ? receiveLink(event,msg) : budgetRequest ? receiveBudget(event,msg) : receivePayment(event,msg)};
   function receiveLink(event,msg) {
     if (!paymentOpen || !linkRequest || !msg || msg.request_id !== linkRequest) return;
     clearTimeout(paymentTimer);
@@ -454,6 +583,7 @@
       } else duckGain(income);
       storeBalance(data.test_gems);
       walletChecked = true;
+      queueInvite();
       D.linkBonusConfirmed = true;
       D.newYearGiftChecked = typeof data.new_year_received === 'boolean';
       delete D.newYearGiftPending;
@@ -467,6 +597,14 @@
     DuckHost.backToDucks();
   }
   function sendPayment() {
+    if (inviteClaim) {
+      if (sentPurchase===inviteClaim.id) return;
+      sentPurchase=inviteClaim.id;
+      try {
+        NovaCloud.warRequest('test_claim',JSON.stringify({duck_referral:true,owner:baseOwner,code:inviteClaim.code}),inviteClaim.id);
+      } catch (_) { finishInvite(false); }
+      return;
+    }
     if (linkRequest) {
       if (sentPurchase === linkRequest) return;
       sentPurchase = linkRequest;
@@ -545,7 +683,7 @@
     const url = inviteOrigin + document.documentElement.lang + '/' + data.code;
     const pitch = duckText('กองทัพเป็ดบุกฐานแมว สร้างฐาน ฝึกเป็ด แล้วออกไปบุก');
     const headline = duckText('รีบมาเล่น Duck Clans! รับ 2,000 เพชร ก่อนหมดโปร');
-    const instruction = duckText('ใช้รหัส {code} ในเมนู “ชวนเพื่อน” เป็นครั้งแรก').replace('{code}',data.code);
+    const instruction = choice(2);
     const download = duckText('ดาวน์โหลดบน Google Play');
     const invitation = [headline, instruction, deadline, pitch, download].join('\n');
     const preview = add('div','','invite-preview');
@@ -648,7 +786,7 @@
   window.duckBeginPanel = function (entry) {
     if (googleLink) {
       window.duckViewingPanel = true; closeSheet(); layer.hidden = false; wait.hidden = false;
-      status.textContent = duckText('เชื่อมด้วย Google'); return;
+      status.textContent = googleLink.provider==='facebook' ? 'Facebook' : duckText('เชื่อมด้วย Google'); return;
     }
     if (raidAd) { window.duckViewingPanel=true; return; }
     if (languageReload) { DuckHost.backToDucks(); return; }
@@ -680,7 +818,7 @@
       DuckHost.panelLoaded(generation,true);
       if (!googleLink.started) {
         googleLink.started = true;
-        try { NovaCloud.login(); } catch (_) { DuckHost.backToDucks(); }
+        try { if (googleLink.provider==='facebook') NovaCloud.loginFacebook(); else NovaCloud.login(); } catch (_) { DuckHost.backToDucks(); }
       }
       return;
     }
@@ -734,6 +872,7 @@
     }
     const wasLink = !!googleLink;
     googleLink = null;
+    if (inviteClaim) { inviteClaim=null; queueInvite(6000); }
     const wasPayment = paymentOpen;
     budgetRequest = null; linkRequest = null;
     clearTimeout(paymentTimer);

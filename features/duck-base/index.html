@@ -174,12 +174,15 @@ html[dir="rtl"] .raid-choices .raid-choice,html[dir="rtl"] .battle-resource span
 html[dir="rtl"] #stores,html[dir="rtl"] #base-stats,html[dir="rtl"] #army-count,html[dir="rtl"] #duck-wallet-shortcut b{direction:ltr;unicode-bidi:isolate}
 #base-name-form{display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
 #base-name-form button{height:auto;white-space:normal;line-height:1.2;min-height:42px}
+#base-name-form button[hidden]{display:none!important}
+#base-name-form #duck-facebook{background:#1765cc;color:white}
+#base-name-form #duck-guest{background:#f8f4e4;color:#334739;border:2px solid #b3b79d}
 #base-name-hint{font-size:14px;text-align:center;line-height:1.3;color:#205b46;font-weight:700}
 @media(max-height:245px){
   #base-naming{padding:5px 10px;max-height:98vh;width:min(520px,98vw)}
   #base-name-form{gap:3px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   #base-name-form label,#base-name-hint,#base-name-error{grid-column:1/-1}
-  #base-name-form button{font-size:14px;grid-column:2;grid-row:2}
+  #base-name-form button{font-size:14px;grid-column:auto;grid-row:auto}
 }
 .duck-language{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
 #base-name-form .duck-language,.duck-language{font:700 14px system-ui,sans-serif}

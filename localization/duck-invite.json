@@ -6,7 +6,8 @@
     "code": "กรอกรหัสเพื่อน",
     "ends": "สิ้นสุด",
     "headline": "รีบมาเล่น Duck Clans! รับ 2,000 เพชร ก่อนหมดโปร",
-    "instruction": "ใช้รหัส {code} ในเมนู “ชวนเพื่อน” เป็นครั้งแรก"
+    "instruction": "ใช้รหัส {code} ในเมนู “ชวนเพื่อน” เป็นครั้งแรก",
+    "auto": "ติดตั้งผ่านลิงก์นี้แล้วเชื่อมบัญชีเพื่อรับโบนัสอัตโนมัติในรุ่น 69 ขึ้นไป"
   },
   "en": {
     "pitch": "Build a base, train ducks and raid the cats",
@@ -15,7 +16,8 @@
     "code": "Enter your friend’s code",
     "ends": "Ends",
     "headline": "Join Duck Clans now! Claim 2,000 diamonds before the offer ends.",
-    "instruction": "Redeem your first code in Invite friends using {code}."
+    "instruction": "Redeem your first code in Invite friends using {code}.",
+    "auto": "Install from this link and sign in for an automatic bonus on version 69 or later."
   },
   "id": {
     "pitch": "Bangun markas, latih bebek, lalu serbu kucing",
@@ -24,7 +26,8 @@
     "code": "Masukkan kode teman",
     "ends": "Berakhir",
     "headline": "Yuk main Duck Clans! Klaim 2.000 berlian sebelum promonya berakhir.",
-    "instruction": "Gunakan {code} sebagai kode pertamamu di menu Undang teman."
+    "instruction": "Gunakan {code} sebagai kode pertamamu di menu Undang teman.",
+    "auto": "Instal dari tautan ini dan masuk untuk bonus otomatis mulai versi 69."
   },
   "es-419": {
     "pitch": "Construye tu base, entrena patos y ataca a los gatos",
@@ -33,7 +36,8 @@
     "code": "Introduce el código",
     "ends": "Finaliza",
     "headline": "¡Juega Duck Clans y consigue 2.000 diamantes antes de que termine la promoción!",
-    "instruction": "Usa {code} como tu primer código en el menú Invitar amigos."
+    "instruction": "Usa {code} como tu primer código en el menú Invitar amigos.",
+    "auto": "Instala desde este enlace e inicia sesión para recibir el bono automático desde la versión 69."
   },
   "pt-BR": {
     "pitch": "Construa a base, treine patos e ataque os gatos",
@@ -42,7 +46,8 @@
     "code": "Digite o código",
     "ends": "Termina",
     "headline": "Vem jogar Duck Clans! Garanta 2.000 diamantes antes que a promoção termine.",
-    "instruction": "Use {code} como seu primeiro código no menu Convidar amigos."
+    "instruction": "Use {code} como seu primeiro código no menu Convidar amigos.",
+    "auto": "Instale pelo link e entre para receber o bônus automático a partir da versão 69."
   },
   "hi": {
     "pitch": "अड्डा बनाओ, बत्तखें प्रशिक्षित करो और बिल्लियों पर धावा बोलो",
@@ -51,7 +56,8 @@
     "code": "दोस्त का कोड डालें",
     "ends": "समाप्ति",
     "headline": "अभी Duck Clans खेलें! ऑफ़र खत्म होने से पहले 2,000 हीरे पाएँ।",
-    "instruction": "दोस्त बुलाएँ मेन्यू में अपने पहले कोड के रूप में {code} डालें।"
+    "instruction": "दोस्त बुलाएँ मेन्यू में अपने पहले कोड के रूप में {code} डालें।",
+    "auto": "इस लिंक से इंस्टॉल करके लॉग इन करें। संस्करण 69 से बोनस अपने आप मिलेगा।"
   },
   "zh-Hans": {
     "pitch": "建造基地，训练鸭兵，突袭猫咪",
@@ -60,7 +66,8 @@
     "code": "输入好友邀请码",
     "ends": "截止",
     "headline": "快来玩 Duck Clans！趁活动还没结束，领取 2,000 钻石！",
-    "instruction": "在“邀请好友”菜单中首次兑换时，输入 {code}。"
+    "instruction": "在“邀请好友”菜单中首次兑换时，输入 {code}。",
+    "auto": "通过此链接安装并登录，69 版起自动领取奖励。"
   },
   "zh-Hant": {
     "pitch": "建造基地，訓練鴨兵，突襲貓咪",
@@ -69,7 +76,8 @@
     "code": "輸入好友邀請碼",
     "ends": "截止",
     "headline": "快來玩 Duck Clans！趁活動結束前領取 2,000 鑽石！",
-    "instruction": "在「邀請好友」選單首次兌換時，輸入 {code}。"
+    "instruction": "在「邀請好友」選單首次兌換時，輸入 {code}。",
+    "auto": "透過此連結安裝並登入，69 版起自動領取獎勵。"
   },
   "ja": {
     "pitch": "基地を築き、アヒルを育てて猫の基地を襲撃しよう",
@@ -78,7 +86,8 @@
     "code": "友達のコードを入力",
     "ends": "終了",
     "headline": "今すぐ Duck Clans を始めよう！期間限定で 2,000 ダイヤ がもらえるよ！",
-    "instruction": "「友達を招待」で初めてコードを使うときに {code} と入力してね。"
+    "instruction": "「友達を招待」で初めてコードを使うときに {code} と入力してね。",
+    "auto": "このリンクからインストールしてログインすると、バージョン69以降で特典を自動受取。"
   },
   "ar": {
     "pitch": "ابنِ قاعدة ودرّب البط ثم أغِر على القطط",
@@ -87,6 +96,7 @@
     "code": "أدخل رمز صديقك",
     "ends": "ينتهي",
     "headline": "العب Duck Clans الآن واحصل على 2,000 الماس قبل انتهاء العرض!",
-    "instruction": "أدخل {code} في قائمة «دعوة الأصدقاء» عند استخدام رمز دعوة لأول مرة."
+    "instruction": "أدخل {code} في قائمة «دعوة الأصدقاء» عند استخدام رمز دعوة لأول مرة.",
+    "auto": "ثبّت اللعبة عبر هذا الرابط وسجّل الدخول للحصول على المكافأة تلقائيًا بدءًا من الإصدار 69."
   }
 }

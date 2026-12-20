@@ -20,7 +20,8 @@ module.exports = function invitation(req, res) {
   const title = active ? t.headline : game;
   const date = new Intl.DateTimeFormat(lang,{dateStyle:'long',timeZone:'Asia/Bangkok'}).format(ends-1);
   const deadline = t.ends + ' ' + date + ' (GMT+7)';
-  const instruction = code ? t.instruction.replace('{code}',code) : t.redeem;
+  const instruction = code ? t.auto : t.redeem;
+  const target = active && code ? store + '&referrer=' + encodeURIComponent('duck_invite=' + code) : store;
   const description = active ? [instruction,deadline,t.pitch].join(' · ') : t.pitch + ' · ' + t.download;
   const tags = {'og:type':'website','og:title':title,'og:site_name':'Duck Clans','og:description':description,
     'og:url':url,'og:image':image,'og:image:type':'image/jpeg','og:image:width':'1200','og:image:height':'630','og:image:alt':game};
@@ -33,5 +34,5 @@ module.exports = function invitation(req, res) {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${image}">
 <style>*{box-sizing:border-box}body{margin:0;background:#eff4df;color:#233e31;font:17px/1.55 system-ui,sans-serif;padding:clamp(12px,4vw,44px)}main{max-width:650px;margin:auto;background:#fffdf4;overflow:hidden;border-radius:20px;box-shadow:0 6px 28px #203b271c}img{display:block;width:100%;height:auto}section{padding:clamp(16px,4vw,32px)}h1{font-size:clamp(25px,5vw,40px);line-height:1.18;margin:0}p{margin:8px 0 14px}a{display:inline-block;padding:12px 22px;color:white;background:#176636;font-weight:700;border-radius:12px;text-decoration:none}aside{margin-top:18px;padding:12px 16px;border-inline-start:4px solid #e6ae37;background:#fff2ca}code{user-select:all;font-size:1.1em;font-weight:bold}small{color:#53634f}</style></head>
 <body><main><img src="${image}" width="1200" height="630" alt="${game}"><section><h1>${title}</h1><p>${esc(t.pitch)}</p>
-<a href="${store}">${esc(t.download)}</a>${active ? `<aside>${code ? `<strong>${esc(t.code)}</strong><br><code dir="ltr">${code}</code>` : ''}<p>${esc(t.redeem)}</p><small>${esc(deadline)}</small></aside>` : ''}</section></main></body></html>`);
+<a href="${esc(target)}">${esc(t.download)}</a>${active ? `<aside>${code ? `<strong>${esc(t.code)}</strong><br><code dir="ltr">${code}</code>` : ''}<p>${esc(instruction)}</p><small>${esc(t.redeem)}</small><br><small>${esc(deadline)}</small></aside>` : ''}</section></main></body></html>`);
 };
