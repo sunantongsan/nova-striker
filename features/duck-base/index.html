@@ -450,6 +450,22 @@ button.ally-member{width:100%;font:inherit;color:var(--ink);text-align:left;bord
 #ndlab.ducklab .parts .tocraft{position:absolute;right:2px;top:2px;background:#ffb52b;border-radius:9px;padding:1px 4px;font-size:.95em}
 #ndlab.ducklab .socket .tabs{width:97%}#ndlab.ducklab .socket button{min-width:0;padding:.3vh .2vw}#ndlab.ducklab .parts.dyes{grid-template-columns:repeat(4,1fr);grid-auto-rows:27vh}#ndlab.ducklab .parts.dyes canvas{height:19vh}#ndlab.ducklab .socket .amber{flex:1.35;white-space:nowrap}
 #ndlab.ducklab .stat{justify-content:flex-start;padding:.7vh;gap:.6vh;overflow:hidden}
+#ndlab.forgelab .floors{position:absolute;top:1.2vh;bottom:1vh;left:36.8%;width:35.4%;display:grid;grid-template-columns:23% 23%;grid-template-rows:29vh 29vh;justify-content:space-between;align-content:space-between;pointer-events:none;z-index:1}
+#ndlab.forgelab .chip{pointer-events:auto;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3.4vh .2vw .5vh;border:2px solid #ffd27a;border-radius:2.2vh;background:radial-gradient(circle at 50% 42%,#fffdf4,#ffe3a2);box-shadow:0 3px 0 #a9681f,0 5px 12px #0016;font-size:.78em;line-height:1.05;color:#5a3208}
+#ndlab.forgelab .chip canvas{flex:1;min-height:0;width:100%;object-fit:contain;pointer-events:none}
+#ndlab.forgelab .chip small{position:absolute;top:0;left:0;right:0;padding:.5vh 0;border-radius:1.8vh 1.8vh 0 0;background:linear-gradient(#ffcf5c,#f39a22);color:#5a2c00;font-size:.92em;line-height:1.1}
+#ndlab.forgelab .chip>i{flex:1;display:flex;align-items:center;font-style:normal;font-size:2.1em;color:#e9b04a}
+#ndlab.forgelab .chip>u{position:absolute;top:-1vh;right:-.7vw;width:6.6vh;height:6.6vh;max-width:30px;max-height:30px;display:grid;place-items:center;border-radius:50%;background:#f95b4a;color:#fff;border:2px solid #fff;text-decoration:none;font-size:1em;z-index:1}
+#ndlab.forgelab .chip>u::after{content:"";position:absolute;inset:-8px}
+#ndlab.forgelab .chip.empty{background:#fff6dccc;border-style:dashed;box-shadow:none}
+#ndlab.forgelab .chip.locked{background:#cfd8dccc;border-color:#8da0a8;color:#42555d}#ndlab.forgelab .chip.locked small{background:#9fb0b7;color:#22343b}
+#ndlab.forgelab .chip.on{background:radial-gradient(circle at 50% 42%,#f4fffb,#7fefd6);border:2px solid #fff;outline:3px solid #21d3b6;outline-offset:-1px;box-shadow:0 0 14px #39ffd9,0 3px 0 #0d8a78;color:#083c43}
+#ndlab.forgelab .chip.on small{background:linear-gradient(#3fe3c6,#16ac95);color:#fff}
+#ndlab.forgelab .chip.aim{box-shadow:0 0 0 3px #daff64,0 0 16px #daff64}
+#ndlab.forgelab .head{font-size:1.04em;color:#ffdf94;text-shadow:0 1px 2px #002}
+#ndlab.forgelab .panelkit .tabs .on,#ndlab.forgelab .panelkit .tabs button{height:13.5vh}#ndlab.forgelab .panelkit .tabs canvas{height:11.6vh}
+#ndlab.forgelab .socket .amber{flex:0 0 auto;min-width:9vw;padding:.5vh 1vw}
+#ndlab.forgelab .stat{padding:.6vh;gap:.45vh}
 #ndlab .fxview{width:100%;flex:1 1 0;min-height:0;object-fit:cover;border-radius:1.4vh;border:1px solid #ffd98a}
 #ndlab.ducklab .stat>span{font-size:.9em;line-height:1.14}
 #ndlab .meter{display:flex;align-items:center;gap:5px;font-size:.86em;line-height:1}

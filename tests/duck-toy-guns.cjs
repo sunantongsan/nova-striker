@@ -16,7 +16,7 @@ for(const i of [...e.DUCK_GUNS,...Object.keys(e.KIT_GEAR).map(Number)]){assert(e
 for(const i of e.DUCK_GUNS)assert(e.KIT_POWER[i]>0);
 assert.equal(e.kitLevel([30,34,37,29],false),10);assert.equal(e.kitLevel([30,34,37,29,7],false),10);
 for(const bad of [[30,34,37,29,8],[30,34,37,29,0],[34,30,37,20],[10,13,16,30],[10,13,16,6],[10,13,16],[10,13,16,4,1,1],['10',13,16,4]])assert.equal(e.kitLevel(bad,false),99,JSON.stringify(bad));
-assert.equal(e.kitLevel([0,0,20,0],true),99,'towers refuse toy guns');
+assert.equal(e.kitLevel([10,13,16,19],false),99,'the machine gun is for towers');
 const old=e.kitStats([11,13,18,4],false,1);assert.deepEqual([old.power,old.delay,old.speed,old.heal,old.hp],[1.45,1.7,1,30,1]);
 assert.equal(e.kitPrice([10,13,16,4],false,10,0),e.kitPrice([10,13,16,4,3],false,10,0),'feather dye is free');
 // A duck is built once, dear and slow, then recruited at once like any troop. Five at most; deleting one frees its slot.
