@@ -12,10 +12,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {submodules: true, persist-credentials: false}
-      - name: Bundle the tested Duck 158 base
+      - name: Bundle the tested Duck 160 base
         uses: actions/checkout@v4
         with:
-          ref: 4b51f0a49021068029ee01ee62b34744d49a12ef
+          ref: 7c6120c383ef9a9806f1f52f983fc5450dd71e7e
           path: pinned
           sparse-checkout: |
             features/duck-base
@@ -77,20 +77,20 @@ jobs:
           key="$RUNNER_TEMP/nova-upload"
           trap 'rm -f "$key"' EXIT
           printf %s "$KEYSTORE_B64" | base64 --decode > "$key"
-          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Duck-Clans-0.4.31-69.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
-          jarsigner -verify Duck-Clans-0.4.31-69.aab
-          sha256sum Duck-Clans-0.4.31-69.aab > SHA256SUMS
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Duck-Clans-0.4.31-69-r2.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify Duck-Clans-0.4.31-69-r2.aab
+          sha256sum Duck-Clans-0.4.31-69-r2.aab > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: Duck-Clans-0.4.31-69
+          name: Duck-Clans-0.4.31-69-r2
           path: |
-            Duck-Clans-0.4.31-69.aab
+            Duck-Clans-0.4.31-69-r2.aab
             SHA256SUMS
           if-no-files-found: error
       - name: Keep signed build in a draft for device testing
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create duck-clans431-play-69 Duck-Clans-0.4.31-69.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Duck Clans 0.4.31 (69) - Guest access and install referrals' --notes 'Duck Clans welcome screen and invitations, Duck content 158, services 277.'
+        run: gh release create duck-clans431-play-69-r2 Duck-Clans-0.4.31-69-r2.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Duck Clans 0.4.31 (69) - Google and guest only (r2)' --notes 'Duck Clans welcome screen and invitations, Duck content 160, services 277.'
 
   rewarded-smoke:
     if: "!contains(github.event.head_commit.message, '[bundle-only]')"
@@ -100,10 +100,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {submodules: true, persist-credentials: false}
-      - name: Bundle the tested Duck 158 base
+      - name: Bundle the tested Duck 160 base
         uses: actions/checkout@v4
         with:
-          ref: 4b51f0a49021068029ee01ee62b34744d49a12ef
+          ref: 7c6120c383ef9a9806f1f52f983fc5450dd71e7e
           path: pinned
           sparse-checkout: |
             features/duck-base

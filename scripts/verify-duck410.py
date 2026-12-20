@@ -35,7 +35,7 @@ with ZipFile(sys.argv[1]) as archive:
     assert base['nativeVersion'] == meta['nativeVersion'] and base['channel'] == 'duck'
     for f in base['files']:
         assert hashlib.sha256(archive.read(prefix + f['path'])).hexdigest() == f['sha256']
-    assert base['contentVersion'] == 158
+    assert base['contentVersion'] == 160
     for manifest in (meta,base):
         ident=manifest.pop('id')
         assert ident == hashlib.sha256(json.dumps(manifest,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
@@ -46,7 +46,7 @@ with ZipFile(sys.argv[1]) as archive:
     for script in ['index.html','game.js','transition.js','services.js','bridge.js']:
         assert b'Duck War' not in archive.read(prefix+script),script
     dex = b''.join(archive.read(n) for n in archive.namelist() if re.fullmatch(r'base/dex/classes\d*\.dex',n))
-    assert b'shareDuckInvite' in dex and b'pendingDuckInvite' in dex and b'loginFacebook' in dex
+    assert b'shareDuckInvite' in dex and b'pendingDuckInvite' in dex and b'loginFacebook' not in dex and b'facebookTestBuild' not in dex
     for required in [b'Lcom/google/ads/mediation/facebook/FacebookMediationAdapter;',
                      b'Lcom/facebook/ads/AudienceNetworkAds;',
                      b'Lcom/facebook/ads/AdView;', b'Lcom/facebook/ads/RewardedVideoAd;']:
@@ -54,7 +54,7 @@ with ZipFile(sys.argv[1]) as archive:
     assert 'window.DuckAds' in archive.read(prefix + 'bridge.js').decode()
     assert 'duckPlayRaidVideo' in archive.read(prefix + 'transition.js').decode()
     assert 'hireBuilder' in game
-    assert b'data-content-version="158"' in archive.read(prefix + 'index.html')
+    assert b'data-content-version="160"' in archive.read(prefix + 'index.html')
     for suffix in ['9131827435','9387691342']:
         assert ('ca-app-pub-4585492700643566/'+suffix).encode() in dex
     assert b'ca-app-pub-4585492700643566/3978484391' not in dex, 'Interstitial unit must not ship'
