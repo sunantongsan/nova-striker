@@ -1,7 +1,7 @@
 const assert=require('assert/strict'),fs=require('fs');
-const invite=require('./api/duck-invite.js'), now=Date.now;
+const invite=require('../api/duck-invite.js'), now=Date.now;
 Date.now=()=>Date.parse('2026-12-20T00:00Z');
-for(const lang of Object.keys(require('./localization/duck-invite.json'))){
+for(const lang of Object.keys(require('../localization/duck-invite.json'))){
  let html;invite({query:{lang,code:'ABCDEF123456'}},{status(){return this},setHeader(){},send:s=>html=s});
  const u=new URL(html.match(/<a href="([^"]+)"/)[1].replaceAll('&amp;','&'));
  assert.equal(u.searchParams.get('referrer'),'duck_invite=ABCDEF123456')
