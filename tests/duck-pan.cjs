@@ -31,3 +31,29 @@ env.placing=null;step(200,100,{deployed:1});assert.equal(env.cameraFrame.x,200/1
   g.gesture={moved:false};g.releaseSwipe();assert.equal(g.panRest,0,'a tap shows its result at once');
 }
 console.log('PASS home drag: full coverage, exact camera, forward reuse, reversal, placement and raid');
+
+// Opening a large village must not fall back to a fixed camera on the HQ.
+{
+  assert.doesNotMatch(src,/\bframeHomeBase\s*=/);
+  const e={cam:{},view:{w:844,h:390},H:Math.SQRT1_2,ISO:.75,ZUP:.661,MAP:96,
+    B:{hq:{size:3},wall:{size:1}},D:{buildings:[{k:'hq',x:68,y:12},{k:'wall',x:4,y:5},{k:'wall',x:85,y:84}],guards:[{x:14,y:72}]},
+    clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),screen:'home',dirty:false};
+  vm.runInNewContext(src.slice(src.indexOf('function toScreen('),src.indexOf('// ---------- images')),e);
+  vm.runInNewContext(src.slice(src.indexOf('function updatePinch()'),src.indexOf('\n}',src.indexOf('function updatePinch()'))+2),e);
+  e.frameHomeBase();
+  for(const b of e.D.buildings.concat(e.D.guards)){
+    const s=b.k?e.B[b.k].size:0;
+    for(const dx of [0,s])for(const dy of [0,s]){
+      const p=e.toScreen(b.x+dx,b.y+dy);
+      assert.ok(p.x>0 && p.x<e.view.w && p.y>0 && p.y<e.view.h);
+    }
+  }
+  const scale=e.cam.s;
+  assert.ok(scale<13);
+  e.pointers=new Map([[1,{x:10,y:10}],[2,{x:111,y:10}]]);
+  e.gesture={pending:true,pinch:100,scale,anchorX:0,anchorY:0,left:0,top:0};
+  e.updatePinch();
+  assert.ok(Math.abs(e.cam.s-scale*1.01)<1e-6);
+  e.screen='raid';e.gesture.pending=true;e.updatePinch();assert.equal(e.cam.s,13);
+  console.log('PASS home overview includes outer walls and guards, smooth initial pinch, unchanged raid zoom floor');
+}

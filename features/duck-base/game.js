@@ -90,13 +90,24 @@ function layoutBounds(buildings) {
   });
   return {left:left, right:right, top:top, bottom:bottom};
 }
+var homeZoomFloor = 13;
 function frameHomeBase() {
-  if (!D.buildings.length) { centerCamera(); return; }
+  homeZoomFloor = 13;
+  if (!D.buildings.length || !view.w || !view.h) { centerCamera(); return; }
   var bounds = layoutBounds(D.buildings);
-  // Space for roofs above the rear tiles and the action buttons along the bottom.
+  // Include posted squads even when they guard a distant bridge.
+  (D.guards || []).forEach(function (g) {
+    var x = (g.x - g.y) * H, y = (g.x + g.y) * H * ISO;
+    bounds.left = Math.min(bounds.left, x - 1);
+    bounds.right = Math.max(bounds.right, x + 1);
+    bounds.top = Math.min(bounds.top, y - 1);
+    bounds.bottom = Math.max(bounds.bottom, y + 1);
+  });
+  // Leave room for roofs and HUD. Keep small starter villages at a playable size.
   var top = bounds.top - 2, bottom = bounds.bottom + .5;
-  var spanX = Math.max(20, bounds.right - bounds.left), spanY = Math.max(11, bottom - top);
-  cam.s = clamp(Math.min(view.w * .82 / spanX, view.h * .73 / spanY), 11, 64);
+  var spanX = Math.max(20, bounds.right - bounds.left + 1), spanY = Math.max(11, bottom - top);
+  cam.s = Math.min(view.w * .84 / spanX, view.h * .73 / spanY, 60);
+  homeZoomFloor = Math.min(13, cam.s);
   cam.x = -(bounds.left + bounds.right) * .5 * cam.s;
   cam.y = -(top + bottom) * .5 * cam.s - view.h * .015;
 }
@@ -163,7 +174,7 @@ function beginPinch() {
 function updatePinch() {
   if (!gesture || !gesture.pending) return;
   var points = pointers.values(), a = points.next().value, b = points.next().value;
-  cam.s = clamp(gesture.scale * Math.hypot(a.x - b.x, a.y - b.y) / gesture.pinch, 13, 140);
+  cam.s = clamp(gesture.scale * Math.hypot(a.x - b.x, a.y - b.y) / gesture.pinch, screen === 'home' ? homeZoomFloor : 13, 140);
   var ratio = cam.s / gesture.scale;
   cam.x = (a.x + b.x) / 2 - gesture.left - view.w / 2 - gesture.anchorX * ratio;
   cam.y = (a.y + b.y) / 2 - gesture.top - view.h / 2 - gesture.anchorY * ratio;
@@ -239,7 +250,7 @@ window.addEventListener('blur', interruptGesture);
 document.addEventListener('visibilitychange', function () { if (document.hidden) interruptGesture(); });
 function zoomWheel(e) {
   e.preventDefault(); wheelZoomUntil = performance.now() + 140; var r = rect(), w = toWorld(e.clientX - r.left, e.clientY - r.top);
-  cam.s = clamp(cam.s * (e.deltaY < 0 ? 1.1 : 0.9), 13, 140); var a = toScreen(w.x, w.y);
+  cam.s = clamp(cam.s * (e.deltaY < 0 ? 1.1 : 0.9), screen === 'home' ? homeZoomFloor : 13, 140); var a = toScreen(w.x, w.y);
   cam.x += e.clientX - r.left - a.x; cam.y += e.clientY - r.top - a.y; dirty = true;
 }
 canvas.addEventListener('wheel', zoomWheel, {passive:false});
@@ -10455,7 +10466,6 @@ enterRaid = (function (raw) { return function (n, online) {
 }; })(enterRaid);
 var END_TEXT = $('btn-end').textContent;
 goHome = (function (raw) { return function () { var drill = R && R.drill && R.fromGuard; FIELD_DRILL = false; document.body.classList.remove('drill'); setField(D.field.cur); raw(); $('rts-bar').hidden = true; if (drill) guardMode(true); }; })(goHome);
-frameHomeBase = function () { var c = hqCenter(); centerCamera(clamp(view.w / 32, 18, 60), { x: c.x - 2.5, y: c.y + 3 }); };
 function pointTaken(i) { if (R.drill) return; sfx('horn'); buzz('success'); heroCaption(duckText('⚡ ยึดเสาไฟแล้ว ส่งกำลังเสริมลงตรงนี้ได้')); }
 paintDeployZone = function (c, raid, flash) { if (raid.drill) return;
   function tint() { c.fillStyle = flash ? 'rgba(90,255,130,.42)' : 'rgba(110,255,150,.22)'; c.fill(); c.strokeStyle = 'rgba(235,255,235,.9)'; c.lineWidth = 2; c.setLineDash([10, 7]); c.stroke(); c.setLineDash([]); }
