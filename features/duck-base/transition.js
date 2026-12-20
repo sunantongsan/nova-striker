@@ -207,6 +207,23 @@
       googleLink = null; localStorage.removeItem('duck.linkingGuest'); linkLater();
     }, 10000);
   }
+  // Returning from the browser without an OAuth reply must leave a visible way back.
+  function settleGoogleReturn(attempt) {
+    if (!attempt || attempt !== googleLink || !attempt.started || document.hidden) return;
+    if (walletOwner()) { DuckHost.backToDucks(); return; }
+    status.textContent = duckText('เชื่อมด้วย Google') + '…';
+    clearTimeout(attempt.returnTimer);
+    attempt.returnTimer = setTimeout(() => {
+      if (attempt !== googleLink || document.hidden) return;
+      // Closing checks the account again and offers retry if still a guest.
+      DuckHost.backToDucks();
+    }, 45000);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!googleLink || !googleLink.started) return;
+    if (document.hidden) { clearTimeout(googleLink.returnTimer); googleLink.away = true; }
+    else if (googleLink.away) settleGoogleReturn(googleLink);
+  });
   const googleEvents = {novaCloudEvent(event, message) {
     if (event === 'signed_in') DuckHost.backToDucks();
     else if (event === 'status' && message && message.message) {
@@ -630,7 +647,8 @@
     if (baseOwner === 'guest' || walletOwner() !== baseOwner) {
       openSheet(inviteLabel, body => {
         body.append(h('p','',offer));
-        const signIn = h('button','btn green',duckText('เข้าสู่บัญชีเพื่อรับโบนัส'));
+        if (baseOwner === 'guest') addLinkButton(body);
+        const signIn = h('button',baseOwner === 'guest' ? 'btn' : 'btn green',duckText(baseOwner === 'guest' ? 'บัญชี' : 'เข้าสู่บัญชีเพื่อรับโบนัส'));
         signIn.onclick = () => openService(signIn,'account'); body.append(signIn);
       });
       return;
@@ -854,6 +872,7 @@
       referralPanel.hidden=true; referralPanel.replaceChildren();
     }
     const wasLink = !!googleLink;
+    if (googleLink) clearTimeout(googleLink.returnTimer);
     googleLink = null;
     if (inviteClaim) { inviteClaim=null; queueInvite(6000); }
     const wasPayment = paymentOpen;
