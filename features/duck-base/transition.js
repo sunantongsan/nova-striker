@@ -113,52 +113,52 @@
   const choiceText = {
   "th": [
     "เล่นแบบผู้เยี่ยมชม",
-    "เซฟผู้เยี่ยมชมอยู่ในเครื่องนี้เท่านั้น",
+    "เชื่อมบัญชีครั้งแรก รับสูงสุด {n} เพชร",
     "ติดตั้งผ่านลิงก์นี้แล้วเชื่อมบัญชีเพื่อรับโบนัสอัตโนมัติในรุ่น 69 ขึ้นไป"
   ],
   "en": [
     "Play as guest",
-    "Guest progress stays on this device only.",
+    "Link for the first time for up to {n} diamonds",
     "Install from this link and sign in for an automatic bonus on version 69 or later."
   ],
   "id": [
     "Main sebagai tamu",
-    "Progres tamu hanya di perangkat ini.",
+    "Tautkan akun pertama kali, dapatkan hingga {n} berlian",
     "Instal dari tautan ini dan masuk untuk bonus otomatis mulai versi 69."
   ],
   "es-419": [
     "Jugar como invitado",
-    "El progreso de invitado solo se guarda en este dispositivo.",
+    "Vincula por primera vez y recibe hasta {n} diamantes",
     "Instala desde este enlace e inicia sesión para recibir el bono automático desde la versión 69."
   ],
   "pt-BR": [
     "Jogar como visitante",
-    "O progresso de visitante fica só neste dispositivo.",
+    "Vincule pela primeira vez e ganhe até {n} diamantes",
     "Instale pelo link e entre para receber o bônus automático a partir da versão 69."
   ],
   "hi": [
     "अतिथि के रूप में खेलें",
-    "अतिथि की प्रगति इसी डिवाइस पर रहेगी।",
+    "पहली बार खाता जोड़ें और {n} तक हीरे पाएँ",
     "इस लिंक से इंस्टॉल करके लॉग इन करें। संस्करण 69 से बोनस अपने आप मिलेगा।"
   ],
   "zh-Hans": [
     "游客试玩",
-    "游客进度仅保存在本机。",
+    "首次绑定账号，最多可领 {n} 钻石",
     "通过此链接安装并登录，69 版起自动领取奖励。"
   ],
   "zh-Hant": [
     "訪客遊玩",
-    "訪客進度僅儲存在本機。",
+    "首次綁定帳號，最多可領 {n} 鑽石",
     "透過此連結安裝並登入，69 版起自動領取獎勵。"
   ],
   "ja": [
     "ゲストで遊ぶ",
-    "ゲストのデータはこの端末のみに保存されます。",
+    "初回のアカウント連携で最大{n}ダイヤ獲得",
     "このリンクからインストールしてログインすると、バージョン69以降で特典を自動受取。"
   ],
   "ar": [
     "اللعب كضيف",
-    "يُحفظ تقدم الضيف على هذا الجهاز فقط.",
+    "اربط حسابك لأول مرة واحصل على ما يصل إلى {n} ماسة",
     "ثبّت اللعبة عبر هذا الرابط وسجّل الدخول للحصول على المكافأة تلقائيًا بدءًا من الإصدار 69."
   ]
 };
@@ -183,9 +183,13 @@
     fbButton.hidden = !guest || !canFacebook();
     nameButton.textContent = guest ? duckText('เชื่อมด้วย Google') : duckText('ยืนยันชื่อฐาน');
     hint.hidden = false;
-    hint.textContent = baseOwner === 'guest' ? choice(1) : duckText('ใช้ชื่อนี้หรือแก้ไขได้');
+    const maxGift = Date.now() < Date.parse('2027-02-01T00:00:00+07:00') ? '3,027' : '1,000';
+    hint.textContent = baseOwner === 'guest' ? '💎 ' + choice(1).replace('{n}',maxGift)
+      : duckText('ใช้ชื่อนี้หรือแก้ไขได้');
   }
   updateNameAction();
+  $('base-naming').addEventListener('toggle',updateNameAction);
+  window.addEventListener('pageshow',updateNameAction);
   window.addEventListener('online',updateNameAction);
   window.addEventListener('offline',updateNameAction);
   function offerLink() {

@@ -22,6 +22,12 @@ for (const mode of ['guest','google','facebook','old','offline','linked','other'
  vm.runInContext(game.slice(game.indexOf('function askBaseName()'),game.indexOf('// ---------- DUCK confirm')),ctx);
  vm.runInContext(fs.readFileSync(base+'transition.js','utf8'),ctx);
  if(owner==='guest'){
+ vm.runInContext("Date.now = () => Date.parse('2027-01-31T23:59:59+07:00')",ctx);
+ get('base-naming').toggle();
+ assert.equal(get('base-name-hint').textContent,'💎 เชื่อมบัญชีครั้งแรก รับสูงสุด 3,027 เพชร');
+ vm.runInContext("Date.now = () => Date.parse('2027-02-01T00:00:00+07:00')",ctx);
+ get('base-naming').toggle();
+ assert.match(get('base-name-hint').textContent,/1,000 เพชร$/);
  ctx.askBaseName();let form=get('base-name-form');
  // Capture submitter for the dynamically created buttons.
  let ev={submitter:mode==='facebook'?buttons['duck-facebook']:['guest','old'].includes(mode)?buttons['duck-guest']:null,preventDefault(){}};
