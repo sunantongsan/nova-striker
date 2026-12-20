@@ -10,7 +10,7 @@ Date.now=now;
 (async()=>{
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
 try {
-const p=await browser.newPage({viewport:{width:640,height:320}}), errors=[];
+const p=await browser.newPage({viewport:{width:780,height:390},deviceScaleFactor:1.5}), errors=[];
 p.on('pageerror',e=>errors.push(e.message));
 let html=fs.readFileSync('features/duck-base/index.html','utf8').replace(/<script[^>]*>[\s\S]*?<\/script>/g,'');
 await p.route('https://test.invalid/**',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html',body:html}):r.abort());
@@ -28,6 +28,13 @@ await p.evaluate(mode=>{
 await p.addScriptTag({content:fs.readFileSync('features/duck-base/game.js','utf8').split('function askBaseName()')[1].split('// ---------- DUCK confirm')[0].replace(/^/,'function askBaseName()')});await p.addScriptTag({path:'features/duck-base/transition.js'});
 if(mode!=='linked'){
 await p.evaluate(()=>askBaseName());
+if (mode==='guest'||mode==='facebook') {
+  const bg=fs.readFileSync('features/duck-base/assets/welcome.webp').toString('base64');
+  await p.addStyleTag({content:'body > :not(#base-naming){visibility:hidden!important} body{background:center/cover url(data:image/webp;base64,'+bg+')}'}); 
+  await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
+  const bytes=await p.screenshot({path:mode+'.jpg',type:'jpeg',quality:89,animations:'disabled'});
+  for(const chunk of bytes.toString('base64').match(/.{1,5000}/g))console.log('MENU_'+mode+' '+chunk);
+}
 console.log(await p.locator('#base-name-form button:visible').evaluateAll(nodes=>nodes.map(x=>[x.textContent,x.getBoundingClientRect().bottom])));
 assert.equal(await p.locator('#duck-facebook').isVisible(),mode==='facebook');
 await p.locator(mode==='facebook'?'#duck-facebook':mode==='google'?'#base-name-form .green':'#duck-guest').click({timeout:2000});
