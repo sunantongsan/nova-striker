@@ -32,9 +32,23 @@ var quality = (function () {
   return memory <= 2 ? 'low' : memory <= 4 ? 'mid' : 'high';
 })();
 var scenePixelRatio = QUALITY[quality].ratio;
+// Limit only the world bitmap, not CSS coordinates or HUD. Hysteresis avoids
+// reallocating the canvas repeatedly when placing/removing the last wall.
+var denseHome = false, packedHome = false, massRaid = false;
 function tuneSceneResolution() {
   var ratio = QUALITY[quality].ratio;
-  if (scenePixelRatio !== ratio) { scenePixelRatio = ratio; fit(); }
+  var count = screen === 'home' && D ? D.buildings.length : 0;
+  denseHome = count >= (denseHome ? 90 : 100);
+  packedHome = count >= (packedHome ? 220 : 250);
+  var units = screen === 'raid' && R && !R.over ? R.troops.length : 0;
+  massRaid = units >= (massRaid ? 100 : 140);
+  if (packedHome || massRaid) ratio = Math.min(ratio, 1.25);
+  else if (denseHome) ratio = Math.min(ratio, 1.5);
+  if (scenePixelRatio !== ratio) {
+    scenePixelRatio = ratio; fit();
+    // Resizing clears the canvas, even if the next idle frame isn't due.
+    nextIdleDraw = 0;
+  }
 }
 function setQuality(level) {
   if (!QUALITY[level]) return;
@@ -9659,7 +9673,7 @@ function drawPlacing() {
   tileDiamond(placing.x, placing.y, size, null, valid ? '#28f884' : '#ff4b50');
 }
 function drawScene(dt, terrainScale) {
-  FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' || cameraFrame || (gesture && gesture.pinch) ? 'low' : 'medium';
+  FDT = dt || 0; ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); ctx.imageSmoothingQuality = screen === 'raid' || (denseHome && cam.s <= 40) || cameraFrame || (gesture && gesture.pinch) ? 'low' : 'medium';
   drawGround(terrainScale);
   if (screen === 'raid' && R) {drawFieldMarks();drawAidZones();}
   var sc = scene(), list = [], constructionJobs = [];
@@ -10135,13 +10149,22 @@ freeSpot = (function (raw) { return function (cx, cy, r, seed) {
 
 // Routes: one search per destination, shared by every duck going there.
 var SOLID = null;
-function makeField(goalTest, through) { // Dijkstra outward from the goal; next[tile] = the tile to step to
+function makeField(goalTest, through, bounds) { // Dijkstra outward from the goal; next[tile] = the tile to step to
   var N = MAP * MAP, g = grid(), cost = new Float32Array(N).fill(1e9), next = new Int32Array(N).fill(-1), done = new Uint8Array(N), hk = [], hn = [];
   function push(n, k) { var i = hk.length; while (i) { var p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hn[i] = hn[p]; i = p; } hk[i] = k; hn[i] = n; }
   function pop() { var top = hn[0], lk = hk.pop(), ln = hn.pop(), L = hk.length, i = 0; if (L) { for (;;) { var l = 2 * i + 1, r = l + 1; if (l >= L) break; if (r < L && hk[r] < hk[l]) l = r; if (hk[l] >= lk) break; hk[i] = hk[l]; hn[i] = hn[l]; i = l; } hk[i] = lk; hn[i] = ln; } return top; }
   if (!SOLID || SOLID.g !== g) { SOLID = { g: g, a: new Uint8Array(N) }; for (var q = 0; q < N; q++) SOLID.a[q] = (TERRAIN[q] && TERRAIN[q] < 4) || (g[q] && R.buildings[g[q] - 1].k !== 'wall') ? 1 : 0; }
   var block = SOLID.a;
-  for (var n = 0; n < N; n++) if (!block[n] && goalTest(n % MAP + .5, (n / MAP | 0) + .5)) { cost[n] = 0; push(n, 0); }
+  // Only goal seeds are bounded. Preserve row-major insertion and all heap
+  // tie breaks so PvP replays still visit the exact same paths.
+  var x0 = bounds ? Math.max(0, Math.floor(bounds.x0)) : 0;
+  var y0 = bounds ? Math.max(0, Math.floor(bounds.y0)) : 0;
+  var x1 = bounds ? Math.min(MAP - 1, Math.ceil(bounds.x1)) : MAP - 1;
+  var y1 = bounds ? Math.min(MAP - 1, Math.ceil(bounds.y1)) : MAP - 1;
+  for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
+    var n = y * MAP + x;
+    if (!block[n] && goalTest(x + .5, y + .5)) { cost[n] = 0; push(n, 0); }
+  }
   while (hk.length) {
     var c = pop(); if (done[c]) continue; done[c] = 1; var cx = c % MAP, cy = c / MAP | 0, wall = g[c] ? R.buildings[g[c] - 1] : null;
     var enter = wall && !through ? 6 + wall.max * wallBand(wall) / 160 : 0;
@@ -10157,12 +10180,23 @@ function traceField(field, t) {
   for (var i = 0; i < 24 && field.next[n] >= 0; i++) { n = field.next[n]; var b = g[n] ? R.buildings[g[n] - 1] : null; path.push({ x: n % MAP + .5, y: (n / MAP | 0) + .5, wall: b && b.k === 'wall' ? b : null }); }   // the rest is traced when the duck gets there
   return path;
 }
-function cachedField(key, goalTest, through) {
+function cachedField(key, goalTest, through, bounds) {
   var f = R.routeCache.get(key); if (f) return f; if (R.fieldBudget <= 0) return undefined; R.fieldBudget--;   // two searches a step, so a big order never stalls a frame
-  if (R.routeCache.size >= 160) R.routeCache.clear(); f = makeField(goalTest, through); R.routeCache.set(key, f); return f;
+  if (R.routeCache.size >= 160) R.routeCache.clear(); f = makeField(goalTest, through, bounds); R.routeCache.set(key, f); return f;
 }
-findPath = function (t, target, range) { var f = cachedField(target.id + ':' + range + (t.cola ? ':c' : ''), function (x, y) { return rectDist(x, y, target) <= range + .45; }, t.cola); return f && traceField(f, t); };
-function fieldToPoint(x, y) { x = Math.floor(x); y = Math.floor(y); return cachedField('p' + x + ',' + y, function (a, b) { return Math.floor(a) === x && Math.floor(b) === y; }); }
+findPath = function (t, target, range) {
+  var radius = range + .45, size = B[target.k].size;
+  var f = cachedField(target.id + ':' + range + (t.cola ? ':c' : ''), function (x, y) {
+    return rectDist(x, y, target) <= radius;
+  }, t.cola, {x0:target.x-radius, y0:target.y-radius, x1:target.x+size+radius, y1:target.y+size+radius});
+  return f && traceField(f, t);
+};
+function fieldToPoint(x, y) {
+  x = Math.floor(x); y = Math.floor(y);
+  return cachedField('p' + x + ',' + y, function (a, b) {
+    return Math.floor(a) === x && Math.floor(b) === y;
+  }, false, {x0:x, x1:x, y0:y, y1:y});
+}
 
 // Orders. order = walk there first; hold = stay near that spot and fight what is close; neither = attack on their own.
 function openGround(x, y) { return !terrainBlocks(x, y) && !grid()[Math.floor(y) * MAP + Math.floor(x)]; }
@@ -10776,6 +10810,22 @@ function wireSpan(a, b, ha, hb) { // two sagging cables between the cross-arms
   var p = toScreen(a.x, a.y), q = toScreen(b.x, b.y), s = cam.s; p.y -= ha * s * ZUP; q.y -= hb * s * ZUP; if (Math.max(p.x, q.x) < 0 || Math.min(p.x, q.x) > view.w || Math.max(p.y, q.y) < -s || Math.min(p.y, q.y) > view.h + s) return;
   var sag = Math.hypot(p.x - q.x, p.y - q.y) * .07 + .12 * s; [-.24, .24].forEach(function (d) { ctx.moveTo(p.x + d * s, p.y); ctx.quadraticCurveTo((p.x + q.x) / 2 + d * s, (p.y + q.y) / 2 + sag * 2, q.x + d * s, q.y); });
 }
+var plotLoadCache = null;
+function homePlotLoads() {
+  // Placement previews use a separate scene. Only cache committed coordinates.
+  var a = D.buildings, prev = plotLoadCache;
+  if (prev && prev.map === CUR && prev.list === a && prev.count === a.length &&
+      prev.revision === layoutRevision) return prev.loads;
+  var loads = [];
+  a.forEach(function (b) {
+    if (b.k !== 'wall' && b.k !== 'hq') {
+      var z = plotOf(b);
+      loads[z] = (loads[z] || 0) + 1;
+    }
+  });
+  plotLoadCache = {map:CUR, list:a, count:a.length, revision:layoutRevision, loads:loads};
+  return loads;
+}
 function drawPower() {
   if (screen === 'raid' && !(R && R.points)) return;
   var mine = screen === 'home' || R && R.drill, list = mine && screen === 'home' ? D.buildings : R.buildings, hq = list.find(function (b) { return b.k === 'hq'; }), live = hq && !hq.dead, root = hq ? center(hq) : MAIN;
@@ -10789,7 +10839,7 @@ function drawPower() {
   }
   if (cam.s < 14) return; ctx.font = '700 13px Kanit,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(40,50,40,.75)';
   function label(x, y, text, full) { var q = toScreen(x, y); if (q.x < -80 || q.x > view.w + 80 || q.y < -20 || q.y > view.h + 20) return; ctx.fillStyle = full ? '#ffd0a8' : '#fff'; ctx.strokeText(text, q.x, q.y); ctx.fillText(text, q.x, q.y); }
-  if (screen !== 'home') return; var loads = [], lv = hqLv(); D.buildings.forEach(function (b) { if (b.k !== 'wall' && b.k !== 'hq') { var z = plotOf(b); loads[z] = (loads[z] || 0) + 1; } });
+  if (screen !== 'home') return; var loads = homePlotLoads(), lv = hqLv();
   label(MAIN.x + MAIN.half + .6, MAIN.y + MAIN.half + .6, '⚡' + (loads[1] || 0) + '/' + MAIN_CAP, loads[1] >= MAIN_CAP); POINTS.forEach(function (p, i) { var n = loads[i + 2] || 0, cap = plotCap(CUR, i + 2, lv); label(p.x + POINT_RADIUS * .82, p.y + POINT_RADIUS * .82, '⚡' + n + '/' + cap, n >= cap); });
 }
 drawAidZones = (function (raw) { return function () { // runs right after the ground, below buildings and troops
