@@ -25,13 +25,15 @@ time+=50*hour;ctx.homeTick();
 assert.equal(pump.stock,80);
 assert.ok(ctx.collectProducer(pump,true));
 assert.equal(state.res.honey,100);assert.equal(pump.stock,77.5);
-assert.deepEqual(fx,[{honey:3}]); // HUD increases from 97 to 100.
+assert.deepEqual(fx,[]); // Manual honey still responds to a tap without a flight.
+assert.equal(pump.pop,time);
+delete pump.pop;
 assert.equal(ctx.collectProducer(pump,false),false);
 assert.equal(JSON.parse(saved).buildings[0].stock,pump.stock);
 assert.equal(JSON.parse(saved).res.honey,100);
 writable=false;
 assert.equal(ctx.collectProducer(juice,false),false);assert.equal(juice.stock,80);
-assert.equal(state.res.veggie,0);assert.equal(fx.length,1);
+assert.equal(state.res.veggie,0);assert.equal(fx.length,0);
 writable=true;
 assert.ok(ctx.collectProducer(juice,false));assert.equal(state.res.veggie,80);
 assert.equal(ctx.collectProducer(juice,true),false);
@@ -53,6 +55,8 @@ assert.equal(ctx.collectTanks(state.buildings,false),false);
 state.res.honey=93;assert.equal(ctx.collectTanks(state.buildings,false),true);
 assert.equal(state.res.honey,100);assert.equal(pump.stock,65.5);
 assert.deepEqual(JSON.parse(saved).res,state.res);
+assert.equal(pump.pop,undefined);
+assert.deepEqual(fx,[{veggie:80},{veggie:2},{syrup:5}]);
 console.log('PASS automatic shared-store settlement, full and partially full stores, retry after spending, multi-tank rollback and manual pickup interleaving');
 
 // A random stroll only inspects the tiles on four short rays, even in a dense base.

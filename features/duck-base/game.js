@@ -1263,9 +1263,13 @@ function collectTanks(buildings, manual) {
     if (manual) toast(duckText('พื้นที่บันทึกไม่พอ'));
     return false;
   }
-  transfers.forEach(function (entry) { updateTankMarker(entry.building); entry.building.pop=now(); });
+  transfers.forEach(function (entry) {
+    updateTankMarker(entry.building);
+    if (manual || B[entry.building.k].make!=='honey') entry.building.pop=now();
+  });
   dirty=true; hud();
   Object.keys(previous).forEach(function (kind) {
+    if (kind==='honey') return; // The HUD already shows the committed balance.
     var awards={}; awards[kind]=Math.floor(D.res[kind])-Math.floor(previous[kind]);
     flyResources(awards,tankPosition(sources[kind]));
   });
