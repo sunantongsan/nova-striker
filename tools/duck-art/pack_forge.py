@@ -16,4 +16,10 @@ def pack(name,files,focus,wide=2040,q=90):
     S.save(f'{dst}/forge_{name}.webp',quality=q,method=6);T[name]=t;print(name,S.size)
 for g in (1,2,3,4,5,8,19,*range(20,30)):pack(str(g),[f'{src}/{g}_{d:02d}.png' for d in range(16)],.55)
 for b in (1,2):pack(f'b{b}',[f'{src}/base{b}_{r}{c}.png' for r in (0,1) for c in range(6)]+[f'{src}/base{b}_ruin.png'],.75)
-s=open(game).read();s,n=re.subn(r'var FORGE_FRAMES=\{.*?\};','var FORGE_FRAMES='+json.dumps(T,separators=(',',':'))+';',s,count=1,flags=re.S);assert n==1;open(game,'w').write(s)
+# shop icons: one small picture of every weapon under the one-storey bases, so the workshop page need not unpack 17 sheets
+ids=[4,19,20,1,23,2,21,3,22,5,25,8,24,28,26,27,29];B=Image.open(f'{dst}/forge_b1.webp').convert('RGBA');S=Image.new('RGBA',(B.width,B.height+2*118));S.paste(B,(0,0));I={}
+for n,g in enumerate(ids):
+    im=Image.open(f'{src}/{g}_01.png').convert('RGBA');im=im.crop(im.getbbox());k=min(142/im.width,112/im.height);im=im.resize((round(im.width*k),round(im.height*k)),Image.LANCZOS);x=2+n%11*150;y=B.height+n//11*118;S.paste(im,(x,y));I[str(g)]=[x,y,im.width,im.height]
+S.save(f'{dst}/forge_b1.webp',quality=90,method=6);print('b1 with icons',S.size)
+s=open(game).read();s=re.sub(r'var FORGE_ICONS=.*\n','',s)
+s,n=re.subn(r'var FORGE_FRAMES=\{.*?\};','var FORGE_FRAMES='+json.dumps(T,separators=(',',':'))+';\\nvar FORGE_ICONS='+json.dumps(I,separators=(',',':'))+';',s,count=1,flags=re.S);assert n==1;open(game,'w').write(s)
