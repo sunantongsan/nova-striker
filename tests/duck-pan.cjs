@@ -57,3 +57,13 @@ console.log('PASS home drag: full coverage, exact camera, forward reuse, reversa
   e.screen='raid';e.gesture.pending=true;e.updatePinch();assert.equal(e.cam.s,13);
   console.log('PASS home overview includes outer walls and guards, smooth initial pinch, unchanged raid zoom floor');
 }
+{
+  const e={cam:{},view:{w:1536,h:709},MAP:90,ZUP:.661,H:Math.SQRT1_2,ISO:.75,B:{hq:{size:3}},
+    clamp:(v,l,h)=>Math.max(l,Math.min(h,v)),D:{buildings:[{k:'hq',x:72,y:16}]}};
+  vm.runInNewContext(src.slice(src.indexOf('function toScreen('),src.indexOf('// ---------- images')),e);
+  e.frameHomeBase();
+  const p=e.toScreen(45,45);
+  assert(Math.abs(p.x-660)<2 && Math.abs(p.y-375)<2);
+  assert(Math.abs(28.2*e.H*e.cam.s-282)<2);
+  console.log('PASS Golden Duck Kingdom opening bridge position and width');
+}

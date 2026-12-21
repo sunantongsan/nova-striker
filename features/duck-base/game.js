@@ -103,13 +103,16 @@ function frameHomeBase() {
     bounds.top = Math.min(bounds.top, y - 1);
     bounds.bottom = Math.max(bounds.bottom, y + 1);
   });
-  // Leave room for roofs and HUD. Keep small starter villages at a playable size.
+  // At 1536 x 709 the royal field's 28.2-unit bridge spans 282 pixels.
+  // Keep its midpoint at 43% across and 53% down, shifting for outlying plots.
   var top = bounds.top - 2, bottom = bounds.bottom + .5;
-  var spanX = Math.max(20, bounds.right - bounds.left + 1), spanY = Math.max(11, bottom - top);
-  cam.s = Math.min(view.w * .84 / spanX, view.h * .73 / spanY, 60);
+  var royal = MAP === 90, width = royal ? 108.6 : 77.2, height = royal ? 50.15 : 35.66;
+  cam.s = Math.min(view.w / width, view.h / height,
+    view.w * .94 / (bounds.right - bounds.left + 1), view.h * .9 / (bottom - top));
   homeZoomFloor = Math.min(13, cam.s);
-  cam.x = -(bounds.left + bounds.right) * .5 * cam.s;
-  cam.y = -(top + bottom) * .5 * cam.s - view.h * .015;
+  var dx = view.w * .47 / cam.s, dy = view.h * .45 / cam.s;
+  cam.x = -clamp(MAP * .085, bounds.right - dx, bounds.left + dx) * cam.s;
+  cam.y = -clamp(MAP * H * ISO - MAP * .016, bottom - dy, top + dy) * cam.s;
 }
 
 // ---------- images ----------
@@ -5447,7 +5450,7 @@ function selectBuilding(b, keepGroup) {
       var tune=h('button','btn green',kitText('⚡ พลัง / ระยะ','⚡ Power / range'));
       tune.onclick=function(){towerTune(b);};row.prepend(tune);
     }
-    var custom=h('button','btn green',kitText('⚙ แต่งป้อม','⚙ Customize'));
+    var custom=h('button','btn green',b.kit?kitText('⚙ เพิ่ม / เปลี่ยนอาวุธ','⚙ Edit weapons'):kitText('⚙ แต่งป้อม','⚙ Customize'));
     custom.onclick=function(){kitLab(D.buildings.find(function(o){return o.k==='forge'&&o.lv;}),b);};row.append(custom);
   }
   if (d.kind === 'train' || d.kind === 'camp') { var a = h('button', 'btn', duckText('🪖 กองทัพ')); a.onclick = armyMenu; row.appendChild(a); }
@@ -6466,11 +6469,24 @@ function kitSave(change){
   if(!writeSave()){undo();return false;}
   baseChanged();hud();return true;
 }
+// Only unmatched parts are billable. Consume each installed gun once, even for twins.
+function towerChange(b,a){
+  var old=b.kit,available=kitGuns(old),parts=a.map(function(id,i){
+    if(i===0)return id&&!old[0]?1:0;
+    if(i===1||!id)return 0;
+    var at=available.indexOf(id);
+    if(at<0)return id;
+    available.splice(at,1);return 0;
+  });
+  var level=hqLv(),value=kitPrice(parts,true,level)-kitPrice([0,0,0,0],true,level);
+  var fit=Math.ceil(value*.25),research=towerKits()[towerUsed(a)]?0:value;
+  return {fit:fit,research:research,total:fit+research};
+}
 function kitInstall(b,a,quoted,name){
   if(b&&!b.kit&&kitFull())return false;
   if(!b||b.k!=='slingshot'||!b.lv||b.up||!D.buildings.includes(b)||kitLevel(a,true)>stationLevel('forge',D.buildings))return false;
-  if(!towerKits()[towerUsed(a)]||towerMade(a,b)>=TOWER_EACH)return false;
-  var old=b.kit,price=old&&towerKey(old)===towerKey(a)?0:towerRefit(a);
+  if((!b.kit&&!towerKits()[towerUsed(a)])||towerMade(a,b)>=TOWER_EACH)return false;
+  var old=b.kit,price=old?towerChange(b,a).total:towerRefit(a);
   if(price!==quoted||!pay('honey',price))return false;
   return kitSave(function(){var before=b.towerName;if(name!==undefined)b.towerName=cleanTowerName(name);b.kit=a.slice();return function(){b.towerName=before;b.kit=old;D.res.honey+=price;};});
 }
@@ -6547,7 +6563,9 @@ function kitLab(factory,selectedTower){
   if(target&&!target.kit&&kitFull())return toast(tr('ป้อมครบแล้ว เลือกป้อมประดิษฐ์เดิม','Limit reached. Pick an existing custom tower.'));
   var draft=tower?target&&target.kit?target.towerName||'':made?towerKits()[made].n:'':makerKeys().length?designName(makerKeys()[0]):'';
   var a=(tower?own||[0,0,19,0]:designOf(makerKeys()[0])||[10,13,16,4]).slice();
-  var popAt=-1e9,focus=a[slot],mode='edit',stamp=0,drag=null,closeTimer,frame=0,trial=null,loading=false;
+  var refitting=!!(tower&&target&&target.kit);
+  if(refitting&&kitGuns(a).length<Math.min(4,factory.lv))slot=2+kitGuns(a).length;
+  var popAt=-1e9,focus=a[slot]||a[2],mode='edit',stamp=0,drag=null,closeTimer,frame=0,trial=null,loading=false;
   var root=h('div','');root.id='ndlab';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');
   document.body.append(root);
   var bar=h('div','bar'),bench=h('div','bench'),foot=h('div','foot'),message=h('div','kitmessage'),stage=h('canvas','stage');
@@ -6573,6 +6591,7 @@ function kitLab(factory,selectedTower){
   function mount(guns){a=a.slice(0,2).concat(guns,guns.length<2?[0]:[]);}
   function price(){
     if(!tower)return kitPrice(a,false,hqLv(),fitnessRank('maker'));
+    if(refitting)return towerChange(target,a).total;
     var mine=shown();if(!mine.k)return towerResearch(a,factory.lv).price;
     return !target?towerBuildQuote(a).amount:target.kit&&towerKey(target.kit)===towerKey(a)?0:towerRefit(a);
   }
@@ -6759,6 +6778,20 @@ function kitLab(factory,selectedTower){
       lastRecruit=performance.now();edit();hud();note(tr('เข้าค่ายแล้ว ×','Recruited ×')+D.army[mine.k]);return;
     }
     var plan=shown();
+    if(refitting){
+      if(towerMade(a,target)>=TOWER_EACH)return note(tr('แบบนี้ครบ 3 ป้อมแล้ว','Three of this design already'));
+      if(plan.job&&towerKey(target.kit)!==towerKey(a))return rush(plan.job);
+      var q=towerChange(target,a),chosen=a.slice(),before=target.kit,name=draft;
+      function install(){
+        if(target.kit!==before||!kitInstall(target,chosen,quote,name))return note(tr('ติดตั้งไม่ได้ ลองอีกครั้ง','Could not install'));
+        installed();
+      }
+      if(!quote)return install();
+      return ask(tr('ปรับป้อมเดิม','Refit this tower'),[
+        tr('ค่าชิ้นส่วนใหม่ 🍯 ','New parts 🍯 ')+q.fit.toLocaleString('en-US'),
+        tr('ค่าวิจัยเพิ่ม 🍯 ','Extra research 🍯 ')+q.research.toLocaleString('en-US')
+      ],tr('ติดตั้ง 🍯 ','Install 🍯 ')+quote.toLocaleString('en-US'),install);
+    }
     if(!plan.k)return research();
     if(plan.job)return rush(plan.job);
     if(!target){
@@ -6767,15 +6800,18 @@ function kitLab(factory,selectedTower){
     }
     if(towerMade(a,target)>=TOWER_EACH)return note(tr('แบบนี้ครบ 3 ป้อมแล้ว','Three of this design already'));
     if(!kitInstall(target,a,quote,draft))return note(tr('ติดตั้งไม่ได้ ลองอีกครั้ง','Could not install'));
+    installed();
+  }
+  function installed(){
     close();centerCamera(cam.s,center(target));selectBuilding(target);sfx('build');toast(tr('ติดตั้งสำเร็จ','Installed'));
   }
   function edit(){
     var mine=shown();
-    if(tower&&mine.k)a=(towerKits()[mine.k]||mine.job.craft).p.slice();
+    if(tower&&!refitting&&mine.k)a=(towerKits()[mine.k]||mine.job.craft).p.slice();
     mode='edit';trial=null;header(tower?tr('ป้อม ','Tower ')+kitCount()+'/'+kitCap(factory.lv):tr('ออกแบบทหาร','Design a duck'));
     if(tower){
       var nameField=towerInput(draft);nameField.oninput=function(){draft=nameField.value;};
-      nameField.onchange=function(){draft=cleanTowerName(nameField.value);if(mine.k){(towerKits()[mine.k]||mine.job.craft).n=draft;writeSave();}};
+      nameField.onchange=function(){draft=cleanTowerName(nameField.value);if(!refitting&&mine.k){(towerKits()[mine.k]||mine.job.craft).n=draft;writeSave();}};
       bar.insertBefore(nameField,bar.querySelector('strong').nextSibling);
     }
     btn(bar,tr('พิมพ์เขียว','Plans'),function(){gallery(false);},'blue');
@@ -6810,7 +6846,7 @@ function kitLab(factory,selectedTower){
       var bases=h('div','tabs');right.append(bases);part(bases,0,true);part(bases,9,true);
       var paint=h('div','swatches');right.append(paint);
       ['#4f74a8','#c9db30','#38ce75','#3da8e5','#a47ffb','#fb626a'].forEach(function(color,i){
-        var sw=btn(paint,'',function(){a[1]=i;if(mine.k)paintTower(mine.k,i);edit();},i===a[1]?'on':'');sw.style.background=color;sw.setAttribute('aria-label',tr('สี ','Color ')+(i+1));
+        var sw=btn(paint,'',function(){a[1]=i;if(!refitting&&mine.k)paintTower(mine.k,i);edit();},i===a[1]?'on':'');sw.style.background=color;sw.setAttribute('aria-label',tr('สี ','Color ')+(i+1));
       });
     }else{
       root.classList.add('ducklab');
@@ -6886,7 +6922,9 @@ function kitLab(factory,selectedTower){
     if(tower){
       action.style.lineHeight='1.15';action.style.fontSize='1em';
       var say=function(top,sub){action.textContent=top;action.append(h('br'),h('small','',sub));};
-      if(!mine.k)say('🔬 '+tr('วิจัยป้อมแบบนี้','Research this tower'),'🍯 '+cost.toLocaleString('en-US')+' · ⏱ '+clock(towerResearch(a,factory.lv).ms));
+      if(refitting&&(!mine.job||towerKey(target.kit)===towerKey(a))){
+        say(tr('ปรับป้อมเดิม','Refit tower'),cost?'🍯 '+cost.toLocaleString('en-US'):tr('บันทึกฟรี','Save free'));
+      }else if(!mine.k)say('🔬 '+tr('วิจัยป้อมแบบนี้','Research this tower'),'🍯 '+cost.toLocaleString('en-US')+' · ⏱ '+clock(towerResearch(a,factory.lv).ms));
       else if(mine.job){
         action.textContent='';timeView={el:action,at:mine.job,job:mine.job.craft};
         if(jobBoostEnd(mine.job.craft)<=now()){
@@ -6898,7 +6936,7 @@ function kitLab(factory,selectedTower){
         else say(tr('ติดตั้งบนป้อมที่เลือก','Fit to this tower'),cost?'🍯 '+cost.toLocaleString('en-US'):tr('ใช้แบบนี้อยู่','Already fitted'));
         var bin2=btn(foot,'🗑',function(){discard(mine.k);},'bin');bin2.setAttribute('aria-label',tr('ลบแบบนี้','Delete'));foot.insertBefore(bin2,foot.children[1]);
       }
-      if(!mine.k){var keep=btn(foot,'💾',save,'bin');keep.setAttribute('aria-label',tr('บันทึกพิมพ์เขียว','Save blueprint'));foot.insertBefore(keep,foot.children[1]);}
+      if(!refitting&&!mine.k){var keep=btn(foot,'💾',save,'bin');keep.setAttribute('aria-label',tr('บันทึกพิมพ์เขียว','Save blueprint'));foot.insertBefore(keep,foot.children[1]);}
     }
   }
   function publish(remove){
