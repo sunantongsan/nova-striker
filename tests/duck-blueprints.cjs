@@ -7,7 +7,7 @@ var ART={buildings:stub(),turrets:stub(),walls:{},troops:{}},MAP=64,TEST=false,w
 `+['02-data','03-home','04-battle','08-field'].map(section).join('')+`
 var failure=false,writeSave=()=>!failure,sfx=()=>{},toast=()=>{},buzz=()=>{},hud=()=>{},baseChanged=()=>{},builtFx=()=>{};
 `+game.slice(game.indexOf('function kitSave('),game.indexOf('function kitLab('))+`
-var giveAllianceNest=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {towerRefit,towerResearch,towerKits,towerBuildQuote,bCost,bTime,kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,recruitCost,train,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
+var giveAllianceNest=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {upgradeQuote,upgradeBuilding,bHp,capacity,towerRefit,towerResearch,towerKits,towerBuildQuote,bCost,bTime,kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,recruitCost,train,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
 `)();
 const {kitPrice,kitInstall,kitStats,kitLevel,kitImpact,kitStatus}=engine;
 const recruit=(a,quoted)=>{if(!d.maker)d.maker=a.slice();return quoted===engine.recruitCost('maker')&&!!engine.train('maker');};   // an old save's one design is slot one
@@ -66,7 +66,7 @@ for(const key of ['powerLv','rangeLv']){
   assert(!engine.specStart(tower,key,rank,true));tower.up.until=Date.now()-2;engine.homeTick();
   assert.equal(tower[key],rank);assert.equal(tower.lv,2);assert.equal(other[key],undefined);
  }
- assert(!engine.specStart(tower,key,7,true));
+ if(key==="rangeLv")assert(!engine.specStart(tower,key,7,true));
 }
 assert.deepEqual([30,60,75,120,150,240,270,360,420].map(x=>engine.buildVideoTime(x*60000)/60000),[0,10,15,30,40,90,120,210,270]);
 // Rebuilding from the catalog and placing from the forge share a fresh, full-price quote.
@@ -80,3 +80,41 @@ for(let hq=5;hq<=15;hq++){
  assert.deepEqual(engine.towerBuildQuote([0,5,4,0]),cheap);
  if(hq===5||hq===10||hq===15)console.log(hq,cheap,heavy);
 }
+
+const forge=data.buildings.find(b=>b.k==='forge');
+data.res.honey=10000000;
+for(const [rank,price,hours] of [[7,500000,12],[8,1000000,24],[9,2000000,48]]){
+ forge.lv=rank-2;
+ assert(!engine.specStart(tower,'powerLv',rank));
+ forge.lv++;
+ const before=data.res.honey;
+ assert(engine.specStart(tower,'powerLv',rank));
+ assert.equal(before-data.res.honey,price);
+ assert.equal(tower.up.until-tower.up.start,hours*3600000);
+ tower.up.until=Date.now()-1;engine.homeTick();
+ assert.equal(tower.powerLv,rank);
+ assert.equal(kitStats(a,true,8,tower).power,kitStats(a,true,8).power*(1+.1*(rank-1)));
+}
+assert.equal(engine.specQuote(tower,'powerLv'),null);
+for(let hq=5;hq<=15;hq++){
+ data.buildings[0].lv=hq;
+ for(const kit of [[0,0,4,0],a,[1,0,29,29,29,29]]){
+  let prev=engine.towerBuildQuote(kit);
+  for(let lv=1;lv<Math.min(hq+1,15);lv++){
+   const q=engine.upgradeQuote({k:'slingshot',kit,lv});
+   assert(q.amount>prev.amount && q.ms>prev.ms && q.amount<=engine.capacity('honey'));
+   assert(q.amount>engine.bCost('slingshot',lv+1));
+   assert.equal(engine.upgradeQuote({k:'slingshot',lv}).amount,engine.bCost('slingshot',lv+1));
+   prev=q;
+  }
+ }
+}
+const quote=engine.upgradeQuote(tower),balance=data.res.honey;
+engine.fail(true);assert(!engine.upgradeBuilding(tower,false,quote));engine.fail(false);
+assert.equal(data.res.honey,balance);assert(!tower.up);
+assert(engine.upgradeBuilding(tower,true,quote));
+assert.equal(balance-data.res.honey,Math.ceil(quote.amount/2));
+assert.equal(tower.up.until-tower.up.start,quote.ms);
+tower.up.until=Date.now()-1;engine.homeTick();
+assert.equal(tower.lv,3);assert.equal(tower.powerLv,9);
+console.log('PASS custom tower upgrades, HQ capacity, rollback, half price, ranks 7-9');
