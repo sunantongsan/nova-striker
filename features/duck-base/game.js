@@ -2811,7 +2811,7 @@ function endRaid() {
   D.army = Object.assign({}, R.army);
   var got = {};
   ['honey','veggie','syrup'].forEach(function (key) { got[key] = Math.floor(R.taken[key]); });
-  R.result = {cat:true, stars:score, newStars:gained, pct:R.pct || 0, got:got, coins:gained, medalsEarned:gained};
+  R.result = {cat:true, stars:score, newStars:gained, pct:R.pct || 0, got:got, coins:0, medalsEarned:gained}; // cat raids give no diamonds
   R.result.noticeKey = 'cat-' + now();
   grantCatLoot(R.result, 1);
   allianceEarn(score);
@@ -7721,6 +7721,7 @@ function battleReport(raid, result) {
       if (key==='medal' && !raid.online && !result.medalsEarned) return;
       var base=key==='medal'?result.medalsEarned:key==='coin'?result.coins:honeyValue(result.got);
       var amount=Math.floor((base || 0)*multiplier);
+      if (key==='coin' && raid.online) amount=result.bonusGranted ? (result.videoDiamonds || 0) : 0;
       if (!amount && (key==='syrup' || key==='coin')) return;
       var name=key==='medal'?duckText('เหรียญกล้าหาญผ่านศึก'):RES[key].name;
       var item=h('span','battle-resource',icon(key)+'<b>+'+fmt(amount)+'</b>');
@@ -7740,7 +7741,7 @@ function battleReport(raid, result) {
     var actions=h('div','battle-actions');
     actions.appendChild(back);
     if ((catOffer || offer && Date.now()<result.offerUntil) && !result.offerClosed && !result.bonusGranted && !result.videoStarted) {
-      var video=videoButton(duckText('ดูโฆษณา ×3'), 'battle-return');
+      var video=videoButton(duckText('ดูโฆษณา ×3')+(offer && result.videoDiamonds ? ' +💎'+result.videoDiamonds : ''), 'battle-return');
       video.onclick=function () { if (result.cat) playCatBonus(result, actions); else if (canPlayRewardedVideo()) waitDuckVideo(cachedDuckVideo,function(){startRaidVideo(result);},function(){redrawRaidOffer(result);},function(){return R===raid && !result.offerClosed && !result.videoStarted && !result.bonusGranted;},result.offerUntil); };
       actions.appendChild(video);
     } else if (offer && result.videoStarted && !result.bonusGranted) raidLine(summary,duckText('กำลังยืนยันโบนัส · กลับฐานได้เลย'));
@@ -8280,11 +8281,13 @@ function leaveRewardedRaid(id) {
   if (screen==='raid' && R && R.over && R.result && R.result.raidId===id) goHome();
   else if (screen==='home') closeSheet();
 }
+// Player raid video bonus: 1 diamond per star earned (no stars, no diamonds). A plain finish gives none.
+function raidVideoDiamonds(stars) { return Math.max(0, Math.floor(stars || 0)); }
 function startRaidVideo(result) {
   if (Date.now()>=result.offerUntil || result.videoStarted || result.offerClosed || !window.duckPlayRaidVideo) return;
   var claims=D.raidVideoClaims || (D.raidVideoClaims={});
   var earlier=claims[result.raidId];
-  claims[result.raidId]={started:Date.now(),until:result.offerUntil};
+  claims[result.raidId]={started:Date.now(),until:result.offerUntil,diamonds:raidVideoDiamonds(result.stars)};
   result.videoStarted=true;
   if (!writeSave()) { if (earlier) claims[result.raidId]=earlier; else delete claims[result.raidId];
     result.videoStarted=false; toast(duckText('พื้นที่บันทึกไม่พอ')); return; }
@@ -8321,12 +8324,13 @@ function queueRaidVideos(delay) {
           if(Date.now()>claim.until+7*86400000) { delete D.raidVideoClaims[id]; writeSave(); }
           continue;
         }
-        var earned={coin:response.coins*2,medal:response.coins*2};
-        earned.honey=2*honeyValue(response.got);
-        adjustResources(response.got,2); D.res.coin+=2*response.coins; D.medals=response.medals;
-        duckGain(earned.coin, 'raid-' + id); delete earned.coin;
-        delete D.raidVideoClaims[id];
         var result=D.lastPlayerResult;
+        var gems=typeof claim.diamonds==='number' ? claim.diamonds : raidVideoDiamonds(response.stars!=null ? response.stars : result && result.raidId===id ? result.stars : 0);
+        var earned={medal:response.coins*2};
+        earned.honey=2*honeyValue(response.got);
+        adjustResources(response.got,2); D.res.coin+=gems; D.medals=response.medals;
+        duckGain(gems, 'raid-' + id);
+        delete D.raidVideoClaims[id];
         if (result && result.raidId===id) result.bonusGranted=true;
         writeSave(); leaveRewardedRaid(id); hud();
         if (!flyResources(earned)) toast(duckText('รับรางวัล ×3 แล้ว'));
@@ -8361,8 +8365,9 @@ function settlePending() {
       scheduleRaidVerdict(pending.id, 2500);
       return;
     }
-    adjustResources(award.got, 1); D.res.coin += award.coins;
-    duckGain(award.coins, 'raid-' + pending.id);
+    // Diamonds from player raids come only with the video: 1 per star. A plain finish gives none.
+    award.serverCoins = award.coins; award.coins = 0; award.videoDiamonds = raidVideoDiamonds(award.stars);
+    adjustResources(award.got, 1);
     if (typeof award.medals === 'number') D.medals = award.medals;
     award.raidId = pending.id;
     if (screen === 'home' && pending.projected) award.showAtHome = true;
@@ -8370,7 +8375,7 @@ function settlePending() {
     if (R && R.online && R.allyUsed) allianceSpendNest(true);
     D.lastPlayerResult = award; delete D.playerAttack; writeSave(); hud();
     if (screen === 'raid' && R && R.over && R.online) { R.result=award; showResult(); }
-    if (screen === 'home' && !award.showAtHome) toast(duckText('ยืนยันผลบุกแล้ว · ')+award.stars+duckText(' ดาว · เหรียญกล้าหาญผ่านศึก +')+(award.medalsEarned || 0)+duckText(' · เพชร +')+award.coins);
+    if (screen === 'home' && !award.showAtHome) toast(duckText('ยืนยันผลบุกแล้ว · ')+award.stars+duckText(' ดาว · เหรียญกล้าหาญผ่านศึก +')+(award.medalsEarned || 0));
     return award;
   });
 }
