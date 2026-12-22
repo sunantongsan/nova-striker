@@ -37,7 +37,7 @@ console.log('PASS home drag: full coverage, exact camera, forward reuse, reversa
   assert.doesNotMatch(src,/\bframeHomeBase\s*=/);
   const e={cam:{},view:{w:844,h:390},H:Math.SQRT1_2,ISO:.75,ZUP:.661,MAP:96,
     B:{hq:{size:3},wall:{size:1}},D:{buildings:[{k:'hq',x:68,y:12},{k:'wall',x:4,y:5},{k:'wall',x:85,y:84}],guards:[{x:14,y:72}]},
-    clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),screen:'home',dirty:false};
+    clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),screen:'home',dirty:false,hqLv:()=>9};
   vm.runInNewContext(src.slice(src.indexOf('function toScreen('),src.indexOf('// ---------- images')),e);
   vm.runInNewContext(src.slice(src.indexOf('function updatePinch()'),src.indexOf('\n}',src.indexOf('function updatePinch()'))+2),e);
   e.frameHomeBase();
@@ -59,7 +59,7 @@ console.log('PASS home drag: full coverage, exact camera, forward reuse, reversa
 }
 {
   const e={cam:{},view:{w:1536,h:709},MAP:90,ZUP:.661,H:Math.SQRT1_2,ISO:.75,B:{hq:{size:3}},
-    clamp:(v,l,h)=>Math.max(l,Math.min(h,v)),D:{buildings:[{k:'hq',x:72,y:16}]}};
+    clamp:(v,l,h)=>Math.max(l,Math.min(h,v)),hqLv:()=>15,D:{buildings:[{k:'hq',x:72,y:16}]}};
   vm.runInNewContext(src.slice(src.indexOf('function toScreen('),src.indexOf('// ---------- images')),e);
   e.frameHomeBase();
   const p=e.toScreen(45,45);

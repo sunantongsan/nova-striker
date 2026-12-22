@@ -54,4 +54,7 @@ engine.setField(0);engine.set(engine.newGame());engine.startRaid(20);const R=eng
 assert.ok(pot&&pot.jarAll>0);assert.equal(engine.catBase(2).buildings.filter(b=>b.k==='honeyjar').length,0);
 engine.damage(pot,pot.max/2,null);assert.equal(R.taken.honey,Math.floor(pot.jarAll/2));engine.damage(pot,pot.max,null);
 assert.equal(R.taken.honey,pot.jarAll+engine.honeyBounty(pot));assert.equal(R.jarTaken,pot.jarAll);
+// The first village holds three bottles and its first win pays for the second duck house; replaying it pays far less.
+engine.set(engine.newGame());const debut=engine.catBase(1);assert.equal(debut.buildings.filter(b=>b.k==='honeyjar').length,3);
+assert.ok(debut.loot.honey>=bCost('hq',2));const again=engine.newGame();again.catStars={1:3};engine.set(again);assert.ok(engine.catBase(1).loot.honey<debut.loot.honey/2);
 console.log('PASS bottles, 15 house levels, capacity, over-cap, prepaid refunds, legacy air, idempotent save and raid prizes');
