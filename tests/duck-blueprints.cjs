@@ -7,7 +7,7 @@ var ART={buildings:stub(),turrets:stub(),walls:{},troops:{}},MAP=64,TEST=false,w
 `+['02-data','03-home','04-battle','08-field'].map(section).join('')+`
 var failure=false,writeSave=()=>!failure,sfx=()=>{},toast=()=>{},buzz=()=>{},hud=()=>{},baseChanged=()=>{},builtFx=()=>{};
 `+game.slice(game.indexOf('function kitSave('),game.indexOf('function kitLab('))+`
-var giveAllianceNest=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {upgradeQuote,upgradeBuilding,bHp,capacity,towerRefit,towerResearch,towerKits,towerBuildQuote,bCost,bTime,kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,recruitCost,train,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
+var giveAllianceNest=()=>{},giveHoneyJars=()=>{},dirty=false,updateTankMarker=()=>{},kitText=x=>x;return {upgradeQuote,upgradeBuilding,bHp,capacity,towerRefit,towerResearch,towerKits,towerBuildQuote,bCost,bTime,kitCap,cleanTowerName,count,kitCount,specStart,specQuote,homeTick,buildVideoTime,kitPrice,kitInstall,kitStats,kitLevel,recruitCost,train,recruitCost,kitImpact,kitStatus,newGame,set:d=>D=d,fail:v=>failure=v};
 `)();
 const {kitPrice,kitInstall,kitStats,kitLevel,kitImpact,kitStatus}=engine;
 const recruit=(a,quoted)=>{if(!d.maker)d.maker=a.slice();return quoted===engine.recruitCost('maker')&&!!engine.train('maker');};   // an old save's one design is slot one
@@ -71,7 +71,7 @@ for(const key of ['powerLv','rangeLv']){
 assert.deepEqual([30,60,75,120,150,240,270,360,420].map(x=>engine.buildVideoTime(x*60000)/60000),[0,10,15,30,40,90,120,210,270]);
 // Rebuilding from the catalog and placing from the forge share a fresh, full-price quote.
 for(let hq=5;hq<=15;hq++){
- data.buildings[0].lv=hq;
+ data.buildings[0].lv=hq;data.jarVersion=0;
  const light=[0,0,4,0],cheap=engine.towerBuildQuote(light),heavy=engine.towerBuildQuote([1,2,8,8]);
  assert.equal(cheap.amount,engine.bCost('slingshot',1)+engine.towerRefit(light));
  assert(engine.towerRefit(light)<kitPrice(light,true,hq)*.26);assert.equal(engine.towerResearch(light,1).price,kitPrice(light,true,hq));
@@ -97,7 +97,7 @@ for(const [rank,price,hours] of [[7,500000,12],[8,1000000,24],[9,2000000,48]]){
 }
 assert.equal(engine.specQuote(tower,'powerLv'),null);
 for(let hq=5;hq<=15;hq++){
- data.buildings[0].lv=hq;
+ data.buildings[0].lv=hq;data.jarVersion=0;
  for(const kit of [[0,0,4,0],a,[1,0,29,29,29,29]]){
   let prev=engine.towerBuildQuote(kit);
   for(let lv=1;lv<Math.min(hq+1,15);lv++){

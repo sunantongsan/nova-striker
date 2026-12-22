@@ -5,7 +5,7 @@ const section=name=>{const a=game.indexOf('// ---- src/'+name+'.js ----\n');asse
 const e=new Function(`"use strict";
 var stub=()=>new Proxy({},{get(t,k){if(!(k in t)){const a=Array.from({length:15},()=>({file:''}));a.byLevel=[null];t[k]={stages:a,rubble:{}};}return t[k];}});
 var ART={buildings:stub(),turrets:stub(),walls:{},troops:{}},MAP=64,TEST=false,window={},duckText=v=>v,kitText=(a,b)=>b,clock=1e12,now=()=>clock,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-var noop=()=>{},sfx=noop,toast=noop,buzz=noop,hud=noop,builtFx=noop,giveAllianceNest=noop,updateTankMarker=noop,baseChanged=noop,writeSave=()=>true,dirty=false,D;
+var noop=()=>{},sfx=noop,toast=noop,buzz=noop,hud=noop,builtFx=noop,giveAllianceNest=noop,giveHoneyJars=noop,updateTankMarker=noop,baseChanged=noop,writeSave=()=>true,dirty=false,D;
 `+['02-data','03-home','04-battle','08-field'].map(section).join('')+game.slice(game.indexOf('var KIT_NAMES='),game.indexOf('function kitLab('))+`
 return{DUCK_GUNS,KIT_GUNS,KIT_NEED,KIT_POWER,KIT_GEAR,KIT_SHOTS,kitSlot,kitLevel,kitStats,kitPrice,kitImpact,kitStatus,kitShotSetup,kitFlight,kitName,kitTip,MAKERS,isMaker,U,designQuote,startDesign,dropDesign,designOf,designName,designJob,freeDesignSlot,makerKeys,rushCraft,craftCoins,recruitOpen,recruitCost,train,fitnessRank,startFitness,armItem,canArm,
 base(lv){D={res:{honey:1e7,tin:0,coin:9},builders:5,queue:[],army:{},mods:{},buildings:[{id:1,k:'hq',lv:15,x:30,y:30},{id:2,k:'studio',lv,x:1,y:1},{id:3,k:'camp',lv:15,x:5,y:5},{id:4,k:'barracks',lv:15,x:9,y:9}]};return D;},pass(ms){clock+=ms;finishCrafts(clock);}};`)();

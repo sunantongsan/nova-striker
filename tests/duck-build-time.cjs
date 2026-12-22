@@ -11,7 +11,7 @@ const tiers = [100,100,100,110,110,110,120,120,120,140,140,140,160,160,160];
 for (const [i,percent] of tiers.entries()) {
   hq.lv=i+1;
   assert.equal(ctx.bTime('wall',1),0);
-  assert.equal(ctx.bTime('honeyjar',1),10*percent/100);
+  assert.equal(ctx.bTime('honeyjar',1),5*percent/100);
   assert.equal(ctx.bTime('hq',10),12073*percent/100);
   const carrot = Math.round(ctx.B.carrottower.time*2.2**4);
   assert.equal(ctx.bTime('carrottower',7),Math.round(carrot*1.65**2)*percent/100);

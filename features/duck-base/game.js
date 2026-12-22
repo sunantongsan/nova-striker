@@ -550,6 +550,13 @@ OVERVIEW_BUILDINGS.forEach(function (kind, row) {
     if (art) { art.overviewX = 1 + (level - 1) * (OVERVIEW_CELL + 2); art.overviewY = 1 + row * (OVERVIEW_CELL + 2); }
   });
 });
+// Honey bottles: one sheet per level with four looks side by side (empty, a third, two thirds, full).
+var jarStages = Array.from({length:MAX_LV}, function (_, i) {
+  return {file:upgradeFile('b_honeyjar_' + stageOf(i + 1) + '.webp', i % 3), ax:165, ay:227.8, w:330, h:330, ppu:100, looks:4};
+});
+jarStages.byLevel = [null].concat(jarStages);
+ART.buildings.honeyjar = {stages:jarStages, rubble:{file:'b_honeyjar_rubble.webp', ax:165, ay:227.8, w:330, h:330, ppu:100}};
+function jarLook(fill) { return fill < .03 ? 0 : fill < .5 ? 1 : fill < .88 ? 2 : 3; }
 var fitnessStages = Array.from({length:5}, function (_, i) {
   return {file:'fitness_' + (i + 1) + '.webp', ax:160, ay:209, w:320, h:320, ppu:105};
 });
@@ -631,7 +638,7 @@ var B = {
   honeypump:     { name: duckText('โรงสกัดน้ำผึ้งรวงทอง'),        size: 2, art: 'honeypump',     hp: 420, res: 'veggie', cost: 150, time: 5, kind: 'make', make: 'honey', rate: 400, max: [1, 2, 3, 4, 5, 6, 6, 7] },
   veggieblender: { name: duckText('โรงผลิต cola'),     size: 2, art: 'veggieblender', hp: 420, res: 'honey', cost: 150, time: 5, kind: 'make', make: 'veggie', rate: 400, max: [1, 2, 3, 4, 5, 6, 6, 7] },
   syrupstove:    { name: duckText('เตาเคี่ยวไซรัป'),    size: 2, art: 'syrupstove',    hp: 600, res: 'veggie', cost: 20000, time: 60, kind: 'make', make: 'syrup', rate: 20, unlock: 5, max: [0, 0, 0, 0, 1, 2, 2, 3] },
-  honeyjar:      { name: duckText('โหลน้ำผึ้ง'),         size: 2, art: 'honeyjar',      hp: 500, res: 'veggie', cost: 300, time: 10, kind: 'store', store: 'honey', cap: 1500, max: [1, 1, 2, 2, 3, 3, 4, 4, 5] },
+  honeyjar:      { name: duckText('ขวดน้ำผึ้ง'),         size: 2, art: 'honeyjar',      hp: 500, res: 'honey', cost: 300, time: 5, kind: 'store', store: 'honey', cap: 1500, max: [1, 1, 2, 2, 3, 3, 4, 4, 5] },
   veggiejar:     { name: duckText('โหล cola'),          size: 2, art: 'veggiejar',     hp: 500, res: 'honey', cost: 300, time: 10, kind: 'store', store: 'veggie', cap: 1500, max: [1, 1, 2, 2, 3, 3, 4, 4, 5] },
   syrupjar:      { name: duckText('โหลไซรัป'),           size: 2, art: 'syrupjar',      hp: 700, res: 'veggie', cost: 25000, time: 60, kind: 'store', store: 'syrup', cap: 2000, unlock: 5, max: [0, 0, 0, 0, 1, 1, 1, 1] },
   camp:          { name: duckText('ค่ายพักเป็ด'),        size: 3, art: 'camp',          hp: 400, res: 'veggie', cost: 200, time: 8, kind: 'camp', space: 20, max: [1, 2, 2, 3, 3, 4, 4, 4] },
@@ -659,7 +666,17 @@ var HONEY_HQ=[0,1000,1800,5000,12000,27000,60000,120000,210000,400000,650000,120
 var HONEY_RATE=[0,900,1800,2400,4000,4500,6000,6000,8000,8000,10000,12000,16000,20000,27500,35000];
 var HONEY_LIMIT=[0,900,3600,10800,27000,52650,94080,137200,215040,280800,396000,613800,1044000,1464000,2052000,2052000];
 var HONEY_SLOT=[0,24,24,34,38,58,65,85,124,160,236,310,453,598,792,792];
-var RETIRED=['veggieblender','syrupstove','honeyjar','veggiejar','syrupjar'];
+// Honey bottles. The house keeps about a fifth and the bottles hold the rest, so a base with every bottle at the level of
+// its house stores at least what the house alone used to store (HONEY_CAP). Raising all bottles one level costs about 60%
+// of the house at that level, and one bottle always costs less than the house can hold on its own.
+var HONEY_HOUSE=[0,3000,7000,16000,36000,70000,120000,200000,360000,600000,1000000,1600000,2400000,3600000,5000000,7000000];
+var JAR_CAP=[0,12000,28000,32000,72000,94000,160000,200000,360000,480000,800000,1280000,1920000,2880000,4000000,5600000];
+var JAR_COST=[0,500,1000,1500,3500,5500,12000,18000,32000,48000,78000,145000,240000,385000,625000,1000000];
+var JAR_SHARE=.2;   // what raiders can carry off from a bottle
+function honeyRoom(list){return list.reduce(function(n,b){return n+(b.k==='hq'?HONEY_HOUSE[Math.min(15,b.lv)]:b.k==='honeyjar'?JAR_CAP[Math.min(15,b.lv)]:0);},0);}
+function jarPrize(b,fill,share){return b.k==='honeyjar'&&b.lv&&fill>0?Math.floor(JAR_CAP[Math.min(15,b.lv)]*Math.min(1,fill)*(share||JAR_SHARE)):0;}
+function jarTotal(list,fill,share){return list.reduce(function(n,b){return n+jarPrize(b,fill,share);},0);}
+var RETIRED=['veggieblender','syrupstove','veggiejar','syrupjar'];
 var AIR_LEVEL={balloon:1,plane:2,prop:3,kite:4,fan:5};
 B.honeypump.max=[2,2,3,3,4,4,5,5,6,6,7,7,8,8,8];
 B.barracks.name=duckText('ค่ายทหารบก');
@@ -684,6 +701,7 @@ if(typeof ART!=='undefined')['forge','studio','hangar','barracks'].forEach(funct
 function bCost(k,lv){
   var b=B[k];
   if(k==='hq')return HONEY_HQ[Math.min(15,lv)];
+  if(k==='honeyjar')return JAR_COST[clamp(lv,1,15)];
   if(b.retired)return originalCost(k,lv);
   var tier=Math.min(15,Math.max(b.unlock||1,lv-(b.wall?0:1)));
   if(k==='forge'||k==='studio'||k==='hangar')tier=Math.min(15,b.unlock+lv-1);
@@ -742,7 +760,7 @@ function houseRushMs(level) {
   return baseBuildSeconds('hq', level) * buildTimePercent(h) * 10;
 }
 function rushPercent(k) {
-  if (k === 'honeypump') return 40;
+  if (k === 'honeypump' || k === 'honeyjar') return 40;
   if (['camp','barracks','fitness','hangar'].includes(k)) return 60;
   if (B[k].kind === 'defense' || k === 'lab' || k === 'forge' || k === 'studio') return 70;
   return 0;
@@ -779,7 +797,7 @@ function bHp(k, lv) { return grow(B[k].hp, lv, 1.2); }
 function bMaxLv(k, hqLv) {
   if(k==='forge'||k==='studio')return Math.max(0,hqLv-4);
   if(k==='hangar')return Math.max(0,hqLv-3);
-  if(k==='honeypump')return hqLv;
+  if(k==='honeypump'||k==='honeyjar')return hqLv;
 
   // HQ 10 and 15 each open two ranks so towers catch up with the house at 15.
   if (k === 'carrottower') return clamp(hqLv - 2 + Number(hqLv >= 10) + Number(hqLv >= 15), 0, MAX_LV);
@@ -939,9 +957,9 @@ B.studio.max = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3];   // second workshop at hou
 // Duck Clans — the home base: resources, building/upgrading with builder ducks, training, offline progress.
 var D = null;
 function newGame() {
-  var d = { v: 1, honeyVersion:1, res: { honey: 2400, veggie: 0, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, catStars: {}, medals: 0, name: '' };
+  var d = { v: 1, honeyVersion:1, jarVersion:1, res: { honey: 2400, veggie: 0, syrup: 0, coin: TEST ? 1000000 : 250 }, buildings: [], army: {}, queue: [], builders: 2, next: 1, t: now(), raid: 1, stars: 0, catStars: {}, medals: 0, name: '' };
   function add(k, x, y, lv) { d.buildings.push({ id: d.next++, k: k, x: x + 8, y: y + 8, lv: lv || 1 }); }   // laid out round the middle of the 40x40 map
-  add('hq', 10, 10); add('honeypump', 6, 9); add('honeypump', 15, 10);
+  add('hq', 10, 10); add('honeypump', 6, 9); add('honeypump', 15, 10); add('honeyjar', 15, 13);
   add('camp', 5, 15); add('barracks', 10, 15);
   d.diamondNotices = []; // Opening balance is not earned in the first battle.
   d.army = { fork: 8 }; d.map = MAP;
@@ -959,7 +977,7 @@ function adoptHoney(d,at){
   var start=Math.min(at,Math.max(d.t||at,at-30*864e5));
   d.legacyAir=Object.keys(AIR_LEVEL).reduce(function(m,k){return U[k].unlock<=yard||d.army[k]?Math.max(m,AIR_LEVEL[k]):m;},0);
   d.buildings=d.buildings.filter(function(b){
-    if(!B[b.k].retired&&b.k!=='honeypump')return true;
+    if(!B[b.k].retired&&b.k!=='honeypump'&&b.k!=='honeyjar')return true;
     var def=B[b.k], completed=b.up&&b.up.until<=at, level=completed?b.up.to:b.lv;
     if(def.make){
       var from=completed?Math.max(start,b.up.until):start;
@@ -1032,7 +1050,13 @@ function migrateSave(d) { // saves from the 24x24 map: move the base to the midd
 }
 function hqCenter() { var h = D.buildings.find(function (b) { return b.k === 'hq'; }); return h ? { x: h.x + 1.5, y: h.y + 1.5 } : { x: MAP / 2, y: MAP / 2 }; }
 function hqLv() { var h = D.buildings.find(function (b) { return b.k === 'hq'; }); return h ? h.lv : 1; }
-function capacity(r) { return r==='coin'?Infinity:r==='honey'?HONEY_CAP[hqLv()]:0; }
+function capacity(r) {
+  if (r !== 'honey') return r === 'coin' ? Infinity : 0;
+  // A save from before the bottles keeps its old room until the free bottles stand on the map.
+  return D.jarVersion === 1 ? honeyRoom(D.buildings) + (D.jarDebt ? D.jarDebt.n * JAR_CAP[D.jarDebt.lv] : 0) : HONEY_CAP[hqLv()];
+}
+// The honey is spread over the house and its bottles by size, so every bottle looks as full as the store is.
+function honeyFill() { var room = capacity('honey'); return room ? Math.min(1, D.res.honey / room) : 0; }
 function rate(b) {return HONEY_RATE[b.lv]||0;}
 function campSpace(lv) { return Math.round(B.camp.space * (1 + .25 * (lv - 1))); }
 function armySpace() { var s = 0; D.buildings.forEach(function (b) { if (B[b.k].kind === 'camp' && b.lv > 0) s += campSpace(b.lv); }); return s; }
@@ -1318,6 +1342,7 @@ function homeTick() {
   finishFitness(t);
   finishCrafts(t);
   giveAllianceNest();
+  giveHoneyJars();
   var pending = 0;
   for (var i = 0; i < D.queue.length; i++) {
     var job = D.queue[i];
@@ -1880,12 +1905,15 @@ function catBase(n) {
   if (n >= 2) { var ring = n >= 6 ? 6 : 5, wl = clamp(Math.floor(n / 3) + 1, 1, MAX_LV);
     for (var t = -ring; t <= ring; t++) [[C + 1 + t, C + 1 - ring], [C + 1 + t, C + 2 + ring], [C + 1 - ring, C + 1 + t], [C + 2 + ring, C + 1 + t], [C + 2 + ring, C + 2 + ring]].forEach(function (p) { put('wall', p[0], p[1], wl); }); }
   ['honeypump', 'camp', 'honeypump', 'barracks', 'camp', 'barracks'].forEach(function (k, j) { if (j < 2 + Math.floor(n / 2)) scatter(k, lv(hq - 1), [7, 10]); });
-  var loot = {honey:bountyTotal(list),veggie:0,syrup:0};
+  // Cats keep honey bottles too, one to four of them. Drawn last, so the rest of every stage stays where it was.
+  if (n >= 3) for (var jar = 0; jar < Math.min(4, 1 + Math.floor(n / 8)); jar++) scatter('honeyjar', clamp(hq - 1, 1, MAX_LV), [2.5, 7]);
+  var loot = {honey:bountyTotal(list)+jarTotal(list,CAT_JAR_FILL,CAT_JAR_SHARE),veggie:0,syrup:0};
   var cats = n >= 3 ? [n >= 10 ? 'cat_king' : n >= 6 ? 'cat_pan' : 'cat_spatula'] : [];
   if (n >= 5) cats.push('cat_spatula');
-  return { level: n, buildings: list, loot: loot, cats: cats };
+  return { level: n, buildings: list, loot: loot, cats: cats, jarFill: CAT_JAR_FILL, jarShare: CAT_JAR_SHARE };
 }
 
+var CAT_JAR_FILL = .7, CAT_JAR_SHARE = .02;
 var AID_KEYS = ['balm','decoy','pepper','ice','crackers','cola'];
 var AID_STATS = {balm:[5,6,7], decoy:[400,500,600], pepper:[4,5,6], ice:[2,2.5,3], crackers:[650,780,910], cola:[6,7,8]};
 var AID_RADIUS = 3;
@@ -2000,6 +2028,7 @@ function startRaid(n, online) {
     R.towerGear=(online||FIELD_DRILL)&&gear.forge?gearStats('forge',gear.forge):null;
     R.buildings.forEach(function(b){
       delete b.loot;b.prize=FIELD_DRILL?0:honeyBounty(b);
+      if(b.k==='honeyjar'){b.fill=base.jarFill||0;b.jarAll=b.jar=FIELD_DRILL?0:jarPrize(b,base.jarFill,base.jarShare);}
     });
   }
   if (online) {
@@ -2173,6 +2202,10 @@ function damage(target, amount, from) {
   target.hp -= amount; target.hitAt = R.now || battleClock();
   if (target.k === 'wall' && target.hp > 0 && wallBand(target) !== band) R.routeCache.clear(); // a crumbling wall is cheaper to cross
   if (target.k) { // building: loot and debris
+    if (target.jar) { // a cracked bottle leaks into the raiders' buckets, whole drops only
+      var keep = target.hp > 0 ? Math.ceil(target.jarAll * target.hp / target.max) : 0;
+      if (keep < target.jar) { R.taken.honey += target.jar - keep; R.jarTaken = (R.jarTaken || 0) + target.jar - keep; target.jar = keep; }
+    }
     if (target.loot) ['honey', 'veggie', 'syrup'].forEach(function (r) { var v = target.loot[r] || 0, give = Math.min(v, v * amount / target.max * 1.0001); target.loot[r] -= give; R.taken[r] += give; });
     var c = center(target), nChip = R.fx.length < 90 ? 3 : R.fx.length < 180 ? 1 : 0; for (var i = 0; i < nChip; i++) R.fx.push({ t: 'chip', x: c.x + (Math.random() - .5), y: c.y + (Math.random() - .5), z: .6, vx: (Math.random() - .5) * 3, vy: (Math.random() - .5) * 3, vz: 2 + Math.random() * 2, life: .9, max: .9, color: B[target.k].kind === 'wall' ? '#b98552' : ['#c58a52', '#f2e7c9', '#9b6b3a'][i % 3] });
   }
@@ -3224,7 +3257,8 @@ function sprite(a, wx, wy, opt) {
   }
   var im = img(a.file); if (!ready(im)) return;
   if (alpha !== 1) { ctx.save(); ctx.globalAlpha = alpha; }
-  ctx.drawImage(im, x, y, im.width * k * sx, im.height * k * sy);
+  if (a.looks) ctx.drawImage(im, (opt && opt.look || 0) * a.w, 0, a.w, a.h, x, y, a.w * k * sx, a.h * k * sy);
+  else ctx.drawImage(im, x, y, im.width * k * sx, im.height * k * sy);
   if (alpha !== 1) ctx.restore();
 }
 // A tapped building at home squirms like jelly: the foot stays planted while the body squashes, hops and sways to rest.
@@ -3306,6 +3340,27 @@ function drawProducerMotion(b, c, art, squash) {
   }
   ctx.restore();
 }
+// How full a bottle looks: at home it follows the store, in a raid it drains while the bottle is being smashed.
+function jarFull(b, scene) {
+  if (scene === D) return b.lv ? honeyFill() : 0;
+  if (b.jarAll) return (b.fill || 0) * b.jar / b.jarAll;
+  return b.fill !== undefined ? b.fill : scene && scene.jarFill || 0;
+}
+// Two bees court every bottle that holds honey, and a glint slides over the glass.
+function drawJarBees(b, c, art, squash) {
+  if (producerMotionPreference && producerMotionPreference.matches) return;
+  var pos = toScreen(c.x, c.y), scale = cam.s / art.ppu;
+  if (scale < .22 || pos.x + 150 * scale < 0 || pos.x - 150 * scale > view.w || pos.y + 80 * scale < 0 || pos.y - 230 * scale > view.h) return;
+  var atlas = img('producer-motion.webp'); if (!ready(atlas)) return;
+  var time = last * .001 + b.x * .31 + b.y * .47;
+  ctx.save(); ctx.translate(pos.x, pos.y); ctx.scale(scale * squash[0], scale * squash[1]);
+  for (var i = 0; i < 2; i++) {
+    var a = time * (1.15 + i * .35) + i * 3, wing = Math.floor(time * 22 + i * 5) % 12;
+    ctx.save(); ctx.translate(Math.cos(a) * (88 - i * 14), -92 - i * 40 + Math.sin(a * 2) * 13 + Math.sin(time * 6 + i) * 3);
+    ctx.scale(-Math.sin(a) < 0 ? -1 : 1, 1); ctx.drawImage(atlas, wing * 80, 80, 80, 80, -34, -34, 68, 68); ctx.restore();
+  }
+  ctx.restore();
+}
 // The headquarters signals friendly defensive attacks without adding a combat event or damage.
 function signalHqDefense(time) {
   var b = R.headquarters;
@@ -3336,7 +3391,7 @@ function drawFallingBuilding(b, elapsed) {
   ctx.globalAlpha = Math.min(1, (1 - q) * 3);
   var def = B[b.k];
   if (def.turret) drawTurret(b, c, false);
-  else sprite(levelArt(b.lv, ART.buildings[def.art].stages), c.x, c.y);
+  else sprite(levelArt(b.lv, ART.buildings[def.art].stages), c.x, c.y, {look:0});
   ctx.restore();
 }
 function drawBuilding(b, scene) {
@@ -3351,7 +3406,8 @@ function drawBuilding(b, scene) {
   else {
     var art = levelArt(b.lv, ART.buildings[d.art].stages), squash = wobble(b);
     var frame = b.k === 'hq' && scene === R && hqCombatFrame(b);
-    if (!frame || !drawHqAction(b, c, frame)) sprite(art, c.x, c.y, { squash: squash, alpha: b.lv === 0 ? .55 : 1 });
+    if (!frame || !drawHqAction(b, c, frame)) sprite(art, c.x, c.y, { squash: squash, alpha: b.lv === 0 ? .55 : 1, look: art.looks ? jarLook(jarFull(b, scene)) : 0 });
+    if (art.looks && scene === D && b.lv > 0 && !b.up && D.res.honey >= 1) drawJarBees(b, c, art, squash);
     if (scene === D && (b.k === 'honeypump' || b.k === 'veggieblender' || b.k === 'syrupstove') &&
         b.lv > 0 && !b.up && (b.stock || 0) < tankCapacity(b)) drawProducerMotion(b, c, art, squash);
   }
@@ -5102,7 +5158,7 @@ function tankPosition(b) {
   return p;
 }
 // The pickup bubble becomes a sealed jar when the store has no space for a transfer.
-var STORAGE_FULL_LINE='ผู้พัน: คลังเต็มแล้ว ใช้หรืออัปเกรดบ้านเป็ดก่อนนะทหาร';
+var STORAGE_FULL_LINE='ผู้พัน: คลังเต็มแล้ว ใช้หรือเพิ่มขวดน้ำผึ้งก่อนนะทหาร';
 function tankMode(b) {
   if (!(b.stock>=tankCapacity(b))) return '';
   var kind=B[b.k].make;
@@ -5277,11 +5333,11 @@ var BUILDING_BRIEF = {
   studio:duckText('เลือกชุดเสริมให้ทหารทั้งกอง ใช้ได้ทั้งทหารบกและอากาศ'),
   hangar:duckText('อัปเกรดสนามบินเพื่อปลดล็อกทหารอากาศ ใช้พื้นที่ค่ายร่วมกับทหารบก'),
   alliance: duckText('รังนี้เป็นบ้านของพันธมิตร แตะรังเพื่อเข้าร่วมหรือตั้งพันธมิตร คุยกับเพื่อนด้วยข้อความด่วน และช่วยกันเก็บดาวจากการบุกเพื่อทำภารกิจประจำวันรับรางวัล'),
-  hq: duckText('บ้านเป็ดคือศูนย์กลางของฐานเรา อัปเกรดบ้านเพื่อปลดล็อกอาคาร เพิ่มจำนวนที่สร้างได้ และขยายที่เก็บน้ำผึ้ง รางวัลบุกสะสมเกินความจุได้'),
+  hq: duckText('บ้านเป็ดคือศูนย์กลางของฐานเรา อัปเกรดบ้านเพื่อปลดล็อกอาคาร เพิ่มจำนวนที่สร้างได้ และสร้างขวดน้ำผึ้งได้มากขึ้น รางวัลบุกสะสมเกินความจุได้'),
   honeypump: duckText('ผึ้งงานจะส่งน้ำผึ้งเข้าคลังให้เอง เอาไว้สร้างบ้านเป็ดและป้อมป้องกัน อัปเกรดโรงสกัดเพื่อให้ได้น้ำผึ้งต่อชั่วโมงมากขึ้น'),
   veggieblender: duckText('โรงผลิตส่ง cola เข้าคลัง เอาไปฝึกเป็ดส้อมหรือสร้างค่ายพักได้ ถ้าใช้ cola บ่อย อัปเกรดโรงผลิตให้ผลิตเร็วขึ้นนะทหาร!'),
   syrupstove: duckText('เตานี้เคี่ยวไซรัปไว้ฝึกหน่วยพิเศษอย่างเป็ดขี่หมู อัปเกรดเตาเพื่อเคี่ยวได้มากขึ้นต่อชั่วโมง และเตรียมโหลไซรัปไว้เก็บด้วย'),
-  honeyjar: duckText('โหลนี้เพิ่มที่เก็บน้ำผึ้งให้ทั้งฐาน ถ้าน้ำผึ้งเต็มก่อนจะเก็บพออัปเกรดบ้านหรือซื้อป้อม ให้ขยายโหลนี้ก่อน'),
+  honeyjar: duckText('น้ำผึ้งส่วนใหญ่ของฐานเก็บอยู่ในขวดนี้ อัปเกรดขวดเพื่อเก็บได้มากขึ้น ระวังไว้นะทหาร ใครตีขวดแตกจะได้น้ำผึ้งไป 20% ของในขวด วางไว้หลังป้อมให้ดี'),
   veggiejar: duckText('cola จากโรงผลิตเก็บไว้ที่นี่ อัปเกรดโหลให้จุมากขึ้น จะได้สำรอง cola ไว้ฝึกกองทัพหรืออัปเกรดอาคาร'),
   syrupjar: duckText('โหลนี้รับไซรัปจากเตาเคี่ยว ยิ่งโหลใหญ่ก็ยิ่งเก็บไซรัปไว้ฝึกหน่วยพิเศษได้มาก อัปเกรดเมื่อเตาเคี่ยวจนคลังเต็มบ่อย ๆ'),
   camp: duckText('เป็ดที่ฝึกเสร็จจะมาพักที่ค่ายนี้ ทหารแต่ละชนิดใช้พื้นที่ต่างกัน ถ้าค่ายเต็ม ให้ขยายค่ายเพื่อพากองทัพที่ใหญ่ขึ้นออกบุก'),
@@ -5345,13 +5401,17 @@ function selectBuilding(b, keepGroup) {
   help.setAttribute('aria-haspopup', 'dialog'); help.onclick = function () { showBuildingBrief(b); };
   title.appendChild(help); p.appendChild(title);
   var info = [];
-  if(b.k==='hq') info.push(icon('honey')+' '+fmt(capacity('honey'))+duckText(' · รางวัลเก็บเกินได้'));
+  if(b.k==='hq') info.push(icon('honey')+' '+fmt(HONEY_HOUSE[Math.min(15,b.lv)])+' + '+duckText('ขวด')+' '+fmt(Math.max(0,capacity('honey')-HONEY_HOUSE[Math.min(15,b.lv)]))+duckText(' · รางวัลเก็บเกินได้'));
   var boostEnd = b.up ? jobBoostEnd(b.up) : d.make && producerBoostUntil(b);
   if (boostEnd > now()) info.push(boostCountdown(boostEnd));
   if (b.up) info.push((b.up.boosted ? '⚡ ×3 · ' : '') + '⏱ <span class="build-left">' + clock(b.up.until-now()) + '</span>');
   if (d.kind === 'make' && b.lv) info.push(icon(d.make) + ' ' + fmt(b.stock || 0) + '/' + fmt(tankCapacity(b)));
   if (d.kind === 'make') info.push(icon(d.make) + ' ' + fmt(rate(b) * (producerBoostUntil(b) > now() && !b.up ? BOOST_FACTOR : 1)) + duckText('/ชม.'));
-  if (d.kind === 'store') info.push(duckText('จุ ') + icon(d.store) + ' ' + fmt(d.cap * Math.pow(1.7, b.lv - 1)));
+  if (b.k === 'honeyjar') {
+    var full = honeyFill(), room = JAR_CAP[b.lv] || 0;
+    info.push(icon('honey') + ' ' + fmt(Math.floor(room * full)) + '/' + fmt(room) + (!b.up && b.lv < bMaxLv(b.k, hqLv()) ? ' → ' + fmt(JAR_CAP[b.lv + 1]) : ''));
+    if (b.lv) info.push(duckText('แตกแล้วเสีย ') + icon('honey') + ' ' + fmt(jarPrize(b, full)));
+  }
   if(b.k==='forge'&&b.lv)info.push(kitText('ป้อม ','Towers ')+kitCount()+'/'+kitCap(b.lv)+(b.lv<8?' → '+kitCap(b.lv+1):'')+' · '+kitText('แบบ ','Designs ')+Object.keys(towerKits()).length+'/'+Object.keys(TOWER_SLOTS).filter(function(t){return TOWER_SLOTS[t]<=b.lv;}).length);
   if(b.kit){
     var spec=kitStats(b.kit,true,stationLevel('forge',D.buildings),b);
@@ -5617,6 +5677,7 @@ function catalogInspector(body, grid) {
   body.appendChild(pane);
   var shortTH={
     honeypump:'ผลิตน้ำผึ้งส่งเข้าคลังอัตโนมัติ ใช้สร้างอาคารและฝึกทหาร',
+    honeyjar:'ที่เก็บน้ำผึ้งหลักของฐาน วางไว้หลังป้อม ใครตีแตกจะได้น้ำผึ้งในขวดไป 20%',
     camp:'เพิ่มพื้นที่พักทหาร แต่ละหน่วยใช้พื้นที่ต่างกัน',
     barracks:'ปลดล็อกทหารบกให้ฝึกได้ในเมนูกองทัพ',
     lab:'ปลดล็อกของช่วยรบ ใช้น้ำผึ้งซื้อและอัปเกรดได้',
@@ -5648,7 +5709,8 @@ function catalogInspector(body, grid) {
       var stamp=now(), output=0;
       D.buildings.forEach(function(b){if(b.k===k&&b.lv&&!b.up)output+=rate(b)*(producerBoostUntil(b)>stamp?BOOST_FACTOR:1);});
       value+=' · '+RES.honey.name+' '+fmt(output)+duckText('/ชม.');
-    } else if(current.classList.contains('locked'))value=duckText('บ้านเป็ดเลเวล ')+hqLv();
+    } else if(k==='honeyjar')value+=' · '+duckText('จุ ')+fmt(JAR_CAP[1]);
+    else if(current.classList.contains('locked'))value=duckText('บ้านเป็ดเลเวล ')+hqLv();
     else if(!k)value=current.querySelector('.build-detail').textContent.replace('\n',' · ');
     hudText(stat,value);
     var price=current.querySelector('.build-detail').dataset.value||'';
@@ -5741,7 +5803,7 @@ function buildMenu() {
       card.dataset.k = k;
       card.dataset.group = d.wall || d.turret ? 2 : d.make || d.kind === 'store' ? 0 : 1;
       var art = d.turret ? ART.turrets[d.turret].stages[0] : d.wall ? null : ART.buildings[d.art].stages[0];
-      card.innerHTML = '<span class="n"></span><i class="build-lock" aria-hidden="true"></i>' + (art ? '<span class="thumb" style="background-image:url(assets/' + art.file + ')' + ((art.columns === 5 || art.lookout) ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') + '"></span>' : '<span class="thumb wallthumb">🧱</span>') +
+      card.innerHTML = '<span class="n"></span><i class="build-lock" aria-hidden="true"></i>' + (art ? '<span class="thumb" style="background-image:url(assets/' + art.file + ')' + ((art.columns === 5 || art.lookout) ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : art.looks ? ';background-size:400% 100%;background-position:100% 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') + '"></span>' : '<span class="thumb wallthumb">🧱</span>') +
         '<b>' + d.name + '</b><small class="build-detail"></small>';
       card.onclick = function () {
         if (buildAvailability(k, count(k), hqLv(), busyBuilders()).reason) { refreshBuildCatalog(body); return; }
@@ -5750,7 +5812,7 @@ function buildMenu() {
       grid.appendChild(card);
     });
     // Show a mix of economy, army and defenses in the first two rows.
-    var first=['honeypump','camp','barracks','lab','slingshot','mortar','watergun','chili'];
+    var first=['honeypump','honeyjar','camp','barracks','lab','slingshot','mortar','watergun','chili'];
     first.reverse().forEach(function(key){
       var item=grid.querySelector('[data-k="'+key+'"]');
       if(item)grid.prepend(item);
@@ -8599,6 +8661,21 @@ function giveAllianceNest() {
   if (!D.allianceTour) D.allianceTour = 'new';
   baseChanged(); writeSave(); dirty = true;
 }
+// Bases from before the bottles get the full set free, at the level of their house, so nobody loses storage room.
+// Bottles that find no free plot wait and keep counting; the nearest plot freed later takes them.
+var jarRetryAt = 0;
+function giveHoneyJars() {
+  if (D.jarVersion === 1 && !D.jarDebt || D.tut !== 'done' || now() < jarRetryAt || typeof screen !== 'undefined' && screen !== 'home') return;
+  var lv = hqLv(), most = maxCount('honeyjar', lv), placed = 0;
+  if (D.jarVersion !== 1) { D.jarVersion = 1; D.jarDebt = {n:Math.max(0, most - count('honeyjar')), lv:lv}; D.jarNews = 1; }
+  while (D.jarDebt && D.jarDebt.n > 0 && count('honeyjar') < most) {
+    var c = hqCenter(), spot = nearestBuildSpot('honeyjar', c); if (!spot) break;
+    D.buildings.push({id:D.next++, k:'honeyjar', x:spot.x, y:spot.y, lv:D.jarDebt.lv, pop:now()}); D.jarDebt.n--; placed++;
+  }
+  if (!D.jarDebt.n || count('honeyjar') >= most) delete D.jarDebt; else jarRetryAt = now() + 60000;
+  if (placed) baseChanged();
+  writeSave(); dirty = true;
+}
 // The first time: glide the camera to the nest, then the colonel explains it.
 function allianceTourTick() {
   var nest = allianceNest();
@@ -9260,7 +9337,7 @@ function basePreview(el, base) {
   var buildings = base.layout.filter(function (b) { return B[b.k]; }).slice().sort(function (a,b) {
     return a.x+a.y+B[a.k].size - b.x-b.y-B[b.k].size;
   });
-  var scene = {buildings:buildings}, bounds = layoutBounds(buildings), frame = 0;
+  var scene = {buildings:buildings, jarFill:base.jarFill}, bounds = layoutBounds(buildings), frame = 0;
   var field = FIELDS[base.field.map] || FIELDS[0], half = field.size * H;
   var focus = buildings.find(function (b) { return b.k === 'hq'; }) || buildings[0];
   var fingers = new Map(), lens = null;
@@ -9379,7 +9456,7 @@ function scoutLoading(text) {
 function visitRankedBase(key) {
   closeSheet(); scoutLoading(duckText('กำลังโหลดฐาน…'));
   var token=++SCOUT_TOKEN;
-  raidCall('visitBase',{towerVersion:1,visitKey:key,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
+  raidCall('visitBase',{jarVersion:1,towerVersion:1,visitKey:key,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
     if (token===SCOUT_TOKEN && screen==='home') scoutShow(base,true);
   }).catch(function () {
     if (token!==SCOUT_TOKEN || screen!=='home') return;
@@ -9420,7 +9497,7 @@ function findBase(options) {
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
   raidQueue(function () {
     if (!live()) return null;
-    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{towerVersion:1,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12),rivalId:rival?rival.rivalId:undefined,rivalKey:rival?rival.rivalKey:undefined}); });
+    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{jarVersion:1,towerVersion:1,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12),rivalId:rival?rival.rivalId:undefined,rivalKey:rival?rival.rivalKey:undefined}); });
   }).then(function (base) {
     if (!base || !live()) return;
     if(Math.abs(base.hq-hqLv())>4 || (rival && base.rivalId!==rival.rivalId)){
@@ -9450,7 +9527,7 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{arms:armsFor(D.army,armsSet(),stationLevel('studio',D.buildings)),towerVersion:1,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,rivalId:base.rivalId,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{arms:armsFor(D.army,armsSet(),stationLevel('studio',D.buildings)),jarVersion:1,towerVersion:1,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,rivalId:base.rivalId,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
@@ -9988,7 +10065,7 @@ function unlockThumb(key) {
   var k = key.slice(2), t = key[0];
   if (t === 'b') { var d = B[k], art = d.turret ? ART.turrets[d.turret].stages[0] : d.wall ? null : ART.buildings[d.art].stages[0];   // same crops as the build menu
     if (!art) return { name: d.name, style: '', emoji: '🧱' };
-    return { name: d.name, emoji: '', style: 'background-image:url(assets/' + art.file + ')' + ((art.columns === 5 || art.lookout) ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') }; }
+    return { name: d.name, emoji: '', style: 'background-image:url(assets/' + art.file + ')' + ((art.columns === 5 || art.lookout) ? ';background-size:500% 400%;background-position:75% 100%' : art.flameCrew ? ';background-size:500% 200%;background-position:100% 100%' : art.toaster ? ';background-size:300% 200%;background-position:0 0' : art.looks ? ';background-size:400% 100%;background-position:100% 0' : d.turret ? ';background-size:600% 300%;background-position:80% 100%' : '') }; }
   if (t === 'h') return { name: U[k].name, style: heroThumb(k), emoji: '' };
   return { name: U[k].name, style: 'background-image:url(assets/p_' + U[k].art + '.webp)', emoji: '' };
 }
@@ -10122,7 +10199,7 @@ function plotMask(m, walls) { // walls may also ring a plot
   for (var y = 1; y < N - 1; y++) for (var x = 1; x < N - 1; x++) if (!m.terrain[y * N + x]) a[y * N + x] = plotAt(m, x + .5, y + .5, walls ? 1.6 : 0);
   return a;
 }
-function plotCap(m, z, hq) { return z === 1 ? m.mainCap : m.cap || (hq >= 9 ? 11 : hq >= 8 ? 10 : hq >= 7 ? 9 : 8); }
+function plotCap(m, z, hq) { return z === 1 ? m.mainCap : m.cap || (hq >= 11 ? 12 : hq >= 9 ? 11 : hq >= 8 ? 10 : hq >= 7 ? 9 : 8); }
 function plotFor(m, k, x, y) { // the one plot that holds this whole footprint, or 0
   var N = m.size, s = B[k].size; if (x < 1 || y < 1 || x + s > N - 1 || y + s > N - 1) return 0; if (k === 'wall') return plotMask(m, true)[y * N + x];
   var a = plotMask(m), z = a[y * N + x]; if (!z || k === 'hq' && z !== 1) return 0;
@@ -10463,9 +10540,26 @@ function mapNews() {
     go.onclick = function () { if (++page < lines.length) return show(); delete D.mapNews; writeSave(); popClose(); sfx('horn'); buzz('success'); }; show();
   });
 }
+// Once per base from before the bottles.
+function jarNews() {
+  var n = count('honeyjar');
+  popCard('pop-news', function (card) {
+    var face = document.createElement('img'), go = h('button', 'btn green', duckText('ไปดูขวดน้ำผึ้ง')), row = h('div', 'pop-btns');
+    face.src = 'assets/p_royal_colonel.webp'; face.alt = ''; face.className = 'news-colonel'; card.parentNode.insertBefore(face, card); row.append(go);
+    card.append(h('b', 'news-who', duckText('🎖 ผู้พันเป็ด')), h('div', 'pop-title', duckText('น้ำผึ้งย้ายมาเก็บในขวดแล้ว!')),
+      h('p', 'pop-what', duckText('ผู้พันตั้งขวดน้ำผึ้งให้ฟรี {n} ขวด ใครตีขวดแตกจะได้น้ำผึ้งไป 20% ของในขวด ย้ายไปไว้หลังป้อมให้ดีนะทหาร').replace('{n}', n)), row);
+    go.onclick = function () {
+      delete D.jarNews; writeSave(); popClose(); sfx('horn'); buzz('success');
+      var jar = D.buildings.find(function (b) { return b.k === 'honeyjar'; });
+      if (jar) { centerCamera(clamp(view.w / 18, 30, 60), {x:jar.x + 1, y:jar.y + 1}); selectBuilding(jar); dirty = true; }
+    };
+  });
+  sfx('colonel');
+}
 popTick = (function (raw) { return function () {
   if (OPENING) return;
   if (D && D.mapNews && !POP_OPEN && screen === 'home' && !document.hidden && !window.duckViewingPanel && !document.querySelector('dialog[open]')) return mapNews();
+  if (D && D.jarNews && !D.mapNews && D.name && typeof D.tut !== 'number' && !POP_OPEN && !SCOUT_EL && !activeDiamondNotice && !sheetOpen() && !placing && !moving && screen === 'home' && !document.hidden && !window.duckViewingPanel && !document.querySelector('dialog[open]')) return jarNews();
   if (!(D && D.mapNews)) raw();
 }; })(popTick);
 
@@ -10507,7 +10601,7 @@ function areaOutline(mask, fill, line) { // tinted rows plus the border between 
 var STAGE_FIELDS = '000230121401303103043213210124302321323421020213241032132134';   // 4 = a siege on the big map; picked so each stage stays as hard as it was on the old map
 function stageField(n) { return +STAGE_FIELDS[n - 1] || 0; }
 catBase = (function (raw) { return function (n) {
-  if (FIELD_DRILL) return { level: 0, buildings: D.buildings.filter(function (b) { return b.lv > 0; }).map(function (b) { return { kit:b.kit,powerLv:b.powerLv,rangeLv:b.rangeLv,id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv }; }), loot: { honey: 0, veggie: 0, syrup: 0 }, cats: [] };
+  if (FIELD_DRILL) return { level: 0, buildings: D.buildings.filter(function (b) { return b.lv > 0; }).map(function (b) { return { kit:b.kit,powerLv:b.powerLv,rangeLv:b.rangeLv,id: b.id, k: b.k, x: b.x, y: b.y, lv: b.lv }; }), loot: { honey: 0, veggie: 0, syrup: 0 }, cats: [], jarFill: honeyFill() };
   var base = raw(n), f = stageField(n), west = FIELDS[f].points.map(function (p, i) { return { i: i, u: p.x - p.y, v: Math.abs(p.x + p.y - FIELDS[f].size) }; }).sort(function (a, b) { return a.v - b.v || a.u - b.u; });
   base.buildings = spreadLayout(base.buildings, f, n <= 4 ? west[0].i : n < 10 ? west[Math.min(1, west.length - 1)].i : undefined); return base;
 }; })(catBase);
@@ -10846,7 +10940,7 @@ drawBuilding = (function (raw) { return function (b, scene) {
   // Never read pixels from the canvas while dragging or pinching.
   if(cameraFrame || (gesture && gesture.pinch))return raw(b,scene);
   if (Math.abs(px - STILL_S) > .01) { STILL.clear(); STILL_S = px; }
-  var key = b.k + b.lv + (B[b.k].turret ? ':' + ((Math.round((b.aim === undefined ? 2.36 : b.aim) / (Math.PI / 8)) % 16 + 16) % 16) : ''), im = STILL.get(key);
+  var key = b.k + b.lv + (b.k === 'honeyjar' ? '~' + jarLook(jarFull(b, scene)) : '') + (B[b.k].turret ? ':' + ((Math.round((b.aim === undefined ? 2.36 : b.aim) / (Math.PI / 8)) % 16 + 16) % 16) : ''), im = STILL.get(key);
   if (im === undefined) {
     var art = B[b.k].turret ? levelArt(b.lv, ART.turrets[B[b.k].turret].stages) : levelArt(b.lv, ART.buildings[B[b.k].art].stages);
     if (px > 90 || STILL.size > 140 || !ready(img(art.file)) || art.pedestal && !ready(img(art.pedestal))) return raw(b, scene);
