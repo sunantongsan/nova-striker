@@ -17,3 +17,7 @@ for (const file of manifest.files) {
   fs.writeFileSync(path.join(out,file.path),bytes);
 }
 fs.writeFileSync(path.join(out,'patch-bundled.json'),JSON.stringify(manifest));
+
+// Offline art prototypes, not part of the Duck OTA patch manifest.
+require('./package-duck-kitchen.cjs').packKitchen(path.join(root,'art/duck-kitchen/v1/runtime'),path.join(out,'kitchen-v1'));
+

@@ -1,0 +1,770 @@
+{
+  "schema": 1,
+  "grid_unit": 1,
+  "duck_height": 0.95,
+  "turret_footprint_tiles": [
+    2,
+    2
+  ],
+  "hq_footprint_tiles": [
+    3,
+    3
+  ],
+  "coordinates": "GLB Y-up; Blender Z-up and front -Y",
+  "status": "art-only staging; slot and role suggestions are not gameplay or balance decisions",
+  "assets": [
+    {
+      "id": "fork",
+      "label": "Fork",
+      "file": "fork.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "melee reach",
+      "dimensions_grid": [
+        0.2206,
+        0.82,
+        0.1055
+      ],
+      "triangles": 944,
+      "material_count": 3,
+      "bytes": 47120,
+      "mount_nodes": [
+        "mount_origin"
+      ]
+    },
+    {
+      "id": "spoon",
+      "label": "Wooden spoon",
+      "file": "spoon.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "scoop / knockback",
+      "dimensions_grid": [
+        0.3015,
+        0.77,
+        0.1005
+      ],
+      "triangles": 676,
+      "material_count": 2,
+      "bytes": 18184,
+      "mount_nodes": [
+        "mount_origin.001"
+      ]
+    },
+    {
+      "id": "ladle",
+      "label": "Ladle",
+      "file": "ladle.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "water scoop",
+      "dimensions_grid": [
+        0.3245,
+        0.88,
+        0.1458
+      ],
+      "triangles": 1080,
+      "material_count": 2,
+      "bytes": 25528,
+      "mount_nodes": [
+        "mount_origin.002"
+      ]
+    },
+    {
+      "id": "spatula",
+      "label": "Spatula",
+      "file": "spatula.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "deflect",
+      "dimensions_grid": [
+        0.2948,
+        0.85,
+        0.1083
+      ],
+      "triangles": 688,
+      "material_count": 2,
+      "bytes": 22316,
+      "mount_nodes": [
+        "mount_origin.003"
+      ]
+    },
+    {
+      "id": "slotted_turner",
+      "label": "Slotted turner",
+      "file": "slotted_turner.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "wide hit",
+      "dimensions_grid": [
+        0.2974,
+        0.85,
+        0.1067
+      ],
+      "triangles": 1228,
+      "material_count": 3,
+      "bytes": 52316,
+      "mount_nodes": [
+        "mount_origin.004"
+      ]
+    },
+    {
+      "id": "whisk",
+      "label": "Whisk",
+      "file": "whisk.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "spin effect",
+      "dimensions_grid": [
+        0.2933,
+        0.78,
+        0.2551
+      ],
+      "triangles": 1184,
+      "material_count": 3,
+      "bytes": 29116,
+      "mount_nodes": [
+        "mount_origin.005"
+      ]
+    },
+    {
+      "id": "tongs",
+      "label": "Tongs",
+      "file": "tongs.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "grab fantasy effect",
+      "dimensions_grid": [
+        0.3101,
+        0.72,
+        0.0754
+      ],
+      "triangles": 1024,
+      "material_count": 3,
+      "bytes": 22060,
+      "mount_nodes": [
+        "mount_origin.006"
+      ]
+    },
+    {
+      "id": "rolling_pin",
+      "label": "Rolling pin",
+      "file": "rolling_pin.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "roll / impact",
+      "dimensions_grid": [
+        0.2582,
+        0.83,
+        0.2582
+      ],
+      "triangles": 1324,
+      "material_count": 3,
+      "bytes": 26916,
+      "mount_nodes": [
+        "mount_origin.007"
+      ]
+    },
+    {
+      "id": "cutting_board",
+      "label": "Cutting board",
+      "file": "cutting_board.glb",
+      "slots": [
+        "back",
+        "hand",
+        "tower"
+      ],
+      "role_draft": "shield",
+      "dimensions_grid": [
+        0.4643,
+        0.65,
+        0.1189
+      ],
+      "triangles": 924,
+      "material_count": 2,
+      "bytes": 38088,
+      "mount_nodes": [
+        "mount_origin.008"
+      ]
+    },
+    {
+      "id": "frying_pan",
+      "label": "Frying pan",
+      "file": "frying_pan.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "shield / impact",
+      "dimensions_grid": [
+        0.5703,
+        0.88,
+        0.1322
+      ],
+      "triangles": 1408,
+      "material_count": 4,
+      "bytes": 33076,
+      "mount_nodes": [
+        "mount_origin.009"
+      ]
+    },
+    {
+      "id": "stockpot",
+      "label": "Stockpot",
+      "file": "stockpot.glb",
+      "slots": [
+        "head",
+        "tower",
+        "water"
+      ],
+      "role_draft": "helmet / float",
+      "dimensions_grid": [
+        0.68,
+        0.3999,
+        0.1945
+      ],
+      "triangles": 1188,
+      "material_count": 3,
+      "bytes": 24916,
+      "mount_nodes": [
+        "mount_origin.010"
+      ]
+    },
+    {
+      "id": "pot_lid",
+      "label": "Pot lid",
+      "file": "pot_lid.glb",
+      "slots": [
+        "hand",
+        "back",
+        "tower"
+      ],
+      "role_draft": "shield",
+      "dimensions_grid": [
+        0.59,
+        0.59,
+        0.2001
+      ],
+      "triangles": 940,
+      "material_count": 3,
+      "bytes": 19868,
+      "mount_nodes": [
+        "mount_origin.011"
+      ]
+    },
+    {
+      "id": "mixing_bowl",
+      "label": "Mixing bowl",
+      "file": "mixing_bowl.glb",
+      "slots": [
+        "head",
+        "water",
+        "tower"
+      ],
+      "role_draft": "hull / armor",
+      "dimensions_grid": [
+        0.64,
+        0.64,
+        0.2623
+      ],
+      "triangles": 1268,
+      "material_count": 2,
+      "bytes": 24904,
+      "mount_nodes": [
+        "mount_origin.012"
+      ]
+    },
+    {
+      "id": "colander",
+      "label": "Colander",
+      "file": "colander.glb",
+      "slots": [
+        "head",
+        "tower",
+        "water"
+      ],
+      "role_draft": "filter / armor",
+      "dimensions_grid": [
+        0.73,
+        0.4409,
+        0.1857
+      ],
+      "triangles": 3156,
+      "material_count": 4,
+      "bytes": 62900,
+      "mount_nodes": [
+        "mount_origin.013"
+      ]
+    },
+    {
+      "id": "mug",
+      "label": "Mug",
+      "file": "mug.glb",
+      "slots": [
+        "hand",
+        "tower",
+        "water"
+      ],
+      "role_draft": "water storage",
+      "dimensions_grid": [
+        0.56,
+        0.3743,
+        0.3488
+      ],
+      "triangles": 1036,
+      "material_count": 2,
+      "bytes": 21056,
+      "mount_nodes": [
+        "mount_origin.014"
+      ]
+    },
+    {
+      "id": "plate",
+      "label": "Plate",
+      "file": "plate.glb",
+      "slots": [
+        "hand",
+        "back",
+        "tower"
+      ],
+      "role_draft": "shield",
+      "dimensions_grid": [
+        0.66,
+        0.66,
+        0.134
+      ],
+      "triangles": 1268,
+      "material_count": 2,
+      "bytes": 24892,
+      "mount_nodes": [
+        "mount_origin.015"
+      ]
+    },
+    {
+      "id": "kettle",
+      "label": "Kettle",
+      "file": "kettle.glb",
+      "slots": [
+        "back",
+        "tower",
+        "water"
+      ],
+      "role_draft": "water support",
+      "dimensions_grid": [
+        0.62,
+        0.77,
+        0.5862
+      ],
+      "triangles": 1684,
+      "material_count": 4,
+      "bytes": 34764,
+      "mount_nodes": [
+        "mount_origin.016"
+      ]
+    },
+    {
+      "id": "thermos",
+      "label": "Thermos",
+      "file": "thermos.glb",
+      "slots": [
+        "back",
+        "tower",
+        "water"
+      ],
+      "role_draft": "storage",
+      "dimensions_grid": [
+        0.346,
+        0.346,
+        0.61
+      ],
+      "triangles": 1336,
+      "material_count": 4,
+      "bytes": 23544,
+      "mount_nodes": [
+        "mount_origin.017"
+      ]
+    },
+    {
+      "id": "squeeze_bottle",
+      "label": "Squeeze bottle",
+      "file": "squeeze_bottle.glb",
+      "slots": [
+        "hand",
+        "back",
+        "tower"
+      ],
+      "role_draft": "squirt support",
+      "dimensions_grid": [
+        0.3538,
+        0.3588,
+        0.69
+      ],
+      "triangles": 1112,
+      "material_count": 3,
+      "bytes": 26908,
+      "mount_nodes": [
+        "mount_origin.018"
+      ]
+    },
+    {
+      "id": "measuring_jug",
+      "label": "Measuring jug",
+      "file": "measuring_jug.glb",
+      "slots": [
+        "hand",
+        "tower",
+        "water"
+      ],
+      "role_draft": "water delivery",
+      "dimensions_grid": [
+        0.65,
+        0.5633,
+        0.3578
+      ],
+      "triangles": 1300,
+      "material_count": 3,
+      "bytes": 50032,
+      "mount_nodes": [
+        "mount_origin.019"
+      ]
+    },
+    {
+      "id": "sieve",
+      "label": "Sieve",
+      "file": "sieve.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "filter shield",
+      "dimensions_grid": [
+        0.4528,
+        0.7,
+        0.1263
+      ],
+      "triangles": 1516,
+      "material_count": 4,
+      "bytes": 35588,
+      "mount_nodes": [
+        "mount_origin.020"
+      ]
+    },
+    {
+      "id": "grater",
+      "label": "Grater",
+      "file": "grater.glb",
+      "slots": [
+        "back",
+        "tower"
+      ],
+      "role_draft": "armor fantasy",
+      "dimensions_grid": [
+        0.4251,
+        0.346,
+        0.64
+      ],
+      "triangles": 1472,
+      "material_count": 4,
+      "bytes": 35520,
+      "mount_nodes": [
+        "mount_origin.021"
+      ]
+    },
+    {
+      "id": "mortar_pestle",
+      "label": "Mortar & pestle",
+      "file": "mortar_pestle.glb",
+      "slots": [
+        "tower",
+        "back"
+      ],
+      "role_draft": "crafting support",
+      "dimensions_grid": [
+        0.62,
+        0.62,
+        0.5533
+      ],
+      "triangles": 1504,
+      "material_count": 2,
+      "bytes": 29272,
+      "mount_nodes": [
+        "mount_origin.022"
+      ]
+    },
+    {
+      "id": "sponge",
+      "label": "Sponge",
+      "file": "sponge.glb",
+      "slots": [
+        "back",
+        "water",
+        "hand"
+      ],
+      "role_draft": "absorb water",
+      "dimensions_grid": [
+        0.3197,
+        0.5,
+        0.1557
+      ],
+      "triangles": 648,
+      "material_count": 3,
+      "bytes": 21984,
+      "mount_nodes": [
+        "mount_origin.023"
+      ]
+    },
+    {
+      "id": "dish_towel",
+      "label": "Dish towel",
+      "file": "dish_towel.glb",
+      "slots": [
+        "back",
+        "air",
+        "hand"
+      ],
+      "role_draft": "glider fabric",
+      "dimensions_grid": [
+        0.3976,
+        0.61,
+        0.1093
+      ],
+      "triangles": 1296,
+      "material_count": 2,
+      "bytes": 72016,
+      "mount_nodes": [
+        "mount_origin.024"
+      ]
+    },
+    {
+      "id": "food_container",
+      "label": "Food container",
+      "file": "food_container.glb",
+      "slots": [
+        "back",
+        "water",
+        "tower"
+      ],
+      "role_draft": "cargo / float",
+      "dimensions_grid": [
+        0.54,
+        0.4283,
+        0.2933
+      ],
+      "triangles": 432,
+      "material_count": 3,
+      "bytes": 25424,
+      "mount_nodes": [
+        "mount_origin.025"
+      ]
+    },
+    {
+      "id": "funnel",
+      "label": "Funnel",
+      "file": "funnel.glb",
+      "slots": [
+        "head",
+        "tower"
+      ],
+      "role_draft": "direct water",
+      "dimensions_grid": [
+        0.55,
+        0.4984,
+        0.3782
+      ],
+      "triangles": 1324,
+      "material_count": 1,
+      "bytes": 25104,
+      "mount_nodes": [
+        "mount_origin.026"
+      ]
+    },
+    {
+      "id": "ice_tray",
+      "label": "Ice tray",
+      "file": "ice_tray.glb",
+      "slots": [
+        "back",
+        "tower"
+      ],
+      "role_draft": "slow fantasy effect",
+      "dimensions_grid": [
+        0.3476,
+        0.62,
+        0.1865
+      ],
+      "triangles": 1836,
+      "material_count": 3,
+      "bytes": 96696,
+      "mount_nodes": [
+        "mount_origin.027"
+      ]
+    },
+    {
+      "id": "chopsticks",
+      "label": "Chopsticks",
+      "file": "chopsticks.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "paired reach",
+      "dimensions_grid": [
+        0.2009,
+        0.84,
+        0.0619
+      ],
+      "triangles": 1136,
+      "material_count": 2,
+      "bytes": 19148,
+      "mount_nodes": [
+        "mount_origin.028"
+      ]
+    },
+    {
+      "id": "pastry_brush",
+      "label": "Pastry brush",
+      "file": "pastry_brush.glb",
+      "slots": [
+        "hand",
+        "tower"
+      ],
+      "role_draft": "coating / support",
+      "dimensions_grid": [
+        0.1937,
+        0.7,
+        0.0969
+      ],
+      "triangles": 1160,
+      "material_count": 4,
+      "bytes": 58812,
+      "mount_nodes": [
+        "mount_origin.029"
+      ]
+    },
+    {
+      "id": "oven_tray",
+      "label": "Oven tray",
+      "file": "oven_tray.glb",
+      "slots": [
+        "back",
+        "hand",
+        "tower"
+      ],
+      "role_draft": "shield / platform",
+      "dimensions_grid": [
+        0.67,
+        0.3123,
+        0.0976
+      ],
+      "triangles": 844,
+      "material_count": 3,
+      "bytes": 38164,
+      "mount_nodes": [
+        "mount_origin.030"
+      ]
+    },
+    {
+      "id": "kitchen_timer",
+      "label": "Kitchen timer",
+      "file": "kitchen_timer.glb",
+      "slots": [
+        "back",
+        "tower"
+      ],
+      "role_draft": "timing support",
+      "dimensions_grid": [
+        0.42,
+        0.42,
+        0.381
+      ],
+      "triangles": 1972,
+      "material_count": 4,
+      "bytes": 87940,
+      "mount_nodes": [
+        "mount_origin.031"
+      ]
+    },
+    {
+      "id": "ref_duck",
+      "label": "Standard duck",
+      "file": "ref_duck.glb",
+      "slots": [
+        "reference"
+      ],
+      "role_draft": "reference",
+      "dimensions_grid": [
+        0.7314,
+        0.9893,
+        0.95
+      ],
+      "triangles": 3408,
+      "material_count": 6,
+      "bytes": 67808,
+      "mount_nodes": [
+        "mount_hand_left",
+        "mount_hand_right",
+        "mount_head",
+        "mount_back",
+        "mount_belly",
+        "mount_feet"
+      ]
+    },
+    {
+      "id": "ref_turret_base",
+      "label": "2x2 turret base",
+      "file": "ref_turret_base.glb",
+      "slots": [
+        "reference"
+      ],
+      "role_draft": "reference",
+      "dimensions_grid": [
+        1.92,
+        1.92,
+        0.51
+      ],
+      "triangles": 1600,
+      "material_count": 5,
+      "bytes": 54016,
+      "mount_nodes": [
+        "mount_tower",
+        "mount_base"
+      ]
+    },
+    {
+      "id": "ref_hq",
+      "label": "3x3 HQ prototype",
+      "file": "ref_hq.glb",
+      "slots": [
+        "reference"
+      ],
+      "role_draft": "reference",
+      "dimensions_grid": [
+        2.94,
+        2.94,
+        2.305
+      ],
+      "triangles": 3664,
+      "material_count": 10,
+      "bytes": 170644,
+      "mount_nodes": [
+        "mount_origin.032"
+      ]
+    }
+  ]
+}
