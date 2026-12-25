@@ -1387,6 +1387,36 @@ body #sheet .base-catalog .cards .card .build-lock{pointer-events:none}
 body #sheet .base-catalog .cards .card .thumb.wallthumb{font-size:clamp(24px,7vh,48px)}
 body #sheet .base-catalog .cards button.card .cost{font-size:inherit}
 @media(max-height:380px){body #sheet .base-catalog .cards button.card b{font-size:11px}}
+/* Construction states: a short, compositor-friendly outline pulse; no animated shadows or particles. */
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state]::after{content:none;animation:none}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=ready]{
+ background:#eafbdc;border:2px solid #51a63a;box-shadow:0 2px #389342,inset 0 0 0 1px #fff8;position:relative;overflow:hidden
+}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=ready]:not([hidden])::after{
+ content:'';position:absolute;inset:0;width:auto;height:auto;border-radius:10px;border:3px solid #ffdb47;pointer-events:none;background:none;
+ transform:none;translate:none;opacity:0;animation:duck-build-ready 1.35s ease-out 2;
+}
+@keyframes duck-build-ready{0%,100%{opacity:0}35%{opacity:1}65%{opacity:.65}}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=ready] .n{background:#247b3d;color:#fff}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=ready] small{background:#c9edaa;color:#155634}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=waiting]{background:#fff2d5;border:1px solid #caa56a;box-shadow:0 2px #bba07d}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=complete]{background:#f3ecdf;border:1px solid #c5ac8c;box-shadow:0 2px #bba07d}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=complete] small{background:#e8dbca;color:#75573b}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=locked]{background:#e3e1dc;border:1px solid #aaa8a0;box-shadow:0 2px #aaa8a0}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=locked] .thumb,
+#sheet .catalog-inspector[data-build-state=locked] .catalog-art .thumb{filter:grayscale(1);opacity:.48}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=locked] b{color:#6f716d}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=locked] small{background:#d1d1cb;color:#555852}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=locked] .n{background:#858780;color:#fff}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=locked] .build-lock{background:#c8c9c1;border-color:#777a74;box-shadow:inset 0 2px #e9e9e5}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=locked] .build-lock:before{border-color:#777a74}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=locked] .build-lock:after{background:#777a74}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state]:not([data-build-state=locked]) .build-lock{display:none!important}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state][aria-pressed=true]{outline:2px solid #078e83;outline-offset:-3px}
+body #sheet .sheet-body.base-catalog .cards button.card[data-build-state] .new-tag{animation:none}
+#sheet .catalog-inspector:not([data-build-state=locked]) .catalog-action:disabled:before{display:none}
+#sheet .catalog-inspector[data-build-state=locked] .catalog-action:disabled{background:#deded9;border-color:#a8aaa4;color:#585b55}
+@media(prefers-reduced-motion:reduce){body #sheet .sheet-body.base-catalog .cards button.card[data-build-state=ready]::after{animation:none!important;opacity:0}}
 /* Use independent scale so positioning and game transforms are preserved. */
 :where(button,[role="button"],a[href],.tcard,.card,.map-card,.btn,select):not(:disabled){
  transition:scale 155ms cubic-bezier(.18,1.65,.4,1)

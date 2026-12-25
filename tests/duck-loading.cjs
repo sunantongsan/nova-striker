@@ -8,7 +8,7 @@ const context={screen:'home',R:null,D:{},OPENING:null,SHEETQ:[],navigator:{onLin
  Date:{now:()=>now},setTimeout:f=>{timer=f;return f},clearTimeout(){timer=null},
  restoreGameAds(){},adsBattle(){},kitText:t=>t,toast(){},duckText:t=>t,hourglass:()=>'',TEST:false};
 vm.runInNewContext(js.slice(js.indexOf('var duckVideoWait='),js.indexOf('// The colonel wanders'))+
- js.slice(js.indexOf('function openingDrawn('),js.indexOf('startBaseWait(true);')),Object.assign(context,{openBase:o=>{assert.equal(o,context.OPENING);context.OPENING=null;}}));
+ js.slice(js.indexOf('function openingDrawn('),js.indexOf('startBaseWait();',js.indexOf('function openingDrawn('))),Object.assign(context,{openBase:o=>{assert.equal(o,context.OPENING);context.OPENING=null;}}));
 const ask=()=>context.showRewardedVideo(won=>{if(won)grants++});
 ask();const stale=timer;context.cancelDuckVideoWait();hot=true;stale();assert.equal(opened,0);
 ask();ask();assert.equal(opened,1);context.window.duckAdResult('closed');assert.equal(grants,0);
@@ -23,3 +23,6 @@ context.openingDrawn(8000);assert.equal(context.OPENING,gate);
 asset.dec=true;gate.warm=false;context.openingDrawn(8100);assert.equal(context.OPENING,gate);
 gate.warm=true;context.openingDrawn(8200);assert.equal(context.OPENING,null);
 console.log('PASS readiness after slow decode and terrain, cache hit/miss, cancellation, expiry, background and duplicate callback');
+
+assert(!js.includes('function promoWait(') && !js.includes('assets/promo_'),'startup does not load the rotating promotional pictures');
+assert(js.includes('startBaseWait();') && js.includes('function openingDrawn('),'base readiness remains active');

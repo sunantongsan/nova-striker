@@ -1251,12 +1251,16 @@ function paintTower(t, color) {
   d.p[1] = color; D.buildings.forEach(function (b) { if (b.kit && String(b.kit) === old) b.kit = d.p.slice(); });
   baseChanged(); return writeSave();
 }
-function towerBlock(t) {
+function towerAvailability(t) {
   var d = towerKits()[t], lv = stationLevel('forge', D.buildings), need = kitLevel(d.p, true);
-  return lv < need ? kitText('โรงงาน', 'Forge') + ' Lv.' + need : towerMade(d.p) >= TOWER_EACH ? kitText('ครบ 3 ป้อม', '3 of 3 built') :
-    kitFull() ? (lv < 8 ? kitText('อัปโรงงาน', 'Forge') + ' Lv.' + (lv + 1) : duckText('ครบแล้ว')) :
-    busyBuilders() >= D.builders ? duckText('เป็ดช่างไม่ว่าง') : !canPay('honey', towerBuildQuote(d.p).amount) ? duckText('น้ำผึ้งไม่พอ') : '';
+  if(lv < need)return {status:'locked',reason:kitText('โรงงาน','Forge')+' Lv.'+need};
+  if(towerMade(d.p) >= TOWER_EACH)return {status:'complete',reason:kitText('ครบ 3 ป้อม','3 of 3 built')};
+  if(kitFull())return lv < 8 ? {status:'locked',reason:kitText('อัปโรงงาน','Forge')+' Lv.'+(lv+1)} : {status:'complete',reason:duckText('ครบแล้ว')};
+  if(busyBuilders() >= D.builders)return {status:'waiting',reason:duckText('เป็ดช่างไม่ว่าง')};
+  if(!canPay('honey',towerBuildQuote(d.p).amount))return {status:'waiting',reason:duckText('น้ำผึ้งไม่พอ')};
+  return {status:'ready',reason:''};
 }
+function towerBlock(t) { return towerAvailability(t).reason; }
 function craftCoins(b, t) { return b.craft && b.craft.until > t ? coinsFor(b.craft.until - t) : 0; }
 function rushCraft(b, most) {
   var c = craftCoins(b, now()); if (!c || most != null && c > most) return false;
@@ -5644,10 +5648,11 @@ function towerCards(grid){
     var card=h('button','card'),canvas=h('canvas','thumb'),name=h('b'),cost=h('small','build-detail'),status=h('small');
     card.dataset.group=3;card.dataset.tower=key;canvas.width=180;canvas.height=156;
     name.textContent=title;name.style.cssText='overflow-wrap:anywhere;max-width:100%';cost.style.whiteSpace='pre-line';
-    status.style.cssText='color:#92471b;font-weight:bold';card.style.gridTemplateRows='48px auto auto auto';
+    status.style.fontWeight='bold';card.style.gridTemplateRows='48px auto auto auto';
     card.append(canvas,h('span','n'),h('i','build-lock'),name,cost,status);grid.append(card);
-    card.say=function(text,reason){
+    card.say=function(text,reason,state){
       hudText(cost,text);hudText(status,reason);card.blockReason=reason;card.classList.toggle('off',!!reason);cost.hidden=!!reason;status.hidden=!reason;
+      setCatalogState(card,state||(reason?'waiting':'ready'));
     };
     return card;
   }
@@ -5657,8 +5662,9 @@ function towerCards(grid){
     modelThumb(card.querySelector('canvas'),p,true,90,134,137);
     card.updateTower=function(){
       d=towerKits()[t];job=towerJob(t);
-      if(!d){hudText(n,'🔬');card.say('',job?kitText('วิจัย ','Research ')+clock(Math.max(0,job.craft.until-now())):duckText('ครบแล้ว'));return;}
-      hudText(n,towerMade(d.p)+'/'+TOWER_EACH);card.say(towerBuildLabel(towerBuildQuote(d.p)).replace(' · ','\n'),towerBlock(t));
+      if(!d){hudText(n,'🔬');card.say('',job?kitText('วิจัย ','Research ')+clock(Math.max(0,job.craft.until-now())):duckText('ครบแล้ว'),job?'locked':'complete');return;}
+      var state=towerAvailability(t);
+      hudText(n,towerMade(d.p)+'/'+TOWER_EACH);card.say(towerBuildLabel(towerBuildQuote(d.p)).replace(' · ','\n'),state.reason,state.status);
     };
     card.onclick=function(){card.updateTower();if(card.blockReason||!d)return;closeSheet();placeTowerDesign(d.p,d.n,toWorld(view.w/2,view.h/2));};
   });
@@ -5666,7 +5672,7 @@ function towerCards(grid){
     var add=make('new',kitText('วิจัยแบบใหม่','Research a new one')),v=add.querySelector('canvas').getContext('2d');
     v.fillStyle='#ffe9b0';v.strokeStyle='#e29a2c';v.lineWidth=7;v.setLineDash([16,10]);v.beginPath();v.arc(90,80,56,0,7);v.fill();v.stroke();
     v.fillStyle='#c8741a';v.fillRect(82,48,16,64);v.fillRect(58,72,64,16);add.querySelector('.n').textContent='🔬';add.actionText=kitText('เข้าโรงงานวิจัย','Open the workshop');
-    add.updateTower=function(){add.say(Object.keys(towerKits()).length+'/'+Object.keys(TOWER_SLOTS).filter(function(t){return TOWER_SLOTS[t]<=lv;}).length+kitText(' แบบ',' designs'),lab.craft?kitText('กำลังวิจัยอยู่','Busy researching'):lab.up?duckText('กำลังอัปเกรด'):'');};
+    add.updateTower=function(){add.say(Object.keys(towerKits()).length+'/'+Object.keys(TOWER_SLOTS).filter(function(t){return TOWER_SLOTS[t]<=lv;}).length+kitText(' แบบ',' designs'),lab.craft?kitText('กำลังวิจัยอยู่','Busy researching'):lab.up?duckText('กำลังอัปเกรด'):'',lab.craft||lab.up?'waiting':'action');};
     add.onclick=function(){if(add.blockReason)return;closeSheet();kitLab(lab);};
   }
 }
@@ -5731,12 +5737,13 @@ function catalogInspector(body, grid) {
   body.syncChoice=function(){
     if(!current)return;
     var k=current.dataset.k, why=current.blockReason, value=current.querySelector('.n').textContent;
+    if(pane.dataset.buildState!==current.dataset.buildState)pane.dataset.buildState=current.dataset.buildState;
     if(k==='honeypump'){
       var stamp=now(), output=0;
       D.buildings.forEach(function(b){if(b.k===k&&b.lv&&!b.up)output+=rate(b)*(producerBoostUntil(b)>stamp?BOOST_FACTOR:1);});
       value+=' · '+RES.honey.name+' '+fmt(output)+duckText('/ชม.');
     } else if(k==='honeyjar')value+=' · '+duckText('จุ ')+fmt(JAR_CAP[1]);
-    else if(current.classList.contains('locked'))value=duckText('บ้านเป็ดเลเวล ')+hqLv();
+    else if(k&&current.classList.contains('locked'))value=duckText('บ้านเป็ดเลเวล ')+hqLv();
     else if(!k)value=current.querySelector('.build-detail').textContent.replace('\n',' · ');
     hudText(stat,value);
     var price=current.querySelector('.build-detail').dataset.value||'';
@@ -5757,6 +5764,11 @@ function catalogInspector(body, grid) {
   });
 }
 
+// Keep presentation separate from construction rules. A selected card may still be inspected when blocked.
+function setCatalogState(card,status) {
+  if(card.dataset.buildState!==status)card.dataset.buildState=status;
+  card.classList.toggle('locked',status==='locked');
+}
 function refreshBuildCatalog(body) {
   var tab=body.querySelector('[data-group="3"].tower-filter');
   if(tab){
@@ -5782,7 +5794,7 @@ function refreshBuildCatalog(body) {
     if(state.reason===duckText('ครบแล้ว'))card.blockReason=duckText('สร้างครบแล้ว');
     card.classList.toggle('off',!!state.reason);
     card.querySelector('.n').hidden=!!state.locked;
-    card.classList.toggle('locked', !!state.locked);
+    setCatalogState(card,state.locked?'locked':state.reason===duckText('ครบแล้ว')?'complete':state.reason?'waiting':'ready');
     hudText(card.querySelector('.n'), have + '/' + maxCount(k, level));
     var detail = card.querySelector('.build-detail');
     var label = state.locked ? duckText('บ้านเป็ดเลเวล ')+(B[k].unlock||B[k].max.findIndex(function(n){return n>0;})+1) : state.reason || constructionPrice(k,1);
@@ -5793,7 +5805,7 @@ function refreshBuildCatalog(body) {
   });
   var news=buildNews().fresh,groups={};
   body.querySelectorAll('.cards .card').forEach(function(card){
-    var on=!!news[card.dataset.k||card.dataset.tower],tag=card.querySelector('.new-tag');card.classList.toggle('fresh',on);if(on)groups[card.dataset.group]=1;
+    var on=!!news[card.dataset.k||card.dataset.tower]&&card.dataset.buildState!=='locked'&&card.dataset.buildState!=='complete',tag=card.querySelector('.new-tag');card.classList.toggle('fresh',on);if(on)groups[card.dataset.group]=1;
     if(on&&!tag)card.append(h('em','new-tag',kitText('ใหม่!','NEW')));else if(!on&&tag)tag.remove();
   });
   body.querySelectorAll('.build-filters [data-group]').forEach(function(b){b.classList.toggle('has-new',!!groups[b.dataset.group]);});
@@ -5848,6 +5860,8 @@ function buildMenu() {
     body.appendChild(grid);
     catalogInspector(body,grid);
     refreshBuildCatalog(body);
+    // Put actionable builds first on opening only. Do not move cards during live updates or scrolling.
+    Array.from(grid.children).reverse().forEach(function(card){if(card.dataset.buildState==='ready')grid.prepend(card);});
     filters.hidden = D.tut === 2;
     selectGroup(D.tut === 2 || (!D.name && D.tut === 'done' && count('slingshot') < maxCount('slingshot', hqLv())) ? 2 : -1);
   });
@@ -7900,7 +7914,7 @@ function battleReport(raid, result) {
   });
 }
 function goHome() {
-  startBaseWait(false);
+  startBaseWait();
   if(!R||!R.drill)queueRaidVideos(1000);
   if (R && !R.drill && R.over && !D.hasReturnedFromRaid) { D.hasReturnedFromRaid = true; writeSave(); }
   var held = R && R.finalFrameDrawn;
@@ -7990,7 +8004,7 @@ function groundPicker(first) {
       var card = h('div', 'card gp-card' + ((D.ground || 0) === i && !first ? ' on' : ''));
       var pic = groundPreview(i, 220, 124); pic.className = 'gp-pic'; card.appendChild(pic);
       card.appendChild(h('b', '', T.name)); card.appendChild(h('small', '', T.desc));
-      card.onclick = function () { if(D.ground!==i)startBaseWait(false);D.ground = i; layoutRevision++; writeSave(); closeSheet(); dirty = true; toast(duckText('พื้นแผนที่: ') + T.name); };
+      card.onclick = function () { if(D.ground!==i)startBaseWait();D.ground = i; layoutRevision++; writeSave(); closeSheet(); dirty = true; toast(duckText('พื้นแผนที่: ') + T.name); };
       grid.appendChild(card);
     });
     body.appendChild(grid);
@@ -10493,9 +10507,9 @@ baseWaitStyle.textContent=`
 body button.btn.video.ad-ready:not(:disabled),#panel .btn.build-video.ad-ready:not(:disabled){background:linear-gradient(#78ce40,#25832b)!important;box-shadow:0 3px 0 #236322!important;color:white!important;text-shadow:0 1px 2px #18441d}
 #panel .btn.build-video:not(.ad-ready){background:linear-gradient(#b9a0ff,#7b5cf0);box-shadow:0 3px 0 #4b33a8}
 #base-opening::backdrop,#duck-video-wait::backdrop{background:transparent}
-#base-opening.welcome{background:#83c7e9;align-items:end}\n#base-opening .promo-pic{position:absolute;inset:0;background:12% 60%/cover no-repeat;animation:promo-in .7s ease-out}@keyframes promo-in{from{opacity:0;transform:scale(1.03)}}\n#base-opening.welcome .waiting{position:relative;justify-self:start;margin-inline-start:max(3vw,env(safe-area-inset-left));display:grid;grid-template-columns:auto 1fr;gap:2px 12px;text-align:start}#base-opening.welcome .promo-line{grid-column:1/-1}#base-opening .promo-line{font-size:20px;font-weight:900;color:#ffe37a;text-shadow:0 2px 0 #0c385c;padding-inline-end:6px}
 #base-opening .waiting,#duck-video-wait .waiting{display:flex;align-items:center;justify-content:center;gap:14px;border-radius:22px;background:#165178f5;box-shadow:0 5px 0 #0c385c,0 9px 28px #14385d55;padding:14px 22px;max-width:90vw}
-#base-opening.welcome .waiting{margin-bottom:max(16px,env(safe-area-inset-bottom));padding:9px 18px}
+/* No promotional artwork or animation during terrain and asset loading. */
+#base-opening .duck-glass,#base-opening .duck-glass .pour,#base-opening .duck-glass .fill{animation:none;filter:none}
 #base-opening .track{background:#ffffff38;overflow:hidden;border-radius:8px;margin-top:7px;height:7px;min-width:158px}
 #base-opening .track i{display:block;height:100%;background:linear-gradient(#fef29a,#ffad26);border-radius:8px;transition:transform .12s;transform:scaleX(.05);transform-origin:left}
 #base-opening button,#duck-video-wait button{border:0;border-radius:12px;background:#ffe28a;color:#133959;margin-top:9px;padding:8px 16px;font:inherit}
@@ -10516,34 +10530,15 @@ function hourglass(){
     '<path d="M6 5H42M6 49H42" stroke="#ffdb57" stroke-width="6" stroke-linecap="round"/>'+
     '<path d="M7 4H29M7 48H29" stroke="#fff3af" stroke-width="2" stroke-linecap="round"/></svg>';
 }
-// Four pictures of what the game offers take turns: the next one at every start, and another every five seconds of a long wait.
-function promoWait(el){
-  var lines=[kitText('แต่งเป็ดในแบบของคุณ','Dress your ducks your way'),kitText('ชนะศึก เปิดหีบลุ้นของแต่ง','Win battles, open boxes'),
-    kitText('สร้างป้อมปกป้องฐาน','Build towers, guard your base'),kitText('รวมพลเป็ด ออกไปบุก!','Gather the flock and charge!')],at=0;
-  try{at=(Number(localStorage.getItem('duckwar.promo'))||0)%4;}catch(e){}
-  var line=document.createElement('b');line.className='promo-line';el.querySelector('.waiting').prepend(line);
-  function show(){
-    if(!el.isConnected&&line.dataset.on)return;
-    line.dataset.on=1;line.textContent=lines[at];
-    var pic=document.createElement('i');pic.className='promo-pic';pic.style.backgroundImage='url(assets/promo_'+(at+1)+'.webp)';
-    var old=el.querySelectorAll('.promo-pic');el.prepend(pic);if(old.length)old[0].after(pic);
-    setTimeout(function(){old.forEach(function(p){p.remove();});},900);
-    at=(at+1)%4;try{localStorage.setItem('duckwar.promo',at);}catch(e){}
-    setTimeout(show,5000);
-  }
-  show();
-}
-function startBaseWait(welcome){
+function startBaseWait(){
   cancelDuckVideoWait();
   if(OPENING)openBase(OPENING);
   interruptGesture();
   cameraFrame=null;canvas.style.transform='';wheelZoomUntil=panRest=0;glide=null;nextIdleDraw=0;
   var el=document.createElement('dialog');el.id='base-opening';
-  if(welcome)el.className='welcome';
   el.setAttribute('aria-labelledby','base-wait-label');
   el.innerHTML='<div class="waiting">'+hourglass()+'<div><span role="status" id="base-wait-label"></span><div class="track"><i></i></div><button hidden></button></div></div>';
   el.querySelector('span').textContent=duckText('กำลังเตรียมฐานเป็ด');
-  if(welcome)promoWait(el);
   el.oncancel=function(e){e.preventDefault();};
   document.body.appendChild(el);
   if(el.showModal)el.showModal();else el.setAttribute('open','');
@@ -10574,7 +10569,7 @@ function openingDrawn(t){
   // Avoid locking out devices whose normal render rate is below 12 fps.
   if(settled && (o.quick>=2 || (o.draws>=3 && t-o.from>1200)))openBase(o);
 }
-startBaseWait(true);
+startBaseWait();
 
 window.addEventListener('pagehide',cancelDuckVideoWait);
 window.addEventListener('offline',function(){
@@ -10809,7 +10804,7 @@ function watchForField(i) {
   });
 }
 function useField(i) {
-  startBaseWait(false);
+  startBaseWait();
   var o=OPENING;
   o.layout=function(){applyFieldLayout(i);};
 }
