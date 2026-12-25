@@ -1,0 +1,82 @@
+name: Duck Clans 0.4.32 Play update
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/duck-clans-70]
+permissions: {contents: write}
+jobs:
+  bundle:
+    if: "!contains(github.event.head_commit.message, '[device-test]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: true, persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.13'}
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - working-directory: vendor/duck-war
+        run: node tests/run.cjs && node tests/vps-raids.cjs
+      - name: Verify both patch channels gate launch
+        run: |
+          javac -d "$RUNNER_TEMP" app/src/main/java/com/sunantongsan/novastriker/PatchLaunchGate.java tests/PatchLaunchGateTest.java
+          java -cp "$RUNNER_TEMP" com.sunantongsan.novastriker.PatchLaunchGateTest
+      - name: Verify ad consent choices
+        run: |
+          javac -d "$RUNNER_TEMP" app/src/main/java/com/sunantongsan/novastriker/AdPersonalization.java tests/AdPersonalizationTest.java
+          java -cp "$RUNNER_TEMP" com.sunantongsan.novastriker.AdPersonalizationTest
+      - run: npx playwright install --with-deps chromium
+      - name: Check Android packaging, ad and save recovery paths
+        run: |
+          set -eu
+          for test in tests/duck-*.cjs tests/native-packaging.cjs tests/ready-video.cjs tests/checkin395-ui.cjs tests/battle399-ui.cjs tests/admob-verify230.mjs; do
+            node "$test"
+          done
+      - run: gradle --no-daemon :app:verifySdkVersions :app:bundleRelease :app:assembleDebug
+      - name: Verify launcher label and app identity
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk > /tmp/duck-badging.txt
+          grep -F "package: name='com.sunantongsan.novastriker' versionCode='70' versionName='0.4.32'" /tmp/duck-badging.txt
+          grep -F "application-label:'Duck Clans'" /tmp/duck-badging.txt
+          grep -F "application-label-th:'Duck Clans สงครามเป็ด'" /tmp/duck-badging.txt
+      - name: Verify release payload
+        run: |
+          grep -F 'NOVA_PATCH_BACKUP_ORIGIN = "";' app/build/generated/source/buildConfig/release/com/sunantongsan/novastriker/BuildConfig.java
+          python3 scripts/verify-bundle.py app/build/outputs/bundle/release/app-release.aab
+          python3 scripts/verify-duck410.py app/build/outputs/bundle/release/app-release.aab
+      - name: Sign verified AAB
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -eu
+          umask 077
+          key="$RUNNER_TEMP/nova-upload"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$KEYSTORE_B64" | base64 --decode > "$key"
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Duck-Clans-0.4.32-70.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify Duck-Clans-0.4.32-70.aab
+          sha256sum Duck-Clans-0.4.32-70.aab > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Duck-Clans-0.4.32-70
+          path: |
+            Duck-Clans-0.4.32-70.aab
+            SHA256SUMS
+          if-no-files-found: error
+      - name: Keep signed build in a draft for device testing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create duck-clans432-play-70 Duck-Clans-0.4.32-70.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Duck Clans 0.4.32 (70) - branding' --notes 'Duck Clans branding, current Duck content 172, services 280, 35 offline kitchen prototypes (inactive).'
+

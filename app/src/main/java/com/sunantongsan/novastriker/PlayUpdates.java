@@ -32,10 +32,10 @@ final class PlayUpdates {
             } else if (!offered && info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE) {
                 offered = true;
                 new AlertDialog.Builder(activity)
-                    .setTitle("Nova Duck มีเวอร์ชันใหม่")
-                    .setMessage("อัปเดตเกมผ่าน Google Play ได้เลย หรือเล่นต่อแล้วค่อยอัปเดตภายหลัง")
-                    .setNegativeButton("ไว้ภายหลัง", null)
-                    .setPositiveButton("อัปเดตเลย", (d, w) -> launch(info)).show();
+                    .setTitle(R.string.duck_update_title)
+                    .setMessage(R.string.duck_update_message)
+                    .setNegativeButton(R.string.duck_update_later, null)
+                    .setPositiveButton(R.string.duck_update_now, (d, w) -> launch(info)).show();
             }
         });
     }
@@ -50,7 +50,7 @@ final class PlayUpdates {
         catch (ActivityNotFoundException e) {
             try { activity.startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
             catch (ActivityNotFoundException ignored) {
-                android.widget.Toast.makeText(activity, "กรุณาเปิด Google Play เพื่ออัปเดต Nova Duck", android.widget.Toast.LENGTH_LONG).show();
+                android.widget.Toast.makeText(activity, R.string.duck_update_toast, android.widget.Toast.LENGTH_LONG).show();
             }
         }
     }

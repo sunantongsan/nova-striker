@@ -49,6 +49,42 @@
   // status request has no purchase, reward, or gameplay side effects in the UI.
   const balanceRequest = 'duck-balance-' + Date.now();
   const serviceOwner = JSON.parse(NovaCloud.accountInfo()).id;
+  // Keep the original verified check-in button disabled until its receipt AND
+  // native cache are ready. A separate tap can wait for that exact offer.
+  function installCheckinWait() {
+    const modal=document.getElementById('modal');
+    if(!modal || typeof parent.waitDuckVideo!=='function')return;
+    const style=document.createElement('style');
+    style.textContent='#modal button[onclick="Game.checkin()"]:not(:disabled):not([data-wait-video]){background:linear-gradient(#78ce40,#25832b)!important;color:white!important;text-shadow:0 1px 2px #18441d}';
+    document.head.appendChild(style);
+    const update=()=>{
+      const offer=modal.querySelector('button[onclick="Game.checkin()"][data-wait-video]');
+      if(!offer || !offer.disabled || offer.nextElementSibling?.classList.contains('duck-wait-tap'))return;
+      const tap=document.createElement('button');
+      tap.className=offer.className+' duck-wait-tap';
+      tap.textContent=parent.kitText('▶ ดูโฆษณา ×3','▶ Watch ad ×3');
+      const oldDisplay=offer.style.display;
+      offer.style.display='none';offer.after(tap);
+      const observer=new MutationObserver(()=>{
+        if(offer.hasAttribute('data-wait-video'))return;
+        observer.disconnect();tap.remove();offer.style.display=oldDisplay;
+      });
+      observer.observe(offer,{attributes:true,attributeFilter:['data-wait-video']});
+      tap.onclick=()=>{
+        const valid=()=>offer.isConnected && modal.style.display==='flex' && !document.hidden;
+        parent.waitDuckVideo(()=>!offer.disabled && !offer.hasAttribute('data-wait-video'),()=>{
+          if(valid() && serviceOwner===JSON.parse(NovaCloud.accountInfo()).id)offer.click();
+        },reason=>{
+          if(reason!=='cancel' && tap.isConnected)tap.textContent=reason==='offline'
+            ? parent.kitText('ไม่มีอินเทอร์เน็ต','Offline')
+            : parent.kitText('ลองอีกครั้ง ×3','Retry ×3');
+        },valid,null,true);
+      };
+    };
+    new MutationObserver(update).observe(modal,{childList:true,subtree:true,attributes:true,attributeFilter:['data-wait-video']});
+    update();
+  }
+  installCheckinWait();
   const previousEvent = window.novaCloudEvent;
   window.novaCloudEvent = function (event, message) {
     const result = message && message.data;

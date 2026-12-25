@@ -102,15 +102,78 @@
   const nameForm = $('base-name-form');
   const nameButton = nameForm.querySelector('[type="submit"]');
   const hint = $('base-name-hint');
+  const choiceText = {
+  "th": [
+    "เล่นแบบผู้เยี่ยมชม",
+    "เชื่อมบัญชีครั้งแรก รับสูงสุด {n} เพชร",
+    "ติดตั้งผ่านลิงก์นี้แล้วเชื่อมบัญชีเพื่อรับโบนัสอัตโนมัติในรุ่น 69 ขึ้นไป"
+  ],
+  "en": [
+    "Play as guest",
+    "Link for the first time for up to {n} diamonds",
+    "Install from this link and sign in for an automatic bonus on version 69 or later."
+  ],
+  "id": [
+    "Main sebagai tamu",
+    "Tautkan akun pertama kali, dapatkan hingga {n} berlian",
+    "Instal dari tautan ini dan masuk untuk bonus otomatis mulai versi 69."
+  ],
+  "es-419": [
+    "Jugar como invitado",
+    "Vincula por primera vez y recibe hasta {n} diamantes",
+    "Instala desde este enlace e inicia sesión para recibir el bono automático desde la versión 69."
+  ],
+  "pt-BR": [
+    "Jogar como visitante",
+    "Vincule pela primeira vez e ganhe até {n} diamantes",
+    "Instale pelo link e entre para receber o bônus automático a partir da versão 69."
+  ],
+  "hi": [
+    "अतिथि के रूप में खेलें",
+    "पहली बार खाता जोड़ें और {n} तक हीरे पाएँ",
+    "इस लिंक से इंस्टॉल करके लॉग इन करें। संस्करण 69 से बोनस अपने आप मिलेगा।"
+  ],
+  "zh-Hans": [
+    "游客试玩",
+    "首次绑定账号，最多可领 {n} 钻石",
+    "通过此链接安装并登录，69 版起自动领取奖励。"
+  ],
+  "zh-Hant": [
+    "訪客遊玩",
+    "首次綁定帳號，最多可領 {n} 鑽石",
+    "透過此連結安裝並登入，69 版起自動領取獎勵。"
+  ],
+  "ja": [
+    "ゲストで遊ぶ",
+    "初回のアカウント連携で最大{n}ダイヤ獲得",
+    "このリンクからインストールしてログインすると、バージョン69以降で特典を自動受取。"
+  ],
+  "ar": [
+    "اللعب كضيف",
+    "اربط حسابك لأول مرة واحصل على ما يصل إلى {n} ماسة",
+    "ثبّت اللعبة عبر هذا الرابط وسجّل الدخول للحصول على المكافأة تلقائيًا بدءًا من الإصدار 69."
+  ]
+};
+  const choice = i => (choiceText[document.documentElement.lang] || choiceText.en)[i];
+  const guestButton = h('button','btn',choice(0));
+  guestButton.type='submit'; guestButton.id='duck-guest';
+  nameForm.append(guestButton);
+  let playAsGuest;
+  nameForm.addEventListener('submit', event => {
+    playAsGuest = event.submitter === guestButton || navigator.onLine === false;
+  },true);
   function updateNameAction() {
     const guest = baseOwner === 'guest' && navigator.onLine !== false;
-    const bonus = Date.now() < Date.parse('2027-02-01T00:00:00+07:00') ? '3,027' : '1,000';
-    nameButton.textContent = guest ? duckText('บันทึกชื่อและเชื่อม Google') : duckText('ยืนยันชื่อฐาน');
+    guestButton.hidden = !guest;
+    nameButton.textContent = guest ? duckText('เชื่อมด้วย Google') : duckText('ยืนยันชื่อฐาน');
     hint.hidden = false;
-    hint.textContent = guest ? '💎 ' + duckText('บัญชีใหม่ที่มีสิทธิ์รับ {n} เพชรอัตโนมัติ').replace('{n}',bonus)
+    const maxGift = Date.now() < Date.parse('2027-02-01T00:00:00+07:00') ? '3,027' : '1,000';
+    hint.textContent = baseOwner === 'guest' ? '💎 ' + choice(1).replace('{n}',maxGift)
       : duckText('ใช้ชื่อนี้หรือแก้ไขได้');
   }
   updateNameAction();
+  $('base-naming').addEventListener('toggle',updateNameAction);
+  window.addEventListener('pageshow',updateNameAction);
   window.addEventListener('online',updateNameAction);
   window.addEventListener('offline',updateNameAction);
   function offerLink() {
@@ -144,6 +207,23 @@
       googleLink = null; localStorage.removeItem('duck.linkingGuest'); linkLater();
     }, 10000);
   }
+  // Returning from the browser without an OAuth reply must leave a visible way back.
+  function settleGoogleReturn(attempt) {
+    if (!attempt || attempt !== googleLink || !attempt.started || document.hidden) return;
+    if (walletOwner()) { DuckHost.backToDucks(); return; }
+    status.textContent = duckText('เชื่อมด้วย Google') + '…';
+    clearTimeout(attempt.returnTimer);
+    attempt.returnTimer = setTimeout(() => {
+      if (attempt !== googleLink || document.hidden) return;
+      // Closing checks the account again and offers retry if still a guest.
+      DuckHost.backToDucks();
+    }, 45000);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!googleLink || !googleLink.started) return;
+    if (document.hidden) { clearTimeout(googleLink.returnTimer); googleLink.away = true; }
+    else if (googleLink.away) settleGoogleReturn(googleLink);
+  });
   const googleEvents = {novaCloudEvent(event, message) {
     if (event === 'signed_in') DuckHost.backToDucks();
     else if (event === 'status' && message && message.message) {
@@ -233,7 +313,12 @@
   }
   restoreWalletLabel();
   if (baseOwner === 'guest') {
-    window.duckLinkNamedBase = () => startGoogleLink(gear);
+    window.duckLinkNamedBase = () => {
+      if (playAsGuest) {
+        D.linkOfferSeen = true; writeSave(); return;
+      }
+      startGoogleLink(gear);
+    };
     if (D.name && !D.linkOfferSeen) {
       if (D.tut === 'done') offerLink();
       else window.addEventListener('duck-tutorial-finished',offerLink,{once:true});
@@ -295,7 +380,7 @@
       const sameTarget = purpose === pending.purpose && ((purpose === 'training' && target.gym === pending.target.gym && target.key === pending.target.key && target.id === pending.target.id && target.armyThrough === pending.target.armyThrough) ||
         (purpose === 'hero' && target.key === pending.target.key) ||
         (purpose === 'fill' && target.resource === pending.target.resource) ||
-        (purpose === 'building' && target.gear === pending.target.gear && target.slot === pending.target.slot && target.id === pending.target.id && target.map === pending.target.map && target.builderSlot === pending.target.builderSlot && target.x === pending.target.x && target.y === pending.target.y));
+        (purpose === 'building' && target.gear === pending.target.gear && target.slot === pending.target.slot && target.id === pending.target.id && target.craft === pending.target.craft && target.map === pending.target.map && target.builderSlot === pending.target.builderSlot && target.x === pending.target.x && target.y === pending.target.y));
       if (!sameTarget && price <= localSpendable()) return useOnDevice(price);
       if (pending.applied) { toast(duckText('กำลังยืนยันรายการก่อนหน้า ลองอีกครั้งในอีกครู่')); openPurchase(); return false; }
       if (navigator.onLine === false) toast(duckText('มีรายการเดิมรออินเทอร์เน็ต เล่นฐานต่อได้'));
@@ -359,7 +444,8 @@
       if (FIELDS[target.map] && p.price === FIELDS[target.map].gems) buyField(target.map);
     } else if (p.purpose === 'building') {
       const b = D.buildings.find(b => b.id === target.id);
-      if (b && b.up && b.up.until === target.until && b.up.until > now()) finishNow(b, p.price);
+      if (target.craft) { if (b && b.craft && b.craft.until === target.until && rushCraft(b, p.price) && sheetOpen()) armsMenu(b); }
+      else if (b && b.up && b.up.until === target.until && b.up.until > now()) finishNow(b, p.price);
     } else if (p.purpose === 'training' && target.gym !== undefined) {
       const job = fitnessJob(target.key);
       if (job && job.gym === target.gym && job.rank === target.rank && job.until === target.until) finishFitnessNow(job);
@@ -439,7 +525,51 @@
     if (D.duckBudget && D.duckBudget.spent > D.duckBudget.acked) syncLater();
     DuckHost.backToDucks();
   }
-  const paymentWindow = {novaCloudEvent:(event,msg) => linkRequest ? receiveLink(event,msg) : budgetRequest ? receiveBudget(event,msg) : receivePayment(event,msg)};
+  let inviteClaim = null, inviteRetry, inviteAttempts = 0;
+  function queueInvite(delay=700) {
+    if (baseOwner === 'guest' || !walletChecked || typeof window.NovaCloud?.pendingDuckInvite !== 'function') return;
+    clearTimeout(inviteRetry);
+    inviteRetry=setTimeout(tryInvite,delay);
+  }
+  function tryInvite() {
+    if (inviteClaim || navigator.onLine===false || document.hidden) return;
+    if (window.duckViewingPanel || paymentOpen || googleLink || referral || raidAd || D.duckPurchase ||
+        screen!=='home' || D.tut!=='done' || !D.name) { queueInvite(4000); return; }
+    if (walletOwner()!==baseOwner) return;
+    let code;
+    try { code=NovaCloud.pendingDuckInvite(baseOwner); } catch (_) { return; }
+    if (!code) return;
+    if (code==='waiting') { if (++inviteAttempts<10) queueInvite(5000); return; }
+    if (!/^[A-F0-9]{12}$/.test(code)) return;
+    inviteClaim={id:'duck-install-'+newId(),code};
+    paymentOpen=true; sentPurchase=null;
+    paymentTimer=setTimeout(()=>finishInvite(false),15000);
+    try { DuckHost.openPlayerPanel('account'); } catch (_) { finishInvite(false); }
+  }
+  function finishInvite(done) {
+    if (!inviteClaim) return;
+    clearTimeout(paymentTimer);
+    inviteClaim=null;
+    const last=sentPurchase;
+    try { DuckHost.backToDucks(); } catch (_) {}
+    setTimeout(()=>{if (paymentOpen && !linkRequest && !budgetRequest && !inviteClaim && sentPurchase===last) paymentOpen=false;},350);
+    if (!done && ++inviteAttempts<12) queueInvite(Math.min(60000,3000*inviteAttempts));
+  }
+  function receiveInvite(event,msg) {
+    if (!inviteClaim || msg?.request_id!==inviteClaim.id) return;
+    const data=msg.data;
+    if (event!=='war' || !data?.referral || data.owner!==baseOwner || walletOwner()!==baseOwner)
+      return finishInvite(false);
+    const state=data.referral.state;
+    if (Number.isSafeInteger(data.test_gems)) {
+      window.duckWalletConfirmed(baseOwner,data.test_gems,false);
+      if (state==='credited') window.duckAccountGain(2000);
+    }
+    finishInvite(['credited','already','self','cycle','invalid','closed'].includes(state));
+  }
+  window.addEventListener('online',()=>{inviteAttempts=0;queueInvite();});
+  document.addEventListener('visibilitychange',()=>{if (!document.hidden) queueInvite();});
+  const paymentWindow = {novaCloudEvent:(event,msg) => inviteClaim ? receiveInvite(event,msg) : linkRequest ? receiveLink(event,msg) : budgetRequest ? receiveBudget(event,msg) : receivePayment(event,msg)};
   function receiveLink(event,msg) {
     if (!paymentOpen || !linkRequest || !msg || msg.request_id !== linkRequest) return;
     clearTimeout(paymentTimer);
@@ -453,6 +583,7 @@
       } else duckGain(income);
       storeBalance(data.test_gems);
       walletChecked = true;
+      queueInvite();
       D.linkBonusConfirmed = true;
       D.newYearGiftChecked = typeof data.new_year_received === 'boolean';
       delete D.newYearGiftPending;
@@ -466,6 +597,14 @@
     DuckHost.backToDucks();
   }
   function sendPayment() {
+    if (inviteClaim) {
+      if (sentPurchase===inviteClaim.id) return;
+      sentPurchase=inviteClaim.id;
+      try {
+        NovaCloud.warRequest('test_claim',JSON.stringify({duck_referral:true,owner:baseOwner,code:inviteClaim.code}),inviteClaim.id);
+      } catch (_) { finishInvite(false); }
+      return;
+    }
     if (linkRequest) {
       if (sentPurchase === linkRequest) return;
       sentPurchase = linkRequest;
@@ -508,7 +647,8 @@
     if (baseOwner === 'guest' || walletOwner() !== baseOwner) {
       openSheet(inviteLabel, body => {
         body.append(h('p','',offer));
-        const signIn = h('button','btn green',duckText('เข้าสู่บัญชีเพื่อรับโบนัส'));
+        if (baseOwner === 'guest') addLinkButton(body);
+        const signIn = h('button',baseOwner === 'guest' ? 'btn' : 'btn green',duckText(baseOwner === 'guest' ? 'บัญชี' : 'เข้าสู่บัญชีเพื่อรับโบนัส'));
         signIn.onclick = () => openService(signIn,'account'); body.append(signIn);
       });
       return;
@@ -544,7 +684,7 @@
     const url = inviteOrigin + document.documentElement.lang + '/' + data.code;
     const pitch = duckText('กองทัพเป็ดบุกฐานแมว สร้างฐาน ฝึกเป็ด แล้วออกไปบุก');
     const headline = duckText('รีบมาเล่น Duck Clans! รับ 2,000 เพชร ก่อนหมดโปร');
-    const instruction = duckText('ใช้รหัส {code} ในเมนู “ชวนเพื่อน” เป็นครั้งแรก').replace('{code}',data.code);
+    const instruction = choice(2);
     const download = duckText('ดาวน์โหลดบน Google Play');
     const invitation = [headline, instruction, deadline, pitch, download].join('\n');
     const preview = add('div','','invite-preview');
@@ -612,6 +752,155 @@
     showReferral(data.referral);
   }};
 
+  // Build Together: an authenticated, moderated event using the existing native RPC bridge.
+  const communityButton=document.getElementById('duck-community-shortcut');
+  const communityPanel=document.getElementById('duck-community');
+  const ct=(th,en)=>document.documentElement.lang==='th'?th:en;
+  const communityTitle=({th:'ร่วมสร้างเกม',en:'Build Together',id:'Bangun Bersama','es-419':'Crea con nosotros','pt-BR':'Crie conosco',hi:'साथ मिलकर बनाएँ','zh-Hans':'共创游戏','zh-Hant':'共創遊戲',ja:'一緒に作ろう',ar:'نبني معاً'})[document.documentElement.lang]||'Build Together';
+  communityButton.querySelector('small').textContent=communityTitle;
+  communityButton.setAttribute('aria-label',communityTitle);
+  let community=false, communityRequestId='', communityTimer, communityData=null, communityTab='ideas', communityPage=0, communityPassword='', communityDraft=null;
+  function communityEl(tag,label,cls) {
+    const e=document.createElement(tag);if(cls)e.className=cls;if(label!==undefined)e.textContent=label;return e;
+  }
+  function communityBtn(label,fn,cls='btn') {
+    const b=communityEl('button',label,cls);b.type='button';b.onclick=fn;return b;
+  }
+  const communityStateNames={pending:ct('รอตรวจสอบ','Pending review'),open:ct('เปิดโหวต','Voting open'),planned:ct('กำลังพัฒนา','In development'),released:ct('สร้างแล้ว','Released'),rejected:ct('ไม่ผ่านการตรวจสอบ','Not approved'),accepted:ct('รับความคิดเห็นแล้ว','Feedback accepted')};
+  communityButton.onclick=()=>{
+    if(paymentOpen||window.duckViewingPanel)return;
+    if(navigator.onLine===false){toast(ct('เชื่อมอินเทอร์เน็ตเพื่อร่วมกิจกรรม','Connect to the internet to participate'));return;}
+    if(baseOwner==='guest'||walletOwner()!==baseOwner){
+      openSheet(communityTitle,body=>{
+        body.append(communityEl('h3',ct('ไอเดียของคุณเปลี่ยนเกมได้!','Your ideas can shape the game!')),communityEl('p',ct('เสนอไอเดีย รับ 1,000 เพชรเมื่อผ่านการตรวจสอบครั้งแรก เชื่อมบัญชีเพื่อร่วมกิจกรรม','Earn 1,000 diamonds for your first approved idea. Link your account to participate.')));
+        if(baseOwner==='guest')addLinkButton(body);
+        else body.append(communityBtn(ct('เข้าสู่บัญชี','Sign in'),()=>openService(communityButton,'account')));
+      });return;
+    }
+    if(!writeSave()){toast(ct('บันทึกไม่สำเร็จ','Could not save'));return;}
+    community=true;communityTab='ideas';communityPage=0;communityData=null;communityDraft=null;communityPassword='';opener=communityButton;
+    try{DuckHost.openPlayerPanel('account');}catch(_){community=false;toast(ct('เปิดกิจกรรมไม่สำเร็จ','Could not open event'));}
+  };
+  function communityRequest(mode,fields={}) {
+    if(!community||communityRequestId)return;
+    if(walletOwner()!==baseOwner){DuckHost.backToDucks();return;}
+    const id='duck-community-'+newId();communityRequestId=id;
+    const status=communityPanel.querySelector('.community-status');
+    if(status)status.textContent=ct('กำลังเชื่อมต่อ…','Connecting…');
+    communityPanel.querySelectorAll('button:not(.community-close)').forEach(b=>b.disabled=true);
+    const finish=()=>{
+      if(communityRequestId!==id)return;
+      communityRequestId='';showCommunity(communityData,ct('ยังติดต่อไม่ได้ กรุณาลองอีกครั้ง','Could not connect. Please retry.'));
+    };
+    communityTimer=setTimeout(finish,18000);
+    try{NovaCloud.warRequest(['list','admin'].includes(mode)?'test_status':'test_claim',JSON.stringify({duck_community:true,owner:baseOwner,mode,page:communityPage,...fields}),id);}
+    catch(_){clearTimeout(communityTimer);finish();}
+  }
+  function communityRefresh(){communityRequest(communityTab==='admin'&&communityPassword?'admin':'list',communityTab==='admin'&&communityPassword?{password:communityPassword}:{});}
+  function communityForm(parent,kind) {
+    const feedback=kind==='feedback';
+    const draft=communityDraft&&communityDraft.kind===kind?communityDraft:{kind,id:newId(),title:'',body:'',agreed:false,credit_ok:false};
+    communityDraft=draft;
+    const reward=feedback?100:1000;
+    const paid=communityData&&(feedback?communityData.feedback_rewarded:communityData.idea_rewarded);
+    parent.append(communityEl('h3',feedback?ct('ความคิดเห็นถึงทีมพัฒนา','Private developer feedback'):ct('เสนอไอเดียของคุณ','Submit your idea')));
+    parent.append(communityEl('p',paid?ct('คุณได้รับรางวัลกิจกรรมนี้แล้ว ยังสามารถเสนอได้อีก','You have received this event reward. You can still submit.'):ct('รับ '+reward.toLocaleString()+' เพชรสำหรับข้อเสนอแรกที่ผ่านการตรวจสอบ','Earn '+reward.toLocaleString()+' diamonds for your first approved submission.')));
+    if(feedback)parent.append(communityEl('p',ct('ส่งถึงทีมพัฒนาเท่านั้น ไม่ใช่รีวิว Google Play','Private feedback to the developer, not a Google Play review.')));
+    const title=communityEl('input');title.maxLength=80;title.placeholder=ct('หัวข้อ (3–80 ตัวอักษร)','Title (3–80 characters)');title.value=draft.title;title.oninput=()=>draft.title=title.value;
+    const body=communityEl('textarea');body.maxLength=1200;body.rows=4;body.placeholder=ct('เล่าไอเดียหรือเหตุผล (อย่างน้อย 15 ตัวอักษร)','Describe the idea or reason (at least 15 characters)');body.value=draft.body;body.oninput=()=>draft.body=body.value;
+    title.setAttribute('aria-label',title.placeholder);body.setAttribute('aria-label',body.placeholder);
+    parent.append(title,body);
+    const terms=communityEl('label',undefined,'community-check'),agree=communityEl('input');agree.type='checkbox';agree.checked=draft.agreed;agree.onchange=()=>draft.agreed=agree.checked;
+    terms.append(agree,communityEl('span',ct('ยอมรับกติกา: ส่งเฉพาะเนื้อหาเกี่ยวกับเกม ห้ามคุกคาม เหยียด เนื้อหาลามก ข้อมูลส่วนตัว โฆษณา ลิงก์ และสแปม ผู้ดูแลลบหรือปฏิเสธได้ ไอเดียที่อนุมัติจะแสดงให้ผู้อื่นเห็น','I accept the rules: game-related content only. No harassment, hate, sexual content, personal information, ads, links or spam. Moderators may reject/remove content. Approved ideas are public.')));parent.append(terms);
+    if(!feedback){
+      const credit=communityEl('label',undefined,'community-check'),check=communityEl('input');check.type='checkbox';check.checked=draft.credit_ok;check.onchange=()=>draft.credit_ok=check.checked;
+      credit.append(check,communityEl('span',ct('อนุญาตให้แสดงชื่อฐานในประกาศเมื่อไอเดียถูกนำไปใช้','Show my base name in the announcement if my idea is implemented.')));parent.append(credit);
+    }
+    parent.append(communityBtn(ct('ส่งข้อเสนอ','Submit'),()=>{
+      const v=parent.closest('#duck-community').querySelector('.community-status');
+      if(!draft.agreed||draft.title.trim().length<3||draft.body.trim().length<15){v.textContent=ct('กรอกข้อมูลและยอมรับกติกาก่อนส่ง','Complete the fields and accept the rules.');return;}
+      communityRequest('submit',{...draft,credit: String(D.name||'').slice(0,40)});
+    },'btn green'));
+  }
+  function communityCard(row,adminMode=false){
+    const card=communityEl('article',undefined,'community-card');
+    card.append(communityEl('strong',row.title),communityEl('small',(communityStateNames[row.state]||row.state)+(row.kind==='feedback'?' · '+ct('ส่วนตัว','Private'):' · '+Number(row.votes||0)+' '+ct('โหวต','votes'))));
+    if(row.body)card.append(communityEl('p',row.body));
+    if(row.credit && (row.state==='released'||adminMode))card.append(communityEl('p',ct('แนวคิดโดย ','Idea by ')+row.credit,'community-credit'));
+    if(row.state==='released'&&row.announcement)card.append(communityEl('p','🏆 '+row.announcement,'community-credit'));
+    if(row.reward)card.append(communityEl('p','💎 '+row.reward+' '+ct('ได้รับแล้ว','credited'),'community-credit'));
+    const actions=communityEl('div',undefined,'community-actions');
+    if(adminMode){
+      if(row.reports)card.append(communityEl('small',ct('รายงาน: ','Reports: ')+row.reports));
+      const setState=(state,announcement='')=>communityRequest('moderate',{id:row.id,state,password:communityPassword,announcement});
+      if(row.state==='pending')actions.append(communityBtn(ct('อนุมัติ','Approve'),()=>setState(row.kind==='feedback'?'accepted':'open'),'btn green'));
+      if(row.state==='open')actions.append(communityBtn(ct('กำลังพัฒนา','In development'),()=>setState('planned')));
+      if(row.state==='open'||row.state==='planned'){
+        const note=communityEl('input');note.maxLength=300;note.placeholder=ct('ประกาศสิ่งที่สร้างจริง','Announcement of completed feature');note.setAttribute('aria-label',note.placeholder);card.append(note);
+        actions.append(communityBtn(ct('ประกาศสร้างแล้ว','Publish release'),()=>{if(note.value.trim().length>=3)setState('released',note.value.trim());else note.focus();},'btn green'));
+      }
+      actions.append(communityBtn(ct('ปฏิเสธ/ซ่อน','Reject / hide'),()=>{if(confirm(ct('ยืนยันซ่อนข้อเสนอนี้?','Confirm hiding this submission?')))setState('rejected');}));
+    }else if(!row.own&&row.body){
+      if(row.state!=='released'){
+        const vote=communityBtn(row.voted?ct('✓ โหวตแล้ว','✓ Voted'):ct('👍 โหวต','👍 Vote'),()=>communityRequest('vote',{id:row.id}),'btn green');
+        vote.disabled=!!row.voted;actions.append(vote);
+      }
+      actions.append(communityBtn(ct('รายงาน','Report'),()=>{if(confirm(ct('รายงานเนื้อหาไม่เหมาะสม?','Report inappropriate content?')))communityRequest('report',{id:row.id});}));
+      actions.append(communityBtn(ct('ซ่อนผู้ส่ง','Block author'),()=>{if(confirm(ct('ซ่อนข้อเสนอทั้งหมดจากผู้ส่งนี้?','Hide all ideas from this author?')))communityRequest('block',{id:row.id});}));
+    }
+    if(actions.children.length)card.append(actions);
+    return card;
+  }
+  function showCommunity(data,message=''){
+    if(!community)return;
+    communityPanel.replaceChildren();
+    const header=communityEl('div',undefined,'community-head');
+    header.append(communityEl('h2',communityTitle),communityBtn('✕',()=>DuckHost.backToDucks(),'btn community-close'));
+    communityPanel.append(header);
+    const content=communityEl('div',undefined,'community-content');
+    communityPanel.append(content);
+    if(communityTab==='ideas')content.append(communityEl('p',ct('มาร่วมกำหนดอนาคต Duck Clans! เสนอไอเดียแรกที่ผ่านการตรวจสอบ รับ 1,000 เพชร','Shape the future of Duck Clans! Earn 1,000 diamonds for your first approved idea.'),'community-banner'));
+    const tabs=communityEl('div',undefined,'community-actions');
+    const entries=[['ideas',ct('โหวต / ประกาศ','Vote / news')],['submit',ct('เสนอไอเดีย','Suggest')],['mine',ct('ของฉัน','Mine')],['feedback',ct('ความคิดเห็น +100','Feedback +100')]];
+    if(data?.admin)entries.push(['admin',ct('ผู้ดูแล','Moderate')]);
+    entries.forEach(([id,label])=>{const b=communityBtn(label,()=>{communityTab=id;communityPage=0;showCommunity(communityData);if(id==='ideas')communityRefresh();},'btn');b.setAttribute('aria-pressed',String(id===communityTab));tabs.append(b);});
+    content.append(tabs);
+    const status=communityEl('p',message,'community-status');status.setAttribute('role','status');content.append(status);
+    if(!data){content.append(communityBtn(ct('โหลดรายการ','Load ideas'),communityRefresh));return;}
+    if(communityTab==='submit'||communityTab==='feedback'){communityForm(content,communityTab==='submit'?'idea':'feedback');return;}
+    if(communityTab==='admin'){
+      const pw=communityEl('input');pw.type='password';pw.autocomplete='off';pw.placeholder=ct('รหัสผ่านผู้ดูแลเดิม','Existing admin password');pw.setAttribute('aria-label',pw.placeholder);
+      if(!communityPassword)content.append(pw,communityBtn(ct('เข้าสู่ระบบผู้ดูแล','Unlock moderation'),()=>{communityPassword=pw.value;communityRefresh();}));
+      else{
+        content.append(communityBtn(ct('ล็อกผู้ดูแล','Lock moderation'),()=>{communityPassword='';communityData.queue=null;showCommunity(communityData);}));
+        if(data.queue===null)content.append(communityBtn(ct('โหลดคิว','Load queue'),communityRefresh));
+      }
+    }
+    const rows=communityTab==='mine'?data.mine:communityTab==='admin'?(communityPassword?data.queue:[]):data.ideas;
+    if(Array.isArray(rows)){
+      rows.forEach(row=>content.append(communityCard(communityTab==='mine'?{...row,own:true}:row,communityTab==='admin')));
+      if(!rows.length)content.append(communityEl('p',ct('ยังไม่มีรายการ','No entries yet.')));
+      if(communityTab!=='mine'&&(rows.length===20||communityPage>0)){
+        const pager=communityEl('div',undefined,'community-actions');
+        if(communityPage>0)pager.append(communityBtn(ct('ก่อนหน้า','Previous'),()=>{communityPage--;communityRefresh();}));
+        if(rows.length===20)pager.append(communityBtn(ct('ถัดไป','Next'),()=>{communityPage++;communityRefresh();}));content.append(pager);
+      }
+    }
+    if(communityTab!=='admin'||communityPassword)content.append(communityBtn(ct('รีเฟรช','Refresh'),communityRefresh));
+  }
+  const communityWindow={novaCloudEvent(event,message){
+    if(!community||!message||!communityRequestId||message.request_id!==communityRequestId)return;
+    clearTimeout(communityTimer);communityRequestId='';
+    const d=message.data;
+    if(event!=='war'||!d||d.owner!==baseOwner||!d.community){showCommunity(communityData,ct('ไม่สำเร็จ กรุณาลองใหม่','Request failed. Please retry.'));return;}
+    if(d.community.error){communityPassword='';showCommunity(communityData,ct('รหัสผ่านไม่ถูกต้องหรือถูกล็อก','Incorrect or locked admin password.'));return;}
+    if(Number.isSafeInteger(d.test_gems))window.duckWalletConfirmed(d.owner,d.test_gems,true);
+    communityData=d.community;
+    if(communityData.state==='submitted'){communityDraft=null;communityTab='mine';}
+    const messages={submitted:ct('ส่งแล้ว รอทีมงานตรวจสอบ','Submitted for moderation'),slow_down:ct('กรุณารอสักครู่หรือรอคำตอบเดิม','Please wait before submitting again'),voted:ct('บันทึกคะแนนแล้ว','Vote saved'),reported:ct('ส่งรายงานแล้ว','Report sent'),blocked:ct('ซ่อนผู้ส่งแล้ว','Author blocked'),moderated:ct('บันทึกสถานะแล้ว','Status saved')};
+    showCommunity(communityData,messages[communityData.state]||'');
+  }};
+
   let languageReload = false;
   window.duckReloadLanguage = function () {
     languageReload = true;
@@ -651,6 +940,9 @@
     }
     if (raidAd) { window.duckViewingPanel=true; return; }
     if (languageReload) { DuckHost.backToDucks(); return; }
+    if (community) {
+      window.duckViewingPanel=true; closeSheet(); layer.hidden=false; wait.hidden=true; communityPanel.hidden=false; showCommunity(null); return;
+    }
     if (referral) {
       window.duckViewingPanel=true; closeSheet(); layer.hidden=false; wait.hidden=true;
       referralPanel.hidden=false; showReferral(null); return;
@@ -673,7 +965,7 @@
     wait.hidden = false;
     status.textContent = duckText('เปิดเมนูไม่สำเร็จ กรุณากลับฐานแล้วลองอีกครั้ง');
   };
-  window.duckPanelWindow = () => googleLink ? googleEvents : raidAd ? raidAdEvents : referral ? referralWindow : paymentOpen ? paymentWindow : panel && panel.contentWindow;
+  window.duckPanelWindow = () => googleLink ? googleEvents : raidAd ? raidAdEvents : community ? communityWindow : referral ? referralWindow : paymentOpen ? paymentWindow : panel && panel.contentWindow;
   window.duckLoadPanel = function (entry, generation) {
     if (googleLink) {
       DuckHost.panelLoaded(generation,true);
@@ -692,6 +984,7 @@
       return;
     }
     if (languageReload) return;
+    if (community) { DuckHost.panelLoaded(generation,true); communityRefresh(); return; }
     if (referral) { DuckHost.panelLoaded(generation,true); referralRequest(); return; }
     if (paymentOpen) { sendPayment(); return; }
     if (panel) panel.remove();
@@ -727,12 +1020,17 @@
       ad.done(ad.status); restoreGameAds(); return false;
     }
     if (languageReload) return true;
+    if (community) {
+      clearTimeout(communityTimer);community=false;communityRequestId='';communityPassword='';communityData=null;communityDraft=null;communityPanel.hidden=true;communityPanel.replaceChildren();
+    }
     if (referral) {
       clearTimeout(referralTimer); referral=false; referralId='';
       referralPanel.hidden=true; referralPanel.replaceChildren();
     }
     const wasLink = !!googleLink;
+    if (googleLink) clearTimeout(googleLink.returnTimer);
     googleLink = null;
+    if (inviteClaim) { inviteClaim=null; queueInvite(6000); }
     const wasPayment = paymentOpen;
     budgetRequest = null; linkRequest = null;
     clearTimeout(paymentTimer);

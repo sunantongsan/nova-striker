@@ -1,0 +1,7 @@
+<resources>
+<string name="duck_update_title">Duck Clans update available</string>
+<string name="duck_update_message">Update on Google Play now, or continue playing and update later.</string>
+<string name="duck_update_later">Later</string>
+<string name="duck_update_now">Update now</string>
+<string name="duck_update_toast">Open Google Play to update Duck Clans.</string>
+</resources>

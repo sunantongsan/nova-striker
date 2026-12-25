@@ -6,20 +6,20 @@ const actions = source.slice(source.indexOf('var BOOST_FACTOR ='), source.indexO
 let time = 1000;
 const gym = {id:1, k:'fitness', lv:1}, other = {id:2, k:'fitness', lv:2};
 const D = {buildings:[gym, other], army:{}, recruitSerial:0, queue:[], res:{veggie:10000, syrup:3000, coin:12}};
-const ctx = {
-  D, armyUsed:()=>0, armySpace:()=>50, buzz(){}, U:{fork:{name:'Fork',res:'veggie',cost:25,space:1,time:5}, sling:{name:'Sling',res:'veggie',cost:50,space:1,time:6}, mop:{name:'Mop',res:'syrup',cost:90,space:8,time:60}}, window:{},
+const ctx = {isMaker:k=>k==="maker",recruitOpen:()=>true,HONEY_SLOT:[0,24],hqLv:()=>1,HONEY_LIMIT:[0,200000],
+  D, armyUsed:()=>0, armySpace:()=>50, buzz(){}, U:{fork:{name:'Fork',res:'honey',cost:25,space:1,time:5}, sling:{name:'Sling',res:'honey',cost:50,space:1,time:6}, mop:{name:'Mop',res:'honey',cost:90,space:8,time:60}}, window:{},
   now:()=>time, barracksLv:()=>3, coinsFor:ms=>Math.max(1,Math.ceil(ms/60000)),
   pay:(resource,n)=>{ if (ctx.D.res[resource]<n) return false; ctx.D.res[resource]-=n; return true; },
   writeSave(){}, sfx(){}, toast(){}, dirty:false
 };
 vm.runInNewContext(actions,ctx);
-D.res.syrup=349;
+D.res.honey=6999;
 assert.equal(ctx.startFitness(gym,'fork'), false);
-assert.equal(D.res.syrup,349);
-D.res.syrup=3000;
+assert.equal(D.res.honey,6999);
+D.res.honey=100000;
 assert.ok(ctx.startFitness(gym,'fork'));
 assert.ok(ctx.train('fork'));
-assert.equal(D.queue[0].until,8500);
+assert.equal(D.army.fork,1); assert.equal(D.queue.length,0); // instant, Clash-style
 assert.equal(ctx.startFitness(gym,'sling'),false);
 assert.equal(ctx.startFitness(other,'fork'),false);
 assert.ok(ctx.startFitness(other,'sling'));
@@ -27,8 +27,7 @@ assert.ok(ctx.startFitness(other,'mop'));
 const fork = ctx.fitnessJob('fork'), sling = ctx.fitnessJob('sling');
 assert.equal(fork.until-time,300000);
 assert.equal(sling.until-time,300000);
-assert.equal(D.res.veggie,9975);
-assert.equal(D.res.syrup,3000-350-350-640);
+assert.equal(D.res.honey,100000-24-7000-7000-12800);
 assert.equal(ctx.fitnessJob('mop').until-time,600000);
 time += 3000;
 assert.equal(fork.until-time,297000);
@@ -53,24 +52,23 @@ ctx.D.fitnessJobs[0].until=time+58000; // A job saved with older rules retains i
 ctx.finishFitness(time+20000); assert.equal(ctx.fitnessRank('mop'),0);
 console.log('Duck gym slots, saved ranks, delayed reward and single charge passed.');
 
-const saved=ctx.D, first=saved.queue[0].until;
-assert.equal(first,8500);
-const before=saved.res.veggie;
+const saved=ctx.D, owned=saved.army.fork;
+const before=saved.res.honey;
 assert.ok(ctx.train('fork'));
-assert.equal(saved.res.veggie,before-100);
-assert.equal(saved.queue[1].until,Math.max(time,first)+15000);
+assert.equal(saved.res.honey,before-27);
+assert.equal(saved.army.fork,owned+1); assert.equal(saved.queue.length,0);
 const ranks=[350,900,2000,4000,7000];
 for(let r=0;r<5;r++){
   saved.fitnessRanks.fork=r;
-  assert.equal(ctx.fitnessCost('fork'),ranks[r]);
+  assert.equal(ctx.fitnessCost('fork'),20*ranks[r]);
   assert.equal(ctx.fitnessDuration('fork'),[5,15,30,60,120][r]*60000);
-  assert.equal(ctx.recruitCost('fork'),[25,100,150,200,250][r]);
+  assert.equal(ctx.recruitCost('fork'),[24,27,30,33,36][r]);
   assert.equal(ctx.recruitSeconds('fork'),[7.5,15,19.5,22.5,27][r]);
 }
 saved.fitnessRanks.fork=5;
 assert.equal(ctx.recruitSeconds('fork'),30);
-assert.equal(ctx.recruitCost('fork'),300);
-console.log('Red syrup tiers, per-rank recruitment cost/time and existing queue passed.');
+assert.equal(ctx.recruitCost('fork'),38);
+console.log('Honey tiers, per-rank recruitment cost/time and existing queue passed.');
 
 const hour = 3600000;
 assert.equal(ctx.tripleSpeedSaving(300000, hour), 200000);
@@ -94,12 +92,6 @@ assert.equal(ctx.boostJob(building.up),false);
 assert.deepEqual(saved.queue.map(q=>q.until-start),[.5*hour,2.5*hour,4*hour]);
 assert.equal(saved.heroRest.king,start+3*hour);
 assert.equal(saved.fitnessJobs[0].until,start+hour);
-assert.ok(ctx.boostArmyTraining());
-assert.deepEqual(saved.queue.map(q=>q.until-start),[hour/6,5*hour/6,2*hour]);
-assert.equal(saved.queue[1].boostUntil,start+5*hour/6);
-assert.equal(saved.queue[2].boostUntil,start+hour);
-assert.ok(ctx.train('fork'));
-assert.equal(saved.queue.at(-1).until-saved.queue.at(-2).until,30000);
 assert.ok(ctx.boostJob(saved.fitnessJobs[0]));
 assert.equal(saved.fitnessJobs[1].until,start+4*hour);
 assert.ok(ctx.boostRest('king',saved.heroRest.king));
@@ -107,8 +99,6 @@ assert.equal(saved.heroRest.king,start+hour);
 assert.equal(saved.heroRest.colonel,start+6*hour);
 assert.equal(ctx.boostRest('king',start+3*hour),false);
 assert.equal(ctx.boostRest('king',start+hour),false);
-saved.queue.shift();
-assert.equal(ctx.boostArmyTraining(),false);
 time += hour;
 ctx.D = JSON.parse(JSON.stringify(saved));
 assert.ok(ctx.boostJob(ctx.D.buildings[0].up));
@@ -134,44 +124,29 @@ assert.deepEqual(mixed.queue.map(j=>j.until-time),[2000,6000,7000]);
 assert.deepEqual(mixed.queue.map(j=>j.workMs),[5000,6000,5000]);
 assert.deepEqual(ctx.migrateSave(mixed).queue.map(j=>j.id),[1,2,3]);
 
-mixed.army={};mixed.res={coin:5,veggie:5000};mixed.t=time;ctx.finishFitness=()=>{};
+mixed.army={};mixed.res={coin:5,honey:5000};mixed.t=time;ctx.finishFitness=()=>{};
+ctx.giveAllianceNest=()=>{};ctx.giveHoneyJars=()=>{};ctx.finishCrafts=()=>{};
 vm.runInNewContext(source.slice(source.indexOf('function homeTick()'),source.indexOf('function canPay(')),ctx);
-ctx.window.duckFundAction=()=>true;
-const one=mixed.queue[0];
-assert.ok(ctx.finishTraining(one));assert.equal(ctx.finishTraining(one),false);
-assert.deepEqual(mixed.army,{fork:1});assert.equal(mixed.res.coin,4);
-assert.deepEqual(mixed.queue.map(j=>j.until-time),[6000,5000]);
-assert.ok(ctx.train('sling'));
-assert.equal(mixed.queue.findLast(j=>j.k==='sling').until-time,15000);
-time+=15000;ctx.homeTick();ctx.homeTick();
-assert.equal(mixed.army.fork,2);assert.equal(mixed.army.sling,2);
-console.log('Parallel training, legacy lanes, one-unit finish, boost isolation and offline collection passed.');
-
-mixed.res.coin=10;
-for (const k of ['fork','sling','fork']) assert.ok(ctx.train(k));
-assert.equal(ctx.armyFinishPrice(time,mixed.recruitSerial),3);
-// A previous per-unit boost on the first fork has already booked its faster ETA.
-const firstFork=mixed.queue[0];
-const savedMs=firstFork.until-time;
-assert.ok(ctx.boostJob(firstFork));
-mixed.queue[2].until -= savedMs - (firstFork.until-time);
-assert.ok(ctx.boostArmyTraining());
-assert.deepEqual(mixed.queue.map(j=>j.until-time),[2500,3000,5000]);
-const cutoff=mixed.recruitSerial;
-assert.ok(ctx.train('fork')); assert.equal(mixed.queue.at(-1).until-time,7500);
-assert.equal(ctx.finishArmyTraining(cutoff,2),false);
-assert.equal(mixed.res.coin,10);
-ctx.window.duckFundAction=()=>false;
-assert.equal(ctx.finishArmyTraining(cutoff,3),false);assert.equal(mixed.queue.length,4);
-ctx.window.duckFundAction=()=>true;
-assert.ok(ctx.finishArmyTraining(cutoff,3));assert.equal(mixed.res.coin,7);
-assert.equal(mixed.queue.length,1);assert.equal(mixed.queue[0].until-time,2500);
-assert.equal(ctx.finishArmyTraining(cutoff,3),false);
-assert.equal(ctx.boostArmyTraining(),false);
-ctx.D=JSON.parse(JSON.stringify(mixed)); time+=hour;ctx.homeTick();
-assert.ok(ctx.train('sling')); assert.equal(ctx.D.queue[0].until-time,9000);
-console.log('Army-wide video, existing boost, parallel lanes, queued price, late receipt, reload and expiry passed.');
+// Troops queued by an older version join the camp on the next tick; new ones are instant.
+ctx.homeTick();
+assert.equal(mixed.queue.length,0);assert.deepEqual(mixed.army,{fork:2,sling:1});
+assert.ok(ctx.train('sling'));assert.equal(mixed.army.sling,2);assert.equal(mixed.queue.length,0);
+console.log('Instant Clash-style training and legacy queue hand-over passed.');
 
 ctx.D.queue=[{id:20,k:'fork',until:time+65000},{id:21,k:'sling',until:time+30000},{id:22,k:'fork',until:time+135000}];
 assert.equal(ctx.armyFinishPrice(time,22),5); // 65 s + 30 s + 70 s, rounded per unit.
 assert.equal(ctx.armyFinishPrice(time+65000,22),2);
+
+vm.runInNewContext(source.slice(source.indexOf('function buildingBoost('),source.indexOf('function syncBoostClocks(')),ctx);
+const yard = {id:3,k:'barracks',lv:1};
+ctx.B = {barracks:{},fitness:{}};
+Object.assign(ctx.D, {buildings:[yard,gym,other],armyBoostUntil:time+hour,res:{coin:10},fitnessJobs:[]});
+ctx.D.queue = [];
+assert.equal(ctx.buildingBoost(yard,time),''); // the training yard never shows a speed-up clock
+ctx.D.fitnessJobs.push({k:'fork',gym:gym.id,rank:1,until:time+60000});
+assert.equal(ctx.buildingBoost(gym,time),'fitness');
+assert.equal(ctx.buildingBoost(other,time),'');
+assert.ok(ctx.boostJob(ctx.D.fitnessJobs[0]));
+assert.equal(ctx.buildingBoost(gym,time),'gym');
+assert.equal(ctx.buildingBoost(gym,time+60000),'');
+console.log('Idle yard hides its clock after gem finish and assigned gym shows active upgrades.');

@@ -1,0 +1,7 @@
+<resources>
+<string name="duck_update_title">Duck Clans มีเวอร์ชันใหม่</string>
+<string name="duck_update_message">อัปเดตเกมผ่าน Google Play ได้เลย หรือเล่นต่อแล้วค่อยอัปเดตภายหลัง</string>
+<string name="duck_update_later">ไว้ภายหลัง</string>
+<string name="duck_update_now">อัปเดตเลย</string>
+<string name="duck_update_toast">กรุณาเปิด Google Play เพื่ออัปเดต Duck Clans</string>
+</resources>
