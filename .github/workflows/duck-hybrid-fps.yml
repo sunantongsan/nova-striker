@@ -1,0 +1,49 @@
+name: Duck Clans isolated hybrid FPS lab
+on:
+  push:
+    branches: [experiment/duck-hybrid-fps]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Duck-Clans-0.4.32-70
+          run-id: '51789677497'
+          github-token: ${{ github.token }}
+          path: /tmp/duck70
+      - run: |
+          cd /tmp/duck70
+          sha256sum -c SHA256SUMS
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.66.1
+      - run: npx playwright install --with-deps chromium
+      - working-directory: experiments/duck-hybrid-lab
+        run: |
+          python3 prepare.py /tmp/duck70/Duck-Clans-0.4.32-70.aab
+          mkdir -p results
+          node --check game/hybrid.js
+          node --check game/lab.js
+          lscpu > results/hardware.txt
+          free -h >> results/hardware.txt
+          FRAMES=18 REPEATS=1 COUNTS=100 PANS=static node benchmark.cjs | tee results/smoke.log
+      - working-directory: experiments/duck-hybrid-lab
+        run: |
+          set -o pipefail
+          FRAMES=60 REPEATS=2 node benchmark.cjs | tee results/benchmark.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Duck-Clans-hybrid-benchmark-results
+          path: experiments/duck-hybrid-lab/results/
+          if-no-files-found: warn
