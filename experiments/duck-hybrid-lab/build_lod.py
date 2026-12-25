@@ -1,6 +1,6 @@
 import bpy, pathlib, sys
 root=pathlib.Path(__file__).resolve().parent/'game'
-names=['ref_duck','ref_turret_base','ref_hq','fork','frying_pan','pot_lid','cutting_board','mug','spoon','colander']
+names=['ref_duck','ref_turret_base','ref_hq','fork','frying_pan','pot_lid','cutting_board','mug','spoon','colander','spatula','ladle','stockpot']
 for name in names:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(root/'kitchen-v1'/f'{name}.glb'))

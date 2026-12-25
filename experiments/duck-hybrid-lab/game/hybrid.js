@@ -1,7 +1,7 @@
 /* Duck Clans Render Lab: original user-owned GLB assets, mobile LOD, one WebGL2
  * instanced pass. No networking, saves, ads, or production game changes. */
 (() => {
-  const names=['ref_duck','ref_turret_base','ref_hq','fork','frying_pan','pot_lid','cutting_board','mug','spoon','colander'];
+  const names=['ref_duck','ref_turret_base','ref_hq','fork','frying_pan','pot_lid','cutting_board','mug','spoon','colander','spatula','ladle','stockpot'];
   const rad=Math.PI/180;
   const components={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array};
   const dims={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
@@ -48,8 +48,12 @@
     const gear=[{mesh:m.pot_lid,at:[0,.94,.04],s:.75},{mesh:m.cutting_board,at:[0,.48,-.38],s:.65,tilt:Math.PI/2},{mesh:m.mug,at:[-.18,.28,.11],s:.55},
       {mesh:m.frying_pan,at:left,s:.62,tilt:Math.PI/2}];
     const make=w=>merge([{mesh:body},...gear,{mesh:w,at:hand,s:.85,tilt:-Math.PI/4}]);
-    const tower=merge([{mesh:m.ref_turret_base},{mesh:m.colander,at:[0,.96,0],s:1.6},{mesh:m.spoon,at:[0,1.2,.28],s:1.3,tilt:-.25}]);
-    return {fork:make(m.fork),sling:make(m.spoon),tower,hq:m.ref_hq};
+    // Prototype attachments correspond to the three household weapon kits
+    // used by the stress fixture. The four-socket tower carries four props.
+    const tower=merge([{mesh:m.ref_turret_base},{mesh:m.colander,at:[-.34,.90,.08],s:1.05},
+      {mesh:m.ladle,at:[.34,1.15,.18],s:.95,tilt:-.7},{mesh:m.spatula,at:[-.26,1.23,.34],s:.9,tilt:-.6},
+      {mesh:m.stockpot,at:[.35,.9,-.25],s:.75}]);
+    return {spatula:make(m.spatula),honey:make(m.ladle),popcorn:make(m.stockpot),tower,hq:m.ref_hq};
   }
   const vertex=`#version 300 es
   precision highp float;
@@ -135,7 +139,7 @@
   }
   async function loadAtlas(){
     const atlas={};
-    await Promise.all(['fork','sling','hq','tower'].map(async kind=>{
+    await Promise.all(['spatula','honey','popcorn','hq','tower'].map(async kind=>{
       const sheet=new Image();sheet.src='atlas/'+kind+'.png';
       await new Promise((resolve,reject)=>{
         if(sheet.complete&&sheet.naturalWidth) return resolve();

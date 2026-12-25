@@ -1,5 +1,5 @@
 /* Isolated deterministic Duck Clans stress battle. 150 buildings + 400 walls,
-   7 custom turrets, synthetic HQ25. Reuses actual v70 raidTick/draw/Camera. */
+   149 four-weapon custom turrets, synthetic HQ25. Reuses actual v70 raidTick/draw/Camera. */
 (async()=>{
  const controls=id=>document.getElementById(id), metric=controls('lab-metrics');
  const message=controls('lab-message'),surface=controls('lab-map-input');
@@ -15,9 +15,29 @@
  isolateUI();
  if(window.HTMLDialogElement)HTMLDialogElement.prototype.showModal=function(){};
 
- let engine={overlay:HybridLab.makeOverlay(),live:null,atlas:null,tris:{},device:'Canvas2D'},labMode='original',nUnits=100,panMode='static',groups=null,drawCount=0,stats={},clock=2000000000000,baseCam=null,gen=0;
+ let engine={overlay:HybridLab.makeOverlay(),live:null,atlas:null,tris:{},device:'Canvas2D'},labMode='original',nUnits=300,panMode='static',groups=null,drawCount=0,stats={},clock=2000000000000,baseCam=null,gen=0;
+ const hud=controls('lab-hud'),drawer=controls('lab-drawer'),toggle=controls('lab-toggle');
+ function drawerOpen(open){drawer.classList.toggle('open',open);drawer.inert=!open;drawer.setAttribute('aria-hidden',String(!open));toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'✕':'☰'}
+ toggle.onclick=()=>drawerOpen(!drawer.classList.contains('open'));drawerOpen(false);
+ const label=()=>({original:'2D',atlas:'2.5D',live:'3D'}[labMode]);
+ let fxMode='full',shotGraphics=null,combat=null;
+ const customModels={maker:'spatula',maker2:'honey',maker3:'popcorn'};
+ const blueprints={maker:[30,33,36,22],maker2:[31,34,37,21],maker3:[32,35,38,23]};
+ const towerKit=[1,0,19,21,22,23];
+ const N_TOWERS=149;
+ function combatState(){
+   return combat?{duckShooters:combat.ducks.size,towerShooters:combat.towers.size,peakDuckShooters:combat.peakD,peakTowerShooters:combat.peakT,
+      duckShots:combat.duckShots,towerShots:combat.towerShots,peakShots:combat.peakShots,duckHits:combat.duckHits,towerHits:combat.towerHits,
+      firstDuckShooters:combat.firstD,firstTowerShooters:combat.firstT,firstShots:combat.firstShots,ticks:combat.ticks}:null
+ }
+ function showStats(fps){
+   const c=combatState();if(!c)return;
+   hud.textContent=label()+' · '+nUnits+' เป็ด · '+(fps==null?'…':fps+' FPS');
+   metric.textContent='ยิงแล้ว: เป็ด '+c.duckShooters+'/'+nUnits+' · ป้อม '+c.towerShooters+'/'+N_TOWERS+'\nกระสุนสะสม '+(c.duckShots+c.towerShots).toLocaleString()+' · พร้อมกันสูงสุด '+c.peakShots.toLocaleString()+'\nเป้าถูกโจมตี '+(c.duckHits+c.towerHits).toLocaleString()+' ครั้ง'+(fps==null?'':' · '+fps+' FPS');
+ }
+
  const touchPoints=new Map();let comparing=false,manual=null,livePromise=null,atlasPromise=null;
- const defaultHelp='ลากนิ้วเพื่อเลื่อน • สองนิ้วเพื่อซูม • เลือกระบบภาพและจำนวนทหารได้';
+ const defaultHelp='ป้อม 149 × 4 อาวุธ • กำแพง 400 • เลือดสูงสำหรับทดสอบต่อเนื่อง';
  function say(t){message.textContent=t||defaultHelp}
  function clearCameraFrame(){cameraFrame=null;canvas.style.transform='';engine.overlay.style.transform=''}
  function resetTouch(){touchPoints.clear();manual=null;gesture=null;clearCameraFrame()}
@@ -32,7 +52,7 @@
      await livePromise;
    }
  }
- function available(){return {x:cam.x,y:cam.y,s:cam.s,mode:labMode,count:nUnits,pan:panMode,ready:!!baseCam,comparing}}
+ function available(){return {x:cam.x,y:cam.y,s:cam.s,mode:labMode,count:nUnits,pan:panMode,ready:!!baseCam,comparing,combat:combatState(),fxMode,drawer:drawer.classList.contains('open')}}
  function ownCamera(){if(panMode==='pan'){panMode='static';controls('lab-pan').value='static';clearCameraFrame()}}
  function focusZoom(scale,x=view.w/2,y=view.h/2){
    if(!baseCam||comparing)return;
@@ -45,7 +65,7 @@
    else if(ps.length>=2){const x=(ps[0].x+ps[1].x)/2,y=(ps[0].y+ps[1].y)/2;manual={type:'pinch',w:toWorld(x,y),s:cam.s,dist:Math.max(1,Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y))};gesture={pinch:true,moved:true}}
    else {manual=null;gesture=null;clearCameraFrame()}
  }
- surface.addEventListener('pointerdown',e=>{if(comparing||!baseCam)return;e.preventDefault();ownCamera();try{surface.setPointerCapture(e.pointerId)}catch(_){}touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});pointBase()});
+ surface.addEventListener('pointerdown',e=>{drawerOpen(false);if(comparing||!baseCam)return;e.preventDefault();ownCamera();try{surface.setPointerCapture(e.pointerId)}catch(_){}touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});pointBase()});
  surface.addEventListener('pointermove',e=>{
    if(comparing||!touchPoints.has(e.pointerId)||!manual)return;e.preventDefault();
    touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -65,7 +85,33 @@
  controls('lab-zoom-out').onclick=()=>focusZoom(cam.s/1.25);
  controls('lab-center').onclick=()=>{if(!comparing&&baseCam){ownCamera();resetTouch();Object.assign(cam,baseCam)}};
 
- const originalTroop=drawTroop,originalBuilding=drawBuilding,originalScene=drawScene;
+ const originalTroop=drawTroop,originalBuilding=drawBuilding,originalScene=drawScene,originalShot=drawShot,originalVolley=kitVolley,originalDamage=damage;
+ // Count ACTUAL game-engine volleys and hit processing, not decorative FX.
+ kitVolley=function(from,target,id,power,side){
+   const prev=R.shots.length;const out=originalVolley.apply(this,arguments);if(!combat)return out;
+   const launched=R.shots.length-prev;if(launched>0){
+     if(from.k&&from.kit){combat.towers.add(from.id);combat.tickT.add(from.id);combat.towerShots+=launched}
+     else if(customModels[from.kind]){combat.ducks.add(from.commandId);combat.tickD.add(from.commandId);combat.duckShots+=launched}
+   }return out;
+ };
+ damage=function(target,amount,from){const prev=target.hp;const out=originalDamage.apply(this,arguments);
+   if(combat&&from&&target.hp<prev){if(from.kit)combat.towerHits++;else if(customModels[from.kind])combat.duckHits++}return out};
+ // Reduced-graphics option only changes shot drawing, never shot simulation.
+ const shotColors={19:'#d9c8a2',21:'#ffbc34',22:'#e6f1f8',23:'#ffed83'};
+ drawShot=function(s){
+   if(fxMode!=='lite'||!shotGraphics||!s.kit)return originalShot(s);
+   if(s.t<0)return;
+   const p=toScreen(s.x,s.y,s.z),r=toScreen(s.fx,s.fy,s.fz),pad=12;
+   if(p.x<-pad||p.y<-pad||p.x>view.w+pad||p.y>view.h+pad)return;
+   const color=shotColors[s.kit]||'#fff2b2',dx=p.x-r.x,dy=p.y-r.y,l=Math.hypot(dx,dy)||1,k=Math.min(1,Math.max(4,cam.s*.25)/l);
+   (shotGraphics[color]||(shotGraphics[color]=[])).push(p.x-dx*k,p.y-dy*k,p.x,p.y);
+ };
+ function drawLiteShots(){
+   if(!shotGraphics)return;ctx.save();ctx.lineWidth=Math.max(1.3,cam.s*.09);ctx.lineCap='round';
+   for(const [color,lines] of Object.entries(shotGraphics)){ctx.strokeStyle=color;ctx.beginPath();for(let i=0;i<lines.length;i+=4){ctx.moveTo(lines[i],lines[i+1]);ctx.lineTo(lines[i+2],lines[i+3])}ctx.stroke()}
+   ctx.restore();shotGraphics=null;
+ }
+
  const realRandom=Math.random;let seed=23;
  const random=()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
  const q=(x,p)=>{const a=x.slice().sort((a,b)=>a-b);return a[Math.min(a.length-1,Math.ceil(a.length*p)-1)]||0};
@@ -85,28 +131,31 @@
    }
  }
  drawTroop=function(t,p){
-   if(labMode==='original'||!engine||!groups||t.side!=='duck'||t.dead||!['fork','sling'].includes(t.kind))return originalTroop(t,p);
+   if(labMode==='original'||!engine||!groups||t.side!=='duck'||t.dead||!customModels[t.kind])return originalTroop(t,p);
    p=p||toScreen(t.x,t.y);
    if(p.x<-cam.s*2||p.x>view.w+cam.s*2||p.y<-cam.s||p.y>view.h+cam.s*3)return;
    const u=U[t.kind],alt=airAlt(t),s=cam.s*Math.max(.9,u.h);
    const rw=.32*cam.s*Math.min(u.h,1.6);
    ctx.globalAlpha=.28;ctx.drawImage(shadowImg(),p.x-rw,p.y-rw*.5,rw*2,rw);ctx.globalAlpha=1;
    if(t.moving)wetDuckStep(t,now());
-   const bob=t.moving?.05*Math.sin((t.walk||0)*9):.015*Math.sin(now()/260+t.x);
-   model(t.kind,{x:p.x,y:p.y-alt*ZUP*cam.s},s,t.face===undefined?Math.PI/2:t.face,bob);
+   const face=t.face===undefined?Math.PI/2:t.face,age=clock-(t.atk||0),kick=age>=0&&age<220?(1-age/220)*.17:0;
+   const recoiled=toScreen(t.x-Math.cos(face)*kick,t.y-Math.sin(face)*kick);
+   const bob=(t.moving?.05*Math.sin((t.walk||0)*9):.015*Math.sin(now()/260+t.x))+kick*.65;
+   model(customModels[t.kind],{x:recoiled.x,y:recoiled.y-alt*ZUP*cam.s},s,face,bob);
    if(t.hp<t.max)hpBar(t.x,t.y,u.h*1.45+alt,t.hp/t.max,'#7be36a');
    stats.models=(stats.models||0)+1;
  };
  drawBuilding=function(b,sc){
    if(labMode==='original'||!engine||!groups||b.dead||(!b.kit&&b.k!=='hq'))return originalBuilding(b,sc);
    const d=B[b.k],p=toScreen(b.x+d.size/2,b.y+d.size/2);
-   model(b.k==='hq'?'hq':'tower',p,cam.s,b.k==='hq'?0:(b.aim||.785),0);
+   const kick=b.fire&&clock-b.fire<180?Math.max(0,1-(clock-b.fire)/180)*.045:0;
+   model(b.k==='hq'?'hq':'tower',p,cam.s,b.k==='hq'?0:(b.aim||.785),kick);
    if(b.max&&b.hp<b.max*.5)smoke(center(b),b);
    stats.models=(stats.models||0)+1;
  };
  drawScene=function(dt,terrainScale){
-   drawCount++;stats={models:0,atlasDraws:0};groups={};
-   originalScene(dt,terrainScale);
+   drawCount++;stats={models:0,atlasDraws:0};groups={};shotGraphics=fxMode==='lite'?{}:null;
+   originalScene(dt,terrainScale);drawLiteShots();
    if(labMode==='live'&&engine){
       const typed=Object.fromEntries(Object.entries(groups).map(([k,data])=>[k,new Float32Array(data)]));
       engine.live.render(typed,view.w,view.h,view.dpr);
@@ -116,34 +165,55 @@
  };
  function setup(count,mode,pan){
    if(![100,200,300].includes(count))throw Error('Invalid troop count');
-   seed=23;clock=2000000000000;labMode=mode;nUnits=count;panMode=pan;drawCount=0;stats={};D=migrateSave(newGame());D.tut=99;D.builders=7;D.buildings=[];screen='home';quality='high';
-   resetTouch();engine.overlay.style.display=mode==='live'?'block':'none';
-   fit();let x0=Math.floor(MAP/2)-22,y0=x0+7;
-   const add=(k,x,y,lv=15)=>{let b={id:D.next++,x,y,k,lv};D.buildings.push(b);return b;};
-   for(let i=0;i<150;i++){
-     let b=add(!i?'hq':i>=138&&i<=144?'slingshot':['barracks','honeyjar','slingshot','camp','honeypump','boxtower'][i%6],x0+(i%15)*3,y0+Math.floor(i/15)*3,i?15:25);
-     if(i>=138&&i<=144)b.kit=[0,0,1+i%4,2,3];
-     if(i>=10&&i<17)b.up={until:clock+300000,from:clock,lv:15};
-   }
-   for(let i=0;i<400;i++)add('wall',x0+(i%50)-2,y0+(i<200?-4:26)+Math.floor(i/50));
+   seed=23;clock=2000000000000;labMode=mode;nUnits=count;panMode=pan;drawCount=0;stats={};
+   combat={ducks:new Set(),towers:new Set(),tickD:new Set(),tickT:new Set(),duckShots:0,towerShots:0,duckHits:0,towerHits:0,peakD:0,peakT:0,peakShots:0,firstD:0,firstT:0,firstShots:0,ticks:0};
+   D=migrateSave(newGame());setField(1);D.field.cur=1;D.tut=99;D.builders=7;D.buildings=[];screen='home';quality='high';
+   resetTouch();engine.overlay.style.display=mode==='live'?'block':'none';fit();
+   // Reserve the legal land footprint and firing lanes. 149 towers occupy a
+   // central 3-tile grid with a free lane beside each 2x2 tower.
+   const occ=new Uint8Array(MAP*MAP),mx=MAP/2,my=MAP/2,sites=[];
+   const free=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)if(terrainBlocks(i+.5,j+.5)||occ[j*MAP+i])return false;return true};
+   const reserve=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)occ[j*MAP+i]=1};
+   const add=(k,x,y,lv=15)=>{let b={id:D.next++,x,y,k,lv};D.buildings.push(b);return b};
+   const HQ=B.hq.size;
+   for(let y=2;y<MAP-HQ-1;y++)for(let x=2;x<MAP-HQ-1;x++)if(free(x,y,HQ,HQ))sites.push({x,y,d:(x+HQ/2-mx)**2+(y+HQ/2-my)**2});
+   sites.sort((a,b)=>a.d-b.d||a.y-b.y||a.x-b.x);const home=sites[0];if(!home)throw Error('No HQ site');add('hq',home.x,home.y,25);reserve(home.x,home.y,HQ,HQ);
+   const candidates=[];
+   for(let y=2;y<MAP-4;y+=3)for(let x=2;x<MAP-4;x+=3)if(free(x,y,3,3))candidates.push({x,y,d:(x+1.5-mx)**2+(y+1.5-my)**2});
+   candidates.sort((a,b)=>a.d-b.d||a.y-b.y||a.x-b.x);
+   if(candidates.length<N_TOWERS)throw Error('Only '+candidates.length+' valid tower sites');
+   for(const {x,y} of candidates.slice(0,N_TOWERS)){const b=add('slingshot',x,y);b.kit=towerKit.slice();b.powerLv=1;b.rangeLv=1;reserve(x,y,3,3)}
+   const wallSites=[];for(let y=1;y<MAP-1;y++)for(let x=1;x<MAP-1;x++)if(free(x,y,1,1))wallSites.push({x,y,d:(x-mx)**2+(y-my)**2});
+   wallSites.sort((a,b)=>a.d-b.d||a.y-b.y||a.x-b.x);
+   if(wallSites.length<400)throw Error('Missing wall sites');
+   for(const {x,y} of wallSites.slice(0,400))add('wall',x,y);
    if(D.buildings.length!==550||hqLv()!==25)throw Error('Bad base fixture');
-   screen='raid';startRaid(1,{buildings:D.buildings,army:{fork:count,sling:count},seed:123,cats:[],heroes:{},loot:{honey:0,veggie:0,syrup:0},startedAt:clock,localDeadline:clock+300000,specVersion:1});
-   // Cluster in front of the fortress: spread across the complete line, same
-   // seeded placement across both renderers. High hp prevents death dropping
-   // the sample below its required population; actual AI/attacks still run.
+   screen='raid';startRaid(1,{buildings:D.buildings,army:{maker:count,maker2:count,maker3:count},makers:blueprints,studioLevel:11,seed:123,cats:[],heroes:{},loot:{honey:0,veggie:0,syrup:0},startedAt:clock,localDeadline:clock+3600000,specVersion:1});
+   const towers=R.buildings.filter(b=>b.kit),kinds=Object.keys(blueprints);
+   if(towers.length!==N_TOWERS||kinds.some(k=>!R.makers[k]))throw Error('Custom kit setup failed');
+   // Spread raiders over all towers, already within real weapon range.
+   // High HP is test-only; actual volleys, projectile travel and damage still execute.
+   R.buildings.forEach(b=>{b.hp=b.max=100000000});
    for(let i=0;i<count;i++){
-     const col=i%45,row=Math.floor(i/45);
-     R.troops.push({side:'duck',kind:i%3?'fork':'sling',hp:100000,max:100000,lv:1,dir:2,x:x0+col+.2,y:y0+34.1+row*.45,born:clock-2000,cool:.2,commandId:i});
+     const b=towers[Math.floor(i*N_TOWERS/count)],slot=i%2,kind=kinds[i%kinds.length],x=b.x+2.45,y=b.y+.45+slot*1.05;
+     R.troops.push({side:'duck',kind,hp:100000000,max:100000000,lv:1,dir:2,x,y,born:clock-2000,cool:0,commandId:i,target:b,safeX:x,safeY:y});
    }
-   R.started=true;R.deployed=count;R.pick=null;crowdedRaid=true;
-   tuneSceneResolution();fit();centerCamera(12,{x:x0+23,y:y0+29});baseCam={x:cam.x,y:cam.y,s:cam.s};
+   // Aim every tower at its actual nearest duck before tick one so turn time
+   // cannot disguise the simultaneous full-volley stress condition.
+   for(const b of towers){const c=center(b);let best=Infinity,t=null;for(const d of R.troops){const ds=(d.x-c.x)**2+(d.y-c.y)**2;if(ds<best){best=ds;t=d}}b.aim=Math.atan2(t.y-c.y,t.x-c.x);b.cool=0;if(best>b.parts.range**2)throw Error('Tower out of firing range')}
+   R.started=true;R.deployed=count;R.pick=null;R.army={};R.time=3600;crowdedRaid=true;
+   tuneSceneResolution();fit();centerCamera(Math.min(14,view.h/36),{x:mx+1,y:my+1});baseCam={x:cam.x,y:cam.y,s:cam.s};
    if(pan==='pan'){gesture={cx:cam.x,cy:cam.y,moved:true,lastPan:0,pinch:false};}
    if(R.troops.length!==count||R.buildings.length!==550)throw Error('Invalid fixture');
-   return {troops:R.troops.length,buildings:R.buildings.length,walls:R.buildings.filter(b=>b.k==='wall').length,towers:R.buildings.filter(b=>b.kit).length,dpr:view.dpr,camera:{...cam}};
+   return {troops:R.troops.length,buildings:R.buildings.length,walls:R.buildings.filter(b=>b.k==='wall').length,towers:towers.length,dpr:view.dpr,camera:{...cam}};
  }
  function step(i){
    clock+=50;last=clock;
+   combat.tickD.clear();combat.tickT.clear();
    const sim0=performance.now();advanceRaid(.05);const sim=performance.now()-sim0;
+   combat.ticks++;combat.peakD=Math.max(combat.peakD,combat.tickD.size);combat.peakT=Math.max(combat.peakT,combat.tickT.size);combat.peakShots=Math.max(combat.peakShots,R.shots.length);
+   if(combat.ticks===1){combat.firstD=combat.tickD.size;combat.firstT=combat.tickT.size;combat.firstShots=R.shots.length}
+
    if(R.troops.length!==nUnits||R.over)throw Error('Population/raid changed: '+R.troops.length);
    let a=performance.now();
    if(panMode==='pan'){
@@ -170,7 +240,7 @@
  }
  function hashBattle(){let h=0;for(const u of R.troops)h=(Math.imul(h,31)+Math.round((u.x*1000+u.y+u.hp)*1e5))|0;return h;}
  async function run(count,mode,pan,frames=72){
-   const token=++gen;metric.textContent='กำลังเตรียม '+mode+'…';
+   const token=++gen;metric.textContent='กำลังเตรียม '+mode+'…';hud.textContent='กำลังวัด '+mode+'…';
    await ensure(mode);if(token!==gen)throw Error('LAB_CANCELLED');
    await warm(count,mode,pan,token);metric.textContent=mode+' • '+count+' troops';
    let times=[],draws=[],sims=[],visible=[],active=[],calls=[],tris=[],models=[],shots=0,fx=0,rd=drawCount,t=await raf();
@@ -181,15 +251,15 @@
    }
    // wait for last scheduled compositor frame before timestamping end.
    const end=await raf();const elapsed=end-t+times.reduce((a,b)=>a+b,0);
-   const result={mode,count,pan,frames,elapsedMs:elapsed,fps:(frames+1)*1000/elapsed,frameP50:q(times,.5),frameP95:q(times,.95),drawP50:q(draws,.5),drawP95:q(draws,.95),simP95:q(sims,.95),renderFPS:(drawCount-rd)*1000/elapsed,visibleMean:mean(visible),visibleMin:Math.min(...visible),activeMin:Math.min(...active),maxShots:shots,maxFx:fx,modelCallsMax:Math.max(...calls),modelTrisMax:Math.max(...tris),modelsMax:Math.max(...models),hash:hashBattle(),dpr:view.dpr,renderer:engine.device,meshTriangles:engine.tris};
-   metric.textContent=mode+' | '+count+' troops | '+result.fps.toFixed(1)+' FPS | '+pan;
+   const result={mode,count,pan,frames,elapsedMs:elapsed,fps:(frames+1)*1000/elapsed,frameP50:q(times,.5),frameP95:q(times,.95),drawP50:q(draws,.5),drawP95:q(draws,.95),simP95:q(sims,.95),renderFPS:(drawCount-rd)*1000/elapsed,visibleMean:mean(visible),visibleMin:Math.min(...visible),activeMin:Math.min(...active),maxShots:shots,maxFx:fx,modelCallsMax:Math.max(...calls),modelTrisMax:Math.max(...tris),modelsMax:Math.max(...models),hash:hashBattle(),dpr:view.dpr,renderer:engine.device,meshTriangles:engine.tris,combat:combatState(),fxMode};
+   showStats(result.fps.toFixed(1));
    return result;
  }
  async function demo(){
    const token=++gen,requested=controls('lab-mode').value,count=Number(controls('lab-count').value),pan=controls('lab-pan').value;
    // Start without waiting for WebGL/model compilation. A mode failure cannot lock the UI.
    let mode=requested;
-   say(requested==='original'?defaultHelp:'กำลังเตรียม '+requested+' • เปลี่ยนกลับเป็น 2D ได้ตลอด');
+   hud.textContent='กำลังเตรียม '+requested+'…';say(requested==='original'?defaultHelp:'กำลังเตรียม '+requested+' • เปลี่ยนกลับเป็น 2D ได้ตลอด');
    try{if(mode!=='original')await ensure(mode)}catch(e){
      if(token!==gen)return;
      mode='original';controls('lab-mode').value='original';
@@ -197,14 +267,14 @@
    }
    if(token!==gen)return;
    if(mode===requested)say(defaultHelp);
-   try{setup(count,mode,pan);metric.textContent='กำลังแสดงสนาม '+count+' ตัว…';draw(.05)}
+   try{fxMode=controls('lab-fx').value;setup(count,mode,pan);showStats(null);draw(.05)}
    catch(e){metric.textContent='เปิดสนามไม่สำเร็จ: '+e.message;say('ลองกดเริ่มใหม่ • ไม่กระทบเกมจริง');return}
    let i=0,t0=performance.now(),f=0;
    function frame(t){
      if(token!==gen)return;
      requestAnimationFrame(frame);
      try{const d=step(i++);f++;if(t-t0>=1000){
-       metric.textContent=mode+' • '+(f*1000/(t-t0)).toFixed(1)+' FPS • ทหาร '+d.active+' • อาคาร 150 + กำแพง 400';f=0;t0=t
+       showStats((f*1000/(t-t0)).toFixed(1));f=0;t0=t
      }}catch(e){gen++;metric.textContent='การทดสอบหยุด: '+e.message;say('กดเริ่มใหม่หรือเลือกโหมดอื่นได้')}
    }requestAnimationFrame(frame);
  }
@@ -212,7 +282,8 @@
  const start=()=>{if(!comparing)demo().catch(e=>{metric.textContent=e.message;say('กดเริ่มใหม่ได้')})};
  controls('lab-start').onclick=start;
  for(const id of ['lab-mode','lab-count','lab-pan'])controls(id).onchange=start;
- const cmp=controls('lab-compare'),other=['lab-start','lab-mode','lab-count','lab-pan','lab-zoom-in','lab-zoom-out','lab-center'];
+ controls('lab-fx').onchange=()=>{fxMode=controls('lab-fx').value};
+ const cmp=controls('lab-compare'),other=['lab-start','lab-mode','lab-count','lab-pan','lab-zoom-in','lab-zoom-out','lab-center','lab-fx'];
  cmp.onclick=async()=>{
    if(comparing){gen++;say('หยุดการเปรียบเทียบแล้ว');return}
    comparing=true;gen++;resetTouch();
@@ -221,10 +292,10 @@
    try{
      for(const mode of ['original','atlas','live']){
        say('วัด '+mode+' ('+(results.length+1)+'/3) • กดหยุดได้');
-       try{const r=await run(count,mode,pan,60);results.push(mode+' '+r.fps.toFixed(1))}
+       try{const r=await run(count,mode,pan,36);results.push(mode+' '+r.fps.toFixed(1))}
        catch(e){if(e.message==='LAB_CANCELLED')throw e;results.push(mode+' ไม่รองรับ')}
      }
-     metric.textContent='ทหาร '+count+' • '+results.join(' / ')+' FPS';say('วัดเสร็จแล้ว • กดเริ่มใหม่เพื่อกลับสนาม');
+     metric.textContent='ทหาร '+count+' • '+results.join(' / ')+' FPS';hud.textContent='วัดเสร็จ • กด ☰';drawerOpen(true);say('วัดเสร็จแล้ว • กดเริ่มใหม่เพื่อกลับสนาม');
    }catch(e){if(e.message!=='LAB_CANCELLED')metric.textContent=e.message}
    finally{other.forEach(id=>controls(id).disabled=false);cmp.textContent='เปรียบเทียบ FPS';comparing=false}
  };

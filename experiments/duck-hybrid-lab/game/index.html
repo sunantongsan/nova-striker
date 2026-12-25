@@ -560,14 +560,20 @@ body>:not(#world):not(#hybrid-world):not(#lab-map-input):not(#lab-controls):not(
 #world{z-index:0!important;pointer-events:none}
 #lab-map-input{position:fixed;inset:0;width:100vw;height:100vh;z-index:90000;touch-action:none;display:block!important;pointer-events:auto!important;cursor:grab;outline:none}
 #lab-map-input:active{cursor:grabbing}
-#lab-controls{position:fixed;left:8px;right:8px;top:7px;z-index:99999;pointer-events:auto!important;background:rgba(255,250,232,.96);border:1px solid #b2d4a5;border-radius:11px;padding:7px 9px;font:13px system-ui;color:#234437;box-shadow:0 2px 7px #213b3438;display:flex;flex-wrap:wrap;align-items:center;gap:5px;touch-action:manipulation}
-#lab-controls select,#lab-controls button{border:1px solid #bdd1ae;border-radius:7px;padding:7px 8px;min-height:38px;background:white;color:#234437;font:13px system-ui;touch-action:manipulation}
-#lab-controls button{background:#dcf2b9}
-#lab-controls button:active{background:#9dd17e;transform:scale(.97)}
-#lab-controls :disabled{opacity:.5}
-#lab-metrics{font-variant-numeric:tabular-nums;flex:1 1 100%;font-size:12px;line-height:1.25}
-#lab-message{flex:1 1 100%;font-size:11px;color:#33573f;min-height:14px}
-#lab-controls[hidden]{display:none!important}
+#lab-controls{position:fixed;inset:0;z-index:99999;pointer-events:none!important;font:13px system-ui;color:#234437}
+#lab-toggle{position:absolute;top:max(6px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));height:40px;min-width:46px;border:1px solid #bed5b6;background:#fff9e8e8;color:#254635;border-radius:11px;padding:0 10px;pointer-events:auto!important;font:700 13px system-ui;touch-action:manipulation;box-shadow:0 2px 7px #142c3550}
+#lab-hud{position:absolute;left:max(7px,env(safe-area-inset-left));top:max(6px,env(safe-area-inset-top));background:#193d3bdc;color:white;padding:5px 8px;border-radius:6px;font:700 12px/1.2 system-ui;white-space:nowrap;max-width:calc(100vw - 73px);overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#lab-drawer{position:absolute;right:max(8px,env(safe-area-inset-right));top:53px;width:min(274px,85vw);max-height:calc(100dvh - 62px);padding:11px;border:1px solid #b2d4a5;border-radius:12px;background:#fff9eafa;box-shadow:0 5px 18px #142c3555;display:grid;gap:8px;overflow-y:auto;overscroll-behavior:contain;transform:translateX(calc(100% + 20px));opacity:0;visibility:hidden;pointer-events:none;transition:transform .18s ease-out,opacity .18s,visibility .18s}
+#lab-drawer.open{transform:translateX(0);opacity:1;visibility:visible;pointer-events:auto!important;touch-action:pan-y}
+#lab-drawer label{display:grid;grid-template-columns:80px 1fr;align-items:center;gap:6px;font-weight:700}
+#lab-drawer select,#lab-drawer button{min-width:0;border:1px solid #bdd1ae;border-radius:7px;padding:7px 8px;min-height:36px;background:white;color:#234437;font:13px system-ui;touch-action:manipulation}
+#lab-drawer button{background:#e0f3c9;font-weight:700}
+#lab-drawer button:active,#lab-toggle:active{background:#9dd17e;transform:scale(.97)}
+#lab-drawer :disabled{opacity:.5}
+#lab-drawer .lab-row{display:flex;gap:5px}
+#lab-drawer .lab-row>*{flex:1}
+#lab-metrics{font-variant-numeric:tabular-nums;font-size:12px;line-height:1.35;white-space:normal}
+#lab-message{font-size:11px;color:#33573f;min-height:14px}
 </style></head>
 <body>
 <div id="language-loading" role="status" aria-live="polite"><div class="load-status"><span>กำลังโหลดแพตช์ฐาน</span><progress max="3" aria-hidden="true"></progress><button id="language-load-retry" type="button" class="btn" hidden>ลองอีกครั้ง</button></div></div>
@@ -1441,11 +1447,13 @@ body #home-ui .home-actions #duck-community-shortcut small{font-size:clamp(10px,
 .community-status{color:#8b4a23;font-size:13px;min-height:1em}
 </style>
 <div id="lab-map-input" aria-label="สนามทดลอง ลากนิ้วเพื่อเลื่อน ใช้สองนิ้วเพื่อซูม"></div>
-<div id="lab-controls"><b>Duck Clans LAB 2</b>
-<select id="lab-mode" aria-label="ระบบภาพ"><option value="original">2D เดิม</option><option value="atlas">2.5D</option><option value="live">Hybrid 3D</option></select>
-<select id="lab-count" aria-label="จำนวนทหาร"><option selected>100</option><option>200</option><option>300</option></select>
-<select id="lab-pan" aria-label="กล้อง"><option value="static">ลากเอง / กล้องนิ่ง</option><option value="pan">เลื่อนอัตโนมัติ</option></select>
-<button id="lab-start">เริ่มใหม่</button><button id="lab-compare">เปรียบเทียบ FPS</button>
-<button id="lab-zoom-out" aria-label="ซูมออก">−</button><button id="lab-zoom-in" aria-label="ซูมเข้า">+</button><button id="lab-center">คืนกล้อง</button>
-<span id="lab-metrics">กำลังเปิดสนาม 2D…</span><span id="lab-message">ลากนิ้วเพื่อเลื่อน • สองนิ้วเพื่อซูม • เลือกระบบภาพและจำนวนทหารได้</span></div>
-<script src="hybrid.js"></script><script src="lab.js"></script></body></html>
+<div id="lab-controls"><div id="lab-hud">กำลังเปิดสนาม…</div><button id="lab-toggle" aria-label="เปิดเมนูทดสอบ" aria-expanded="false" aria-controls="lab-drawer">☰</button>
+<div id="lab-drawer" aria-hidden="true" inert><b>Duck Clans LAB 3</b>
+<label>ระบบภาพ<select id="lab-mode" aria-label="ระบบภาพ"><option value="original">2D เดิม</option><option value="atlas">2.5D</option><option value="live" selected>Hybrid 3D</option></select></label>
+<label>ทหารประดิษฐ์<select id="lab-count" aria-label="จำนวนทหาร"><option>100</option><option>200</option><option selected>300</option></select></label>
+<label>กล้อง<select id="lab-pan" aria-label="กล้อง"><option value="static">ลากเอง / กล้องนิ่ง</option><option value="pan">เลื่อนอัตโนมัติ</option></select></label>
+<label>เอฟเฟกต์<select id="lab-fx" aria-label="เอฟเฟกต์"><option value="full" selected>เต็ม</option><option value="lite">ประหยัด</option></select></label>
+<div class="lab-row"><button id="lab-start">เริ่มรบใหม่</button><button id="lab-compare">เทียบ FPS</button></div>
+<div class="lab-row"><button id="lab-zoom-out" aria-label="ซูมออก">−</button><button id="lab-zoom-in" aria-label="ซูมเข้า">+</button><button id="lab-center">คืนกล้อง</button></div>
+<span id="lab-metrics">กำลังเตรียมสนาม…</span><span id="lab-message">ทหารและป้อมประดิษฐ์ยิงจริง • แตะแผนที่เพื่อซ่อนเมนู</span></div>
+</div><script src="hybrid.js"></script><script src="lab.js"></script></body></html>
