@@ -51,10 +51,11 @@
     66,
     67,
     68,
-    69
+    69,
+    70
   ],
-  "contentVersion": 279,
-  "label": "0.4.15-duck-account",
+  "contentVersion": 280,
+  "label": "0.4.32-duck-clans",
   "maxBytes": 67108864,
   "titan342": true,
   "duckBase": {
@@ -76,7 +77,8 @@
       66,
       67,
       68,
-      69
+      69,
+      70
     ]
   }
 }

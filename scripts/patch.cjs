@@ -45,7 +45,7 @@ function build(source=root,output=path.join(root,'patch-dist')){
  }
  const manifest=publishManifest(config.nativeVersion);
  for(const version of config.compatibleNativeVersions||[])publishManifest(version);
- fs.writeFileSync(path.join(output,'index.html'),'<!doctype html><meta charset="utf-8"><title>Nova Striker Updates</title><p>Nova Striker game content delivery</p>');
+ fs.writeFileSync(path.join(output,'index.html'),'<!doctype html><meta charset="utf-8"><title>Duck Clans Updates</title><p>Duck Clans game content delivery</p>');
  if(config.duckBase){
   const base=path.join(source,'features/duck-base'),art=path.join(base,'assets');
   const images=fs.existsSync(art)?fs.readdirSync(art):[];
