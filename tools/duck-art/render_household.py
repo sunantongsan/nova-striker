@@ -389,7 +389,7 @@ REST={'popcorn':5,'microwave':3,'dryer':4}
 def wipe():
     for o in list(bpy.data.objects):bpy.data.objects.remove(o,do_unlink=True)
 def tower(t):
-    import time;T=time.time();fn=globals()[kind];sc=bpy.context.scene;wipe();K.R.seed(4)
+    import time;T=time.time();fn=globals().get('tower_'+kind) or globals()[kind];sc=bpy.context.scene;wipe();K.R.seed(4)
     stage(round(CELL*SS),CELL/PPU,FOCUS,20);keep=set(sc.objects)
     fn(t,0);base=set(sc.objects)-keep;before=set(sc.objects);fn(t,1);head=set(sc.objects)-before
     pivot=link(bpy.data.objects.new('turn',None))

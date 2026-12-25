@@ -602,12 +602,6 @@ for (var fl = 1; fl <= MAX_LV; fl++) {
 }
 flameStages.byLevel = [null].concat(flameStages);
 ART.turrets.flamecrew = { stages: flameStages };
-var carrotStages = Array.from({length:MAX_LV}, function (_, i) {
-  var level = i + 1, skin = level >= 15 ? 15 : level >= 10 ? 10 : Math.min(level, 5);
-  return {file:'carrottower_' + skin + '.webp', cell:224, ax:112, ay:148, ppu:64, columns:5, restAim:0};
-});
-carrotStages.byLevel = [null].concat(carrotStages);
-ART.turrets.carrottower = {stages:carrotStages};
 // Household towers: five sculpts with three paint steps each. reach/height/side place the muzzle in tiles, pivot is
 // where the head sits on its base, coils are the spark tips on the microwave roof (forward, side, height).
 var HOUSEHOLD = {
@@ -626,6 +620,18 @@ Object.keys(HOUSEHOLD).forEach(function (key) {
   }
   stages.byLevel = [null].concat(stages);
   ART.turrets[key] = { stages: stages };
+});
+// Starter towers, sculpted again: five sculpts with three paint steps each, on the household sheet.
+var SLING_PINS = [[{"tips":[[101.14,114.47],[146.39,80.53]],"R":[122.86,122.22],"P":[105.66,116.94]},{"tips":[[88.8,109.39],[147.93,91.02]],"R":[117.88,124.71],"P":[108.57,115.48]},{"tips":[[80.0,101.15],[144.0,101.15]],"R":[112.0,125.59],"P":[112.0,114.97]},{"tips":[[76.07,91.02],[135.2,109.39]],"R":[106.12,124.71],"P":[115.43,115.48]},{"tips":[[77.61,80.53],[122.86,114.47]],"R":[101.14,122.22],"P":[118.34,116.94]},{"tips":[[84.38,71.28],[108.87,115.62]],"R":[97.81,118.48],"P":[120.28,119.12]},{"tips":[[95.36,64.67],[95.36,112.67]],"R":[96.64,114.07],"P":[120.96,121.69]},{"tips":[[108.87,61.72],[84.38,106.07]],"R":[97.81,109.66],"P":[120.28,124.26]},{"tips":[[122.86,62.88],[77.61,96.82]],"R":[101.14,105.92],"P":[118.34,126.44]},{"tips":[[135.2,67.96],[76.07,86.33]],"R":[106.12,103.43],"P":[115.43,127.9]},{"tips":[[144.0,76.19],[80.0,76.19]],"R":[112.0,102.55],"P":[112.0,128.41]},{"tips":[[147.93,86.33],[88.8,67.96]],"R":[117.88,103.43],"P":[108.57,127.9]},{"tips":[[146.39,96.82],[101.14,62.88]],"R":[122.86,105.92],"P":[105.66,126.44]},{"tips":[[139.62,106.07],[115.13,61.72]],"R":[126.19,109.66],"P":[103.72,124.26]},{"tips":[[128.64,112.67],[128.64,64.67]],"R":[127.36,114.07],"P":[103.04,121.69]},{"tips":[[115.13,115.62],[139.62,71.28]],"R":[126.19,118.48],"P":[103.72,119.12]}],[{"tips":[[99.33,112.44],[148.2,75.78]],"R":[122.86,120.1],"P":[105.66,115.67]},{"tips":[[86.44,106.74],[150.3,86.9]],"R":[117.88,122.6],"P":[108.57,114.21]},{"tips":[[77.44,97.77],[146.56,97.77]],"R":[112.0,123.47],"P":[112.0,113.7]},{"tips":[[73.7,86.9],[137.56,106.74]],"R":[106.12,122.6],"P":[115.43,114.21]},{"tips":[[75.8,75.78],[124.67,112.44]],"R":[101.14,120.1],"P":[118.34,115.67]},{"tips":[[83.4,66.12],[109.85,114.01]],"R":[97.81,116.36],"P":[120.28,117.85]},{"tips":[[95.36,59.37],[95.36,111.21]],"R":[96.64,111.95],"P":[120.96,120.42]},{"tips":[[109.85,56.56],[83.4,104.46]],"R":[97.81,107.55],"P":[120.28,122.99]},{"tips":[[124.67,58.13],[75.8,94.79]],"R":[101.14,103.81],"P":[118.34,125.17]},{"tips":[[137.56,63.84],[73.7,83.68]],"R":[106.12,101.31],"P":[115.43,126.63]},{"tips":[[146.56,72.81],[77.44,72.81]],"R":[112.0,100.43],"P":[112.0,127.14]},{"tips":[[150.3,83.68],[86.44,63.84]],"R":[117.88,101.31],"P":[108.57,126.63]},{"tips":[[148.2,94.79],[99.33,58.13]],"R":[122.86,103.81],"P":[105.66,125.17]},{"tips":[[140.6,104.46],[114.15,56.56]],"R":[126.19,107.55],"P":[103.72,122.99]},{"tips":[[128.64,111.21],[128.64,59.37]],"R":[127.36,111.95],"P":[103.04,120.42]},{"tips":[[114.15,114.01],[140.6,66.12]],"R":[126.19,116.36],"P":[103.72,117.85]}],[{"tips":[[97.52,109.56],[150.01,70.19]],"R":[122.86,117.14],"P":[105.66,113.55]},{"tips":[[84.07,103.24],[152.66,81.93]],"R":[117.88,119.63],"P":[108.57,112.09]},{"tips":[[74.88,93.53],[149.12,93.53]],"R":[112.0,120.51],"P":[112.0,111.58]},{"tips":[[71.34,81.93],[139.93,103.24]],"R":[106.12,119.63],"P":[115.43,112.09]},{"tips":[[73.99,70.19],[126.48,109.56]],"R":[101.14,117.14],"P":[118.34,113.55]},{"tips":[[82.42,60.11],[110.83,111.55]],"R":[97.81,113.4],"P":[120.28,115.73]},{"tips":[[95.36,53.21],[95.36,108.89]],"R":[96.64,108.99],"P":[120.96,118.3]},{"tips":[[110.83,50.56],[82.42,102.0]],"R":[97.81,104.58],"P":[120.28,120.87]},{"tips":[[126.48,52.54],[73.99,91.91]],"R":[101.14,100.84],"P":[118.34,123.06]},{"tips":[[139.93,58.87],[71.34,80.18]],"R":[106.12,98.35],"P":[115.43,124.51]},{"tips":[[149.12,68.57],[74.88,68.57]],"R":[112.0,97.47],"P":[112.0,125.02]},{"tips":[[152.66,80.18],[84.07,58.87]],"R":[117.88,98.35],"P":[108.57,124.51]},{"tips":[[150.01,91.91],[97.52,52.54]],"R":[122.86,100.84],"P":[105.66,123.06]},{"tips":[[141.58,102.0],[113.17,50.56]],"R":[126.19,104.58],"P":[103.72,120.87]},{"tips":[[128.64,108.89],[128.64,53.21]],"R":[127.36,108.99],"P":[103.04,118.3]},{"tips":[[113.17,111.55],[141.58,60.11]],"R":[126.19,113.4],"P":[103.72,115.73]}],[{"tips":[[95.71,107.54],[151.82,65.45]],"R":[122.86,115.02],"P":[105.66,112.28]},{"tips":[[81.71,100.59],[155.03,77.81]],"R":[117.88,117.52],"P":[108.57,110.83]},{"tips":[[72.32,90.15],[151.68,90.15]],"R":[112.0,118.39],"P":[112.0,110.31]},{"tips":[[68.97,77.81],[142.29,100.59]],"R":[106.12,117.52],"P":[115.43,110.83]},{"tips":[[72.18,65.45],[128.29,107.54]],"R":[101.14,115.02],"P":[118.34,112.28]},{"tips":[[81.44,54.95],[111.81,109.94]],"R":[97.81,111.28],"P":[120.28,114.46]},{"tips":[[95.36,47.91],[95.36,107.43]],"R":[96.64,106.87],"P":[120.96,117.03]},{"tips":[[111.81,45.4],[81.44,100.39]],"R":[97.81,102.47],"P":[120.28,119.61]},{"tips":[[128.29,47.8],[72.18,89.89]],"R":[101.14,98.73],"P":[118.34,121.79]},{"tips":[[142.29,54.75],[68.97,77.53]],"R":[106.12,96.23],"P":[115.43,123.24]},{"tips":[[151.68,65.19],[72.32,65.19]],"R":[112.0,95.35],"P":[112.0,123.75]},{"tips":[[155.03,77.53],[81.71,54.75]],"R":[117.88,96.23],"P":[108.57,123.24]},{"tips":[[151.82,89.89],[95.71,47.8]],"R":[122.86,98.73],"P":[105.66,121.79]},{"tips":[[142.56,100.39],[112.19,45.4]],"R":[126.19,102.47],"P":[103.72,119.61]},{"tips":[[128.64,107.43],[128.64,47.91]],"R":[127.36,106.87],"P":[103.04,117.03]},{"tips":[[112.19,109.94],[142.56,54.95]],"R":[126.19,111.28],"P":[103.72,114.46]}],[{"tips":[[93.9,104.66],[153.63,59.86]],"R":[122.86,112.06],"P":[105.66,110.17]},{"tips":[[79.34,97.09],[157.39,72.84]],"R":[117.88,114.55],"P":[108.57,108.71]},{"tips":[[69.76,85.91],[154.24,85.91]],"R":[112.0,115.43],"P":[112.0,108.2]},{"tips":[[66.61,72.84],[144.66,97.09]],"R":[106.12,114.55],"P":[115.43,108.71]},{"tips":[[70.37,59.86],[130.1,104.66]],"R":[101.14,112.06],"P":[118.34,110.17]},{"tips":[[80.46,48.94],[112.79,107.48]],"R":[97.81,108.32],"P":[120.28,112.35]},{"tips":[[95.36,41.75],[95.36,105.11]],"R":[96.64,103.91],"P":[120.96,114.92]},{"tips":[[112.79,39.39],[80.46,97.93]],"R":[97.81,99.5],"P":[120.28,117.49]},{"tips":[[130.1,42.21],[70.37,87.01]],"R":[101.14,95.77],"P":[118.34,119.67]},{"tips":[[144.66,49.78],[66.61,74.03]],"R":[106.12,93.27],"P":[115.43,121.13]},{"tips":[[154.24,60.95],[69.76,60.95]],"R":[112.0,92.39],"P":[112.0,121.64]},{"tips":[[157.39,74.03],[79.34,49.78]],"R":[117.88,93.27],"P":[108.57,121.13]},{"tips":[[153.63,87.01],[93.9,42.21]],"R":[122.86,95.77],"P":[105.66,119.67]},{"tips":[[143.54,97.93],[111.21,39.39]],"R":[126.19,99.5],"P":[103.72,117.49]},{"tips":[[128.64,105.11],[128.64,41.75]],"R":[127.36,103.91],"P":[103.04,114.92]},{"tips":[[111.21,107.48],[143.54,48.94]],"R":[126.19,108.32],"P":[103.72,112.35]}]], BOX_PINS = [[[147.3,114.3],[131.1,122.42],[112.0,125.27],[92.9,122.42],[76.7,114.3],[65.88,102.15],[62.08,87.83],[65.88,73.5],[76.7,61.35],[92.9,53.24],[112.0,50.39],[131.1,53.24],[147.3,61.35],[158.12,73.5],[161.92,87.83],[158.12,102.15]],[[150.92,111.94],[133.06,120.88],[112.0,124.03],[90.94,120.88],[73.08,111.94],[61.15,98.54],[56.96,82.75],[61.15,66.95],[73.08,53.56],[90.94,44.61],[112.0,41.47],[133.06,44.61],[150.92,53.56],[162.85,66.95],[167.04,82.75],[162.85,98.54]],[[153.63,108.89],[134.53,118.47],[112.0,121.83],[89.47,118.47],[70.37,108.89],[57.6,94.57],[53.12,77.67],[57.6,60.77],[70.37,46.44],[89.47,36.87],[112.0,33.51],[134.53,36.87],[153.63,46.44],[166.4,60.77],[170.88,77.67],[166.4,94.57]],[[156.35,107.54],[136.0,117.74],[112.0,121.32],[88.0,117.74],[67.65,107.54],[54.05,92.28],[49.28,74.28],[54.05,56.28],[67.65,41.02],[88.0,30.82],[112.0,27.24],[136.0,30.82],[156.35,41.02],[169.95,56.28],[174.72,74.28],[169.95,92.28]],[[159.07,106.19],[137.47,117.01],[112.0,120.81],[86.53,117.01],[64.93,106.19],[50.51,90.0],[45.44,70.89],[50.51,51.79],[64.93,35.6],[86.53,24.77],[112.0,20.97],[137.47,24.77],[159.07,35.6],[173.49,51.79],[178.56,70.89],[173.49,90.0]]];
+[['slingshot','sling',2],['boxtower','box',2],['carrottower','carrot',3]].forEach(function (row) {
+  var stages = [];
+  for (var lv = 1; lv <= MAX_LV; lv++) {
+    var tier = stageOf(lv) - 1, st = {file:row[1] + '_' + String(lv).padStart(2,'0') + '.webp', cell:224, ax:112, ay:156.4, ppu:64, columns:5, restAim:row[2]*Math.PI/8};
+    if (row[1] === 'sling') { st.lookout = true; st.band = {bw:4.6 + .3*tier, pw:12, dirs:SLING_PINS[tier]}; }
+    if (row[1] === 'box') { st.lookout = true; st.lenses = BOX_PINS[tier]; }
+    stages.push(st);
+  }
+  stages.byLevel = [null].concat(stages); ART.turrets[row[0]] = {stages:stages};
 });
 var WALL_ART = [null];
 for (var wallLv = 1; wallLv <= MAX_LV; wallLv++) {
@@ -2257,6 +2263,7 @@ function season(o, base, from, spice) {
   else if (spice === 'garlic') o.garlic = T + 2.5;
   else if (spice === 'ice' && !(o.ice > 0) && !(o.thawAt > T)) { o.ice = .5; o.thawAt = T + 3.5; }
 }
+var rollChest = null, charmOf = function () { return null; };   // set by src/096-loot.js on the player's own device
 var TURRET_SFX = { carrottower: 'twang', slingshot: 'twang', boxtower: 'pew', mortar: 'toaster', watergun: 'spray', chili: 'flame', flamecrew: 'flame', popcorn: 'twang', microwave: 'zap', dryer: 'blower' };
 var LAND_SFX = { rock: 'stone', toast: 'boom', water: 'water', chili: 'sizzle', tomato: 'squish', popcorn: 'cracker', rocket: 'cracker', cracker: 'cracker', pebble: 'thud', feather: 'thud', magic: 'chime' };
 var CRY = { fork: 'quackHi', fork_rocket: 'quackHi', thief: 'quackHi', digger: 'quackHi', duckling: 'peep', sling: 'quackHi', giant: 'quackLo', pot: 'quackLo', bomber: 'quackHi', chef: 'quack', nurse: 'quack',
@@ -2667,7 +2674,7 @@ function blowTick(t, dt) {
 function turretTick(b, dt) {
   if(!b.dead&&(b.ice||b.burning)&&kitStatus(b,dt))return;
   var d = B[b.k]; if (b.beamOn && b.frozenUntil>R.aidClock) { b.beamOn = null; b.heat = 0; } if (d.kind !== 'defense' || b.dead || b.frozenUntil>R.aidClock) return; b.cool -= b.sticky>R.aidClock ? dt*.7 : dt;
-  var c = center(b), lv = b.lv, range = b.parts?b.parts.range:d.range, r2 = range * range, m2 = (d.minRange || 0) * (d.minRange || 0), target = null, best = 1e9, T = R.now || battleClock(), ducks = R.ducks || R.troops;
+  var c = center(b), lv = b.lv, charm = charmOf(b), range = b.parts?b.parts.range:d.range+(charm&&charm[0]==='scope'?1.5:0), r2 = range * range, m2 = (d.minRange || 0) * (d.minRange || 0), target = null, best = 1e9, T = R.now || battleClock(), ducks = R.ducks || R.troops;
   for (var i = 0; i < ducks.length; i++) { var o = ducks[i]; if (o.dead || o.side !== 'duck' || o.under || o.invis > T) continue; var air = !!U[o.kind].air; if (air ? !d.air && !(b.kit&&(b.kit.includes(3,2)||b.kit.includes(29,2))) : !d.ground) continue;
     var dx = o.x - c.x, dy = o.y - c.y, dd = dx * dx + dy * dy; if (dd <= r2 && dd >= m2 && dd < best) { best = dd; target = o; } }
   for (var zone of R.aidZones) {
@@ -2696,7 +2703,7 @@ function turretTick(b, dt) {
     if (b.press < .38) return;
   }
   if (b.cool <= 0 && Math.abs(diff) < .35) {
-    b.cool = d.rate; b.fire = T; signalHqDefense(T); if (d.shot !== 'beam' || b.heat < .4 || R.tick % 20 < 5) sfx(TURRET_SFX[b.k] || 'shot');
+    b.cool = d.rate*(charm&&charm[0]==='bands'?.74:1); b.fire = T; signalHqDefense(T); if (d.shot !== 'beam' || b.heat < .4 || R.tick % 20 < 5) sfx(TURRET_SFX[b.k] || 'shot');
     if(b.parts){
       b.cool=b.parts.delay;
       var amount=grow(d.dmg,lv,1.17)*b.parts.power;
@@ -2733,7 +2740,7 @@ function turretTick(b, dt) {
     } else if (d.shot === 'carrot') {
       var barrelStep = Math.min(lv, 5) - 1, reach = .68 + .032 * barrelStep;
       shoot(b, target, 'carrot', grow(d.dmg, lv, 1.17), 0, 9, c.x + Math.cos(b.aim)*reach,
-        c.y + Math.sin(b.aim)*reach - .09, 1.75 + .060*barrelStep);
+        c.y + Math.sin(b.aim)*reach - .09, 1.18 + .030*barrelStep);
     } else if (d.shot === 'toast') {
       b.press = 0;
       var side = toasterFacing(b);
@@ -2885,6 +2892,7 @@ function endRaid() {
   ['honey','veggie','syrup'].forEach(function (key) { got[key] = Math.floor(R.taken[key]); });
   R.result = {cat:true, stars:score, newStars:gained, pct:R.pct || 0, got:got, coins:0, medalsEarned:gained}; // cat raids give no diamonds
   R.result.noticeKey = 'cat-' + now();
+  if (rollChest) R.result.prize = rollChest(R.level, score, gained);
   grantCatLoot(R.result, 1);
   allianceEarn(score);
   if (R.allyUsed) allianceSpendNest();
@@ -2916,6 +2924,7 @@ function playCatBonus(result, actions) {
     result.bonusGranted = true;
     var awards = grantCatLoot(result, 2);
     writeSave();
+    if (result.prize && D.loot && D.loot.pend) { D.loot.pend.picks = 2; writeSave(); }
     if (R && R.result === result) goHome();
     hud(); delete awards.coin; flyResources(awards);
   }, unlock);
@@ -4680,7 +4689,7 @@ function upgradePresentation(b, model) {
   var hq = b.k === 'hq', crew = b.k === 'watergun' || b.k === 'chili';
   var restDir = crew ? 15 : 0;
   var atRest = b.aim === undefined || ((Math.round(b.aim/(Math.PI/8))%16)+16)%16 === restDir;
-  var carrot = b.k === 'carrottower' || !!HOUSEHOLD[b.k], barrel = b.k === 'carrottower' && b.lv <= 5;
+  var barrel = b.k === 'carrottower' || b.k === 'slingshot' || b.k === 'boxtower', carrot = barrel || !!HOUSEHOLD[b.k];
   var sheet = null, row = 0, size = model.size;
   if (hq || b.k==='lab' || b.k==='workshop') sheet = img('assembly_' + b.k + '_' + b.lv + '.webp');
   else if (!carrot && atRest) { sheet = img('upgrade_' + b.k + '.webp'); row = (b.lv-2)*size; }
@@ -7868,11 +7877,12 @@ function battleReport(raid, result) {
       loot.appendChild(item);
     });
     summary.appendChild(loot);
+    if (result.prize) { var chests = h('div','battle-chests'); result.prize.boxes.forEach(function () { chests.appendChild(chestSprite(result.prize.look)); }); summary.appendChild(chests); }
     if (result.back) summary.appendChild(h('p', 'battle-back', duckText('ล้างแค้นสำเร็จ ได้คืน ') + icon('honey') + ' +' + fmt(result.back)));
     if (result.expired) raidLine(summary,duckText(' · หมดเวลาส่งผลการบุก'));
     var catOffer = result.cat && !firstTutorialBattle && (result.coins || result.got.honey || result.got.veggie || result.got.syrup);
     var offer = raid.online && result.videoTicket;
-    var back = h('button', 'btn green battle-return', (result.cat || offer && !result.bonusGranted && !result.videoStarted) ? duckText('รับปกติ') : duckText('กลับฐาน'));
+    var back = h('button', 'btn green battle-return', (result.cat || offer && !result.bonusGranted && !result.videoStarted) ? duckText('รับปกติ') + (result.prize ? kitText(' + เปิด 1 หีบ',' + 1 box') : '') : duckText('กลับฐาน'));
     back.onclick = function () {
       if (R !== raid && screen !== 'home') return;
       if (offer) { result.offerClosed=true; writeSave(); }
@@ -7881,7 +7891,7 @@ function battleReport(raid, result) {
     var actions=h('div','battle-actions');
     actions.appendChild(back);
     if ((catOffer || offer && Date.now()<result.offerUntil) && !result.offerClosed && !result.bonusGranted && !result.videoStarted) {
-      var video=videoButton(duckText('ดูโฆษณา ×3')+(offer && result.videoDiamonds ? ' +💎'+result.videoDiamonds : ''), 'battle-return');
+      var video=videoButton(duckText('ดูโฆษณา ×3')+(result.prize && result.prize.boxes.length > 1 ? kitText(' + สุ่มเปิด 2 หีบ',' + 2 random boxes') : '')+(offer && result.videoDiamonds ? ' +💎'+result.videoDiamonds : ''), 'battle-return');
       video.onclick=function () { if (result.cat) playCatBonus(result, actions); else if (canPlayRewardedVideo()) waitDuckVideo(cachedDuckVideo,function(){startRaidVideo(result);},function(){redrawRaidOffer(result);},function(){return R===raid && !result.offerClosed && !result.videoStarted && !result.bonusGranted;},result.offerUntil); };
       actions.appendChild(video);
     } else if (offer && result.videoStarted && !result.bonusGranted) raidLine(summary,duckText('กำลังยืนยันโบนัส · กลับฐานได้เลย'));
@@ -11316,6 +11326,284 @@ homeTick = (function (raw) { return function () {
     '.raid-report{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;margin:8px 0;border-radius:14px;background:#fff8e6;border:2px solid #f0dcae}.raid-report>div:first-child{min-width:0;flex:1 1 220px}.raid-report b{display:block}.raid-report-btns{display:flex;gap:8px;align-items:center}.raid-report-btns .btn{min-height:44px}.raid-report-btns .btn small{display:block;font-size:11px;opacity:.9}' +
     '.btn.red{background:linear-gradient(#ff8a7a,#e2453a);color:#fff}.battle-back{font-weight:800;color:#c56a00}';
   document.head.appendChild(css);
+})();
+
+// ---- src/096-loot.js ----
+// Prize boxes after a cat raid, a store of fitted items, and the starter towers and ducks that wear them.
+// D.loot = { bag:{item:[tier1,tier2,tier3]}, on:{duck or tower:[item,tier]}, pend:{boxes,picks,open,look}, day, bought }
+var LOOT = {
+  pot:     {name:['หมวกหม้อ','Pot helmet'], tip:['อึดขึ้น 60%','60% more health'], ducks:1},
+  rocket:  {name:['จรวดประทัด','Firecracker rocket'], tip:['ยิงไกล ระเบิดเป็นวง','Long range, blasts an area'], ducks:1, rare:1},
+  bands:   {name:['หนังยางคู่','Double bands'], tip:['ยิงเร็วขึ้น 35%','Fires 35% faster'], at:'slingshot'},
+  cracker: {name:['มัดประทัด','Firecracker bundle'], tip:['กระสุนระเบิดเป็นวง','Shots blast an area'], at:'slingshot', rare:1},
+  scope:   {name:['กล้องส่องไกล','Spyglass'], tip:['ยิงไกลขึ้น 1.5 ช่อง','Reaches 1.5 tiles further'], at:'boxtower'},
+  chili:   {name:['ถังพริกไฟ','Fire chilli bucket'], tip:['เป้าหมายติดไฟ','Sets targets on fire'], at:'boxtower', rare:1},
+  giant:   {name:['แครอตจอมพลัง','Mighty carrot'], tip:['แรงขึ้น 40%','Hits 40% harder'], at:'carrottower'},
+  ice:     {name:['แครอตแช่แข็ง','Frozen carrot'], tip:['แช่แข็งและทำให้ช้า','Freezes and slows'], at:'carrottower', rare:1}
+};
+var LOOT_DUCKS = ['fork','sling'], LOOT_TOWERS = ['slingshot','boxtower','carrottower'], LOOT_TIERS = 3, LOOT_BOX = [null,'carton','toolbox','treasure'];
+U.fork_pot = Object.assign({}, U.fork, {art:'fork_pot', hp:Math.round(U.fork.hp*1.6), hidden:true});
+U.sling_pot = Object.assign({}, U.sling, {art:'sling_pot', hp:Math.round(U.sling.hp*1.6), hidden:true});
+U.sling_rocket = Object.assign({}, U.sling, {art:'sling_rocket', hp:20, dmg:12, rate:2.2, range:4.5, speed:1.4, hit:'rocket', splash:.9, hidden:true});
+['fork_pot','sling_pot','sling_rocket'].forEach(function (k) { ART.troops[k] = {file:'u_'+k+'.webp', ax:90, ay:150.4, h:147.4}; CRY[k] = 'quackHi'; });
+ATK_KIND.fork_pot = 'fork'; ATK_KIND.sling_rocket = 'launch';
+
+function lootState() { return D.loot = D.loot || {bag:{}, on:{}}; }
+function lootName(i) { return kitText(LOOT[i].name[0], LOOT[i].name[1]); }
+function lootTip(i, tier) { return kitText(LOOT[i].tip[0], LOOT[i].tip[1]) + (tier > 1 ? kitText(' · พลัง +',' · power +') + 15*(tier-1) + '%' : ''); }
+function lootGrade(i) { return LOOT[i].rare ? kitText('หายาก','Rare') : kitText('ธรรมดา','Common'); }
+function lootFits(i, k) { return !!LOOT[i] && (LOOT[i].ducks ? LOOT_DUCKS.includes(k) : LOOT[i].at === k); }
+function lootCount(i, tier) { var a = lootState().bag[i]; return a && a[tier-1] || 0; }
+function lootWearer(i, tier) { var on = lootState().on; return Object.keys(on).filter(function (k) { return on[k][0] === i && on[k][1] === tier; }); }
+function lootFree(i, tier) { return lootCount(i, tier) - lootWearer(i, tier).length; }
+function lootAdd(i, tier, n) { var bag = lootState().bag, a = bag[i] = bag[i] || [0,0,0]; a[tier-1] += n; }
+function lootReady(k) { return LOOT_DUCKS.includes(k) ? recruitOpen(k) : maxCount(k, hqLv()) > 0; }
+function lootSave(before) { if (writeSave() !== false) return true; D.loot = JSON.parse(before); toast(duckText('พื้นที่บันทึกไม่พอ')); return false; }
+// Fitting is free. A piece worn elsewhere moves over.
+function lootFit(k, i, tier) {
+  var s = lootState(), before = JSON.stringify(s);
+  if (D.playerAttack || screen !== 'home' || i && (!lootFits(i, k) || !lootCount(i, tier))) return false;
+  if (i && !lootFree(i, tier)) { var from = lootWearer(i, tier)[0]; if (from === k) return true; delete s.on[from]; }
+  if (i) s.on[k] = [i, tier]; else delete s.on[k];
+  if (!lootSave(before)) return false;
+  dirty = true; sfx('build'); buzz('light'); return true;
+}
+function lootMerge(i, tier) {
+  var before = JSON.stringify(lootState());
+  if (tier >= LOOT_TIERS || lootFree(i, tier) < 3) return false;
+  lootAdd(i, tier, -3); lootAdd(i, tier+1, 1);
+  if (!lootSave(before)) return false;
+  sfx('win'); buzz('success'); return true;
+}
+
+// ---------- rolling the boxes ----------
+// What is inside is settled and saved before anyone chooses. Only stars won for the first time bring boxes.
+rollChest = function (level, stars, gained) {
+  var s = lootState(); if (!stars || !gained || FIELD_DRILL) return null;
+  var usable = Object.keys(LOOT).filter(function (i) { return LOOT[i].ducks || maxCount(LOOT[i].at, hqLv()) > 0; });
+  function draw(rare) { var list = usable.filter(function (i) { return !!LOOT[i].rare === rare && !boxes.some(function (b) { return b.i === i; }); });
+    if (!list.length) list = usable.filter(function (i) { return !!LOOT[i].rare === rare; }); return {i:list[Math.floor(Math.random()*list.length)]}; }
+  var boxes = [], look = stars;
+  if (!s.first) { s.first = 1; boxes = [{i:'rocket'}]; look = 3; }       // the very first win: the rocket, for certain
+  else if (stars === 1) { boxes.push({honey:Math.round(400*Math.pow(hqLv(),1.5))}); boxes.push(draw(false)); }
+  else { boxes.push(draw(false)); boxes.push(draw(false)); if (stars >= 3) boxes.push(draw(true)); }
+  for (var n = boxes.length-1; n > 0; n--) { var j = Math.floor(Math.random()*(n+1)), t = boxes[n]; boxes[n] = boxes[j]; boxes[j] = t; }
+  return s.pend = {boxes:boxes, picks:1, open:[], look:look};
+};
+function chestTake(n) {
+  var s = lootState(), p = s.pend, before = JSON.stringify(s), honey = D.res.honey;
+  if (!p || p.open.includes(n) || !p.boxes[n] || p.open.length >= Math.min(p.picks, p.boxes.length)) return null;
+  var box = p.boxes[n]; p.open.push(n);
+  if (box.honey) D.res.honey += box.honey; else lootAdd(box.i, 1, 1);
+  if (p.open.length >= Math.min(p.picks, p.boxes.length)) delete s.pend;
+  if (!lootSave(before)) { D.res.honey = honey; return null; }
+  return box;
+}
+function chestSprite(look, cls) { var e = h('span', 'chest-pic ' + (cls||'')); e.style.backgroundImage = 'url(assets/loot_' + LOOT_BOX[look] + '.webp)'; return e; }
+function lootPic(i, cls) { var e = h('img', 'loot-pic ' + (cls||'')); e.src = 'assets/loot_' + i + '.webp'; e.alt = ''; e.draggable = false; return e; }
+var CHEST_EL = null;
+function chestStage() {
+  var p = lootState().pend; if (!p || CHEST_EL) return;
+  p = JSON.parse(JSON.stringify(p)); popClose(); closeSheet();
+  var limit = Math.min(p.picks, p.boxes.length), got = [], busy = false, single = p.boxes.length === 1;
+  var el = CHEST_EL = h('div', 'chest-stage look' + p.look), title = h('div', 'chest-title'), row = h('div', 'chest-row n' + p.boxes.length), foot = h('div', 'chest-foot');
+  el.append(h('div','chest-rays'), title, row, foot);
+  el.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  function say() { var left = limit - p.open.length; title.innerHTML = ''; title.append(h('b','', single ? kitText('รางวัลชัยชนะครั้งแรก!','First victory prize!') : left > 0 ? kitText('เลือกเปิด ','Open ') + left + kitText(' หีบ',left>1?' boxes':' box') : kitText('ได้ของใหม่แล้ว!','Something new!')),
+    h('small','', single && left ? kitText('แตะหีบเพื่อเปิด','Tap the chest') : left > 0 ? kitText('แตะหีบที่ถูกใจได้เลยทหาร','Tap the box you like, soldier') : kitText('ใส่ให้ป้อมหรือเป็ดได้ทันที','Fit it to a tower or a duck right away'))); }
+  function reveal(cell, box, mine) {
+    var card = h('div', 'chest-prize ' + (box.honey ? 'honey' : LOOT[box.i].rare ? 'rare' : 'common') + (mine ? ' mine' : ''));
+    if (box.honey) card.append(h('span','chest-honey',icon('honey')), h('b','','+' + fmt(box.honey)), h('small','',kitText('น้ำผึ้ง','Honey')));
+    else card.append(lootPic(box.i), h('b','',lootName(box.i)), h('small','',lootGrade(box.i)));
+    cell.append(card);
+  }
+  function lift(cell, box, mine, done) {
+    var pic = cell.querySelector('.chest-pic'), f = 0, frames = [1,0,1,0,3,4,5]; cell.classList.add(mine ? 'opening' : 'late');
+    (function next() { if (!el.isConnected) return; pic.style.backgroundPosition = frames[f]*20 + '% 0'; if (mine && f < 4) sfx('tap');
+      if (frames[f] === 3) { sfx(mine ? 'win' : 'tap'); if (mine) { buzz('success'); for (var n = 0; n < 14; n++) { var s = h('i','chest-spark'); s.style.setProperty('--a', n*25.7 + 'deg'); s.style.setProperty('--d', 70 + n%4*22 + 'px'); cell.append(s); } } reveal(cell, box, mine); }
+      if (++f < frames.length) setTimeout(next, mine ? (f < 5 ? 85 : 70) : 40); else if (done) done(); })();
+  }
+  p.boxes.forEach(function (box, n) {
+    var cell = h('button', 'chest'); cell.setAttribute('aria-label', kitText('หีบที่ ','Box ') + (n+1)); cell.style.setProperty('--n', n); cell.append(chestSprite(p.look));
+    if (p.open.includes(n)) { cell.disabled = true; cell.firstChild.style.backgroundPosition = '100% 0'; reveal(cell, box, true); }
+    cell.onclick = function () {
+      if (busy || p.open.includes(n) || p.open.length >= limit) return;
+      if (!chestTake(n)) return; busy = true; p.open.push(n); cell.disabled = true; got.push(box);
+      lift(cell, box, true, function () { busy = false; say(); if (p.open.length >= limit) finish(); });
+    };
+    row.append(cell);
+  });
+  function finish() {
+    el.classList.add('done');
+    row.querySelectorAll('.chest').forEach(function (cell, n) { if (!p.open.includes(n)) { cell.disabled = true; setTimeout(function () { lift(cell, p.boxes[n], false); }, 450 + n*120); } });
+    var item = got.filter(function (b) { return b.i; }).pop(), keep = h('button', 'btn', item ? kitText('เก็บเข้าคลัง','Keep it') : duckText('กลับฐาน'));
+    keep.onclick = function () { shut(); }; foot.append(keep);
+    if (item) { var go = h('button', 'btn green', kitText('ใส่เลย','Fit it now')); go.onclick = function () { shut(); lootOpen(LOOT[item.i].at || (LOOT_DUCKS.find(function (k) { return recruitOpen(k) && !lootState().on[k]; }) || 'fork'), item.i); }; foot.append(go); }
+    hud(); lootButton();
+  }
+  function shut() { el.remove(); CHEST_EL = null; dirty = true; }
+  say(); document.body.append(el); sfx('horn');
+}
+
+// ---------- today's stall: you see the piece before you pay ----------
+function lootStall() {
+  var s = lootState(), d = new Date(now()), day = d.getFullYear()*400 + d.getMonth()*32 + d.getDate();
+  if (s.day !== day) { s.day = day; s.bought = {}; }
+  var seed = day*7919, all = Object.keys(LOOT).filter(function (i) { return LOOT[i].ducks || maxCount(LOOT[i].at, hqLv()) > 0; }), out = [];
+  while (out.length < 3 && all.length) { seed = (seed*48271 + 11) % 2147483647; out.push(all.splice(seed % all.length, 1)[0]); }
+  return out.map(function (i) { return {i:i, price:Math.max(300, Math.round(HONEY_LIMIT[Math.min(15,hqLv())]*(LOOT[i].rare ? 1.2 : .5)/50)*50), sold:!!s.bought[i]}; });
+}
+function lootBuy(i) {
+  var offer = lootStall().find(function (o) { return o.i === i; }), s = lootState(), before = JSON.stringify(s); if (!offer || offer.sold || !pay('honey', offer.price)) return false;
+  s.bought[i] = 1; lootAdd(i, 1, 1); if (!lootSave(before)) { D.res.honey += offer.price; return false; }
+  sfx('coin'); buzz('success'); hud(); return true;
+}
+
+// ---------- the store ----------
+var lootPick = 'fork', lootTab = 'duck', lootNew = null;
+function lootOpen(k, item) { if (k) { lootPick = k; lootTab = LOOT_DUCKS.includes(k) ? 'duck' : 'tower'; } lootNew = item || null; lootMenu(); }
+function lootMenu() {
+  var s = lootState();
+  openSheet(kitText('คลังของแต่ง','Fitted items'), function (body) {
+    body.classList.add('loot-body');
+    var tabs = h('div','loot-tabs'), main = h('div','loot-main'); body.append(tabs, main);
+    [['duck',kitText('ทหาร','Ducks')],['tower',kitText('ป้อม','Towers')],['shop',kitText('ร้านวันนี้','Today\'s stall')]].forEach(function (t) {
+      var b = h('button', lootTab === t[0] ? 'on' : '', t[1]); b.setAttribute('aria-pressed', String(lootTab === t[0]));
+      b.onclick = function () { lootTab = t[0]; if (t[0] !== 'shop') lootPick = (t[0] === 'duck' ? LOOT_DUCKS : LOOT_TOWERS)[0]; lootNew = null; sfx('tap'); lootMenu(); }; tabs.append(b); });
+    if (lootTab === 'shop') return stall(main);
+    var list = h('div','loot-who'), mid = h('div','loot-stage'), side = h('div','loot-items'); main.append(list, mid, side);
+    (lootTab === 'duck' ? LOOT_DUCKS : LOOT_TOWERS).forEach(function (k) {
+      var open = lootReady(k), b = h('button', (k === lootPick ? 'on' : '') + (open ? '' : ' off')), v = h('canvas'); v.width = 150; v.height = 132; b.append(v, h('b','',(U[k]||B[k]).name)); lootFigure(v, k, 0);
+      b.onclick = function () { if (!open) { toast(U[k] ? recruitLock(k) : duckText('บ้านเป็ดเลเวล ') + B[k].unlock); return; } lootPick = k; lootNew = null; sfx('tap'); lootMenu(); }; list.append(b); });
+    var on = s.on[lootPick], big = h('canvas'); big.width = 460; big.height = 380;
+    mid.append(h('b','loot-title',(U[lootPick]||B[lootPick]).name), big, h('small','loot-stats',lootStats(lootPick)));
+    if (on) { var off = h('button','btn',kitText('ถอด ','Take off ') + lootName(on[0])); off.onclick = function () { if (lootFit(lootPick)) lootMenu(); }; mid.append(off); }
+    else mid.append(h('span','loot-empty',kitText('ยังไม่ได้ใส่ของ','Nothing fitted')));
+    lootFigure(big, lootPick, 1);
+    var any = 0;
+    Object.keys(LOOT).filter(function (i) { return lootFits(i, lootPick); }).forEach(function (i) {
+      var have = [3,2,1].filter(function (t) { return lootCount(i, t) > 0; });
+      if (!have.length) { side.append(card(i, 0)); return; }
+      have.forEach(function (t) { any++; side.append(card(i, t)); });
+    });
+    if (!any) side.prepend(h('p','loot-hint',kitText('บุกฐานแมวให้ได้ดาว แล้วเปิดหีบรับของมาใส่ที่นี่','Win stars at a cat base, open a box, and fit the prize here')));
+    function card(i, t) {
+      var mine = on && on[0] === i && on[1] === t, free = t && lootFree(i, t), c = h('div','loot-card ' + (LOOT[i].rare ? 'rare' : 'common') + (mine ? ' on' : '') + (t ? '' : ' none') + (i === lootNew ? ' fresh' : ''));
+      var pic = h('span','loot-frame'); pic.append(lootPic(i)); if (t) pic.append(h('i','loot-n','×' + lootCount(i, t)));
+      var text = h('div','loot-text'); text.append(h('b','',lootName(i)), h('span','loot-tier', t ? '★'.repeat(t) + '<s>' + '★'.repeat(3-t) + '</s>' : lootGrade(i)), h('small','',lootTip(i, t)));
+      var worn = t ? lootWearer(i, t).filter(function (k) { return k !== lootPick; }) : []; if (worn.length && !free) text.append(h('em','',kitText('ใส่อยู่ที่ ','Worn by ') + (U[worn[0]]||B[worn[0]]).name));
+      var acts = h('div','loot-acts');
+      if (mine) acts.append(h('span','loot-ok','✓ ' + kitText('ใส่อยู่','Fitted')));
+      else if (t) { var b = h('button','btn green', free ? kitText('ใส่','Fit') : kitText('ย้ายมา','Move here')); b.onclick = function () { if (D.playerAttack) return toast(duckText('กำลังยืนยันผลบุกครั้งก่อน กลับฐานได้เลย')); if (lootFit(lootPick, i, t)) { lootNew = null; lootMenu(); } }; acts.append(b); }
+      if (t && t < 3 && free >= 3) { var m = h('button','btn gold',kitText('รวม 3 ชิ้น','Merge 3')); m.onclick = function () { if (lootMerge(i, t)) { lootNew = i; lootMenu(); } }; acts.append(m); }
+      c.append(pic, text, acts); return c;
+    }
+  });
+  function stall(main) {
+    var row = h('div','loot-stall');
+    lootStall().forEach(function (o) {
+      var c = h('div','stall-card ' + (LOOT[o.i].rare ? 'rare' : 'common')), b = h('button','btn ' + (o.sold ? '' : 'gold'), o.sold ? '✓ ' + kitText('ซื้อแล้ว','Bought') : costTag('honey', o.price)); b.disabled = o.sold;
+      b.onclick = function () { if (lootBuy(o.i)) { toast(lootName(o.i) + kitText(' เข้าคลังแล้ว',' is in your store')); lootMenu(); } };
+      c.append(lootPic(o.i), h('b','',lootName(o.i)), h('span','loot-tier',lootGrade(o.i)), h('small','',lootTip(o.i,1) + '<br>' + kitText('ใส่กับ ','Fits ') + (LOOT[o.i].ducks ? kitText('ทหาร','Ducks') : B[LOOT[o.i].at].name)), b); row.append(c);
+    });
+    main.classList.add('shop'); main.append(row, h('p','loot-hint',kitText('ของเปลี่ยนใหม่ทุกวัน ซื้อได้อย่างละ 1 ชิ้น','New pieces every day, one of each')));
+  }
+}
+function lootStats(k) {
+  var on = lootState().on[k], boost = on ? 1 + .15*(on[1]-1) : 1;
+  if (U[k]) { var u = U[armedKind(k, armsSet())]; return '♥ ' + fmt(Math.round(uHp(armedKind(k, armsSet()),1)*boost)) + ' · ⚔ ' + Math.round(u.dmg*boost/u.rate*10)/10 + kitText('/วิ','/s') + ' · ' + kitText('ระยะ ','Range ') + u.range; }
+  var lv = D.buildings.reduce(function (n, b) { return b.k === k && !b.kit ? Math.max(n, b.lv) : n; }, 1), d = B[k];
+  return 'Lv.' + lv + ' · ⚔ ' + Math.round(grow(d.dmg, lv, 1.17)*boost*(on && on[0] === 'giant' ? 1.4 : 1)/(d.rate*(on && on[0] === 'bands' ? .74 : 1))) + kitText('/วิ','/s') + ' · ' + kitText('ระยะ ','Range ') + (d.range + (on && on[0] === 'scope' ? 1.5 : 0));
+}
+// A duck or a tower as it looks now, with its item.
+function lootFigure(cv, k, big) {
+  var g = cv.getContext('2d'), on = lootState().on[k], t0 = now(); g.imageSmoothingQuality = 'high';
+  function paint() {
+    if (big && !cv.isConnected && now() - t0 > 500) return;
+    var W = cv.width, H0 = cv.height, wait = false; g.clearRect(0,0,W,H0);
+    if (U[k]) {
+      var kind = armedKind(k, armsSet()), a = ART.troops[U[kind].art], im = img(a.file), cw = 180, ch = 192, s = H0/ch*(big ? 1.02 : 1.12), t = (now()-t0)/1000, c = Math.floor(t*6)%4, dir = 1;
+      if (big && t%3.4 > 2.5) c = 12 + Math.min(3, Math.floor((t%3.4-2.5)*5));
+      if (ready(im)) { g.fillStyle = 'rgba(30,60,30,.20)'; g.beginPath(); g.ellipse(W/2, H0*.80, W*.20, H0*.055, 0, 0, 7); g.fill(); g.drawImage(im, (big ? c : 0)*cw, dir*ch, cw, ch, W/2-cw*s/2, H0*.81-150*s, cw*s, ch*s); } else wait = true;
+    } else {
+      var lv = D.buildings.reduce(function (n, b) { return b.k === k && !b.kit ? Math.max(n, b.lv) : n; }, 1), st = levelArt(lv, ART.turrets[k].stages), im2 = img(st.file), cs = st.cell, s2 = H0/cs*1.12;
+      if (ready(im2)) g.drawImage(im2, 3*cs, 3*cs, cs, cs, W/2-cs*s2/2, H0*.46-cs*s2*.535, cs*s2, cs*s2); else wait = true;
+      if (on) { var it = img('loot_' + on[0] + '.webp'), q = .72*st.ppu*s2; if (ready(it)) g.drawImage(it, W/2-q/2, H0*.46-cs*s2*.535 + (st.ay+.62*2*.5303*st.ppu)*s2 - q*.86, q, q); else wait = true; }
+    }
+    if (big && U[k] || wait) { if (now() - t0 < 6e5) requestAnimationFrame(paint); }
+  }
+  paint();
+}
+
+// ---------- in the field ----------
+armedKind = (function (raw) { return function (k, set) {
+  var own = set && D && D.loot && (R && set === R.arms ? !R.online : set === armsSet() || D.arms && set === D.arms.set);
+  var on = own && D.loot.on[k]; return on && U[k + '_' + on[0]] ? k + '_' + on[0] : raw(k, set);
+}; })(armedKind);
+armsSet = (function (raw) { var none = {}; return function () { return D && D.arms && D.arms.set || none; }; })(armsSet);
+deploy = (function (raw) { return function (x, y) {
+  var k = R.pick, n = R.troops.length, done = raw(x, y), on = done && !R.online && D.loot && D.loot.on[k], t = on && R.troops[n];
+  if (t && on[1] > 1) { t.lootMul = 1 + .15*(on[1]-1); t.hp = t.max = Math.round(t.max*t.lootMul); }
+  return done;
+}; })(deploy);
+charmOf = function (b) {   // [item, tier] of my own towers, at home and in a drill
+  if (!b || b.kit || !b.lv || !D || !D.loot || !(screen === 'home' || R && R.drill)) return null;
+  return D.loot.on[b.k] || null;
+};
+damage = (function (raw) { return function (target, amount, from) {
+  if (from && from.lootMul) amount *= from.lootMul;
+  var c = from && from.k && R && R.drill && LOOT_TOWERS.includes(from.k) ? charmOf(from) : null;
+  if (c) {
+    amount *= (1 + .15*(c[1]-1))*(c[0] === 'giant' ? 1.4 : 1);
+    if (c[0] === 'ice' && !target.dead && target.side === 'duck') {
+      var T = R.aidClock; if (!(target.ice > 0) && !(target.thawAt > T)) { target.ice = .5; target.thawAt = T + 3; }
+      R.ducks.forEach(function (o) { if (!o.dead && Math.hypot(o.x-target.x, o.y-target.y) < 1.3) o.sticky = T + 2; });
+    }
+  }
+  return raw(target, amount, from);
+}; })(damage);
+shotTick = (function (raw) { return function (s, dt) {
+  var landed = raw(s, dt), c = landed && s.from && s.from.k && R.drill ? charmOf(s.from) : null;
+  if (c && c[0] === 'cracker') {
+    R.ducks.forEach(function (o) { if (o !== s.target && !o.dead && !o.under && !U[o.kind].air && Math.hypot(o.x-s.tx, o.y-s.ty) <= 1.6) damage(o, s.dmg*.6, s.from); });
+    R.fx.push({t:'boom', x:s.tx, y:s.ty, life:.55, max:.55, size:1}); sfx('cracker'); impactFx('cracker', s.tx, s.ty);
+  } else if (c && c[0] === 'chili' && s.target && !s.target.dead && s.target.side === 'duck') s.target.burning = {left:4, dmg:s.dmg*.25, wait:.4, from:s.from};
+  return landed;
+}; })(shotTick);
+drawTurret = (function (raw) { return function (b, c, dead, atHome) {
+  raw(b, c, dead, atHome);
+  var on = dead ? null : charmOf(b); if (!on) return;
+  var im = img('loot_' + on[0] + '.webp'); if (!ready(im)) return;
+  var p = toScreen(c.x + .62, c.y + .62), q = .72*cam.s, w = wobble(b), hop = atHome ? Math.max(0, Math.sin(last*.0022 + (b.id||0)))*.03*cam.s : 0;
+  ctx.drawImage(im, p.x - q*w[0]/2, p.y - q*.86*w[1] - hop, q*w[0], q*w[1]);
+}; })(drawTurret);
+drawShot = (function (raw) { return function (s) {
+  var c = s.from && s.from.k === 'carrottower' ? charmOf(s.from) : null;
+  if (!c || c[0] !== 'giant') return raw(s);
+  var p = toScreen(s.x, s.y, s.z); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1.6, 1.6); ctx.translate(-p.x, -p.y); raw(s); ctx.restore();
+}; })(drawShot);
+
+// ---------- where it all hooks in ----------
+goHome = (function (raw) { return function () { var out = raw.apply(this, arguments); if (D.loot && D.loot.pend) setTimeout(chestStage, 350); return out; }; })(goHome);
+function lootButton() {
+  var b = $('btn-loot'); if (!b) return; var s = D.loot, any = s && (Object.keys(s.bag).length || s.first);
+  b.hidden = !any || typeof D.tut === 'number' && !D.hasReturnedFromRaid;
+}
+popTick = (function (raw) { return function () {
+  if (CHEST_EL) return;
+  if (D && screen === 'home' && !sheetOpen() && !POP_OPEN && !SCOUT_EL && D.loot && D.loot.pend) return chestStage();
+  return raw();
+}; })(popTick);
+homeTick = (function (raw) { return function () {
+  if (D && !D.loot) {   // a rocket already crafted in a workshop moves into the store, still fitted
+    var s = lootState(); if (D.arms && D.arms.own && D.arms.own['fork:rocket']) { lootAdd('rocket',1,1); if (D.arms.set && D.arms.set.fork && D.arms.set.fork.w === 'rocket') s.on.fork = ['rocket',1]; }
+  }
+  var out = raw(); lootButton(); return out;
+}; })(homeTick);
+(function () {
+  var b = h('button','round','<span class="loot-ico"></span><small>' + kitText('ของแต่ง','Items') + '</small>'); b.id = 'btn-loot'; b.hidden = true; b.onclick = function () { lootOpen(); };
+  document.querySelector('#home-ui .dock').append(b);
+  var css = document.createElement('style'); css.textContent = ".chest-stage{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;overflow:hidden;background:radial-gradient(circle at 50% 55%,#3f8fe0 0,#1f4f9e 45%,#112c62 100%);animation:chest-in .3s}.chest-stage.look1{background:radial-gradient(circle at 50% 55%,#e9b973 0,#a86d35 45%,#5d3616 100%)}.chest-stage.look2{background:radial-gradient(circle at 50% 55%,#5cc6c0 0,#1f7f8e 45%,#0e4358 100%)}@keyframes chest-in{from{opacity:0}}.chest-rays{position:absolute;left:50%;top:55%;width:180vmax;height:180vmax;margin:-90vmax;background:repeating-conic-gradient(#ffffff1f 0 9deg,#fff0 9deg 20deg);-webkit-mask:radial-gradient(#000 0,#0000 60%);mask:radial-gradient(#000 0,#0000 60%);animation:chest-turn 40s linear infinite}@keyframes chest-turn{to{transform:rotate(1turn)}}.chest-title{position:relative;text-align:center;color:#fff;line-height:1.3}.chest-title b{display:block;font-size:clamp(22px,7.4vh,34px);font-weight:900;text-shadow:0 3px 0 #0004,0 0 14px #0005}.chest-title small{font-size:clamp(14px,4vh,17px);opacity:.92;font-weight:700}.chest-row{position:relative;display:flex;justify-content:center;gap:min(3vw,30px)}.chest{position:relative;width:min(25vw,50vh);aspect-ratio:1;border:0;background:none;padding:0;animation:chest-drop .5s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--n)*.09s)}@keyframes chest-drop{from{transform:translateY(-60vh)}}.chest:before{content:'';position:absolute;left:14%;right:14%;bottom:9%;height:13%;border-radius:50%;background:#0004;filter:blur(5px)}.chest-pic{position:absolute;inset:-6%;background-size:600% 100%;background-repeat:no-repeat;background-position:0 0}.chest:not(:disabled) .chest-pic{animation:chest-bob 1.7s ease-in-out infinite;animation-delay:calc(var(--n)*-.5s)}@keyframes chest-bob{50%{transform:translateY(-4%) scale(1.025,.985)}}.chest.opening .chest-pic{animation:chest-shake .3s linear}@keyframes chest-shake{20%{transform:rotate(-6deg)}50%{transform:rotate(6deg) scale(1.06)}80%{transform:rotate(-4deg)}}.chest.late{filter:saturate(.55) brightness(.8)}.chest-prize{position:absolute;left:50%;top:1%;transform:translateX(-50%);width:76%;display:flex;flex-direction:column;align-items:center;padding:3% 2% 5%;border-radius:18px;border:3px solid #fff;background:linear-gradient(#fffdf2,#d9f0ff);box-shadow:0 6px 18px #0006;color:#173a52;animation:prize-up .5s cubic-bezier(.2,1.6,.4,1);line-height:1.25;z-index:2}.chest-prize.rare{background:linear-gradient(#fff6ff,#e5c8ff);border-color:#ffd54a;box-shadow:0 0 0 3px #a259ff,0 0 30px #ffd54acc}.chest-prize.honey{background:linear-gradient(#fffbe6,#ffe192)}@keyframes prize-up{from{transform:translate(-50%,60%) scale(.2)}}.chest-prize .loot-pic{width:64%;aspect-ratio:1}.chest-prize b{font-size:clamp(13px,4vh,17px);font-weight:900;text-align:center}.chest-prize small{font-size:13px;font-weight:800;color:#2779b5}.chest-prize.rare small{color:#8b3fd6}.chest-honey .ic{width:48px;height:48px;margin:6px;background-size:contain}.chest-prize:not(.mine){transform:translateX(-50%) scale(.8)}.chest-spark{position:absolute;left:50%;top:50%;width:12px;height:12px;border-radius:50%;background:#ffe66b;box-shadow:0 0 8px #fff;animation:chest-fly .8s ease-out forwards;pointer-events:none}@keyframes chest-fly{from{transform:rotate(var(--a)) translateX(0) scale(1.4)}to{transform:rotate(var(--a)) translateX(calc(var(--d)*1.5)) scale(0)}}.chest-foot{position:relative;display:flex;gap:14px;min-height:50px;z-index:3}.chest-foot .btn,.loot-acts .btn,.loot-stage .btn,.stall-card .btn{display:flex;align-items:center;justify-content:center;text-align:center}.chest-foot .btn{min-width:150px;min-height:48px;font-size:18px;animation:prize-pop .3s}@keyframes prize-pop{from{transform:scale(.6);opacity:0}}.loot-body{display:flex;flex-direction:column;gap:8px;overflow:hidden!important}.loot-tabs{display:flex;gap:6px;flex:none}.loot-tabs button{flex:1;min-height:44px;border:2px solid #e1c78c;border-radius:14px;background:#fff6df;color:#6b4a1c;font-weight:800;font-size:16px}.loot-tabs button.on{background:linear-gradient(#ffd763,#ffb52e);border-color:#fff;box-shadow:0 2px 0 #c98516;color:#5a3500}.loot-main{flex:1;min-height:0;display:grid;grid-template-columns:104px minmax(180px,1fr) minmax(270px,1.35fr);gap:10px}.loot-who,.loot-items{overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:3px}.loot-who button{flex:1 0 auto;max-height:104px;justify-content:center;display:flex;flex-direction:column;align-items:center;border:2px solid #d9c9a4;border-radius:14px;background:#fffaf0;padding:2px 2px 5px;color:#5b4322}.loot-who canvas{width:62px;height:54px}.loot-who b{font-size:13px;line-height:1.2}.loot-who .on{border-color:#38b24a;background:#e9fbdf;box-shadow:0 0 0 2px #38b24a55}.loot-who .off{filter:grayscale(1);opacity:.55}.loot-stage{position:relative;min-height:0;border-radius:18px;background:radial-gradient(ellipse 90% 42% at 50% 84%,#c9f08e 0,#8fd05c 99%,#9ad7f6 100%);border:3px solid #fff;box-shadow:inset 0 0 0 2px #8bbf6a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:6px;gap:4px;overflow:hidden}.loot-stage canvas{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);height:74%;width:auto;max-width:100%;object-fit:contain}.loot-title{position:absolute;top:5px;font-size:17px;color:#1c4a66;text-shadow:0 1px 0 #fff}.loot-stats{position:relative;background:#fffc;border-radius:10px;padding:2px 10px;font-size:13px;font-weight:800;color:#33502c}.loot-stage .btn{position:relative;min-height:40px;margin:0}.loot-empty{position:relative;font-size:13px;font-weight:800;color:#33502c;background:#fffc;border-radius:10px;padding:2px 10px}.loot-card{flex:none;display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:8px;padding:6px 8px;border-radius:14px;border:2px solid #9fcde8;background:linear-gradient(#fff,#e9f6ff);color:#204056}.loot-card.rare{border-color:#c596f2;background:linear-gradient(#fff,#f4e7ff)}.loot-card.on{box-shadow:0 0 0 3px #38b24a}.loot-card.none{filter:saturate(.25);opacity:.62}.loot-card.fresh{animation:loot-glow 1s ease-in-out infinite alternate}@keyframes loot-glow{to{box-shadow:0 0 0 4px #ffcb2f,0 0 18px #ffcb2f}}.loot-frame{position:relative;width:62px;height:62px;border-radius:12px;background:#ffffffb5}.loot-frame .loot-pic{width:100%;height:100%}.loot-n{position:absolute;right:-4px;bottom:-4px;background:#1d5d85;color:#fff;border-radius:9px;padding:0 6px;font:800 13px/19px system-ui}.loot-text{min-width:0;line-height:1.3}.loot-text b{display:block;font-size:15px}.loot-text small{display:block;font-size:13px}.loot-text em{display:block;font-size:13px;font-style:normal;color:#b0640a;font-weight:700}.loot-tier{font-size:13px;font-weight:800;color:#f0a100}.loot-tier s{text-decoration:none;color:#c9c9c9}.loot-acts{display:flex;flex-direction:column;gap:4px}.loot-acts .btn{min-height:42px;min-width:70px;margin:0;font-size:14px;padding:0 10px}.loot-ok{font-weight:800;color:#23913a;font-size:14px}.loot-hint{text-align:center;font-size:14px;margin:4px;color:#6b5a36;font-weight:700}.loot-main.shop{display:flex;flex-direction:column;overflow-y:auto}.loot-stall{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:3px}.stall-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;border-radius:18px;border:3px solid #9fcde8;background:linear-gradient(#fff,#dff1ff);padding:8px;color:#204056;line-height:1.3}.stall-card.rare{border-color:#c596f2;background:linear-gradient(#fff,#efdcff)}.stall-card .loot-pic{width:min(96px,22vh);height:min(96px,22vh)}.stall-card small{font-size:13px}.stall-card .btn{margin-top:auto;min-height:44px;width:100%}body #home-ui .home-actions #btn-loot:before{background:url(assets/loot_treasure.webp) 0 50%/600% auto no-repeat!important}#btn-loot[hidden]{display:none!important}.battle-chests{display:flex;justify-content:center;gap:2px;margin-top:2px}.battle-chests .chest-pic{position:static;width:58px;height:58px;animation:chest-bob 1.4s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.chest-rays,.chest-pic,.loot-card.fresh{animation:none!important}}"; document.head.appendChild(css);
 })();
 
 window.addEventListener('error', function (e) { window.duckError = String(e.message || e); });
