@@ -34,6 +34,7 @@ jobs:
         run: |
           javac -d "$RUNNER_TEMP" app/src/main/java/com/sunantongsan/novastriker/AdPersonalization.java tests/AdPersonalizationTest.java
           java -cp "$RUNNER_TEMP" com.sunantongsan.novastriker.AdPersonalizationTest
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.66.1
       - run: npx playwright install --with-deps chromium
       - name: Check Android packaging, ad and save recovery paths
         run: |
