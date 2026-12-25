@@ -8,11 +8,12 @@ const fs=require('fs'),assert=require('assert/strict'),{chromium}=require('playw
  const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('pageerror',e.message)});
  await page.addInitScript(()=>{
  const noop=()=>{}, owner='integration-fixture';
+ localStorage.setItem('duck.language','th');
  window.NovaAds=new Proxy({}, {get:()=>noop});
  window.NovaHaptics=new Proxy({}, {get:()=>noop});
  window.NovaCloud={accountInfo:()=>JSON.stringify({id:owner}),warRequest(action,raw,id){
  const p=JSON.parse(raw); window.lastIntegrationRequest=p;
- if(!p.duck_community)return;
+ if(!p.duck_community){if(p.duck_link)queueMicrotask(()=>window.duckPanelWindow()?.novaCloudEvent('war',{request_id:id,data:{owner,test_gems:500,duck_linked:true,granted:false,new_year_received:true}}));return;}
  const fixture={state:'ok',admin:false,page:0,ideas:[{id:'idea',title:'Create a flying duck',body:'A cardboard box with wings!',credit:'Test Duck',state:'released',votes:4,announcement:'A flying duck is ready',own:false}],mine:[],queue:null};
  queueMicrotask(()=>window.duckPanelWindow().novaCloudEvent('war',{request_id:id,data:{owner,test_gems:500,community:fixture}}));
  }};
@@ -27,17 +28,17 @@ const fs=require('fs'),assert=require('assert/strict'),{chromium}=require('playw
  });
  await page.goto('http://localhost/index.html');
  await page.evaluate(async()=>{
- document.documentElement.lang='th'; document.documentElement.classList.remove('language-reentry');
+ if(OPENING)openBase(OPENING); document.documentElement.lang='th'; document.documentElement.classList.remove('language-reentry');
  document.getElementById('language-loading').hidden=true;
  document.querySelector('#duck-service-wait').hidden=true;
  document.querySelector('#home-ui').hidden=false;
  await Promise.all(Object.values(IMG).map(i=>i.decode().catch(()=>{})));draw(0.016);
  });
- await page.waitForTimeout(100);
+ await page.waitForTimeout(700);
  const shortcut=page.locator('#duck-community-shortcut');
  assert.ok(await shortcut.isVisible());
  await page.screenshot({path:'/tmp/duck-community-integrated-home-'+width+'x'+height+'.png'});
- await shortcut.click();
+ await shortcut.click({timeout:5000});
  await page.getByText('A flying duck is ready',{exact:false}).waitFor({timeout:10000});
  await page.screenshot({path:'/tmp/duck-community-integrated-vote-'+width+'x'+height+'.png'});
  assert.ok(await page.getByText('แนวคิดโดย Test Duck').isVisible());
