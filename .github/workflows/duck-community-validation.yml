@@ -4,6 +4,7 @@ on:
     branches: ['test/duck-community-172']
 permissions:
   contents: read
+  actions: read
 jobs:
   validate:
     runs-on: ubuntu-24.04
@@ -15,7 +16,6 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
       - run: node tests/duck-invite-flow.cjs && node tests/duck-base-spend.cjs && node tests/duck-account-link.cjs && node tests/duck-new-year-gift.cjs
-      - run: sudo apt-get install -y fonts-thai-tlwg || true
       - run: |
           if command -v google-chrome >/dev/null; then
             CHROMIUM_PATH="$(command -v google-chrome)" node tests/duck-community-browser.cjs
@@ -23,6 +23,15 @@ jobs:
             npx playwright install --with-deps chromium
             node tests/duck-community-browser.cjs
           fi
+      - name: Integrated game UI with installed game art
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 50603420127 -n Duck-Clans-0.4.31-69-r2 --dir /tmp/native
+          AAB=$(find /tmp/native -iname '*.aab' -print -quit)
+          test -n "$AAB"
+          unzip -q "$AAB" 'base/assets/duck/assets/*' -d /tmp/native-art
+          CHROMIUM_PATH="$(command -v google-chrome)" DUCK_ART=/tmp/native-art/base/assets/duck/assets node tests/duck-community-integrated.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
