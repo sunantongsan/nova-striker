@@ -805,7 +805,7 @@
     const paid=communityData&&(feedback?communityData.feedback_rewarded:communityData.idea_rewarded);
     parent.append(communityEl('h3',feedback?ct('ความคิดเห็นถึงทีมพัฒนา','Private developer feedback'):ct('เสนอไอเดียของคุณ','Submit your idea')));
     parent.append(communityEl('p',paid?ct('คุณได้รับรางวัลกิจกรรมนี้แล้ว ยังสามารถเสนอได้อีก','You have received this event reward. You can still submit.'):ct('รับ '+reward.toLocaleString()+' เพชรสำหรับข้อเสนอแรกที่ผ่านการตรวจสอบ','Earn '+reward.toLocaleString()+' diamonds for your first approved submission.')));
-    if(feedback)parent.append(communityEl('p',ct('ข้อความนี้ส่งให้ทีมพัฒนาเท่านั้น ไม่ใช่รีวิว Google Play และไม่ต้องให้ดาว','This is private feedback to the developer, not a Google Play review. No rating is required.')));
+    if(feedback)parent.append(communityEl('p',ct('ส่งถึงทีมพัฒนาเท่านั้น ไม่ใช่รีวิว Google Play','Private feedback to the developer, not a Google Play review.')));
     const title=communityEl('input');title.maxLength=80;title.placeholder=ct('หัวข้อ (3–80 ตัวอักษร)','Title (3–80 characters)');title.value=draft.title;title.oninput=()=>draft.title=title.value;
     const body=communityEl('textarea');body.maxLength=1200;body.rows=4;body.placeholder=ct('เล่าไอเดียหรือเหตุผล (อย่างน้อย 15 ตัวอักษร)','Describe the idea or reason (at least 15 characters)');body.value=draft.body;body.oninput=()=>draft.body=body.value;
     title.setAttribute('aria-label',title.placeholder);body.setAttribute('aria-label',body.placeholder);
@@ -859,7 +859,7 @@
     communityPanel.append(header);
     const content=communityEl('div',undefined,'community-content');
     communityPanel.append(content);
-    content.append(communityEl('p',ct('มาร่วมกำหนดอนาคต Duck Clans! เสนอไอเดียแรกที่ผ่านการตรวจสอบ รับ 1,000 เพชร','Shape the future of Duck Clans! Earn 1,000 diamonds for your first approved idea.'),'community-banner'));
+    if(communityTab==='ideas')content.append(communityEl('p',ct('มาร่วมกำหนดอนาคต Duck Clans! เสนอไอเดียแรกที่ผ่านการตรวจสอบ รับ 1,000 เพชร','Shape the future of Duck Clans! Earn 1,000 diamonds for your first approved idea.'),'community-banner'));
     const tabs=communityEl('div',undefined,'community-actions');
     const entries=[['ideas',ct('โหวต / ประกาศ','Vote / news')],['submit',ct('เสนอไอเดีย','Suggest')],['mine',ct('ของฉัน','Mine')],['feedback',ct('ความคิดเห็น +100','Feedback +100')]];
     if(data?.admin)entries.push(['admin',ct('ผู้ดูแล','Moderate')]);
