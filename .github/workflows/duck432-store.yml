@@ -38,10 +38,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Check Android packaging, ad and save recovery paths
         run: |
-          set -eu
+          set -u
+          failed=0
           for test in tests/duck-*.cjs tests/native-packaging.cjs tests/ready-video.cjs tests/checkin395-ui.cjs tests/battle399-ui.cjs tests/admob-verify230.mjs; do
-            node "$test"
+            node "$test" || { echo "::error::Test failed: $test"; failed=1; }
           done
+          exit "$failed"
       - run: gradle --no-daemon :app:verifySdkVersions :app:bundleRelease :app:assembleDebug
       - name: Verify launcher label and app identity
         run: |

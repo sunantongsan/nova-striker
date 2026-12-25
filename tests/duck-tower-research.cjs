@@ -8,7 +8,7 @@ var stub=()=>new Proxy({},{get(t,k){if(!(k in t)){const a=Array.from({length:15}
 var ART={buildings:stub(),turrets:stub(),walls:{},troops:{}},MAP=64,TEST=false,window={},duckText=v=>v,kitText=(a,b)=>b,clock=1e12,now=()=>clock,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),saves=true,said=[],video;
 var noop=()=>{},sfx=noop,toast=v=>said.push(v),buzz=noop,hud=noop,builtFx=noop,giveAllianceNest=noop,giveHoneyJars=noop,updateTankMarker=noop,baseChanged=noop,writeSave=()=>saves,dirty=false,D,RES={honey:{name:'honey'}},showBuildNews=noop,showRewardedVideo=f=>f(true);
 `+['02-data','03-home','04-battle','08-field'].map(section).join('')+game.slice(game.indexOf('function kitSave('),game.indexOf('Object.keys(U).filter(isMaker).forEach',game.indexOf('function kitInstall(')))+fn('buildAvailability')+'var newsAt=0,newsNow;'+fn('buildNews')+fn('seeBuildNews')+`
-return{towerKits,towerUsed,towerMade,towerJob,freeTowerSlot,startTower,dropTower,paintTower,towerBlock,towerResearch,towerRefit,towerBuildQuote,kitCap,kitCount,kitInstall,placeBuilding,craftCoins,rushCraft,craftVideo,upgradeBuilding,buildNews,seeBuildNews,maxCount,said,
+return{towerKits,towerUsed,towerMade,towerJob,freeTowerSlot,startTower,dropTower,paintTower,towerBlock,towerResearch,towerRefit,towerChange,towerBuildQuote,kitCap,kitCount,kitInstall,placeBuilding,craftCoins,rushCraft,craftVideo,upgradeBuilding,buildNews,seeBuildNews,maxCount,said,
 base(forge,hq=15){clock+=1e9;D={res:{honey:5e7,tin:0,coin:1e6},builders:7,queue:[],army:{},mods:{},tut:'done',next:100,buildings:[{id:1,k:'hq',lv:hq,x:30,y:30},{id:2,k:'forge',lv:forge,x:1,y:1}]};return D;},pass(ms){clock+=ms;finishCrafts(clock);},save(v){saves=v;}};`)();
 let D=e.base(1),forge=D.buildings[1];const one=[0,0,19,0],four=[1,2,19,1,24,28];
 // Pay, wait, then it is in the Build menu. Not before.
@@ -29,9 +29,9 @@ assert(!e.placeBuilding('slingshot',20,10,one,'ปู่'),'three at most');asse
 D.builders=20;assert(e.startTower(forge,four,''));const gems=e.craftCoins(forge,1e15)||e.craftCoins(forge,forge.craft.start);assert(gems>0);
 const before=forge.craft.until;e.craftVideo(forge,forge.craft,()=>{});assert(forge.craft.until<before&&forge.craft.boostUntil>0);
 const purse=D.res.coin,price=e.craftCoins(forge,forge.craft.start);assert(e.rushCraft(forge));assert(D.res.coin<purse);e.pass(1);assert(e.towerKits().t2);
-// Refit: only with a researched design, at the building price; the same parts in another colour are free.
+// Refit (base 172): pay only added components, plus research if the design is new; old quotes must be rejected.
 const tower=D.buildings.find(b=>b.kit);tower.lv=3;delete tower.up;const had=D.res.honey;
-assert(!e.kitInstall(tower,[0,0,4,4],e.towerRefit([0,0,4,4]),''));assert(e.kitInstall(tower,four,e.towerRefit(four),''));assert.equal(had-D.res.honey,e.towerRefit(four));assert.equal(e.towerMade(one),2);
+const unknown=[0,0,4,4],unknownQuote=e.towerChange(tower,unknown);assert(unknownQuote.research>0);assert(!e.kitInstall(tower,unknown,e.towerRefit(unknown),''),'reject stale full-install quote');const quote=e.towerChange(tower,four);assert.equal(quote.research,0);assert(quote.fit>0);assert(e.kitInstall(tower,four,quote.total,''));assert.equal(had-D.res.honey,quote.total);assert.equal(e.towerMade(one),2);
 assert(e.paintTower('t2',5));assert.equal(tower.kit[1],5);
 // Four designs at most, nine towers at most; deleting a design leaves its towers standing.
 for(const k of [[0,0,4,0],[0,0,20,0]]){assert(e.startTower(forge,k,''));e.pass(1e9);}assert.equal(e.freeTowerSlot(),undefined);assert(!e.startTower(forge,[0,0,1,0],''));
