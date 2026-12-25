@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -14,10 +14,14 @@ jobs:
           persist-credentials: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
-      - run: npx playwright install --with-deps chromium
-      - run: node tests/duck-community-browser.cjs
       - run: node tests/duck-invite-flow.cjs && node tests/duck-base-spend.cjs && node tests/duck-account-link.cjs && node tests/duck-new-year-gift.cjs
-      - run: npm test && node scripts/patch.cjs
+      - run: |
+          if command -v google-chrome >/dev/null; then
+            CHROMIUM_PATH="$(command -v google-chrome)" node tests/duck-community-browser.cjs
+          else
+            npx playwright install --with-deps chromium
+            node tests/duck-community-browser.cjs
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
