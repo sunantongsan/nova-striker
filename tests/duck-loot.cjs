@@ -3,16 +3,18 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const dir=path.join(__dirname,'../features/duck-base'),game=fs.readFileSync(path.join(dir,'game.js'),'utf8');
 const loot=game.slice(game.indexOf('// ---- src/096-loot.js ----'),game.indexOf('// ---------- in the field ----------'));
 const e=new Function(`"use strict";var rollChest,CRY={},ATK_KIND={},ART={troops:{}},FIELD_DRILL=false,screen='home',dirty,saves=true,clock=1.8e12,D,U={fork:{hp:45,dmg:9},sling:{hp:22,dmg:8}},B={},HONEY_LIMIT=[0,900,3600,10800],hq=3;
-var kitText=(a,b)=>b,duckText=v=>v,noop=()=>{},sfx=noop,buzz=noop,toast=noop,hud=noop,now=()=>clock,hqLv=()=>hq,recruitOpen=()=>true,writeSave=()=>saves,maxCount=(k,l)=>l>=({slingshot:1,boxtower:2,carrottower:3})[k]?1:0;
+var chestReady=()=>{},kitText=(a,b)=>b,duckText=v=>v,noop=()=>{},sfx=noop,buzz=noop,toast=noop,hud=noop,now=()=>clock,hqLv=()=>hq,recruitOpen=()=>true,writeSave=()=>saves,maxCount=(k,l)=>l>=({slingshot:1,boxtower:2,carrottower:3})[k]?1:0;
 var pay=(r,n)=>D.res[r]>=n&&(D.res[r]-=n,true);`+loot.slice(0,loot.indexOf('function chestSprite('))+loot.slice(loot.indexOf("function lootStall("),loot.indexOf('// ---------- the store ----------'))+`
 return{LOOT,U,roll:(...a)=>rollChest(...a),take:chestTake,lootAdd,lootFit,lootMerge,lootCount,lootFree,lootStall,lootBuy,base(l=3,honey=1e5){hq=l;D={res:{honey}};return D;},save(v){saves=v;},pass(ms){clock+=ms;}};`)();
 let D=e.base(1);
 // First win: the rocket, always. No new stars, no boxes.
-assert.deepEqual(e.roll(1,2,2).boxes,[{i:'rocket'}]);assert.equal(e.take(0).i,'rocket');assert.equal(e.lootCount('rocket',1),1);assert(!D.loot.pend);assert.equal(e.take(0),null);
+for(const picks of [1,2]){D=e.base(1);const p=e.roll(1,3,3);assert.equal(p.boxes.length,3);assert(!p.boxes.some(b=>b.i==='rocket'));p.picks=picks;
+  for(let n=0;n<picks;n++){assert.equal(e.lootCount('rocket',1),0);assert(e.take(n));}
+  assert.equal(e.lootCount('rocket',1),1);assert.equal(Object.keys(D.loot.bag).length,picks+1,'different prizes, and the rocket');assert(!D.loot.pend);assert.equal(e.take(2),null);assert(!e.roll(2,3,3).gift);}
 assert.equal(e.roll(1,3,0),null);assert.equal(e.roll(2,0,0),null);
 // Contents by stars; only towers the base can own; settled once.
 const seen=new Set();
-for(let n=0;n<600;n++){const st=1+n%3,lv=1+n%4;e.base(lv);D=e.base(lv);D.loot={bag:{},on:{},first:1};const p=e.roll(5,st,1),frozen=JSON.stringify(p.boxes),rare=p.boxes.filter(b=>b.i&&e.LOOT[b.i].rare).length;
+for(let n=0;n<600;n++){const st=1+n%3,lv=1+n%4;e.base(lv);D=e.base(lv);D.loot={bag:{},on:{},first:2};const p=e.roll(5,st,1),frozen=JSON.stringify(p.boxes),rare=p.boxes.filter(b=>b.i&&e.LOOT[b.i].rare).length;
   assert.equal(p.boxes.length,st===3?3:2);assert.equal(rare,st===3?1:0);assert.equal(p.boxes.filter(b=>b.honey).length,st===1?1:0);
   for(const b of p.boxes)if(b.i){seen.add(b.i);if(lv<3)assert(e.LOOT[b.i].at!=='carrottower');if(lv<2)assert(e.LOOT[b.i].at!=='boxtower');}
   p.picks=n%2?2:1;const a=e.take(0);assert.equal(JSON.stringify(p.boxes),frozen);assert(a);assert.equal(!!D.loot.pend,p.picks===2);const again=e.take(0);assert.equal(again,null,'one box opens once');const b=e.take(1);assert.equal(!!b,p.picks===2);assert.equal(e.take(2),null);}
