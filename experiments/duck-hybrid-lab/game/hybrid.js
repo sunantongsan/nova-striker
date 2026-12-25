@@ -6,7 +6,7 @@
   const components={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array};
   const dims={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
   async function glb(name,level){
-    const res=await fetch((level==='low'?'lod/':'kitchen-v1/')+name+'.glb');
+    const res=await fetch((level==='tiny'?'lod/tiny_':level==='low'?'lod/':'kitchen-v1/')+name+'.glb');
     if(!res.ok)throw Error('Missing model '+name);
     const b=await res.arrayBuffer(),dv=new DataView(b),len=dv.getUint32(12,true);
     const j=JSON.parse(new TextDecoder().decode(new Uint8Array(b,20,len))),bin=28+len;
@@ -61,7 +61,7 @@
   layout(location=1) in vec3 normal;
   layout(location=2) in vec3 color;
   layout(location=3) in vec4 instance; // screen anchor x,y, scale, yaw
-  layout(location=4) in vec2 motion;   // bob, depth bias
+  layout(location=4) in vec2 motion;   // bob, hit flash
   uniform vec2 screen;
   out vec3 vColor;
   void main(){
@@ -70,10 +70,10 @@
     vec3 n=normalize(vec3(c*normal.x+s*normal.z,normal.y,-s*normal.x+c*normal.z));
     vec2 projected=vec2((p.x-p.z)*.70710678,(p.x+p.z)*.53033009-p.y*.66143783);
     vec2 xy=instance.xy+projected*instance.z+vec2(0.,-motion.x*instance.z);
-    float depth=instance.y+((p.x+p.z)*.4677+p.y*.55)*instance.z+motion.y;
+    float depth=instance.y+((p.x+p.z)*.4677+p.y*.55)*instance.z;
     gl_Position=vec4(xy.x/screen.x*2.-1.,1.-xy.y/screen.y*2.,clamp(-depth/(screen.y+240.),-.99,.99),1.);
     float shade=.57+.43*max(0.,dot(n,normalize(vec3(-.45,.85,.35))));
-    vColor=pow(max(color*shade,vec3(0.)),vec3(1./2.2));
+    vColor=mix(pow(max(color*shade,vec3(0.)),vec3(1./2.2)),vec3(1.,.48,.19),clamp(motion.y,0.,1.)*.65);
   }`;
   const fragment=`#version 300 es
   precision mediump float;in vec3 vColor;out vec4 outColor;
@@ -118,7 +118,7 @@
   }
   async function loadModels(){
     const loaded={};
-    for(const level of ['low','high']){
+    for(const level of ['tiny','low','high']){
       const models=await Promise.all(names.map(n=>glb(n,level)));
       loaded[level]=loadouts(Object.fromEntries(names.map((n,i)=>[n,models[i]])));
     }
@@ -132,7 +132,7 @@
   async function createLive(overlay,loaded){
     // Check context support before fetching models.
     const live=new Renderer(overlay),tris={};loaded=loaded||await loadModels();
-    for(const level of ['low','high'])for(const [kind,mesh] of Object.entries(loaded[level])){
+    for(const level of ['tiny','low','high'])for(const [kind,mesh] of Object.entries(loaded[level])){
       const key=kind+'-'+level;live.add(key,mesh);tris[key]=mesh.indices.length/3;
     }
     return {overlay,live,tris,device:live.device};

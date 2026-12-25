@@ -46,21 +46,21 @@ jobs:
       - working-directory: experiments/duck-hybrid-lab/android
         run: |
           set -eu
-          cp app/build/outputs/apk/debug/app-debug.apk Duck-Clans-LAB-3.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging Duck-Clans-LAB-3.apk > badging.txt
+          cp app/build/outputs/apk/debug/app-debug.apk Duck-Clans-LAB-4.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging Duck-Clans-LAB-4.apk > badging.txt
           grep -F "package: name='com.sunantongsan.duckclans.lab'" badging.txt
           grep -F "application-label:'Duck Clans LAB'" badging.txt
           ! grep -F "android.permission.INTERNET" badging.txt
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Duck-Clans-LAB-3.apk
-          unzip -l Duck-Clans-LAB-3.apk | grep -E 'assets/(index.html|lab.js|hybrid.js|lod/ref_duck.glb|atlas/spatula.png)'
-          sha256sum Duck-Clans-LAB-3.apk > SHA256SUMS
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Duck-Clans-LAB-4.apk
+          unzip -l Duck-Clans-LAB-4.apk | grep -E 'assets/(index.html|lab.js|hybrid.js|lod/ref_duck.glb|atlas/spatula.png)'
+          sha256sum Duck-Clans-LAB-4.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: Duck-Clans-LAB-Android
           path: |
-            experiments/duck-hybrid-lab/android/Duck-Clans-LAB-3.apk
+            experiments/duck-hybrid-lab/android/Duck-Clans-LAB-4.apk
             experiments/duck-hybrid-lab/android/SHA256SUMS
             experiments/duck-hybrid-lab/android/badging.txt
-            experiments/duck-hybrid-lab/results/lab3-menu.png
-            experiments/duck-hybrid-lab/results/lab3-battle.png
+            experiments/duck-hybrid-lab/results/lab4-menu.png
+            experiments/duck-hybrid-lab/results/lab4-battle.png
             experiments/duck-hybrid-lab/results/combat.json

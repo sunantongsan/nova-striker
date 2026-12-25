@@ -6,8 +6,8 @@ android {
     applicationId 'com.sunantongsan.duckclans.lab'
     minSdk 26
     targetSdk 36
-    versionCode 3
-    versionName '1.2-lab'
+    versionCode 4
+    versionName '1.3-lab'
   }
   sourceSets.main.assets.srcDirs = [file('../../game')]
 }

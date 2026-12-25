@@ -8,7 +8,7 @@ const {chromium}=require('playwright'),server=require('./server.cjs'),assert=req
   p.on('pageerror',e=>errors.push(e.message));await p.goto(url);await p.waitForFunction(()=>window.duckLab?.available().ready&&duckLab.available().combat?.ticks>0,{},{timeout:40000});
   const state=()=>p.evaluate(()=>duckLab.available());const touch=await p.context().newCDPSession(p);
   const send=(type,touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
-  const initial=await state();assert.equal(initial.count,300);assert.equal(initial.mode,disable?'original':'live');assert.equal(initial.combat.firstDuckShooters,300);assert.equal(initial.combat.firstTowerShooters,149);assert.equal(initial.drawer,false);
+  const initial=await state();assert.equal(initial.count,300);assert.equal(initial.mode,disable?'original':'live');assert.equal(initial.combat.launched,300);assert.ok(initial.combat.alive>0);assert.equal(initial.drawer,false);
   const open=async()=>{if(!(await state()).drawer){await p.tap('#lab-toggle');await p.waitForFunction(()=>duckLab.available().drawer);await p.waitForTimeout(200)}};
   await open();assert.equal(await p.getAttribute('#lab-toggle','aria-expanded'),'true');await p.selectOption('#lab-fx','lite');await p.selectOption('#lab-count','100');await p.waitForFunction(()=>duckLab.available().count===100&&duckLab.available().combat.ticks>0);
   await p.tap('#lab-toggle');await p.waitForFunction(()=>!duckLab.available().drawer);await p.waitForTimeout(200);
@@ -23,7 +23,7 @@ const {chromium}=require('playwright'),server=require('./server.cjs'),assert=req
   await p.selectOption('#lab-mode','atlas');await p.waitForFunction(()=>duckLab.available().mode==='atlas',{},{timeout:20000});
   await p.selectOption('#lab-mode','live');
   if(disable){await p.waitForFunction(()=>document.getElementById('lab-mode').value==='original'&&document.getElementById('lab-message').textContent.includes('ใช้งานไม่ได้'),{},{timeout:22000});assert.equal((await state()).mode,'original')}
-  else{await p.waitForFunction(()=>duckLab.available().mode==='live',{},{timeout:25000});await p.screenshot({path:'results/lab3-menu.png'})}
+  else{await p.waitForFunction(()=>duckLab.available().mode==='live',{},{timeout:25000});await p.screenshot({path:'results/lab4-menu.png'})}
   await p.selectOption('#lab-pan','pan');await p.waitForFunction(()=>duckLab.available().pan==='pan');
   await send('touchStart',[{x:300,y:250,id:1}]);await send('touchMove',[{x:350,y:260,id:1}]);await send('touchEnd',[]);
   assert.equal((await state()).pan,'static','touch cancels automated camera');assert.equal((await state()).drawer,false,'touch closes menu');
