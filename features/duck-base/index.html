@@ -570,6 +570,7 @@ body:has(#ndlab) .pop-back{z-index:9600}
       <button class="round" id="btn-army">🪖<small>กองทัพ <span id="army-count"></span></small></button>
     </div>
       <button type="button" data-home-service="shop" aria-label="ร้านค้า"><span class="duck-shop-icon" aria-hidden="true"></span><small>ร้านค้า</small></button>
+    <button type="button" id="duck-community-shortcut" aria-label="ร่วมสร้างเกม"><span aria-hidden="true">💡</span><small>ร่วมสร้างเกม</small></button>
     <button type="button" id="quick-toggle" aria-controls="quick-tools" aria-expanded="false"></button>
     <nav id="quick-tools" hidden class="duck-home-tools" aria-label="บริการหน้าฐาน">
       <button type="button" data-home-service="checkin" aria-label="เช็กอินรายวัน"><img src="../assets/checkin-calendar-340.webp" alt=""><small>เช็กอิน</small></button>
@@ -935,6 +936,7 @@ body:has(#sheet.open .base-catalog,#sheet.open .army-catalog) #battle-shade[hidd
 </template>
 <section id="duck-service-layer" role="dialog" aria-modal="true" aria-label="บริการผู้เล่น" hidden>
   <div id="duck-referral" hidden></div>
+  <section id="duck-community" hidden aria-live="polite"></section>
   <div id="duck-service-wait"><span role="status"></span><button type="button" class="btn">กลับฐาน</button></div>
 </section>
 
@@ -1397,6 +1399,31 @@ body #sheet .base-catalog .cards button.card .cost{font-size:inherit}
  .base-tap-ring{animation:none;opacity:.8}
 }
 
+</style>
+<style>
+body #home-ui .home-actions #duck-community-shortcut{position:fixed;right:calc(var(--side) + 20px + var(--safe-rb));bottom:calc(94px + var(--safe-b));width:var(--side);min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 3px;border:2px solid #fff2ac!important;border-radius:15px;background:linear-gradient(#fff1a2,#e4ae40)!important;box-shadow:0 3px #9a7337!important;color:#684618;pointer-events:auto}
+#duck-community-shortcut:before{display:none!important}
+#duck-community-shortcut span{font-size:29px;line-height:30px}
+body #home-ui .home-actions #duck-community-shortcut small{font-size:clamp(10px,2.7vh,14px);font-weight:850;color:#624115;text-shadow:none;-webkit-text-stroke:0;white-space:normal}
+#duck-community-shortcut:active{transform:scale(.94)}
+#duck-community{width:min(690px,94vw);max-height:calc(100dvh - 24px);overflow:hidden;flex-direction:column;background:#fff9e8;border:2px solid #f2c96c;border-radius:18px;box-shadow:0 4px #ac8243;color:#304a3f}
+#duck-community:not([hidden]){display:flex}
+.community-head{display:flex;align-items:center;justify-content:space-between;padding:6px 13px;background:#bde7cd;border-bottom:1px solid #d9c49f}
+.community-head h2{margin:0;font-size:20px}
+.community-content{overflow:auto;min-height:0;padding:9px 13px;overscroll-behavior:contain;touch-action:pan-y}
+.community-content h3,.community-content p{margin:6px 0}
+.community-banner{background:#fff0b3;border-radius:12px;padding:8px;font-weight:750}
+.community-actions{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.community-actions button,.community-content>.btn{min-width:0;min-height:34px;padding:4px 9px;font-size:13px}
+.community-actions [aria-pressed=true]{background:#86d5b1;color:#18462d;border-color:#39976a}
+.community-card{padding:9px;margin:8px 0;background:#fff;border:1px solid #dccd9c;border-radius:11px;overflow-wrap:anywhere}
+.community-card strong,.community-card small{display:block}
+.community-card small{color:#6a756d}
+.community-credit{color:#286c46;font-weight:bold}
+.community-content input:not([type=checkbox]),.community-content textarea{display:block;box-sizing:border-box;width:100%;font:inherit;color:#263e32;background:white;border:1px solid #c0cdb3;border-radius:8px;padding:7px;margin:7px 0;user-select:text;touch-action:auto}
+.community-check{display:flex;align-items:flex-start;gap:6px;font-size:13px;line-height:1.4;margin:9px 0}
+.community-check input{flex:none;width:20px;height:20px}
+.community-status{color:#8b4a23;font-size:13px;min-height:1em}
 </style>
 </body>
 </html>
