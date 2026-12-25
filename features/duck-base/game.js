@@ -10493,7 +10493,7 @@ baseWaitStyle.textContent=`
 body button.btn.video.ad-ready:not(:disabled),#panel .btn.build-video.ad-ready:not(:disabled){background:linear-gradient(#78ce40,#25832b)!important;box-shadow:0 3px 0 #236322!important;color:white!important;text-shadow:0 1px 2px #18441d}
 #panel .btn.build-video:not(.ad-ready){background:linear-gradient(#b9a0ff,#7b5cf0);box-shadow:0 3px 0 #4b33a8}
 #base-opening::backdrop,#duck-video-wait::backdrop{background:transparent}
-#base-opening.welcome{background:#83c7e9 url(assets/welcome.webp) 12% 30%/cover no-repeat;align-items:end}
+#base-opening.welcome{background:#83c7e9;align-items:end}\n#base-opening .promo-pic{position:absolute;inset:0;background:12% 60%/cover no-repeat;animation:promo-in .7s ease-out}@keyframes promo-in{from{opacity:0;transform:scale(1.03)}}\n#base-opening.welcome .waiting{position:relative;justify-self:start;margin-inline-start:max(3vw,env(safe-area-inset-left));display:grid;grid-template-columns:auto 1fr;gap:2px 12px;text-align:start}#base-opening.welcome .promo-line{grid-column:1/-1}#base-opening .promo-line{font-size:20px;font-weight:900;color:#ffe37a;text-shadow:0 2px 0 #0c385c;padding-inline-end:6px}
 #base-opening .waiting,#duck-video-wait .waiting{display:flex;align-items:center;justify-content:center;gap:14px;border-radius:22px;background:#165178f5;box-shadow:0 5px 0 #0c385c,0 9px 28px #14385d55;padding:14px 22px;max-width:90vw}
 #base-opening.welcome .waiting{margin-bottom:max(16px,env(safe-area-inset-bottom));padding:9px 18px}
 #base-opening .track{background:#ffffff38;overflow:hidden;border-radius:8px;margin-top:7px;height:7px;min-width:158px}
@@ -10516,6 +10516,23 @@ function hourglass(){
     '<path d="M6 5H42M6 49H42" stroke="#ffdb57" stroke-width="6" stroke-linecap="round"/>'+
     '<path d="M7 4H29M7 48H29" stroke="#fff3af" stroke-width="2" stroke-linecap="round"/></svg>';
 }
+// Four pictures of what the game offers take turns: the next one at every start, and another every five seconds of a long wait.
+function promoWait(el){
+  var lines=[kitText('แต่งเป็ดในแบบของคุณ','Dress your ducks your way'),kitText('ชนะศึก เปิดหีบลุ้นของแต่ง','Win battles, open boxes'),
+    kitText('สร้างป้อมปกป้องฐาน','Build towers, guard your base'),kitText('รวมพลเป็ด ออกไปบุก!','Gather the flock and charge!')],at=0;
+  try{at=(Number(localStorage.getItem('duckwar.promo'))||0)%4;}catch(e){}
+  var line=document.createElement('b');line.className='promo-line';el.querySelector('.waiting').prepend(line);
+  function show(){
+    if(!el.isConnected&&line.dataset.on)return;
+    line.dataset.on=1;line.textContent=lines[at];
+    var pic=document.createElement('i');pic.className='promo-pic';pic.style.backgroundImage='url(assets/promo_'+(at+1)+'.webp)';
+    var old=el.querySelectorAll('.promo-pic');el.prepend(pic);if(old.length)old[0].after(pic);
+    setTimeout(function(){old.forEach(function(p){p.remove();});},900);
+    at=(at+1)%4;try{localStorage.setItem('duckwar.promo',at);}catch(e){}
+    setTimeout(show,5000);
+  }
+  show();
+}
 function startBaseWait(welcome){
   cancelDuckVideoWait();
   if(OPENING)openBase(OPENING);
@@ -10526,6 +10543,7 @@ function startBaseWait(welcome){
   el.setAttribute('aria-labelledby','base-wait-label');
   el.innerHTML='<div class="waiting">'+hourglass()+'<div><span role="status" id="base-wait-label"></span><div class="track"><i></i></div><button hidden></button></div></div>';
   el.querySelector('span').textContent=duckText('กำลังเตรียมฐานเป็ด');
+  if(welcome)promoWait(el);
   el.oncancel=function(e){e.preventDefault();};
   document.body.appendChild(el);
   if(el.showModal)el.showModal();else el.setAttribute('open','');
