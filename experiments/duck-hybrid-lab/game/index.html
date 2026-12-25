@@ -555,7 +555,21 @@ body:has(#ndlab) .pop-back{z-index:9600}
 #ndlab .gallery button{touch-action:pan-y}
 </style>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; media-src 'none';">
-<style>body>div:not(#lab-controls),body>dialog,body>section,body>aside{display:none!important} #world{z-index:0!important} #lab-controls{position:fixed;left:8px;top:7px;z-index:99999;background:rgba(255,250,232,.93);border:1px solid #b2d4a5;border-radius:11px;padding:7px 9px;font:12px system-ui;color:#234437;max-width:96%;box-shadow:0 2px 7px #213b3438;display:flex;flex-wrap:wrap;align-items:center;gap:6px} #lab-controls select,#lab-controls button{border:1px solid #bdd1ae;border-radius:6px;padding:5px 6px;background:white;color:#234437;font:12px system-ui} #lab-controls button{background:#dcf2b9} #lab-metrics{font-variant-numeric:tabular-nums;white-space:nowrap} #lab-controls[hidden]{display:none!important}</style></head>
+<style>
+body>div:not(#lab-controls):not(#lab-map-input),body>dialog,body>section,body>aside{display:none!important}
+body>canvas:not(#world):not(#hybrid-world){display:none!important}
+#world{z-index:0!important;pointer-events:none}
+#lab-map-input{position:fixed;inset:0;z-index:8;touch-action:none;display:block!important;cursor:grab;outline:none}
+#lab-map-input:active{cursor:grabbing}
+#lab-controls{position:fixed;left:8px;right:8px;top:7px;z-index:99999;background:rgba(255,250,232,.96);border:1px solid #b2d4a5;border-radius:11px;padding:7px 9px;font:13px system-ui;color:#234437;box-shadow:0 2px 7px #213b3438;display:flex;flex-wrap:wrap;align-items:center;gap:5px;touch-action:manipulation}
+#lab-controls select,#lab-controls button{border:1px solid #bdd1ae;border-radius:7px;padding:7px 8px;min-height:38px;background:white;color:#234437;font:13px system-ui;touch-action:manipulation}
+#lab-controls button{background:#dcf2b9}
+#lab-controls button:active{background:#9dd17e;transform:scale(.97)}
+#lab-controls :disabled{opacity:.5}
+#lab-metrics{font-variant-numeric:tabular-nums;flex:1 1 100%;font-size:12px;line-height:1.25}
+#lab-message{flex:1 1 100%;font-size:11px;color:#33573f;min-height:14px}
+#lab-controls[hidden]{display:none!important}
+</style></head>
 <body>
 <div id="language-loading" role="status" aria-live="polite"><div class="load-status"><span>กำลังโหลดแพตช์ฐาน</span><progress max="3" aria-hidden="true"></progress><button id="language-load-retry" type="button" class="btn" hidden>ลองอีกครั้ง</button></div></div>
 <canvas id="world"></canvas>
@@ -1427,5 +1441,12 @@ body #home-ui .home-actions #duck-community-shortcut small{font-size:clamp(10px,
 .community-check input{flex:none;width:20px;height:20px}
 .community-status{color:#8b4a23;font-size:13px;min-height:1em}
 </style>
-<div id="lab-controls"><b>DUCK CLANS · LAB</b><select id="lab-mode" aria-label="Renderer"><option value="original">2D เดิม</option><option value="live">3D ผสม (LOD)</option><option value="atlas">2.5D ภาพโมเดล</option></select><select id="lab-count" aria-label="Number of troops"><option>100</option><option>200</option><option selected>300</option></select><select id="lab-pan" aria-label="Camera"><option value="static">กล้องนิ่ง</option><option value="pan">เลื่อนกล้อง</option></select><button id="lab-start">เริ่มใหม่</button><button id="lab-compare">เปรียบเทียบ FPS</button><span id="lab-metrics">กำลังโหลดโมเดล…</span></div><script src="hybrid.js"></script><script src="lab.js"></script></body>
-</html>
+<div id="lab-map-input" aria-label="สนามทดลอง ลากนิ้วเพื่อเลื่อน ใช้สองนิ้วเพื่อซูม"></div>
+<div id="lab-controls"><b>Duck Clans LAB 2</b>
+<select id="lab-mode" aria-label="ระบบภาพ"><option value="original">2D เดิม</option><option value="atlas">2.5D</option><option value="live">Hybrid 3D</option></select>
+<select id="lab-count" aria-label="จำนวนทหาร"><option selected>100</option><option>200</option><option>300</option></select>
+<select id="lab-pan" aria-label="กล้อง"><option value="static">ลากเอง / กล้องนิ่ง</option><option value="pan">เลื่อนอัตโนมัติ</option></select>
+<button id="lab-start">เริ่มใหม่</button><button id="lab-compare">เปรียบเทียบ FPS</button>
+<button id="lab-zoom-out" aria-label="ซูมออก">−</button><button id="lab-zoom-in" aria-label="ซูมเข้า">+</button><button id="lab-center">คืนกล้อง</button>
+<span id="lab-metrics">กำลังเปิดสนาม 2D…</span><span id="lab-message">ลากนิ้วเพื่อเลื่อน • สองนิ้วเพื่อซูม • เลือกระบบภาพและจำนวนทหารได้</span></div>
+<script src="hybrid.js"></script><script src="lab.js"></script></body></html>

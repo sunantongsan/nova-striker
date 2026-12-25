@@ -112,20 +112,48 @@
       this.stats={calls,triangles,instances};
     }
   }
-  async function create(){
+  async function loadModels(){
     const loaded={};
     for(const level of ['low','high']){
       const models=await Promise.all(names.map(n=>glb(n,level)));
       loaded[level]=loadouts(Object.fromEntries(names.map((n,i)=>[n,models[i]])));
     }
+    return loaded;
+  }
+  function makeOverlay(){
     const overlay=document.createElement('canvas');
     overlay.id='hybrid-world';overlay.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none;z-index:1';
-    document.body.append(overlay);
-    const live=new Renderer(overlay),atlasCanvas=document.createElement('canvas'),atlasRenderer=new Renderer(atlasCanvas);
-    const tris={};
+    document.body.append(overlay);return overlay;
+  }
+  async function createLive(overlay,loaded){
+    // Check context support before fetching models.
+    const live=new Renderer(overlay),tris={};loaded=loaded||await loadModels();
     for(const level of ['low','high'])for(const [kind,mesh] of Object.entries(loaded[level])){
-      const key=kind+'-'+level;live.add(key,mesh);atlasRenderer.add(key,mesh);tris[key]=mesh.indices.length/3;
+      const key=kind+'-'+level;live.add(key,mesh);tris[key]=mesh.indices.length/3;
     }
+    return {overlay,live,tris,device:live.device};
+  }
+  async function loadAtlas(){
+    const atlas={};
+    await Promise.all(['fork','sling','hq','tower'].map(async kind=>{
+      const sheet=new Image();sheet.src='atlas/'+kind+'.png';
+      await new Promise((resolve,reject)=>{
+        if(sheet.complete&&sheet.naturalWidth) return resolve();
+        const timer=setTimeout(()=>reject(Error('Atlas timeout '+kind)),10000);
+        sheet.onload=()=>{clearTimeout(timer);resolve()};
+        sheet.onerror=()=>{clearTimeout(timer);reject(Error('Atlas missing '+kind))};
+      });
+      const cell=kind==='hq'||kind==='tower'?224:128,scale=kind==='hq'?40:kind==='tower'?58:74;
+      if(sheet.naturalWidth!==cell*8||sheet.naturalHeight!==cell)throw Error('Atlas dimensions '+kind);
+      atlas[kind]={sheet,cell,scale};
+    }));
+    return atlas;
+  }
+  async function create(){
+    const loaded=await loadModels(),overlay=makeOverlay();
+    const {live,tris}=await createLive(overlay,loaded);
+    const atlasCanvas=document.createElement('canvas'),atlasRenderer=new Renderer(atlasCanvas);
+    for(const [kind,mesh] of Object.entries(loaded.high))atlasRenderer.add(kind+'-high',mesh);
     // Precompute eight side views, same approved geometry, for the optional
     // 2.5D fallback. Correct depth sorting because these sprites are submitted
     // by the existing game renderer at the same painter-order position.
@@ -141,5 +169,5 @@
     }
     return {overlay,live,atlas,tris,device:live.device};
   }
-  window.HybridLab={create};
+  window.HybridLab={create,createLive,makeOverlay,loadAtlas};
 })();
