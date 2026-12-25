@@ -1,7 +1,8 @@
 import bpy,pathlib,sys,math
 from mathutils import Vector,Euler
 P=pathlib.Path(sys.argv[sys.argv.index('--')+1]);S=bpy.context.scene
-for lc in bpy.context.view_layer.layer_collection.children:lc.hide_viewport=lc.name not in {'ref_duck','ref_turret_base','ref_hq','stockpot','frying_pan','kettle'}
+for lc in bpy.context.view_layer.layer_collection.children:
+    lc.hide_viewport=lc.name not in {'ref_duck','ref_turret_base','ref_hq','stockpot','frying_pan','kettle'};lc.collection.hide_render=lc.hide_viewport
 def root(id):return next(o for o in bpy.data.collections[id].objects if o.type=='EMPTY' and o.parent is None)
 def socket(r,name):return next(o for o in r.children if o.name==name or o.name.startswith(name+'.'))
 def dup(r,coll):
