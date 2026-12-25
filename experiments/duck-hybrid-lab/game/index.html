@@ -556,12 +556,11 @@ body:has(#ndlab) .pop-back{z-index:9600}
 </style>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; media-src 'none';">
 <style>
-body>div:not(#lab-controls):not(#lab-map-input),body>dialog,body>section,body>aside{display:none!important}
-body>canvas:not(#world):not(#hybrid-world){display:none!important}
+body>:not(#world):not(#hybrid-world):not(#lab-map-input):not(#lab-controls):not(script):not(style):not(template){display:none!important;pointer-events:none!important}
 #world{z-index:0!important;pointer-events:none}
-#lab-map-input{position:fixed;inset:0;z-index:8;touch-action:none;display:block!important;cursor:grab;outline:none}
+#lab-map-input{position:fixed;inset:0;width:100vw;height:100vh;z-index:90000;touch-action:none;display:block!important;pointer-events:auto!important;cursor:grab;outline:none}
 #lab-map-input:active{cursor:grabbing}
-#lab-controls{position:fixed;left:8px;right:8px;top:7px;z-index:99999;background:rgba(255,250,232,.96);border:1px solid #b2d4a5;border-radius:11px;padding:7px 9px;font:13px system-ui;color:#234437;box-shadow:0 2px 7px #213b3438;display:flex;flex-wrap:wrap;align-items:center;gap:5px;touch-action:manipulation}
+#lab-controls{position:fixed;left:8px;right:8px;top:7px;z-index:99999;pointer-events:auto!important;background:rgba(255,250,232,.96);border:1px solid #b2d4a5;border-radius:11px;padding:7px 9px;font:13px system-ui;color:#234437;box-shadow:0 2px 7px #213b3438;display:flex;flex-wrap:wrap;align-items:center;gap:5px;touch-action:manipulation}
 #lab-controls select,#lab-controls button{border:1px solid #bdd1ae;border-radius:7px;padding:7px 8px;min-height:38px;background:white;color:#234437;font:13px system-ui;touch-action:manipulation}
 #lab-controls button{background:#dcf2b9}
 #lab-controls button:active{background:#9dd17e;transform:scale(.97)}

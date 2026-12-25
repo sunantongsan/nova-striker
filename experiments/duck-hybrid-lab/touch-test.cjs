@@ -11,7 +11,8 @@ const {chromium}=require('playwright'),server=require('./server.cjs'),assert=req
   const send=(type,touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
   const a=await state();
   assert.equal(a.count,100);assert.equal(a.mode,'original');
-  assert.equal(await p.evaluate(()=>document.elementFromPoint(400,250).id),'lab-map-input');
+  const hit=await p.evaluate(()=>({hits:document.elementsFromPoint(400,250).slice(0,5).map(x=>x.tagName+'#'+x.id+'.'+x.className),surface:document.getElementById('lab-map-input').getBoundingClientRect().toJSON(),style:getComputedStyle(document.getElementById('lab-map-input')).pointerEvents,viewport:[innerWidth,innerHeight],dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id)}));console.log('Input hit',JSON.stringify(hit));
+  assert.equal(hit.hits[0]?.split('.')[0],'DIV#lab-map-input');
   await send('touchStart',[{x:300,y:260,id:1}]);await send('touchMove',[{x:410,y:290,id:1}]);await send('touchEnd',[]);
   const moved=await state();assert.ok(moved.x-a.x>90,'finger drag x');assert.ok(moved.y-a.y>20,'finger drag y');
   await send('touchStart',[{x:330,y:250,id:1},{x:430,y:250,id:2}]);await send('touchMove',[{x:290,y:250,id:1},{x:470,y:250,id:2}]);await send('touchEnd',[]);

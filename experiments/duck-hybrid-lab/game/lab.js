@@ -3,6 +3,18 @@
 (async()=>{
  const controls=id=>document.getElementById(id), metric=controls('lab-metrics');
  const message=controls('lab-message'),surface=controls('lab-map-input');
+ // The normal game's dialog top layer can capture touches even when CSS
+ // hides it. LAB is not a real game session: never open production dialogs.
+ function isolateUI(){
+   for(const d of document.querySelectorAll('dialog[open]'))try{d.close()}catch(_){d.removeAttribute('open')}
+   document.documentElement.classList.remove('language-reentry');
+   for(const el of document.body.children){
+     if(!['world','hybrid-world','lab-controls','lab-map-input'].includes(el.id)&&!['SCRIPT','STYLE','TEMPLATE'].includes(el.tagName))el.inert=true;
+   }
+ }
+ isolateUI();
+ if(window.HTMLDialogElement)HTMLDialogElement.prototype.showModal=function(){};
+
  let engine={overlay:HybridLab.makeOverlay(),live:null,atlas:null,tris:{},device:'Canvas2D'},labMode='original',nUnits=100,panMode='static',groups=null,drawCount=0,stats={},clock=2000000000000,baseCam=null,gen=0;
  const touchPoints=new Map();let comparing=false,manual=null,livePromise=null,atlasPromise=null;
  const defaultHelp='ลากนิ้วเพื่อเลื่อน • สองนิ้วเพื่อซูม • เลือกระบบภาพและจำนวนทหารได้';
