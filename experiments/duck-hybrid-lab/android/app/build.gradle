@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'com.sunantongsan.duckclans.lab'
+  compileSdk 36
+  defaultConfig {
+    applicationId 'com.sunantongsan.duckclans.lab'
+    minSdk 26
+    targetSdk 36
+    versionCode 1
+    versionName '1.0-lab'
+  }
+  sourceSets.main.assets.srcDirs = [file('../../game')]
+}

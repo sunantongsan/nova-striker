@@ -131,7 +131,15 @@
    engine=await HybridLab.create();
    window.duckLab={run,setup,warm,engine,stop(){gen++},step};
    metric.textContent='Ready • offline • 150 buildings + 400 walls';
-   controls('lab-start').onclick=()=>demo().catch(e=>metric.textContent=String(e));
+   let comparing=false;
+   controls('lab-start').onclick=()=>{if(!comparing)demo().catch(e=>metric.textContent=String(e))};
+   controls('lab-compare').onclick=async()=>{
+     if(comparing)return;comparing=true;gen++;const button=controls('lab-compare'),count=Number(controls('lab-count').value),pan=controls('lab-pan').value,results=[];
+     button.disabled=true;controls('lab-start').disabled=true;
+     try{for(const mode of ['original','live','atlas']){button.textContent='ทดสอบ '+(results.length+1)+'/3';const r=await run(count,mode,pan,100);results.push(r.fps.toFixed(1));}
+       metric.textContent='ทหาร '+count+' ตัว • 2D '+results[0]+' / 3D '+results[1]+' / 2.5D '+results[2]+' FPS';
+     }catch(e){metric.textContent=String(e)}finally{button.disabled=false;button.textContent='เปรียบเทียบ FPS';controls('lab-start').disabled=false;comparing=false;}
+   };
    if(!new URLSearchParams(location.search).has('benchmark'))demo().catch(e=>metric.textContent=String(e));
  }catch(e){metric.textContent=e.message;window.labError=e.stack;console.error(e)}
 })();

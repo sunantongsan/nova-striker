@@ -1,0 +1,52 @@
+name: Duck Clans standalone offline LAB Android
+on:
+  push:
+    branches: [experiment/duck-hybrid-apk]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.13'}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, log-accepted-android-sdk-licenses: false}
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Duck-Clans-0.4.32-70
+          run-id: '51789677497'
+          github-token: ${{ github.token }}
+          path: /tmp/duck70
+      - working-directory: /tmp/duck70
+        run: sha256sum -c SHA256SUMS
+      - working-directory: experiments/duck-hybrid-lab
+        run: python3 prepare.py /tmp/duck70/Duck-Clans-0.4.32-70.aab
+      - working-directory: experiments/duck-hybrid-lab/android
+        run: gradle --no-daemon :app:assembleDebug
+      - working-directory: experiments/duck-hybrid-lab/android
+        run: |
+          set -eu
+          cp app/build/outputs/apk/debug/app-debug.apk Duck-Clans-LAB-1.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging Duck-Clans-LAB-1.apk > badging.txt
+          grep -F "package: name='com.sunantongsan.duckclans.lab'" badging.txt
+          grep -F "application-label:'Duck Clans LAB'" badging.txt
+          ! grep -F "android.permission.INTERNET" badging.txt
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Duck-Clans-LAB-1.apk
+          unzip -l Duck-Clans-LAB-1.apk | grep -E 'assets/(index.html|lab.js|hybrid.js|lod/ref_duck.glb)'
+          sha256sum Duck-Clans-LAB-1.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Duck-Clans-LAB-Android
+          path: |
+            experiments/duck-hybrid-lab/android/Duck-Clans-LAB-1.apk
+            experiments/duck-hybrid-lab/android/SHA256SUMS
+            experiments/duck-hybrid-lab/android/badging.txt
