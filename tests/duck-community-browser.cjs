@@ -19,7 +19,7 @@ const {chromium}=require('playwright');
     document.querySelector('#home-ui').hidden=false;
   });
   await page.addScriptTag({content:`
-    (()=>{let baseOwner='test-user',paymentOpen=false,opener=null;
+    (()=>{let baseOwner='test-user',paymentOpen=false,opener=null,dailyRequest=null;
     const D={name:'Test Duck'},newId=()=>String(Date.now())+'-'+Math.random(),walletOwner=()=>baseOwner,writeSave=()=>true,toast=()=>{};
     const fixture={state:'ok',admin:true,page:0,ideas:[{id:'idea',title:'<img onerror=alert(1)>',body:'Build a flying duck',credit:'Test Duck',state:'released',votes:4,announcement:'A flying duck is ready',own:false}],mine:[],queue:null};
     window.duckWalletConfirmed=()=>{};
