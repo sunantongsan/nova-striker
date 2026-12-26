@@ -570,11 +570,13 @@ body:has(#ndlab) .pop-back{z-index:9600}
       <button class="round" id="btn-army">🪖<small>กองทัพ <span id="army-count"></span></small></button>
     </div>
       <button type="button" data-home-service="shop" aria-label="ร้านค้า"><span class="duck-shop-icon" aria-hidden="true"></span><small>ร้านค้า</small></button>
-    <button type="button" id="duck-community-shortcut" aria-label="ร่วมสร้างเกม"><span aria-hidden="true">💡</span><small>ร่วมสร้างเกม</small></button>
+    <nav id="duck-activities" aria-label="กิจกรรม">
+      <button type="button" id="duck-checkin-shortcut" data-home-service="checkin" aria-label="เช็กอินรายวัน"><img src="../assets/checkin-calendar-340.webp" alt=""><small>เช็กอิน</small><i class="activity-dot" aria-hidden="true"></i></button>
+      <button type="button" id="duck-invite-shortcut" aria-label="ชวนเพื่อน"><span aria-hidden="true">🎁</span><small>ชวนเพื่อน</small></button>
+      <button type="button" id="duck-community-shortcut" aria-label="ร่วมสร้างเกม"><span aria-hidden="true">💡</span><small>ร่วมสร้างเกม</small></button>
+    </nav>
     <button type="button" id="quick-toggle" aria-controls="quick-tools" aria-expanded="false"></button>
     <nav id="quick-tools" hidden class="duck-home-tools" aria-label="บริการหน้าฐาน">
-      <button type="button" data-home-service="checkin" aria-label="เช็กอินรายวัน"><img src="../assets/checkin-calendar-340.webp" alt=""><small>เช็กอิน</small></button>
-      <button type="button" id="duck-invite-shortcut" aria-label="ชวนเพื่อน"><span aria-hidden="true">🎁</span><small>ชวนเพื่อน</small></button>
       <button type="button" id="duck-language-shortcut" aria-label="ภาษา"><span aria-hidden="true">🌐</span><small>ภาษา</small></button>
     </nav>
   </div>
@@ -1431,11 +1433,55 @@ body #sheet .sheet-body.base-catalog .cards button.card[data-build-state] .new-t
 
 </style>
 <style>
-body #home-ui .home-actions #duck-community-shortcut{position:fixed;right:calc(var(--side) + 20px + var(--safe-rb));bottom:calc(var(--main-size) + 49px + var(--safe-b));width:var(--side);min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 3px;border:2px solid #fff2ac!important;border-radius:15px;background:linear-gradient(#fff1a2,#e4ae40)!important;box-shadow:0 3px #9a7337!important;color:#684618;pointer-events:auto}
-#duck-community-shortcut:before{display:none!important}
-#duck-community-shortcut span{font-size:29px;line-height:30px}
-body #home-ui .home-actions #duck-community-shortcut small{font-size:clamp(10px,2.7vh,14px);font-weight:850;color:#624115;text-shadow:none;-webkit-text-stroke:0;white-space:normal}
-#duck-community-shortcut:active{transform:scale(.94)}
+/* Compact activity shortcuts beside the upper-right controls, clear of the base and combat buttons. */
+body #home-ui .home-actions #duck-activities{
+ position:fixed;top:calc(56px + var(--safe-t));right:calc(7px + var(--safe-rt));
+ display:flex;align-items:stretch;gap:4px;pointer-events:none;--glyph:27px
+}
+body #home-ui .home-actions #duck-activities button{
+ position:relative;width:clamp(58px,8.8vw,73px);min-width:44px;height:52px;min-height:44px;
+ justify-content:center;gap:1px;padding:3px 2px;border:1.5px solid #fff5d0!important;border-radius:11px;
+ background:linear-gradient(#fff9dc,#f3d89b)!important;box-shadow:0 2px #986237!important;color:#684618;
+ pointer-events:auto;isolation:isolate
+}
+body #home-ui #duck-activities button:before{width:27px;height:27px;margin:0}
+body #home-ui #duck-activities :is(#duck-checkin-shortcut,#duck-invite-shortcut){--row:50%}
+body #home-ui .home-actions #duck-activities button small{
+ font-size:clamp(10px,2.5vh,12px);font-weight:850;line-height:1.08;color:#614119;text-shadow:none;-webkit-text-stroke:0;
+ overflow-wrap:normal;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
+}
+body #home-ui #duck-activities #duck-community-shortcut{background:linear-gradient(#e5f6d2,#bde2aa)!important;border-color:#f4ffdf!important}
+body #home-ui #duck-community-shortcut:before{display:none}
+body #home-ui .home-actions #duck-community-shortcut span{display:block;font-size:24px;line-height:26px}
+body #home-ui .home-actions #duck-activities button:active{transform:translateY(2px) scale(.96)}
+body #home-ui .home-actions #quick-tools{
+ inset-block-start:calc(115px + var(--safe-t));max-height:calc(100dvh - 125px - var(--safe-t) - var(--safe-b))
+}
+/* Only a server-confirmed daily reward shows the notification. Keep the glow static after two soft pulses. */
+#duck-activities .activity-dot{display:none;position:absolute;top:-4px;right:-3px;width:13px;height:13px;border-radius:50%;background:#e53c2e;border:2px solid #fff8dc;pointer-events:none}
+body #home-ui .home-actions #duck-checkin-shortcut[data-daily-state=ready]{
+ border-color:#ffef74!important;background:linear-gradient(#fffbd4,#ffcf55)!important;box-shadow:0 0 0 2px #ffdf4a,0 2px #ab6b22!important
+}
+#duck-checkin-shortcut[data-daily-state=ready] .activity-dot{display:block}
+body #home-ui .home-actions #duck-checkin-shortcut[data-daily-state=ready]:after{
+ content:'';position:absolute;inset:-3px;border-radius:13px;border:2px solid #fff3a2;box-shadow:0 0 9px #ffda44;pointer-events:none;
+ animation:duck-activity-glow 1.4s ease-in-out 2;opacity:0
+}
+body #home-ui .home-actions #duck-checkin-shortcut[data-daily-state=claimed]{background:linear-gradient(#f4f7e5,#e2e8ca)!important;border-color:#ebf4d2!important}
+body #home-ui .home-actions [data-home-service=shop]:after{
+ border-color:#ffe678;box-shadow:0 0 0 2px #ffcf6b,0 2px 3px #4a2c1580;
+ animation:duck-shop-glow 1.5s ease-out 2
+}
+@keyframes duck-activity-glow{0%,100%{opacity:0}45%{opacity:1}}
+@keyframes duck-shop-glow{0%,100%{opacity:1}50%{opacity:.72}}
+@media(max-width:530px) and (orientation:portrait){
+ body #home-ui .home-actions #duck-activities{top:calc(88px + var(--safe-t))}
+ body #home-ui .home-actions #quick-tools{inset-block-start:calc(147px + var(--safe-t));max-height:calc(100dvh - 157px - var(--safe-t) - var(--safe-b))}
+}
+@media(prefers-reduced-motion:reduce){
+ body #home-ui .home-actions #duck-checkin-shortcut[data-daily-state=ready]:after,
+ body #home-ui .home-actions [data-home-service=shop]:after{animation:none}
+}
 #duck-community{width:min(690px,94vw);max-height:calc(100dvh - 24px);overflow:hidden;flex-direction:column;background:#fff9e8;border:2px solid #f2c96c;border-radius:18px;box-shadow:0 4px #ac8243;color:#304a3f}
 #duck-community:not([hidden]){display:flex}
 .community-head{display:flex;align-items:center;justify-content:space-between;padding:6px 13px;background:#bde7cd;border-bottom:1px solid #d9c49f}
