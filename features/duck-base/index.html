@@ -557,6 +557,7 @@ body:has(#ndlab) .pop-back{z-index:9600}
 </head>
 <body>
 <div id="language-loading" role="status" aria-live="polite"><div class="load-status"><span>กำลังโหลดแพตช์ฐาน</span><progress max="3" aria-hidden="true"></progress><button id="language-load-retry" type="button" class="btn" hidden>ลองอีกครั้ง</button></div></div>
+<style>.map-weather{position:fixed;inset:0;overflow:hidden;pointer-events:none}.map-weather[hidden]{display:none}.map-weather i{position:absolute;inset:-1536px -512px;background-size:512px 512px;animation:mapWeather var(--wt) linear infinite;will-change:transform}@keyframes mapWeather{to{transform:translate3d(var(--wx),var(--wy),0)}}</style>
 <canvas id="world"></canvas>
 <div id="tank-markers"></div>
 <div id="status-cluster">

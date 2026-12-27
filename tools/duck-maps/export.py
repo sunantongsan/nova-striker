@@ -19,6 +19,10 @@ if len(sys.argv)<=5 or sys.argv[5]!='pic':                                  # wh
     ok=(G==0)|(G==4);seen=mainland(ok);SHORE&=seen
     G[(G==4)&~seen]=1
     ZZ=np.where((G==0),ZONE,0);LAND=SHORE&seen&(G==0)&(ZZ==0)
+    if not OLD:                                                              # the two smallest camps come last
+        o_=sorted(range(2,len(CAMPS)+1),key=lambda k:-int((ZZ==k).sum()));Z2=np.where(ZZ==1,1,0)
+        for i,k in enumerate(o_): Z2[ZZ==k]=i+2
+        ZZ=Z2;CAMPS=[CAMPS[0]]+[CAMPS[k-1] for k in o_]
     HI=np.where(TZ>=5,2,np.where(TZ>=1.8,1,0))*(G==0)
     out_=walk(ok&(ZZ==0),SHORE)
     for k in range(1,10):
@@ -51,12 +55,14 @@ if len(sys.argv)<=5 or sys.argv[5]!='pic':                                  # wh
         for a,b in((1,0),(-1,0),(0,1),(0,-1)):
             if ok[y+a,x+b] and dist[y+a,x+b]<0: dist[y+a,x+b]=dist[y,x]+1;q.append((y+a,x+b))
     far=dist.max();order=sorted(map(tuple,road),key=lambda p:abs(math.hypot(p[0]-m0[0],p[1]-m0[1])-9)+(0 if ROAD[p] else 4))
-    for p in order:                                                          # default guard squads: on the roads that lead to the house
-        if dist[p]>14 and all(G[p[0]+a,p[1]+b]==0 for a in(-1,0,1) for b in(-1,0,1)) and all(math.hypot(p[0]-a[0],p[1]-a[1])>6 for a in posts): posts.append(p)
+    for far_,gap_ in((14,6),(9,4.5),(6,3)):                                   # default guard squads: on the roads that lead to the house
+      for p in order:
         if len(posts)==5: break
+        if dist[p]>far_ and all(G[p[0]+a,p[1]+b]==0 for a in(-1,0,1) for b in(-1,0,1)) and all(math.hypot(p[0]-a[0],p[1]-a[1])>gap_ for a in posts): posts.append(p)
     mn=CAMPS[0]
+    VO=((G==1)&(TZ<-2.5)&(KEEPM is not None)).astype(int)                      # thin air beyond the cliffs: drawn like water in the grid, but nothing swims there
     js=dict(name=NAME,size=N,main=dict(x=int(mn[1])+.5,y=int(mn[0])+.5,half=4),points=[[int(c[1])+.5,int(c[0])+.5] for c in CAMPS[1:]],poles=poles,
-        posts=[[int(p[1])+.5,int(p[0])+.5] for p in posts],ground=rle(G,'abcde'),camps=rle(np.where(LAND,10,ZZ),'abcdefghijz'),high=rle(HI,'abc'),land=int(LAND.sum()))
+        posts=[[int(p[1])+.5,int(p[0])+.5] for p in posts],ground=rle(G,'abcde'),camps=rle(np.where(LAND,10,ZZ),'abcdefghijz'),high=rle(HI,'abc'),void=rle(VO,'ab') if VO.any() else '',land=int(LAND.sum()))
     json.dump(js,open('out_'+NAME+'.json','w'));TT_=G;picture(G,'grid_'+NAME+'.png');print('bytes',len(js['ground'])+len(js['camps'])+len(js['high']),'land',js['land'],'posts',len(posts))
 c=bpy.data.cameras.new('c');c.type='ORTHO';c.clip_end=600;cam=bpy.data.objects.new('c',c);C.objects.link(cam);S.camera=cam;cam.location=D*200;cam.rotation_euler=(-D).to_track_quat('-Z','Y').to_euler();c.ortho_scale=104
 r=S.render;r.engine='CYCLES';r.resolution_x=W;r.resolution_y=HH;S.cycles.samples=SP;S.cycles.use_denoising=True;S.cycles.max_bounces=4;S.view_settings.view_transform='Standard';r.image_settings.file_format='PNG';r.use_persistent_data=True;S.cycles.use_auto_tile=True;S.cycles.tile_size=2048;S.cycles.adaptive_threshold=.05;S.cycles.use_adaptive_sampling=True;r.filepath=OUT;bpy.ops.render.render(write_still=True)

@@ -25,6 +25,7 @@ def cliffs(T,Z):                                                  # neighbours a
         o=np.roll(np.roll(Z,-a,0),-b,1);p=np.roll(np.roll(T,-a,0),-b,1);A[(T==0)&(p%4==0)&(o-Z>.95)]=2
     return A
 TT=cliffs(TT,TZ)
+if NOSWIM is not None: TT[(look(NOSWIM,LX,LY,TZ)>-.5)]=2
 TT[0,:]=TT[-1,:]=TT[:,0]=TT[:,-1]=np.where(TT[0,:]==0,2,TT[0,:])
 ROAD=look(np.maximum(PATH,-9),LX,LY,TZ)>.05
 RAMP=look(SL,LX,LY,TZ)>.22
@@ -56,6 +57,7 @@ def mainland(ok):                                                  # the one str
 SHORE&=TZ<1.1
 REACH=mainland((TT==0)|BRM);SHORE&=REACH
 FREE=(TT==0)&REACH&~ROAD&~RAMP&~HON&~near
+if not OLD: FREE&=~(BRM|np.roll(BRM,1,0)|np.roll(BRM,-1,0)|np.roll(BRM,1,1)|np.roll(BRM,-1,1))        # the ends of a bridge reach a little over the bank
 WOB=1+look(fbm(5,200,2),LX,LY,TZ)*1.1
 def spread_from(c,free,rmax):                                     # tiles reached on foot from c on the same level
     d=np.full((N,N),99.0);d[c]=0;q=deque([c])
@@ -77,10 +79,21 @@ def pick(center=None,taken=[],rmax=RMAX):
         d=spread_from(c,FREE2,rmax);s=(d<=rmax);n=s.sum()-.18*(d[s]).sum()
         if best is None or n>best[0]: best=(n,c,d)
     return best
+def picture(T,name):
+    im=np.zeros((N,N,3),'u1');pal=[(150,205,120),(90,180,220),(140,130,120),(50,110,50),(190,130,70)]
+    for k,p in enumerate(pal): im[T==k]=p
+    im[(T==0)&~REACH]=(70,90,70);im[(T==0)&ROAD]=(225,205,150);im[BRM]=(190,130,70);im[(T==0)&SHORE]=(240,120,110)
+    rr=np.random.RandomState(3)
+    for k in range(1,10): im[(ZONE==k)&(T==0)]=(255,215,60) if k==1 else tuple(rr.randint(120,255,3))
+    for c in CAMPS: im[c]=(0,0,0)
+    from PIL import Image
+    Image.fromarray(im).resize((720,720),0).rotate(-45,expand=True,fillcolor=(20,20,20)).resize((1018,764)).save(name)
 CUT=np.zeros((N,N),bool);LANES=[]
 for turn in range(12):
     FREE2=FREE&~CUT;ZONE=np.zeros((N,N),int);CAMPS=[]
-    b=pick(MAIN_AT);CAMPS.append(b[1]);ZONE[b[2]<=RMAX]=1;FREE2&=ZONE==0
+    b=pick(MAIN_AT)
+    if b is None: ZONE[FREE2]=2;picture(TT,'plan_'+NAME+'.png');print('!! no main camp',NAME);sys.exit()
+    CAMPS.append(b[1]);ZONE[b[2]<=RMAX]=1;FREE2&=ZONE==0
     for k in range(8):
         b=pick(taken=CAMPS)
         if b is None: break
@@ -88,7 +101,7 @@ for turn in range(12):
     GO=(TT==0)|BRM;OUT_=walk(GO&(ZONE==0),SHORE);bad=None                    # every camp can be attacked from ground nobody can build on
     for k in range(1,len(CAMPS)+1):
         e=ZONE==k;touch=sum((np.roll(OUT_,s,ax)&e).sum() for s in(1,-1) for ax in(0,1))
-        if touch<9: bad=k;break
+        if touch<(9 if OLD or NAME in('sky','coral','ruins') else 13): bad=k;break
     if bad is None: break
     c0=CAMPS[bad-1];prev={};q=deque(map(tuple,np.argwhere(OUT_)));[prev.setdefault(p,None) for p in q];end=None
     while q and end is None:                                                 # open a lane to it and choose the camps again
@@ -127,13 +140,4 @@ def busy(x,y):                                                    # is this pict
 la=((-(Y+H*K)/Q+N)+X/Q)/2;lb=((-(Y+H*K)/Q+N)-X/Q)/2                    # the camps on the terrain mesh, for its colours
 ZW=ZONE[np.clip(lb,0,N-1).astype(int),np.clip(la,0,N-1).astype(int)]>0
 print('camps',NAME,[(round(float(LX[c]),1),round(float(LY[c]),1),int((ZONE==i+1).sum()),round(float(TZ[c]),1)) for i,c in enumerate(CAMPS)],'open',int((TT==0).sum()))
-def picture(T,name):
-    im=np.zeros((N,N,3),'u1');pal=[(150,205,120),(90,180,220),(140,130,120),(50,110,50),(190,130,70)]
-    for k,p in enumerate(pal): im[T==k]=p
-    im[(T==0)&~REACH]=(70,90,70);im[(T==0)&ROAD]=(225,205,150);im[BRM]=(190,130,70);im[(T==0)&SHORE]=(240,120,110)
-    rr=np.random.RandomState(3)
-    for k in range(1,10): im[(ZONE==k)&(T==0)]=(255,215,60) if k==1 else tuple(rr.randint(120,255,3))
-    for c in CAMPS: im[c]=(0,0,0)
-    from PIL import Image
-    Image.fromarray(im).resize((720,720),0).rotate(-45,expand=True,fillcolor=(20,20,20)).resize((1018,764)).save(name)
 if len(sys.argv)>5 and sys.argv[5]=='plan': picture(TT,'plan_'+NAME+'.png');sys.exit()

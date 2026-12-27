@@ -123,7 +123,7 @@ def bridge(x0,y0,x1,y1,w=3.4,z=None):
         if i%4==0:
             for s in(-1,1): e=Vector((-d.y,d.x,0))*s*w*.48;put(mk([(mat('#8a5a34',.8,0),cone(.14,.12,3.4,0,0,-2.4,8))]),c.x+e.x,c.y+e.y,1,0,h,tag=4)
 # ---------- maps ----------
-KEEP=[];honey=[];exec(open('maps2.py').read())
+KEEP=[];honey=[];OLD=NAME in('bay','pass','canyon','paddy');PAINT=[];NOSWIM=None;exec(open('maps2.py' if OLD else 'maps3.py').read())
 gx=np.gradient(H,STEP);SL=np.hypot(*gx)
 m=MAPS_OUT
 if KEEPM is not None: KEEPM=H>-8.6
@@ -137,7 +137,10 @@ col=mix(col,lin(m['path'])[None,None],(ZW*(.2+.1*(n2>.05)))[...,None])
 if BEACH is not None: col=mix(col,lin(m['sand'])[None,None],SM(BEACH+n2*1.6,.6)[...,None])
 band=.5+.5*np.sin(H*4.2+n1*1.6+n2*.8);rk=mix(lin(m['r1'])[None,None],lin(m['r2'])[None,None],band[...,None]);col=mix(col,rk,np.maximum(SM(SL-1.05+n2*.4,.25),SM(-H-1.9,.3)*(m.get('sky') is not None))[...,None])
 if NAME in('pass','paddy'): col=mix(col,mix(lin('#8fdcf0')[None,None],np.ones(3)[None,None],SM(np.sin(X*5+n2*6),.7)[...,None]),(SM(riv+.1,.4)*SM(-H-.7,.3)*(Y<0))[...,None])
-col*=(1+n2*.16)[...,None]
+if not OLD and KEEPM is not None and WK is not None:
+    WF=SM(WK*1.-.5,.3)*SM(-H-.7,.3)*(Y<2);col=mix(col,mix(lin(m['water'][0])[None,None],np.ones(3)[None,None],SM(np.sin(X*5+n2*6),.7)[...,None]),WF[...,None]);WK=WK&(land>-.25)
+for mk_,hx_,st_ in PAINT: col=mix(col,lin(hx_)[None,None],(mk_*st_)[...,None])
+col*=(1+n2*m.get('grain',.16))[...,None]
 top=SM(-(H-np.roll(np.roll(H,10,0),0,1))-1.1,.8);gridmesh(H+n2*.10*(SL<.6)+n2*.8*SM(SL-1.1,.4),np.clip(col,0,1),vcmat(.85,0,3),KEEPM).name='ground'
 if m.get('water'):
     d=np.clip(-H,0,3)/3;w1,w2=lin(m['water'][0]),lin(m['water'][1]);wc=mix(w1[None,None],w2[None,None],SM(d-.55+n1*.3,.4)[...,None]);foam=np.exp(-((-H-.62-n2*.5)/.16)**2)*.85;rip=SM(np.sin(Y*1.9+n1*14+n2*6)*SM(n1+.02,.2)-.93,.05)*.35;wc=mix(wc,np.ones(3)[None,None],np.clip(foam+rip,0,1)[...,None])
@@ -147,7 +150,11 @@ for (x,y,rx,ry) in honey:
     for v in b.verts: a=math.atan2(v.co.y,v.co.x);k=1+.14*math.sin(3*a+x)+.09*math.sin(5*a+y);v.co=Vector((v.co.x*rx*k,v.co.y*ry*k,v.co.z*.22))
     b.to_mesh(bl);b.free();bl.materials.append(mat('#ffb01f',.06,1,.1));[setattr(p,'use_smooth',True) for p in bl.polygons];put(bl,x,y,1,0,tag=1)
     for i in range(16): a=i*.393;put(FL[i%len(FL)],x+(rx+.55)*math.cos(a),y+(ry+.5)*math.sin(a),R.uniform(1,1.5),tag=0)
+if NOSWIM is not None:
+    lv_=lin(m['lava'][0]);l2_=lin(m['lava'][1]);t_=SM(np.sin(X*1.1+n1*16)+np.sin(Y*1.4+n2*9)+.2,.9)[...,None];lc=mix(lv_[None,None],l2_[None,None],t_)
+    vm=vcmat(.5,0);b_=vm.node_tree.nodes['Principled BSDF'];vm.node_tree.links.new(vm.node_tree.nodes[[n.name for n in vm.node_tree.nodes if n.type=='VERTEX_COLOR'][0]].outputs[0],b_.inputs['Emission Color']);b_.inputs['Emission Strength'].default_value=m.get('glow',1.1)
+    gridmesh(np.where(NOSWIM>0,m.get('lz',-.5)+LAVAZ,-30)+n2*.12,lc,vm,NOSWIM>-.3).name='lava'
 # ---------- light, camera ----------
-w=bpy.data.worlds.new('w');S.world=w;w.use_nodes=True;B=w.node_tree.nodes['Background'];B.inputs[0].default_value=(.72,.85,1,1);B.inputs[1].default_value=.6
-s=bpy.data.lights.new('s','SUN');s.energy=3.4;s.angle=.06;s.color=(1,.93,.8);o=bpy.data.objects.new('s',s);C.objects.link(o);o.rotation_euler=Vector((.85,-.28,-1.05)).to_track_quat('-Z','Y').to_euler()
+w=bpy.data.worlds.new('w');S.world=w;w.use_nodes=True;B=w.node_tree.nodes['Background'];B.inputs[0].default_value=(*m.get('amb',(.72,.85,1)),1);B.inputs[1].default_value=m.get('ambs',.6)
+s=bpy.data.lights.new('s','SUN');s.energy=m.get('sun',3.4);s.angle=m.get('soft',.06);s.color=m.get('sunc',(1,.93,.8));o=bpy.data.objects.new('s',s);C.objects.link(o);o.rotation_euler=Vector((.85,-.28,-1.05)).to_track_quat('-Z','Y').to_euler()
 exec(open('export.py').read())

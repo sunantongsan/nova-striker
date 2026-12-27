@@ -14,7 +14,7 @@ function build(source=root,output=path.join(root,'patch-dist')){
   return Buffer.from(config.titan342?require('../features/titan342/build.cjs').documentPayload(html, {duckServicesOnly}):html);
  };
  const paths=['index.html','game.js',...fs.readdirSync(path.join(source,'assets')).filter(p=>p.endsWith('.webp')).sort().map(p=>'assets/'+p)];
- const duckVersions=config.duckBase ? [config.duckBase.nativeVersion,...(config.duckBase.compatibleNativeVersions||[])] : [];
+ const duckVersions=config.duckBase ? [config.duckBase,config.duckBase.before].filter(Boolean).flatMap(c=>[c.nativeVersion,...(c.compatibleNativeVersions||[])]) : [];
  fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(path.join(output,'objects'),{recursive:true});
  function storeFile(p,bytes){
   const file={path:p,sha256:hash(bytes),size:bytes.length};
@@ -48,10 +48,8 @@ function build(source=root,output=path.join(root,'patch-dist')){
  fs.writeFileSync(path.join(output,'index.html'),'<!doctype html><meta charset="utf-8"><title>Duck Clans Updates</title><p>Duck Clans game content delivery</p>');
  if(config.duckBase){
   const base=path.join(source,'features/duck-base'),art=path.join(base,'assets');
-  const images=fs.existsSync(art)?fs.readdirSync(art):[];
-  for(const nativeVersion of [config.duckBase.nativeVersion,...(config.duckBase.compatibleNativeVersions||[])]) {
-   require('./duck-base-patch.cjs').buildDuckPatch(base,output,{...config.duckBase,nativeVersion},images);
-  }
+  const images=fs.existsSync(art)?fs.readdirSync(art).filter(n=>n.endsWith('.webp')):[];
+  require('./duck-base-patch.cjs').buildDuckPatches(base,output,config.duckBase,images);
  }
  return manifest;
 }

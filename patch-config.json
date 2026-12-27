@@ -52,33 +52,41 @@
     67,
     68,
     69,
-    70
+    70,
+    71
   ],
   "contentVersion": 280,
   "label": "0.4.32-duck-clans",
   "maxBytes": 67108864,
   "titan342": true,
   "duckBase": {
-    "nativeVersion": 53,
-    "contentVersion": 175,
-    "compatibleNativeVersions": [
-      54,
-      55,
-      56,
-      57,
-      58,
-      59,
-      60,
-      61,
-      62,
-      63,
-      64,
-      65,
-      66,
-      67,
-      68,
-      69,
-      70
-    ]
+    "nativeVersion": 71,
+    "contentVersion": 200,
+    "compatibleNativeVersions": [],
+    "bundled": "native-71.json",
+    "before": {
+      "source": "before-71",
+      "nativeVersion": 53,
+      "contentVersion": 175,
+      "compatibleNativeVersions": [
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70
+      ]
+    }
   }
 }

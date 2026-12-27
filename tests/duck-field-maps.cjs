@@ -5,7 +5,7 @@ function section(name){const a=game.indexOf('// ---- src/'+name+'.js ----\n');as
 const engine=new Function(`"use strict";
 var stub=()=>new Proxy({},{get(t,k){if(!(k in t)){const a=Array.from({length:15},()=>({file:''}));a.byLevel=[null];t[k]={stages:a,rubble:{}};}return t[k];}});
 var ART={buildings:stub(),turrets:stub(),walls:{},troops:{}},MAP=64,TEST=false,window={},duckText=v=>v,now=Date.now,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-`+['02-data','03-home','04-battle','08-field'].map(section).join('')+`return{B,FIELDS,maxCount,spreadLayout,plotFor,plotCap,defaultPosts,validField,postCap,landingTile,campTile};`)();
+`+['02-data','03-home','04-battle','08-field'].map(section).join('')+`return{B,FIELDS,maxCount,spreadLayout,plotFor,plotCap,defaultPosts,validField,postCap,landingTile,campTile,setField,onWater};`)();
 const {B,FIELDS,maxCount,spreadLayout,plotFor,plotCap,landingTile,campTile}=engine;
 FIELDS.forEach((m,f)=>{
   assert.equal(m.terrain.length,m.size*m.size);
@@ -32,6 +32,9 @@ FIELDS.forEach((m,f)=>{
     engine.validField({v:1,map:f,guards:engine.defaultPosts(f,hq)},hq);
   }
 });
+// Beyond the cliffs is sky, not sea: water ducks swim in the ponds and rivers only.
+assert.equal(FIELDS.length,25);assert.equal(FIELDS.filter(m=>m.air).length,13);
+FIELDS.forEach((m,f)=>{if(!m.art)return;engine.setField(f);let wet=0;m.terrain.forEach((k,n)=>{const w=engine.onWater(n%m.size+.5,Math.floor(n/m.size)+.5);if(m.air&&m.air[n]){assert.equal(k,1);assert(!w);}else assert.equal(w,k===1);wet+=w;});assert(wet>60,m.name+' has water');for(const p of[...m.points,m.main])assert(!engine.onWater(p.x,p.y));});
 // Every Thai line of the new screens is translated.
 const ui=game.slice(game.indexOf('// ---- src/08-field.js ----'));
 for(const m of ui.matchAll(/duckText\('([^']+)'\)/g)){const key=(/[ก-๙]+(?:[^\n<>"'=ก-๙]*[ก-๙]+)*/.exec(m[1])||[])[0];assert(!key||bridge.includes('"'+m[1]+'":')||bridge.includes('"'+key+'":')||bridge.includes('"'+m[1].trim()+'":')||bridge.includes("'"+m[1]+"':")||bridge.includes("'"+key+"':"),'missing translation: '+m[1]);}

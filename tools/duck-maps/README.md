@@ -6,3 +6,7 @@ tiles are open ground, camps, beaches and high ground from that same model, and 
 `ground`, `camps`, `high`, `points`, `poles`, `posts` and `main` go into `FIELDS` in `features/duck-base/game.js`; the raid server needs
 the same data first (`scripts/field-engine.cjs`). Render the picture and the data from the same code: the trees are random but seeded.
 A duck patch may hold 512 files; each map uses seven.
+
+The big update added sixteen maps: ground in `maps3.py` and `maps3b.py`, scenery in `deco3.py`, names in `names.py`. `insert.py` writes their
+rows into the game from `out_<map>.json`; its paths at the top point at the working copy. `air` marks open sky that the grid calls water.
+App 71 carries all pictures, so `scripts/duck-bundled-list.cjs` must run after the last picture change before that app is built.
