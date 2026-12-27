@@ -14,7 +14,7 @@ const ctx=vm.createContext({
   duckText:s=>s, kitText:(th,en)=>th, maxCount:()=>max, count:()=>have,hqLv:()=>level,busyBuilders:()=>busy,
   bCost:()=>100,canPay:(r,v)=>funds>=v, hudText:(el,v)=>el.textContent=v, constructionPrice:()=>'<span>100</span>',
   buildNews:()=>({fresh:{}}), BUILDER_PRICES:[], towerKits:()=>({t1:{p:[1]}}),stationLevel:()=>forge,
-  kitLevel:()=>need,towerMade:()=>made,TOWER_EACH:3,kitFull:()=>full,towerBuildQuote:()=>({amount:100})
+  kitRulesOk:()=>true,kitGuns:a=>a,kitLevel:()=>need,towerMade:()=>made,TOWER_EACH:3,kitFull:()=>full,towerBuildQuote:()=>({amount:100})
 });
 vm.runInContext(extract('function buildAvailability(', 'function towerBuildLabel(')+extract('function setCatalogState(', 'function buildMenu(')+extract('function towerAvailability(', 'function craftCoins('),ctx);
 function state(expected, reason) {

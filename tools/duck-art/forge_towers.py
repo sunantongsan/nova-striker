@@ -5,10 +5,12 @@ Forward is -y. The game camera is the one of household_kit."""
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from household_kit import *
 mode,arg,out=sys.argv[1:4];arg=int(arg);os.makedirs(out,exist_ok=True);PPU=104
-NAME={4:'cannon',1:'fire',2:'tesla',3:'rocket',5:'ice',8:'plasma',19:'gatling',20:'bubble',21:'honeypot',22:'spatula',23:'popcorn',24:'melon',25:'vacuum',26:'rainbow',27:'durian',28:'karaoke',29:'party'}
+NAME={4:'cannon',1:'fire',2:'tesla',3:'rocket',5:'ice',8:'plasma',19:'gatling',20:'bubble',21:'honeypot',22:'spatula',23:'popcorn',24:'melon',25:'vacuum',26:'rainbow',27:'durian',28:'karaoke',29:'party',40:'blender',41:'mortar',42:'pressure',43:'whisk',44:'lint',45:'keepbox',46:'dragonjar',47:'fizz',48:'fridge'}
 THEME={'cannon':('C8323A','8E1F2A','FFC83A'),'fire':('F0592A','9A2A16','FF8A1E'),'tesla':('2C62D8','1B3A8C','5FE6FF'),'melon':('2FA84A','156B34','FF6B7A'),'durian':('C9C62E','7A3FB0','F4FF7A'),'karaoke':('D63C9A','6A2AA8','FF8AE0'),
  'rocket':('E8323C','2F4A9A','FFD04A'),'ice':('49B8F2','2A6FC4','BFF6FF'),'plasma':('8A3FE0','4A2296','F08CFF'),'gatling':('E04A2C','7A4A22','FFD34A'),'bubble':('FF7CC0','2FB6C8','B8F4FF'),'honeypot':('F2A21E','9A5A14','FFD84A'),
- 'spatula':('E23A3E','3E5878','BFE6FF'),'popcorn':('E8323C','B01E2C','FFE27A'),'vacuum':('8B5CF0','4E34A8','9CF07A'),'rainbow':('FF7AB8','5B6BE8','FFF0A0'),'party':('3A7BE8','C8327A','FFD84A')}
+ 'spatula':('E23A3E','3E5878','BFE6FF'),'popcorn':('E8323C','B01E2C','FFE27A'),'vacuum':('8B5CF0','4E34A8','9CF07A'),'rainbow':('FF7AB8','5B6BE8','FFF0A0'),'party':('3A7BE8','C8327A','FFD84A'),
+ 'blender':('E8323C','8E1F2A','FFB0D0'),'mortar':('8B93A6','5A3416','FF5A2A'),'pressure':('C9D4E2','2F3A52','FF5A4A'),'whisk':('4FD8B4','E0508F','FFF07A'),'lint':('8B5CF0','E86AA8','CFF2FF'),
+ 'keepbox':('3FC6B0','2A62D8','FFE25A'),'dragonjar':('A6521E','5E2A10','FFC83A'),'fizz':('2FA04A','D8283A','BFF6FF'),'fridge':('7FE0CC','3F74C8','C98CFF')}
 kind=NAME.get(arg,'cannon') if mode=='gun' else 'cannon'
 c1,c2,gl=THEME[kind];A=M(c1,.34,coat=.6);D2=M(c2,.4,coat=.4);GL=M(gl,emit=2.4);GEM=M(gl,.08,coat=1,emit=.55);goldp=M('FFC23A',.2,.6,coat=.7);marble=M('F3EADB',.45,coat=.35,var=.05)
 def table():
@@ -273,6 +275,116 @@ def party():
     for k in range(16):
         a=k*2.4;rod((C(a)*.5,S(a)*.45-.2,1.9+.03*(k%7)),(C(a)*.5+.03,S(a)*.45-.2,1.95+.03*(k%7)),.018,M(cols[k%7],emit=.6))
 
+# ---- the big update: nine more things from the house
+def blender():
+    gl_=glass('D8F6FF',.24);sm=M('FF6FA8',.25,coat=.6,emit=.1)
+    with G((0,.02,1.24)):
+        lathe([(.01,0),(.46,0),(.50,.08),(.44,.34),(.34,.42),(.01,.42)],A,seg=48,smooth=40);ring((0,0,.06),.49,.035,goldp);ring((0,0,.42),.33,.04,goldp)
+        box((0,-.46,.20),(.44,.06,.18),cream,.03,(-.12,0,0))
+        for i,h in enumerate(('58D66A','FFE14A','49B6FF')):cyl((-.13+i*.13,-.50,.20),.045,.05,M(h,emit=.5),(pi/2,0,0))
+        lathe([(.25,.44),(.30,.52),(.42,1.18),(.44,1.20)],gl_,seg=48,smooth=60);lathe([(.01,.46),(.25,.47),(.36,.94),(.30,1.00),(.12,.90),(.01,.86)],sm,seg=48,smooth=60);ring((0,0,1.20),.43,.035,white)
+        for k in range(4):a=tau*k/4+.3;rod((C(a)*.29,S(a)*.29,.50),(C(a)*.43,S(a)*.43,1.18),.022,white)
+        for k in range(3):                              # the whirl throws fruit over the rim
+            pipe([(C(a0+t*.9)*(.10+.09*t),S(a0+t*.9)*(.10+.09*t),.92+.10*t) for t,a0 in [(t,k*tau/3) for t in range(5)]],.03,M('FFC2DC',emit=.5))
+        for x,y,z,r,h in ((-.12,-.10,1.30,.13,'E8232F'),(.16,.04,1.36,.12,'FFD23A'),(-.02,.20,1.46,.10,'58C447'),(.22,-.30,1.30,.09,'FF8A2E'),(-.32,-.16,1.44,.08,'7A4AE8')):ball((x,y,z),r,M(h,.25,coat=.8));rod((x,y,z+r*.8),(x+.03,y,z+r*1.5),.014,M('3E7A2A'))
+        pipe([(.38,.12,.64),(.62,.20,.70),(.66,.20,.98),(.43,.13,1.10)],.05,A);box((0,-.62,1.02),(.24,.30,.05),white,.02,(.5,0,0))
+def mortar():
+    st=M('B9B6B2',.7,coat=.05,var=.14,bump=.35,scale=9);yoke(.52,.30)
+    with G((0,.06,1.50),(.50,0,0)):
+        lathe([(.01,-.30),(.30,-.30),(.34,-.24),(.24,-.14),(.36,.06),(.52,.34),(.54,.44),(.46,.46),(.34,.22),(.01,.16)],st,seg=56,smooth=45);ring((0,0,.45),.50,.045,goldp);ring((0,0,-.14),.25,.04,goldp)
+        for k in range(8):a=tau*k/8;crest_=plate(star(.08),.03,goldp,(C(a)*.44,S(a)*.44,.20),(-.5,0,a+pi/2))
+        ball((0,0,.30),(.40,.40,.12),M('C22A18',.3,coat=.7,emit=.12));q=random.Random(6)
+        for i in range(26):
+            a=i*2.4;r=.075*math.sqrt(i);h=('E8231A','E8231A','3FA63A','FFB52E')[i%4];x,y=C(a)*r,S(a)*r
+            pipe([(x-.07,y,.40),(x,y+.02,.44),(x+.08,y+.05,.42)],.026,M(h,.2,coat=.8));
+        rod((.06,.10,.36),(.24,.42,1.06),.085,st,r2=.115);ball((.255,.445,1.10),.135,st);ring((.19,.34,.86),.115,.03,goldp,(-.42,.24,0))
+    for s in (-1,1):EY(s,(0,.14,-.40,1.52),.09)
+def pressure():
+    st=M('D5DEE9',.16,.55,coat=.7)
+    with G((0,.04,1.24)):
+        lathe([(.01,0),(.50,0),(.56,.08),(.56,.56),(.60,.60),(.60,.68),(.01,.68)],st,seg=60,smooth=40);ring((0,0,.10),.56,.03,D2);ring((0,0,.64),.60,.045,goldp)
+        lathe([(.57,.68),(.50,.80),(.30,.90),(.01,.94)],st,seg=60,smooth=60);cyl((0,0,.98),.14,.12,D2,b=.03);cyl((0,0,1.09),.07,.14,goldp);ball((0,0,1.20),.11,M('E8232F',.25,coat=.8))
+        for s in (-1,1):box((s*.74,0,.52),(.34,.20,.12),D2,.05);box((s*.60,0,.72),(.12,.18,.20),goldp,.03)
+        box((0,-.10,.90),(.12,.70,.07),D2,.03)
+        with G((0,-.565,.36),(pi/2,0,0)):cyl((0,0,0),.20,.07,goldp);cyl((0,0,.04),.16,.02,cream);rod((0,0,.06),(.09,.08,.06),.018,red);[box((C(t)*.12,S(t)*.12,.055),(.03,.03,.01),M('E8232F' if t<1 else '2F3A52'),.004) for t in (0,.7,1.4,2.1,2.8)]
+        rod((.26,-.20,.84),(.40,-.50,1.02),.07,goldp,r2=.10)
+    w=M('FFFFFF',.7,coat=0,emit=.12)
+    merge([ball((.46+i*.09,-.62-i*.17,2.30+i*.10-.02*i*i),.12+.035*i,w) for i in range(4)]+[ball((.0+.08*S(i*2),.02,2.56+i*.16),.09+.035*i,w) for i in range(3)],w,.02,5)
+def whisk():
+    yoke(.40,.46);st=M('E3ECF6',.14,.6,coat=.6);bolt=M('FFF9A8',emit=4)
+    with G((0,.10,1.74)):
+        merge([ball((0,.22,0),(.30,.40,.27),A),ball((0,-.18,.0),(.25,.30,.22),A)],A,.02,8);pipe([(0,.42,.22),(0,.30,.44),(0,-.14,.44),(0,-.30,.18)],.075,D2);ring((0,-.10,0),.27,.035,goldp,(pi/2,0,0))
+        for i in range(3):cyl((.27,.10+i*.13,.05),.04,.05,(GL,goldp,white)[i],(0,pi/2,0))
+        for s in (-1,1):EY(s,(0,.12,-.34,.13),.08)
+        for s in (-1,1):
+            with G((s*.17,-.46,-.05),(pi/2,0,-s*.10)):
+                cyl((0,0,.06),.045,.26,goldp)
+                for k in range(4):
+                    a=pi*k/4;pipe([(C(a)*.04,S(a)*.04,.16),(C(a)*.21,S(a)*.21,.42),(C(a)*.17,S(a)*.17,.62),(0,0,.72),(-C(a)*.17,-S(a)*.17,.62),(-C(a)*.21,-S(a)*.21,.42),(-C(a)*.04,-S(a)*.04,.16)],.018,st)
+                ball((0,0,.73),.05,GL)
+    q=random.Random(3)
+    for k in range(4):
+        a=tau*k/4+.5;p=Vector((C(a)*.36,-.86-.1*(k%2),1.70+S(a)*.30))
+        for j in range(3):n=p+Vector((C(a)*.10+q.uniform(-.06,.06),q.uniform(-.14,.05),S(a)*.10+q.uniform(-.06,.06)));rod(p,n,.026-.006*j,bolt);p=n
+def lint():
+    yoke(.62,.42);wh=M('FDFBF6',.45,coat=.4)
+    with G((0,-.12,1.72)):
+        cyl((0,0,0),.50,.92,wh,(0,pi/2,0),b=.04,seg=56)
+        for s in (-1,1):cyl((s*.50,0,0),.38,.08,A,(0,pi/2,0));cyl((s*.56,0,0),.16,.06,goldp,(0,pi/2,0));ring((s*.42,0,0),.505,.03,D2,(0,pi/2,0))
+        q=random.Random(9);cs=('FF6FA8','FFD23A','49B6FF','B9743A','3A4358','58D66A','FF8A2E')
+        for i in range(60):
+            a=q.uniform(0,tau);x=q.uniform(-.38,.38);r=q.uniform(.04,.10);ball((x,C(a)*.50,S(a)*.50),(r,r,r*.8),M(cs[i%7],.85,coat=0))
+        ball((.10,-.36,.36),(.13,.13,.12),M('FFC928',.5));ball((.10,-.47,.36),(.06,.07,.03),beak)      # a duckling stuck to it
+        for s in (-1,1):ball((.10+s*.05,-.46,.42),.024,ink)
+    pipe([(.62,-.12,1.72),(.66,.40,1.80),(0,.62,1.90)],.045,goldp);pipe([(-.62,-.12,1.72),(-.66,.40,1.80),(0,.62,1.90)],.045,goldp);rod((0,.60,1.88),(0,.86,2.24),.08,A,r2=.10);ball((0,.88,2.28),.12,D2)
+def keepbox():
+    bx=M('5FE0CC',.12,coat=1,emit=.05)
+    with G((0,.10,1.26)):
+        box((0,0,.26),(.94,.78,.50),bx,.10,taper=1.10);ring((0,0,.52),.001,.001,goldp);box((0,0,.52),(1.10,.94,.07),white,.03);box((0,-.02,.56),(.86,.72,.03),M('1E6E66'),.01)
+        with G((0,.44,.56),(-1.02,0,0)):box((0,-.42,0),(1.12,.96,.10),D2,.04);box((0,-.42,.06),(.84,.70,.04),M('5B8CF0',.3,coat=.6),.02);plate(star(.20),.05,goldp,(0,-.42,.09),(pi/2,0,0))
+        for s in (-1,1):box((s*.58,-.02,.42),(.07,.34,.24),D2,.03);box((s*.61,-.02,.36),(.04,.20,.07),goldp,.015)
+        for s in (-1,1):EY(s,(0,.17,-.40,.33),.10)
+        ball((0,-.05,.80),.24,M('FFE25A',emit=1.6));ball((0,-.05,.80),.30,glass('FFF7C8',.25));plate(star(.36),.05,M('FFF3A0',emit=1.2),(0,-.05,.80),(-.5,0,.0))
+        for k,h in enumerate(('FF4B57','49B6FF','8CF07A','FF8AC0')):a=tau*k/4+.5;ball((C(a)*.42,-.05+S(a)*.30,.92+.05*k),.085,M(h,emit=.9))
+def dragonjar():
+    cl=M('8E431A',.16,coat=1,var=.12,scale=5);dg=M('FFC23A',.2,.6,coat=.7)
+    for s in (-1,1):
+        box((s*.52,.10,1.42),(.14,.62,.50),D2,.05,taper=.7);cyl((s*.62,.10,1.40),.30,.12,oak,(0,pi/2,0));ring((s*.62,.10,1.40),.28,.045,goldp,(0,pi/2,0));cyl((s*.70,.10,1.40),.09,.06,goldp,(0,pi/2,0))
+        for k in range(6):a=tau*k/6;rod((s*.66,.10,1.40),(s*.66,.10+C(a)*.25,1.40+S(a)*.25),.025,goldp)
+    with G((0,.14,1.86),(pi/2-.16,0,0)):                # a siege gun made of a glazed water jar
+        lathe([(.01,-.72),(.26,-.70),(.44,-.48),(.55,-.12),(.52,.24),(.38,.56),(.36,.70),(.46,.82),(.47,.94),(.34,.96),(.28,.70),(.01,.40)],cl,seg=64,smooth=60)
+        ring((0,0,.88),.44,.065,goldp);ring((0,0,.60),.375,.04,goldp);ring((0,0,-.52),.43,.04,goldp);ball((0,0,.66),.27,M('FF7A1E',emit=2))
+        pts=[(C(t)*(r+.03),S(t)*(r+.03),z) for t,r,z in [(-2.6+i*.40,(.47,.52,.55,.555,.555,.55,.545,.53,.51,.48,.45,.42)[i],-.40+i*.075) for i in range(12)]]
+        pipe(pts,.062,dg)
+        for i in range(1,11):x,y,z=pts[i];n=Vector((x,y,0)).normalized();rod((x+n.x*.03,y+n.y*.03,z),(x+n.x*.14,y+n.y*.14,z-.05),.04,dg,r2=.005)
+        x,y,z=pts[-1];n=Vector((x,y,0)).normalized()
+        ball((x+n.x*.05,y+n.y*.05,z+.05),(.14,.14,.15),dg)
+        for q in (-1,1):t=Vector((-n.y,n.x,0))*q;ball((x+n.x*.15+t.x*.07,y+n.y*.15+t.y*.07,z+.05),.035,M('E8232F',emit=1));rod((x+t.x*.08+n.x*.08,y+t.y*.08+n.y*.08,z-.03),(x+t.x*.18+n.x*.18,y+t.y*.18+n.y*.18,z-.22),.035,dg,r2=.006)
+def fizz():
+    yoke(.50,.40);gn=M('2FA04A',.10,coat=1);cap=M('FFD23A',.3,coat=.6)
+    for s in (-1,1):
+        with G((s*.25,.06,1.74),(pi/2-.06,0,0)):
+            lathe([(.01,-.56),(.18,-.55),(.22,-.46),(.22,.16),(.17,.34),(.085,.52),(.08,.62),(.01,.62)],gn,seg=40,smooth=60);cyl((0,0,-.12),.226,.36,A if s<0 else D2,b=.01);ring((0,0,.06),.225,.02,white);ring((0,0,-.30),.225,.02,white)
+            cyl((0,0,.66),.10,.12,cap,b=.02);plate(star(.10),.03,white,(0,-.22,-.12),(0,0,0))
+            for k in range(4):a=tau*k/4+pi/4;plate([(0,-.10),(.17,-.18),(.17,-.02),(0,.16)],.03,M('FF7A2A',.3,coat=.6),(C(a)*.20,S(a)*.20,-.46),(0,0,a))
+            for i in range(5):ball((.10*S(i*2.2),.10*C(i*1.7),-.64-.07*i),.05+.012*(i%3),glass('D8F8FF',.4))
+    box((0,.10,1.52),(.20,1.0,.14),D2,.04);ring((0,-.02,1.74),.001,.001,goldp)
+    for y in (-.22,.34):
+        for s in (-1,1):ring((s*.25,y,1.74),.245,.03,goldp,(pi/2,0,0))
+    pipe([(0,.40,1.6),(0,.62,1.9),(0,.40,2.12)],.04,goldp);ball((0,.36,2.14),.09,GEM)
+def fridge():
+    body=M('8FE6D2',.18,coat=.9);por=M('C98CFF',emit=1.8);por2=M('FFE6FF',emit=3)
+    with G((0,.14,1.26)):
+        box((0,.10,.66),(.86,.46,1.32),body,.12);box((0,-.14,.66),(.66,.04,1.10),M('3A2A78',emit=.3),.03)
+        for r,h in ((.46,por),(.34,D2),(.22,por)):
+            o=ring((0,-.17,.66),r*.66,.035,h,(pi/2,0,0));o.scale=(1,1.55,1)
+        o=ball((0,-.17,.66),(.13,.03,.20),por2)
+        for k in range(9):a=k*2.4;ball((C(a)*.07*math.sqrt(k),-.20-.05*(k%3),.66+S(a)*.11*math.sqrt(k)),.03,por2)
+        with G((-.43,-.14,.66),(0,0,-1.15)):box((.40,-.05,.0),(.82,.12,1.30),body,.06);box((.40,-.12,.42),(.70,.03,.34),white,.02);box((.40,-.12,-.18),(.70,.03,.74),white,.02);rod((.70,-.18,-.05),(.70,-.18,.35),.035,goldp);[plate(star(.07),.02,M(h),(.18+.15*i,-.15,.44-.06*(i%2))) for i,h in enumerate(('FF4B57','FFD23A','49B6FF'))];[box((.40,.05,z),(.60,.12,.05),cream,.02) for z in (-.35,.05,.40)]
+        box((0,.10,1.36),(.92,.52,.09),goldp,.04)
+        for s in (-1,1):EY(s,(0,.16,-.13,1.50),.10)
+        for s in (-1,1):ball((s*.30,-.10,.0),(.10,.14,.06),beak)
+
 COL=('4F74A8','C9DB30','38CE75','3DA8E5','A47FFB','FB626A')
 def crest(p,rz,sc=1,tilt=-.1):
     with G(p,(0,0,rz),sc):
@@ -326,6 +438,110 @@ def two(royal):
     if royal:
         for s in (-1,1):flag(s*.70 if s>0 else -.40,.40 if s>0 else .78,.7,2.35,s)
     else:flag(.70,.40,.7,2.0,1)
+
+# ---- things that dress up the tower itself: 50-58 on the wall or roof, 60-69 round the foot. The base is a holdout, so each piece already goes round it.
+def deco(i,st):
+    top=1.0 if st==1 else 1.70;R0=1.16;rd=M('E8323C',.3,coat=.6);wh=M('FFF8EC',.35,coat=.5);bl=M('2F6FD8',.3,coat=.6);mt=M('5FE0CC',.3,coat=.6);pk=M('FF7CB4',.3,coat=.6);sv=M('D5DEE9',.16,.55,coat=.7)
+    f=1/math.sqrt(2)
+    def front(p,r=0,sc=1):return G((f*p[0]+f*-p[1]*-1*1 if 0 else f*(p[0]-p[1]),f*(p[0]+p[1]),p[2]),(0,0,pi/4+r),sc)   # p: right, back, up as the viewer sees it
+    if i==50:
+        for r in (-.95,0,.95):
+            with G((0,0,.62),(0,0,pi/4+r)):
+                with G((0,-1.06,0),(pi/2-.12,0,0)):lathe([(.34,0),(.35,.03),(.22,.10),(.01,.14)],sv,seg=44,smooth=60);ring((0,0,.02),.34,.03,goldp);cyl((0,0,.17),.05,.08,ink);ball((0,0,.22),.075,rd)
+    elif i==51:
+        for z,h,k in ((.52,rd,.06),(.60,M('FFD23A',.4),-.05),(.70,M('49B6FF',.4),.08),(.78,M('58D66A',.4),-.07)):ring((0,0,z),1.02,.045,h,(k,k*.6,0))
+        with front((0,-1.06,.64)):
+            for q in range(5):a=tau*q/5;ring((C(a)*.13,0,S(a)*.13),.10,.028,(rd,bl,pk,mt,goldp)[q],(pi/2,a,0))
+            ball((0,-.03,0),.09,M('8B5CF0',.3))
+    elif i==52:
+        o=lathe([(1.30,.30),(1.26,.62),(1.08,.98),(.78,1.22),(.70,1.26)],glass('FF9AD0',.20),seg=48,smooth=80)
+        for z,r in ((.30,1.30),(.62,1.26),(.98,1.08),(1.22,.78)):ring((0,0,z),r,.022,wh)
+        for k in range(12):a=tau*k/12;pipe([(C(a)*r,S(a)*r,z) for z,r in ((.30,1.30),(.62,1.26),(.98,1.08),(1.22,.78))],.014,wh)
+        ring((0,0,.28),1.30,.045,pk)
+    elif i==53:
+        for r in (-.8,.8):
+            with G((0,0,.70),(0,0,pi/4+r)):
+                with G((0,-1.05,0),(pi/2-.35,0,0)):
+                    lathe([(.30,0),(.27,.12),(.16,.22),(.01,.26)],sv,seg=40,smooth=60);ring((0,0,0),.30,.035,rd)
+                    for z,q,n in ((.08,.285,10),(.17,.215,7)):[ball((C(tau*k/n)*q,S(tau*k/n)*q,z),.026,ink) for k in range(n)]
+    elif i==54:
+        with G((-.62,.62,0) if 0 else (f*.95,f*.95,.3)):
+            rod((0,0,0),(0,0,1.75),.045,goldp);lathe([(.16,2.10),(.17,2.10),(.36,1.70),(.34,1.70),(.15,2.06)],wh,seg=40,smooth=60);ring((0,0,1.71),.35,.03,rd);ring((0,0,2.10),.165,.025,rd);ball((0,0,1.78),.17,M('FFE27A',emit=3))
+            for k in range(10):a=tau*k/10;ball((C(a)*.35,S(a)*.35,1.63),.03,goldp)
+    elif i==55:
+        pp=M('D9A868',.75,coat=0,var=.08);p2=M('B98246',.75,coat=0)
+        with front((0,-1.02,.62)):
+            box((0,0,0),(.80,.30,.72),pp,.05);box((0,.02,.40),(.78,.24,.09),p2,.02)
+            for q in (-1,1):ball((q*.18,-.16,.06),(.10,.03,.11),ink);ball((q*.18,-.18,.07),(.06,.02,.07),white);ball((q*.17,-.20,.06),(.03,.015,.04),ink);rod((q*.22,-.16,-.12),(q*.40,-.17,-.09),.012,ink);rod((q*.22,-.16,-.18),(q*.40,-.17,-.20),.012,ink);rod((q*.26,0,.40),(q*.26,0,.62),.10,p2,r2=.01)
+            ball((0,-.17,-.08),(.04,.02,.03),pk)
+    elif i==56:
+        for q in (-1,1):
+            with front((q*.86,-.62,.12)):
+                lathe([(.01,0),(.20,.01),(.25,.09),(.25,.50),(.20,.62),(.09,.68),(.01,.68)],M('FF7A22',.3,coat=.6),seg=40,smooth=60);ring((0,0,.74),.11,.02,sv);cyl((0,0,.74),.04,.12,brass);cyl((0,0,.82),.08,.03,rd);plate([(0,.13),(.09,-.06),(-.09,-.06)],.02,M('FFD23A'),(0,-.255,.32));ring((0,0,.10),.25,.025,iron)
+    elif i==57:
+        with front((-.92,-.55,.12)):
+            for k,h in enumerate((mt,wh,pk,mt)):cyl((0,0,.12+k*.20),.25,.185,h,b=.03);ring((0,0,.21+k*.20),.25,.02,sv);[ball((C(a)*.245,S(a)*.245,.12+k*.20),(.035,.035,.035),(rd,goldp,wh)[k%3]) for a in [tau*j/8 for j in range(8)]]
+            ball((0,0,.84),(.24,.24,.07),mt);[box((q*.28,0,.50),(.03,.07,.92),sv,.01) for q in (-1,1)];rod((-.27,0,.97),(.27,0,.97),.035,oak)
+    elif i==58:
+        gm=M('BFEFFF',.03,.5,coat=1,emit=.18);lf=[M(h,.6,coat=.1) for h in ('3F9E3A','6CC04A','2F7A34')]
+        for r in (-1.0,0,1.0):
+            with G((0,0,.62),(0,0,pi/4+r)):
+                with G((0,-1.06,0),(-.10,0,0)):
+                    o=ball((0,0,.04),(.27,.03,.38),gm);o=ring((0,0,.04),.29,.035,goldp,(pi/2,0,0));o.scale=(1,1.36,1);box((.08,-.035,.14),(.04,.01,.22),white,.004,(0,.5,0))
+                    for k in range(12):a=tau*k/12;ball((C(a)*.31,.0,.04+S(a)*.42),(.10,.05,.06),lf[k%3],(0,-a+.6,0))
+    elif i==60:
+        for a in (0,pi/2,pi,3*pi/2):
+            with G((0,0,0),(0,0,a)):
+                with G((0,-1.20,.24)):cyl((0,0,0),.24,.16,M('2A2F3C',.6),(0,pi/2,0) if 0 else (pi/2,0,0));cyl((0,-.09,0),.13,.05,rd,(pi/2,0,0));cyl((0,-.12,0),.05,.04,goldp,(pi/2,0,0));box((0,.03,.26),(.34,.16,.10),sv,.03)
+    elif i==61:
+        for a in (pi/4,3*pi/4,5*pi/4,7*pi/4):
+            with G((C(a)*1.12,S(a)*1.12,.40)):
+                pipe([(C(t)*.15,S(t)*.15,t/36) for t in [k*.5 for k in range(38)]],.03,sv,res=3);cyl((0,0,.56),.21,.06,rd);cyl((0,0,.0),.21,.05,bl)
+    elif i==62:
+        lathe([(1.16,.0),(1.36,.05),(1.52,.40),(1.60,.42),(1.60,.47),(1.50,.46),(1.32,.12)],wh,seg=64,smooth=50);ring((0,0,.45),1.57,.04,bl)
+        for k in range(10):a=tau*k/10;ball((C(a)*1.44,S(a)*1.44,.26),(.10,.10,.10),rd);ball((C(a+.2)*1.42,S(a+.2)*1.42,.18),.06,M('58C447',.4))
+        cyl((0,0,.30),1.42,.02,M('6FD2F2',.08,coat=1,emit=.15))
+    elif i==63:
+        for k in range(8):
+            v=[];
+            pipe([(C(tau*(k+j/6)/8)*1.24,S(tau*(k+j/6)/8)*1.24,.24) for j in range(7)],.21,rd if k%2 else wh,res=4)
+    elif i==64:
+        for q in (-1,1):
+            with front((q*.98,-.62,.40),0):
+                rod((0,0,-.2),(q*.36,-.10,.95),.045,oak);ball((q*.38,-.10,1.0),.06,rd)
+                with G((-q*.02,-.02,-.22)):lathe([(.01,-.13),(.13,-.10),(.21,.02),(.19,.03),(.11,-.06),(.01,-.08)],sv,seg=36,smooth=60)
+    elif i==65:
+        with G((-f*.55,f*.55,0)):
+            rod((0,0,.4),(0,0,top+2.05),.05,wh);H=top+1.95
+            for k in range(10):
+                v=[];g=[]
+                for a_ in range(6):
+                    r=(0,.32,.62,.88,1.06,1.12)[a_];z=(0,-.05,-.16,-.33,-.52,-.62)[a_]
+                    for j in range(5):t=tau*(k+j/4)/10;v.append((C(t)*r,S(t)*r,H+z+.04*S(pi*j/4)*a_/5))
+                for a_ in range(5):
+                    for j in range(4):c=a_*5+j;g.append((c,c+1,c+6,c+5))
+                o=obj('u',v,g,rd if k%2 else wh,180);m=o.modifiers.new('t','SOLIDIFY');m.thickness=.03
+            ball((0,0,H+.06),.08,goldp)
+    elif i==66:
+        for q in (-1,1):
+            with front((q*1.02,-.30,.95)):
+                rod((0,0,-.8),(0,0,0),.05,goldp);ring((0,-.06,0),.36,.025,sv,(pi/2,0,0));ring((0,.04,0),.36,.025,sv,(pi/2,0,0));cyl((0,.04,0),.12,.18,bl,(pi/2,0,0));ball((0,-.10,0),.07,rd)
+                for k in range(4):a=tau*k/4+.4;ball((C(a)*.17,-.04,S(a)*.17),(.17,.025,.09),M('27C4F2',.25,coat=.7),(0,-a,0))
+                for k in range(10):a=tau*k/10;rod((C(a)*.06,-.11,S(a)*.06),(C(a)*.36,-.06,S(a)*.36),.009,sv)
+    elif i==67:
+        for x,y,z,h in ((-.95,.35,top+1.15,'E8323C'),(.95,.30,top+1.10,'49B6FF'),(-.55,.80,top+1.60,'FFD23A'),(.60,.80,top+1.55,'FF7CB4'),(0,1.0,top+1.80,'58D66A')):
+            m=M(h,.12,coat=1)
+            with front((x,y,0)):ball((0,0,z),(.28,.28,.34),m);cyl((0,0,z-.36),.05,.05,m);ball((-.09,-.18,z+.13),(.06,.03,.09),white);rod((0,0,z-.38),(-x*.45,-y*.30,.75),.012,cream)
+    elif i==68:
+        with front((.92,.10,.35)):
+            for k in range(11):cyl((0,0,.08+k*.15),.075,.152,rd if k%2 else wh,b=.005)
+            rod((0,0,1.70),(-.30,-.10,1.96),.075,rd);ball((0,0,1.70),.078,rd);cyl((-.34,-.115,1.99),.13,.10,goldp,(.2,-.86,0));ball((-.38,-.13,2.02),.10,M('9CF2FF',emit=1.4))
+    elif i==69:
+        with front((-.80,-.86,.02),-.2):
+            o=lathe([(.01,.06),(.24,.06),(.32,.14),(.36,.34),(.40,.36),(.40,.39),(.35,.38),(.30,.18),(.01,.14)],wh,seg=48,smooth=50);o.scale=(1.5,1,1);o=ring((0,0,.375),.385,.025,goldp);o.scale=(1.5,1,1)
+            for a in ((-.3,-.2),(.3,-.2),(-.3,.2),(.3,.2)):ball((a[0],a[1],.05),.06,goldp)
+            duck((0,0,.24),.2,.62,lambda:(ball((0,-.02,.80),(.235,.23,.13),white),cyl((0,-.04,.76),.25,.05,bl)))
+            for k in range(8):a=k*2.4;ball((C(a)*.46,S(a)*.28,.40),.07+.02*(k%3),glass('D8F8FF',.4))
 LOW=[((sx-.34*-1*-1)*0+0,0) for sx in ()]
 f_=1/math.sqrt(2)
 LOW=[(f_*(sx+.36),f_*(sx-.36)) for sx in (-.66,.66)]   # screen right (1,1), towards the viewer (1,-1)
@@ -357,6 +573,15 @@ if mode=='gun':
         if o is not top and o.parent is None:o.parent=top
     stage_(px,.55,px/PPU,smp)
     for d in dirs:top.rotation_euler=(0,0,pi/2-d*pi/8);bpy.context.view_layer.update();snap(f'{out}/{arg}_{d:02d}.png')
+elif mode=='extra':                                     # forge_towers.py extra STOREYS OUTDIR ids...
+    for w in [int(v) for v in sys.argv[4:]]:
+        for o in list(bpy.data.objects):bpy.data.objects.remove(o)
+        h=COL[0];A=M(h,.34,coat=.6);D2=M('2B4060',.4);GEM=M('B0C4DD',.08);(one if arg==1 else two)(False)
+        base=[o for o in bpy.data.objects if o.type in('MESH','CURVE')]
+        for o in base:o.is_holdout=True
+        for o in base:
+            if 'flag' in o.name or w in (54,65,67) and False:o.hide_render=True
+        deco(w,arg);stage_(620,.95,620/PPU,32);snap(f'{out}/x{arg}_{w}.png')
 else:
     which=sys.argv[4:] or ['%d%d'%(r,c) for r in (0,1) for c in range(6)]+['ruin']
     stages=None

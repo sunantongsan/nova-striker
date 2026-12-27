@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <string>
 #include <vector>
 using namespace std;
@@ -16,7 +17,7 @@ struct F{int a,b,c,m;};
 struct M{float layer,r,g,b;};
 struct P{float x,y,z,l,s;};
 using Color=unsigned int;
-const int SS=2,N=256*SS,MAX=64;
+const int SS=2,N=256*SS,MAX=80;
 struct Tile{int x=0,y=0,w=0,h=0;vector<Color> pixels;};
 Tile tile[MAX][168];
 int nv,nf,nm;
@@ -24,7 +25,7 @@ vector<F> tri;
 vector<M> mat;
 vector<V> poses[21];
 bool tower;
-int steps,dirs;
+int steps,dirs,only=0;
 void frame(int frameId){
  int d=frameId/steps,j=frameId%steps;
  float a=M_PI/2-d*2*M_PI/dirs, c=cos(a),s=sin(a);
@@ -46,6 +47,7 @@ void frame(int frameId){
  vector<Color> pixels(N*N);
  for(int id=0;id<MAX;id++){
    if(tower&&id>=10&&d!=4)continue;
+   if(only&&id&&id<only)continue;
    if(!any_of(mat.begin(),mat.end(),[&](M m){return m.layer==id;}))continue;
    fill(depth.begin(),depth.end(),-99);
    fill(pixels.begin(),pixels.end(),0);
@@ -90,14 +92,16 @@ void frame(int frameId){
  }
 }
 int main(int argc,char**argv){
- tower=argc>1;dirs=tower?16:8;steps=tower?1:21;
+ if(argc>2)only=atoi(argv[2]);   // bake - 40: only parts 40 and up
+ tower=argc==2;dirs=tower?16:8;steps=tower?1:21;
  FILE* f=fopen("topo","rb");fread(&nv,4,1,f);fread(&nf,4,1,f);fread(&nm,4,1,f);
  tri.resize(nf);mat.resize(nm);fread(tri.data(),sizeof(F),nf,f);fread(mat.data(),sizeof(M),nm,f);fclose(f);
  for(int j=0;j<steps;j++){poses[j].resize(nv);f=fopen(("pose"+to_string(j)).c_str(),"rb");fread(poses[j].data(),sizeof(V),nv,f);fclose(f);}
  #pragma omp parallel for num_threads(6)
  for(int i=0;i<dirs*steps;i++)frame(i);
  vector<vector<int>> sheets;for(int id=0;id<20||(tower&&id<MAX);id++)sheets.push_back({id});
- if(!tower){for(int id=20;id<30;id+=2)sheets.push_back({id,id+1});for(int id=30;id<33;id++)sheets.push_back({id,id+3,id+6});}
+ if(!tower){for(int id=20;id<30;id+=2)sheets.push_back({id,id+1});for(int id=30;id<33;id++)sheets.push_back({id,id+3,id+6});
+  if(only)sheets.clear();for(int id=40;id<MAX;id++)sheets.push_back({id});}
  printf("{");bool first=true;
  for(auto &group:sheets){
    int W=1024,x=2,y=2,row=0,count=0;

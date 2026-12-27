@@ -18,5 +18,5 @@ assert.equal(beams,92);assert.equal(bursts,1);
 hit(45,3);hit(94,3);hit(-500,3);assert.equal(bursts,3);
 vm.runInNewContext('kitFlashes.clear()',env);hit(45,2);assert.equal(bursts,4);
 env.crowdedRaid=false;hit(45,2);assert.equal(bursts,5);
-assert.ok(src.includes('kitFlashes.clear(); R.fx ='));
+assert.ok(src.includes('kitFlashes.clear(); HOUSE_BIG = 0; R.fx ='));
 console.log('PASS crowd volleys, same-frame burst overlap, lifetime, lightning, clipping and reset');

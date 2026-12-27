@@ -10,8 +10,8 @@ var noop=()=>{},sfx=noop,toast=noop,buzz=noop,hud=noop,builtFx=noop,giveAlliance
 return{DUCK_GUNS,KIT_GUNS,KIT_NEED,KIT_POWER,KIT_GEAR,KIT_SHOTS,kitSlot,kitLevel,kitStats,kitPrice,kitImpact,kitStatus,kitShotSetup,kitFlight,kitName,kitTip,MAKERS,isMaker,U,designQuote,startDesign,dropDesign,designOf,designName,designJob,freeDesignSlot,makerKeys,rushCraft,craftCoins,recruitOpen,recruitCost,train,fitnessRank,startFitness,armItem,canArm,
 base(lv){D={res:{honey:1e7,tin:0,coin:9},builders:5,queue:[],army:{},mods:{},buildings:[{id:1,k:'hq',lv:15,x:30,y:30},{id:2,k:'studio',lv,x:1,y:1},{id:3,k:'camp',lv:15,x:5,y:5},{id:4,k:'barracks',lv:15,x:9,y:9}]};return D;},pass(ms){clock+=ms;finishCrafts(clock);}};`)();
 // Choice: 16 guns, six of each clothing, eight colours. Towers keep their six.
-assert.equal(e.DUCK_GUNS.length,16);assert.equal(new Set(e.DUCK_GUNS).size,16);assert.equal(e.KIT_GUNS.length,6);
-for(const slot of [0,1,2])assert.equal(Object.keys(e.KIT_GEAR).filter(i=>e.kitSlot(+i)===slot).length,6);
+assert.equal(e.DUCK_GUNS.length,25);assert.equal(new Set(e.DUCK_GUNS).size,25);assert.equal(e.KIT_GUNS.length,6);
+for(const slot of [0,1,2])assert.equal(Object.keys(e.KIT_GEAR).filter(i=>e.kitSlot(+i)===slot).length,9);
 for(const i of [...e.DUCK_GUNS,...Object.keys(e.KIT_GEAR).map(Number)]){assert(e.kitName(i)&&e.kitTip(i),'words for '+i);assert(e.KIT_NEED[i]>=1&&e.KIT_NEED[i]<=11);}
 for(const i of e.DUCK_GUNS)assert(e.KIT_POWER[i]>0);
 assert.equal(e.kitLevel([30,34,37,29],false),10);assert.equal(e.kitLevel([30,34,37,29,7],false),10);
@@ -45,7 +45,7 @@ function fire(id){
 }
 // The microphone makes a tower miss its beat, once every two seconds.
 function beat(){const b={k:'slingshot',x:10,y:0,hp:9,max:9,cool:.1},scene={buildings:[b],cats:[],ducks:[],fx:[],aidClock:1,now:0};for(let i=0;i<2;i++)e.kitImpact({kit:28,n:0,fx:5,fy:0,dmg:1,target:b,from:{side:'duck',x:5,y:0}},scene,()=>{});assert(Math.abs(b.cool-.55)<1e-9);return true;}
-const seen=new Set();for(const id of e.DUCK_GUNS.filter(i=>i>=20)){const r=fire(id);assert(r.lost[0]>=100,id+' hits its target');assert.equal(r.lost[4],0,id+' spares the far one');assert(r.scene.fx.some(f=>f.id===id));
+const seen=new Set();for(const id of e.DUCK_GUNS.filter(i=>i>=20&&![45,47,48].includes(i))){const r=fire(id);assert(r.lost[0]>=(id>=40?50:100),id+' hits its target');assert.equal(r.lost[4],0,id+' spares the far one');assert(r.scene.fx.some(f=>f.id===id));
   const sign=JSON.stringify([r.lost,!!r.T[0].sticky,!!r.T[0].foam,r.duck.hp>50,id===28&&beat()]);assert(!seen.has(sign),id+' is unlike the others '+sign);seen.add(sign);}
 assert.deepEqual(fire(22).lost,[200,0,0,0,0]);assert.equal(fire(23).lost.filter(v=>v).length,3);assert(fire(26).lost[3]>0&&fire(26).lost[1]>0);assert(fire(25).duck.hp>50);assert(fire(20).T[0].garlic>1);assert(fire(21).T[0].sticky>1);
 const stuck={fx:0,fy:0,t:.5,dur:.5};e.kitShotSetup(stuck,27,0);assert.equal(e.kitFlight(stuck),1);assert(stuck.t<stuck.dur,'the durian waits on its target');
