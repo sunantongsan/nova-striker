@@ -24,6 +24,13 @@ try {
  assert(baseHtml.includes('data-content-version="'+base.contentVersion+'"'),'the base must identify the installed patch');
  assert(!baseHtml.includes('__DUCK_BASE_VERSION__'));
  assert(base.files.some(f=>f.path==='bridge.js'));
+ if(duckConfig.native71){
+  const separate=JSON.parse(fs.readFileSync(path.join(output,'patches/duck/native-71/manifest.json')));
+  assert.equal(separate.nativeVersion,71);assert.equal(separate.contentVersion,duckConfig.native71.contentVersion);
+  assert.deepEqual(separate.files.map(f=>f.path),['index.html','game.js','bridge.js','services.js','transition.js']);
+  assert.notEqual(separate.files.find(f=>f.path==='game.js').sha256,base.files.find(f=>f.path==='game.js').sha256);
+  assert(fs.readFileSync(path.join(output,'objects',separate.files.find(f=>f.path==='index.html').sha256),'utf8').includes('data-content-version="'+separate.contentVersion+'"'));
+ }
  const entry=m.files.find(f=>f.path==='index.html');
  const nativeHTML=fs.readFileSync(path.join(output,'objects',entry.sha256),'utf8');
  assert(!nativeHTML.includes('telegram-web-app.js'));if(JSON.parse(fs.readFileSync(path.join(source,'patch-config.json'))).titan342){

@@ -9817,7 +9817,7 @@ function frame(t) {
     }
     if (idleHome && t < nextIdleDraw-1) idleDrawElapsed+=dt;
     else {
-      if(OPENING)OPENING.warm=false;
+      if(OPENING){OPENING.warm=false;OPENING.visible=false;}
       draw(dt+idleDrawElapsed); idleDrawElapsed=0;
       if(OPENING)openingDrawn(t);
       if (idleHome) {
@@ -10608,7 +10608,7 @@ function startBaseWait(){
   el.oncancel=function(e){e.preventDefault();};
   document.body.appendChild(el);
   if(el.showModal)el.showModal();else el.setAttribute('open','');
-  var o=OPENING={el:el,bar:el.querySelector('i'),warm:false,draws:0,quick:0,last:0,from:performance.now(),images:new Set()};
+  var o=OPENING={el:el,bar:el.querySelector('i'),warm:false,visible:false,visibleDraws:0,draws:0,quick:0,last:0,from:performance.now(),images:new Set()};
   // A slow device still has a way out if a required asset or renderer stalls.
   o.timer=setTimeout(function(){
     if(OPENING!==o)return;
@@ -10628,12 +10628,15 @@ function openingDrawn(t){
   var pending=0;
   o.images.forEach(function(i){if(!i.complete || i.dec===false)pending++;});
   var queued=SHEETQ.some(function(sh){return o.images.has(sh.im)&&ready(sh.im);});
-  var settled=o.warm && !pending && !queued;
+  // Only an actually painted terrain/finished home frame can release input.
+  // Overscan tiles and sprite sheets are optional performance caches, not prerequisites.
+  var settled=o.visible && o.warm && !pending && !queued && !o.layout;
   var fast=o.last && t-o.last<85;
-  o.draws++;o.quick=settled && fast ? o.quick+1:0;o.last=t;
+  o.draws++;o.visibleDraws=o.visible ? (o.visibleDraws||0)+1:0;o.quick=settled && fast ? o.quick+1:0;o.last=t;
   o.bar.style.transform='scaleX('+(.07+.7*(1-pending/Math.max(1,o.images.size))+(o.warm?.13:0)+Math.min(o.quick,2)*.05)+')';
   // Avoid locking out devices whose normal render rate is below 12 fps.
-  if(settled && (o.quick>=2 || (o.draws>=3 && t-o.from>1200)))openBase(o);
+  if(settled && (o.quick>=2 || (o.visibleDraws>=3 && t-o.from>1200)))openBase(o);
+  else if(o.visible && !o.layout && o.visibleDraws>=3 && t-o.from>=2500)openBase(o); // usable base: finish optional decoding in the background
 }
 startBaseWait();
 
@@ -10948,7 +10951,12 @@ function drawLandOverlays() {
 drawGround = function (want) {
   // Sculpted terrain already has a low-resolution overview and six sharp image tiles.
   // Draw those directly instead of creating a second canvas-tile cache at every zoom.
-  if (CUR.art) { paintLandArt(ctx); drawLandOverlays(); return; }
+  if (CUR.art) {
+    var visible=paintLandArt(ctx);
+    drawLandOverlays();
+    if (OPENING && screen==='home') OPENING.visible=OPENING.warm=visible;
+    return;
+  }
   var dpr = view.dpr, theme = groundTheme(), zooming = (gesture && gesture.pinch) || performance.now() < wheelZoomUntil, s = LAND.scale; want = want || cam.s;
   // While the camera moves, tiles of a nearby size are good enough; a still picture gets its exact size.
   if (!s || !zooming && Math.abs(want - s) > .001 && !(cam.s !== want && want < s && want > s * .7)) s = LAND.scale = want;
@@ -10967,6 +10975,7 @@ drawGround = function (want) {
   function snap(v) { return Math.round(v * dpr) / dpr; }
   got.forEach(function (t) { var x = snap(ox + t[0] * step), y = snap(oy + t[1] * step); ctx.drawImage(t[2], x, y, snap(ox + (t[0] + 1) * step) - x, snap(oy + (t[1] + 1) * step) - y); });
   drawLandOverlays();
+  if (OPENING && screen==='home') OPENING.visible=true; // the cached overview/visible tiles have been drawn
 };
 makeDecor = (function (raw) { return function (T, S) { // no flowers or tufts under water, on bridges, rocks or in the woods
   var d = raw(T, S); d.items = d.items.filter(function (i, n) { if (i.small && n % 5 > 1 || S.rice && n % 3 && S.rice.indexOf(i.st) >= 0) return false; return waterGap(CUR, i.x - i.y, i.x + i.y) > 1.4 && !(i.x > 0 && i.y > 0 && i.x < MAP && i.y < MAP && TERRAIN[Math.floor(i.y) * MAP + Math.floor(i.x)]); }); return d;
@@ -11105,12 +11114,13 @@ function paintLandArt(c) {
     var n = j * LAND_COLS + i, im = art.parts[n];
     // Keep the overview visible during navigation. Decode at most one sharp piece
     // at a time, after the camera stops, avoiding a burst of large texture uploads.
-    if (!im && art.whole.dec && !art.sharpLoading && !cameraFrame && !(gesture && gesture.pinch)) {
+    if (!im && art.whole.dec && !art.sharpLoading && !OPENING && !cameraFrame && !(gesture && gesture.pinch)) {
       art.sharpLoading = true; im = art.parts[n] = art.load('land_' + CUR.art + '_' + (n + 1) + '.webp');
     }
     if (im && im.ok) c.drawImage(im, px, py, pw + .5, ph + .5);
   }
   c.restore();
+  return !!art.whole.ok; // useful terrain, not the optional sharp pieces
 }
 paintGround = (function (raw) { return function (c, themeIndex) { if (CUR.art) return paintLandArt(c); raw(c, themeIndex); }; })(paintGround);
 // ---------- cheaper buildings in battle ----------

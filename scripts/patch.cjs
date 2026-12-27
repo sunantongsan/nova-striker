@@ -52,6 +52,12 @@ function build(source=root,output=path.join(root,'patch-dist')){
   for(const nativeVersion of [config.duckBase.nativeVersion,...(config.duckBase.compatibleNativeVersions||[])]) {
    require('./duck-base-patch.cjs').buildDuckPatch(base,output,{...config.duckBase,nativeVersion},images);
   }
+  // Native 71 has a different bundled map set and content version. Never serve the 53–70 client to it.
+  const next=config.duckBase.native71;
+  if(next){
+   if(next.nativeVersion!==71||next.contentVersion<201||duckVersions.includes(71))throw Error('Invalid native 71 Duck patch');
+   require('./duck-base-patch.cjs').buildDuckPatch(path.join(base,'native71'),output,next,[]);
+  }
  }
  return manifest;
 }

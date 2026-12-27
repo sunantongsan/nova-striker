@@ -17,7 +17,7 @@ function mapTest(){
   const ground=between('function drawLandOverlays()','\nmakeDecor =');
   const art=between('function landArt(name)','\npaintGround =');
   const boot=new Function('env','with(env){'+ground+'\n'+art+';return {draw:drawGround,art:landArt};}');
-  const api=boot(env);api.draw();assert.equal(pending.length,1);pending.shift()();
+  const api=boot(env);env.OPENING={images:new Set(),warm:false,visible:false};api.draw();assert.equal(env.OPENING.visible,false,'never unlock an undrawn map');assert.equal(pending.length,1);pending.shift()();api.draw();assert(env.OPENING.visible&&env.OPENING.warm,'overview must satisfy the base gate');for(let i=0;i<10;i++)api.draw();assert.equal(requested.length,1,'optional sharp tiles must wait until base opens');env.OPENING=null;
   for(let i=0;i<100;i++)api.draw();
   assert.equal(requested.length,1);assert.equal(pending.length,0);assert(calls.length>=100);
   env.cameraFrame=null;env.placing=null;
