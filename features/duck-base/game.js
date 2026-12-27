@@ -2675,10 +2675,11 @@ function blowTick(t, dt) {
   t.blow.left -= dt;
   if (!open || t.blow.left <= 0) { t.blow = null; t.path = null; t.wall = null; }
 }
+var groundLift = function () { return 0; };   // the big maps give high ground a longer reach
 function turretTick(b, dt) {
   if(!b.dead&&(b.ice||b.burning)&&kitStatus(b,dt))return;
   var d = B[b.k]; if (b.beamOn && b.frozenUntil>R.aidClock) { b.beamOn = null; b.heat = 0; } if (d.kind !== 'defense' || b.dead || b.frozenUntil>R.aidClock) return; b.cool -= b.sticky>R.aidClock ? dt*.7 : dt;
-  var c = center(b), lv = b.lv, charm = charmOf(b), range = b.parts?b.parts.range:d.range+(charm&&charm[0]==='scope'?1.5:0), r2 = range * range, m2 = (d.minRange || 0) * (d.minRange || 0), target = null, best = 1e9, T = R.now || battleClock(), ducks = R.ducks || R.troops;
+  var c = center(b), lv = b.lv, charm = charmOf(b), range = (b.parts?b.parts.range:d.range+(charm&&charm[0]==='scope'?1.5:0))+groundLift(c.x, c.y), r2 = range * range, m2 = (d.minRange || 0) * (d.minRange || 0), target = null, best = 1e9, T = R.now || battleClock(), ducks = R.ducks || R.troops;
   for (var i = 0; i < ducks.length; i++) { var o = ducks[i]; if (o.dead || o.side !== 'duck' || o.under || o.invis > T) continue; var air = !!U[o.kind].air; if (air ? !d.air && !(b.kit&&(b.kit.includes(3,2)||b.kit.includes(29,2))) : !d.ground) continue;
     var dx = o.x - c.x, dy = o.y - c.y, dd = dx * dx + dy * dy; if (dd <= r2 && dd >= m2 && dd < best) { best = dd; target = o; } }
   for (var zone of R.aidZones) {
@@ -9445,6 +9446,7 @@ function basePreview(el, base) {
       cam = {s:lens.s, x:lens.cx-w/2-lens.x*lens.s, y:lens.cy-height/2-lens.y*lens.s};
       view = {w:w,h:height,dpr:dpr};
       paintGround(ctx,clamp(base.ground || 0,0,GROUNDS.length-1));
+      if (CUR.art && LAND_ART[CUR.art].waiting.indexOf(redraw) < 0) LAND_ART[CUR.art].waiting.push(redraw);
       buildWallSet(buildings);
       buildings.forEach(function (b) { drawBuilding(b,scene); });
     } finally { ctx=keep[0]; cam=keep[1]; view=keep[2]; WALLSET=keep[3]; setField(keepField); }
@@ -9505,7 +9507,7 @@ function scoutLoading(text) {
 function visitRankedBase(key) {
   closeSheet(); scoutLoading(duckText('กำลังโหลดฐาน…'));
   var token=++SCOUT_TOKEN;
-  raidCall('visitBase',{jarVersion:1,towerVersion:1,visitKey:key,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
+  raidCall('visitBase',{jarVersion:1,towerVersion:1,visitKey:key,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,landVersion:1,fitnessVersion:2,carrotVersion:2,allianceVersion:1}).then(function (base) {
     if (token===SCOUT_TOKEN && screen==='home') scoutShow(base,true);
   }).catch(function () {
     if (token!==SCOUT_TOKEN || screen!=='home') return;
@@ -9547,7 +9549,7 @@ function findBase(options) {
   function live() { return token === SCOUT_TOKEN && screen === 'home'; }
   raidQueue(function () {
     if (!live()) return null;
-    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{jarVersion:1,towerVersion:1,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12),rivalId:rival?rival.rivalId:undefined,rivalKey:rival?rival.rivalKey:undefined,revenge:revenge}); });
+    return syncBase(true).then(function () { if (live()) return raidCall('findOpponent',{jarVersion:1,towerVersion:1,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,landVersion:1,carrotVersion:2,allianceVersion:1,fitnessVersion:2,skip:raidSeen.slice(-12),rivalId:rival?rival.rivalId:undefined,rivalKey:rival?rival.rivalKey:undefined,revenge:revenge}); });
   }).then(function (base) {
     if (!base || !live()) return;
     if(!base.revenge && Math.abs(base.hq-hqLv())>4 || (rival && base.rivalId!==rival.rivalId)){
@@ -9577,7 +9579,7 @@ function beginPlayerRaid(base) {
   if (!armyUsed() && !HERO_KEYS.some(function(k){return heroOpen(k)&&!heroRest(k);})) { toast(duckText('ฝึกทหารเป็ดก่อนเริ่มบุก')); return armyMenu(); }
   var nonce=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   opponentTask(function () {
-    return raidCall('startAttack',{arms:armsFor(D.army,armsSet(),stationLevel('studio',D.buildings)),jarVersion:1,towerVersion:1,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,rivalId:base.rivalId,revenge:base.revenge,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
+    return raidCall('startAttack',{arms:armsFor(D.army,armsSet(),stationLevel('studio',D.buildings)),jarVersion:1,towerVersion:1,kitVersion:1,specVersion:1,powerVersion:2,honeyVersion:1,fieldVersion:1,landVersion:1,aidVersion:1,aids:equippedAids(),guardVersion:1,carrotVersion:2,allianceVersion:1,rewardChoice:1,commandVersion:1,fitnessVersion:2,fitness:D.fitnessRanks || {},target:base.id,rivalId:base.rivalId,revenge:base.revenge,nonce:nonce,army:D.army,resting:HERO_KEYS.filter(function(k){return heroRest(k)>0;})}).then(function (v) {
       D.playerAttack={id:v.id,events:[],ticks:0}; writeSave(); return v;
     });
   },function (v) {
@@ -9822,7 +9824,7 @@ function frame(t) {
 function rangeRing(b) {
   var d = B[b.k], s = d.size, c = toScreen(b.x + s / 2, b.y + s / 2), t = now() / 1000;
   function ring(r) { ctx.beginPath(); ctx.ellipse(c.x, c.y, r * cam.s, r * cam.s * ISO, 0, 0, 7); }
-  ctx.save(); ring(b.kit ? kitStats(b.kit, true, 1, b).range : d.range); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill();
+  ctx.save(); ring((b.kit ? kitStats(b.kit, true, 1, b).range : d.range) + groundLift(b.x + s / 2, b.y + s / 2)); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 12; ctx.stroke();
   if (d.minRange) { ring(d.minRange); ctx.fillStyle = 'rgba(255,80,60,.13)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,90,70,.45)'; ctx.stroke(); }
   ctx.restore(); dirty = true;
@@ -10221,13 +10223,43 @@ var FIELDS = [
     roads: [[[-64,90],[0,90],[54,90]],[[-60,84],[-44,74],[-28,54],[-12,50],[0,52],[14,50],[29,50],[38,68],[54,84]],[[-60,96],[-44,106],[-28,126],[-12,130],[0,128],[14,130],[29,130],[38,112],[54,96]],[[-28,54],[-26,32],[-12,25],[0,26],[12,25],[28,30],[29,50]],[[-28,126],[-26,148],[-12,155],[0,154],[12,155],[28,150],[29,130]]],
     points: [[24.5,65.5],[12,48],[42,78],[33.5,56.5],[9,27],[63,81],[24,40],[50,66],[40,24],[66,50],[27,9],[81,63],[57,33],[49,9],[81,41]], posts: [[21.5,30.5],[59.5,68.5],[36.5,53.5],[53.5,36.5],[55.5,19.5],[71.5,36.5]],
     woods: [[-27.19,69.19,2.33,"t"],[52.05,67.54,2.31,"g"],[-36.73,45.47,2.83,"t"],[-48.35,68.02,2.54,"r"],[-30.66,106.21,2.58,"g"],[20.26,76.73,2.87,"t"],[32.13,104.21,2.25,"p"],[-31.03,78.44,2.77,"g"],[-47.57,55.14,2.51,"t"],[-48.41,111.28,2.82,"g"],[16.23,101.92,2.46,"t"],[80.85,88.97,2.58,"r"],[50.21,111.09,2.31,"g"],[-44.38,129.58,2.65,"t"],[62.46,110.63,2.8,"p"],[74.27,81.55,2.4,"g"],[35.53,80.97,2.54,"t"],[8.2,163.94,2.42,"g"],[68.63,103.47,2.27,"t"],[-36.3,136.96,2.32,"r"],[-11.45,162.14,2.75,"g"],[35.27,46.16,2.46,"t"],[-21.31,104.54,2.42,"p"],[31.19,72.71,2.35,"g"],[66.26,74.41,2.6,"t"],[53.85,120.86,2.45,"g"],[-19.56,76.7,2.64,"t"],[-7.21,17.9,1.83,"r"],[-8.86,136.08,2.14,"g"],[39.6,134.77,1.81,"t"],[24.19,106.4,1.96,"p"],[14.1,18.01,1.88,"g"],[29.77,113.73,2.29,"t"],[28.58,63.68,2.05,"g"],[60.18,65.99,1.59,"t"],[5.83,33.9,1.62,"r"],[-7.81,56.09,1.44,"g"],[-49.71,120.17,1.6,"t"],[9.62,44.22,1.69,"p"],[16.3,160.11,1.52,"g"],[-31.47,96.78,1.41,"t"],[9.28,137.23,1.58,"g"],[39.1,99.9,1.71,"t"],[-31.72,145.08,1.49,"r"],[-14.27,20.49,1.66,"g"],[-6.18,123.77,1.41,"t"],[-9.65,43.24,1.41,"p"],[-20.4,132.92,1.51,"g"],[73,97.02,1.18,"t"],[25.21,55.94,1.09,"g"],[26.81,123.38,1.21,"t"],[-40.66,102.43,1.26,"r"],[-27.33,113.13,1.19,"g"],[-5.46,8.87,1.12,"t"],[45.67,48.2,1.16,"r"],[53.51,55.96,1.11,"g"],[34.25,143.13,1.01,"t"],[-32.35,131.16,1,"g"],[-42.67,78.74,1.08,"t"],[-24.07,57.57,1.01,"r"],[-31.88,34.86,1.17,"g"],[-21.51,155.86,1,"t"],[-52.23,94.64,1.16,"r"],[33.29,95.62,1.22,"g"],[-37.26,72.79,1.26,"t"],[-51.53,84.34,1.03,"g"],[-20.53,23.04,1.01,"t"]],
-    ground: 'b6a9d2aTc2a6d2aYb7a7d4aSc2a6d2a6d2a6d1a6d2aCb7a6d4a18d3a3d4a4d4a3c4a5b6a7d2aMd3aKd3a3d5a3d4a2c5a6b6aTd5aPd5a3d4a2c5a7b6aSd5aGd1a8d5a3d3a4c4a4d2a2b6aRd5aFd4a7d2aDc2a5d2a3b5aSd3aFd5aYb6a1Ad4aZb6e1a18d3a11b4e3a27c3a2b2e5a1Wd2a8c3a2b1e7a2c1a1Sd2a8c3a2e7a2c3a25e7b1a2c3aJd1a1Me5b3a2c2aId3a17d2a5d3a5e3b5a7b3aGd4a10d4a3d4a6e1a1b6a6b4aFd4a10d4a4d2aAb6a6b2aGd4a3d2aVd4aGb7aOd2a3d4aVd2aIb7aSd4a3d2aVd2aEb7aRd4a2d4aPb3a3d1aFb8a1e2aMd4a2d5aNb5aKb6e4aRd5aNb5aLb4e6aQd4aOb5aHb2a3b2e7aId1aZb5aGb3a4e7b2aFd5aYb3aIb2a4e6b4aEd5a1Qe4b6aDd5aSd3aWe2a1b7aCd5aHd3a8d4aZb8aBd3aDd2a3d3a7d5aUd3a4b7aQd3a2d3a8d4a3d3a2d1aLd2a6b7a16d2a3d8aTbAa17d5a1d1aVbCaMb3aFd5aYbDaJb4aGd3aYbFa2e2aEb4a1HbGe4aDb4aNd2aSbFe6a12d5aQbEe7aAb2aQd5a9c2aFbDe7a5d2a3b4a3d3aJd5a9c1aGbCe7b1a4d4a2b4a3d4aId5aRbAe7b3a3d5a2b3a3d4aJd3aSb9e7b5a2d4a9d3a1Fb8e7b6a2d4a1Ld1a6b6e7b8a1Hd4a3d5a4b5e7b9aUd3aKd4a3d5a5b3e7bAaId2a9d4aKd4a3d5a6b1e7bCaHd2aAd3a3d3aEd4a3d5a6e7bDaYd5aLd3a6e7bEaYd5aUe6bFaZd4aGd3aCe4bGaZd3aGd5aCe2a2bFaVd1aId2a2d5aHbEaVd2aHd2a2d5aJbDa14c4aAd4aMbCa11c5a15b8a10c5a17b8aZc4a18b8a1e2aWc2a6d2a13b6e4a13d2aLb4aFb4e6a1Ob5aHb1e7a4d1a1Bd3a5b5aHe7b1a3d3a1Ad3a6b3aEd3a1e6b3a2d3a1Bd1aOd3a2e4b4a3d1a1Gd3aOe2b6aYd2aId5aQb6aYd1aId5aRb6a1Gd5a2d2aOb5a1Bc2a4d3a3d2aJd1a5b5aEd1aVc2aUd4a3b6aCd3aLc1a8c2aTd5a4b6aBd3aKc2a14d3a6b5aZc1a15d1a8b4e2a1Vd2aFb3e4a7d1a1Md3aFb1e6a4d4aWd3aMd3aFe7a4d4aVd5a12e7b1a4d4aVd5a13e5b3a3d4aVd5a14e3b5a11d5aEd2aPe1a1b6a11d2aHd1aRb7a15d1a16b7a13d3a5d2a5c2aNd3a2b7a12d3a3d5a3c4aLd5a2b8a11d1a4d5a3c5aKd5a4b7a15d5a3c4a3c3aFd5a5b7a14d5a4c3a3c3a8d2a5d5a6b6a16d1aDc2a9d1a7d1aAb4' }
+    ground: 'b6a9d2aTc2a6d2aYb7a7d4aSc2a6d2a6d2a6d1a6d2aCb7a6d4a18d3a3d4a4d4a3c4a5b6a7d2aMd3aKd3a3d5a3d4a2c5a6b6aTd5aPd5a3d4a2c5a7b6aSd5aGd1a8d5a3d3a4c4a4d2a2b6aRd5aFd4a7d2aDc2a5d2a3b5aSd3aFd5aYb6a1Ad4aZb6e1a18d3a11b4e3a27c3a2b2e5a1Wd2a8c3a2b1e7a2c1a1Sd2a8c3a2e7a2c3a25e7b1a2c3aJd1a1Me5b3a2c2aId3a17d2a5d3a5e3b5a7b3aGd4a10d4a3d4a6e1a1b6a6b4aFd4a10d4a4d2aAb6a6b2aGd4a3d2aVd4aGb7aOd2a3d4aVd2aIb7aSd4a3d2aVd2aEb7aRd4a2d4aPb3a3d1aFb8a1e2aMd4a2d5aNb5aKb6e4aRd5aNb5aLb4e6aQd4aOb5aHb2a3b2e7aId1aZb5aGb3a4e7b2aFd5aYb3aIb2a4e6b4aEd5a1Qe4b6aDd5aSd3aWe2a1b7aCd5aHd3a8d4aZb8aBd3aDd2a3d3a7d5aUd3a4b7aQd3a2d3a8d4a3d3a2d1aLd2a6b7a16d2a3d8aTbAa17d5a1d1aVbCaMb3aFd5aYbDaJb4aGd3aYbFa2e2aEb4a1HbGe4aDb4aNd2aSbFe6a12d5aQbEe7aAb2aQd5a9c2aFbDe7a5d2a3b4a3d3aJd5a9c1aGbCe7b1a4d4a2b4a3d4aId5aRbAe7b3a3d5a2b3a3d4aJd3aSb9e7b5a2d4a9d3a1Fb8e7b6a2d4a1Ld1a6b6e7b8a1Hd4a3d5a4b5e7b9aUd3aKd4a3d5a5b3e7bAaId2a9d4aKd4a3d5a6b1e7bCaHd2aAd3a3d3aEd4a3d5a6e7bDaYd5aLd3a6e7bEaYd5aUe6bFaZd4aGd3aCe4bGaZd3aGd5aCe2a2bFaVd1aId2a2d5aHbEaVd2aHd2a2d5aJbDa14c4aAd4aMbCa11c5a15b8a10c5a17b8aZc4a18b8a1e2aWc2a6d2a13b6e4a13d2aLb4aFb4e6a1Ob5aHb1e7a4d1a1Bd3a5b5aHe7b1a3d3a1Ad3a6b3aEd3a1e6b3a2d3a1Bd1aOd3a2e4b4a3d1a1Gd3aOe2b6aYd2aId5aQb6aYd1aId5aRb6a1Gd5a2d2aOb5a1Bc2a4d3a3d2aJd1a5b5aEd1aVc2aUd4a3b6aCd3aLc1a8c2aTd5a4b6aBd3aKc2a14d3a6b5aZc1a15d1a8b4e2a1Vd2aFb3e4a7d1a1Md3aFb1e6a4d4aWd3aMd3aFe7a4d4aVd5a12e7b1a4d4aVd5a13e5b3a3d4aVd5a14e3b5a11d5aEd2aPe1a1b6a11d2aHd1aRb7a15d1a16b7a13d3a5d2a5c2aNd3a2b7a12d3a3d5a3c4aLd5a2b8a11d1a4d5a3c5aKd5a4b7a15d5a3c4a3c3aFd5a5b7a14d5a4c3a3c3a8d2a5d5a6b6a16d1aDc2a9d1a7d1aAb4' },
+  // Sculpted maps. Their ground, camps and heights are read off the same model as the picture, so what looks like a cliff
+  // is one. A camp is a stretch of level ground of any shape; raiders land on the beaches (z). High ground lets towers see further.
+  { name: duckText("อ่าวจันทร์เสี้ยว"), desc: duckText("ค่ายบนผาริมทะเล ข้าศึกมาทางหาดหรือสะพานเกาะ"), art: "bay", sky: "#44b7e4", size: 90, landing: -52, radius: 5, main: {"x": 53.5, "y": 9.5, "half": 4}, mainCap: 8, cap: 0, gems: 150, videos: 5, royal: false,
+    rivers: [], bridges: [], lakes: [], ridges: [], roads: [], woods: [],
+    points: [[10.5,53.5],[37.5,12.5],[80.5,39.5],[78.5,27.5],[61.5,62.5],[19.5,32.5],[68.5,32.5],[25.5,55.5]], poles: [[6.5,48.5],[31.5,14.5],[78.5,35.5],[75.5,22.5],[56.5,57.5],[17.5,28.5],[66.5,27.5],[20.5,51.5]], posts: [[46.5,18.5],[61.5,20.5],[60.5,13.5],[52.5,16.5],[38.5,17.5]],
+    ground: 'bDZa3c1b2Ac1a9c1a2c2b1Oc1a2bBaBc2a5b1Lc1a6b7aDc2a4c1b1Jc1a9c1b4aDc3a4b1Ic1aBc1b2c1aDc3a7c1b1EaCc4aEc5a6b1Cc1aCc4aFc1a2c2a5c1b1Ad2aCc5aEc2a2c2a1d2a1c1b1Ad2aCc3a1c1aEc3a2c1d4a1c1b18d3aCc3a1c3aBc4a2c2d3a2c1b16c1d3aBc3a4c1aAc4a4c2d3a1c1b16c1aDc4a3c2a7c6a5c2a1d2a1c1b15c2aCc5a3c1a3cAa5c3a4c1b14c2a4c1a6c7a6c9a7c3a4b13a3c2a2c2a6c5a1c1a6c7a8c4a4b12d2a3c5a3c7a2c1a5c2aFc3a4b11d3a5c2a3c6a4c2aNc2a6c1a1c1bUc1a1d2a1d3a2c1a3c5a6c2aGc1a6c1aCbRa6d2a6c2aAc2aGc2aHbQaEc2a7c2a3c2a7d2a6c3aGbOc2aEc2a7b2a4c1a7d2a5c6aFbOaNb4a3c2a6d2a4c4a2c2aEbNa7b4aCb5a4c3aAc4aIbMa8b4aBb7a4c3a1cBaJbLc1a7b4aCb8a5cDaKbKc1a7b3aCc1bAa5cAaMc1bJaMbCa9c1aLb2a4bJaLbFaRb4a4bJc1aKbGaQb4a5bJa8d2a8c1bKc2a1b1a3b1aFb3a6bIc3aFbUc1aFb1d1a6c1bFc2a2c3aDbVaNbEc3a5c1aDc1bUa2e1aJbEc1a1d1a3d1a2c3aCbVa1e3aHbDd1a2d2a1d3a2c2aDbUe5aFbDdAa2c6a9bUe4aGbCc1d7aKbTe5aFbCc1d7aLbTe4b1c1a4c1a8bCc1d2a1d5aJc1bTe5b3c1a1b4c1a2bFa2d1aDc7a4c1bUe4bRc1aHc5a6bTe4bSaHc4a8bSe5bSaHc4a8bSe4bTc1aGc3a9bRe5bTaGc4a9bRe4bUaGc4a8c1bQe5bUaFc4a9bRe4bVaDc6a8c1bOa2e5bVaBc7aAbMa4e4bWc1aAc2a2c1aBc1bIc1a7e3a2bVc2a8c5aDbHc1a7e4a3bUa1c1a7c4a1b1d1aCbHa9e2a4c1bTa1c2a5c4b4aBbHaGc1bTc1a1cAb3a4c1a5c1bHaIbUa3c5a1c1b4a3c2a4c2bHaIbUd2a2c3a3d1b1d3a2c1a4c2bIaIc1bTc1d5a4d2c6a4c2bIaIc1bUa1d6a3c2d2a1c1a4c2bJc1a2e1aEc1bUc1d7a1c2d3a5c4a2bGe4aEbWc1a1d5a1c1aBc2a4bDe6aDbXa2d4a1c1a1d2a9c1a4c1b9e9a2e1a9c1bXc1a2d3a1c1d3a1d2a6c2a4c1b7e8b2a2e3a4c2b11c1a4c1d7a1d2a2c2a5c1b4e7b6e4b2c2b17c2dAa2c3a5b2e7b8e4b1Da1d8a3c3a5e7bAe3b1Ed9a3c2a4e8bAe4b1Ec1d9a3c2a3e7bBe4b1Ec1d9a3c2a4e3bEe3b1Ga2d8a2c2a4e1a3bCa1e3b1Ga2d7a3c2a8bBa2e3a1b1Fc2a9c4a6bAa8b1Fc3a7c4a7b9a9b1Ga1cCa6b9aAc1b1Ga2c8a7b9c1aAc1b1Ha4c3a8bBaBb1IaEbBaAb1MaCbAa9c1b1NaAbCa6c1b1Ta5bDa3c2b2Ea2bB3',
+    camps: 'aDZb3a2Cb9a1Ud2aBbBa1Td6a7bDa1Rd9a5bDa1QdBa4bDa1PdCa4bDa1PdCa4bCa1QdCa5bBa1RdBa5b5a2b3a1SdBa8b1a3b1a1Vd4a1d4aFTf4a2EfCa28f8a2AfAaQh4a1EfAaQh5a17i1a6f9aPh5a17i4a5f8aNh7a16i7a4f7aNh7a16i7a4f8aMh7a15i9a4f7aMh8a11i2a1i9a4f2a5e2aLh8a10iCa2e1a2f1a5e3aKh8a15i7a2e1a8e3aKh8a16i6a2e1a7e5aLh6a16i5a3e4a3e6aNh4a16i4a4eCaOh4a17i2a5eBaRh1a1FeBa27eBa27e9a29e9a2Be3a80c7a2AcAa27cAa9j1a1XcAaAj4a1Uc9a3c2a6j4a1Uc8a3c4a4j5a1Uc8a2c3a6j4a1VcBa7j6a1VcAa5j8a1Wc8a5j9a1Wc7a7j5a2j1aWg4aXc5a8j5aYg5a1Aj3aYg8a19j2aYg9a1Aj1aXgAa28gAa28gAa28gAa29g8a2Ag8a2Cg3aGOz4aGz1a1Xz6aDz2a1Yz6aAz8a1Tz7a9z9a1Tz6a9zAa1Rz7aAzAa1Pz8aBzBa1Nz9aCz9a1Pz9aBz8a1Qz8aDz5a1Uz5aFz1aDL',
+    high: 'aDZc3a2Cc9a1Ub2aBcBa1Tb6a7cDa1Rb9a5cDa1QbBa4cDa1PbCa4cEa1ObCa4cFa1b2a1KbCa5cEa2b2a1JbCa3b1a1cEa3b2a1IbCa3b1a3cBa4b2a1IbBa3b4a1cAa4b4a1EbDa4b3a2b1c6a6b5a1EbCa5b3a1b3aAb5a1Eb4a1b6a7b6a9b7a1Fb2a2b6a7b6a7b8a1Kb3aAb5a2bFa1Kb1aCbMa1XbGa1b3a1ZbGa23b7a2b6a23b7a2b5a25b6a2b4a28bAa29b1aIYb2a2Fb5a2Ab1a1b3a1b2a29b2a2b1a3b2a2Gb2a2Db7a2Ab8a24b1a5b9a20b2a1bDa22bHa20bHa21bHa22bGa21bGa22bGa22bFa23bDa25bBa28bAa29b8a2Ab7a2Cb5aCQb1a1b3a2Db5a29bBa27b1a2b9a29b1a2b6a2Db1a2b2a2Gb2a26b1a8b3a2Fb3a2Gb3a2Fb3a26b2a8b2a26b2a7b3a28b9a2Ab7aVQ' },
+  { name: duckText("ช่องเขาสายน้ำ"), desc: duckText("แม่น้ำผ่ากลาง มีสะพานสองจุด ค่ายหลักอยู่บนเขา"), art: "pass", sky: "#e8ffff", size: 90, landing: -52, radius: 5, main: {"x": 47.5, "y": 9.5, "half": 4}, mainCap: 8, cap: 0, gems: 150, videos: 5, royal: false,
+    rivers: [], bridges: [], lakes: [], ridges: [], roads: [], woods: [],
+    points: [[63.5,12.5],[36.5,40.5],[23.5,58.5],[27.5,27.5],[33.5,61.5],[62.5,24.5],[14.5,38.5],[12.5,56.5]], poles: [[58.5,8.5],[30.5,36.5],[18.5,55.5],[28.5,20.5],[29.5,58.5],[58.5,21.5],[7.5,38.5],[9.5,53.5]], posts: [[43.5,20.5],[54.5,16.5],[49.5,21.5],[45.5,26.5],[43.5,11.5]],
+    ground: 'b4Ac1d1c2b2Cc1a2d3a1c1b27c1d1a5d2a2b1Wc1a3c1b6d4c3d2a3c1b1Rc1a7c2b3d3a1c2a1c4a3c1b1Pc1a9c2b1d1c5a5c2a2c1b1Nc1aCc4aAc2a2b1MaDc4aCc2a1c1b1Kc1aDc4aCc2a2b1Hc1a1c2aDc3aDc3a1c1b1Fc1d1c2aDc4aDc3a1c1b1Dc1a1d1c4aAc6aCc4a1c1b1Dc1a2c1d1a1c1a1c2a6c6aDc4a1b1Ed1a1c2a2c3a6c6aEc4a1c1b1Bc1d3c1a4c2a2c1a2c5aIc2a3b19d5c1d3a2c1a2c8aJc3a2b16c1d5c2d4a1c1a3c6aEc2a6c2a2b15d6c1d5a1c1a2c6a8c2a1c8a5c1a3c2b11c1a1d5c1d4a5c3aAcDaCc1bXa4d4c1d5a4c2aAc1a1c9a2c2a7d2a3bWc1a5d2a1c1d5a4c1aAc2a1c1a3c1a7c3a6d2a2bVc1a6d3c2a1d3aEc5aDc2a4d4a1c1bSc1a9d3c2aGc5aId1a1d2a1d1a1c1bSaBd3c2aEc5aJd4a3c1bSaCd2a1c4aBc4aKd5a2bSaHc4a7c1a1c5aKd5a2c1bQaJc4a3cAaDc4a1d1a1d3a4bRaKc3a3c9aCc3d1a1c2a1d6a1c1bRaMc1a3c3a1c1a1c2aCc2d5c2d6a1c1bSc1aKc1a3c5aFc1d6a1c2d4a2c1bUaHd2c1a3c3aEd2c2d7c3d1a1d1a2c1bVc1aFd2c1a3c2aFc3d6a2c3a5c1bLc2a1c1b7aHc1a3c3aDc2a1d7a1c4a5c1bHa9c1b6aGc1a3c2aDc2a1d7a1c5a6bFaBc2b7aEc1a3c2aCd1c1d9a1c4a4d2a1bEc1aBc4b6aDc1a3c2aAb2c2d9a1c4a3b3a1bDc1aCc4b7aGc1aAb3c1dAa1c3a4b2c1bDc1aCc4a2b6aRb3c1a1d4a1d4c4a3bHc1aCc4a3b5c1aRd1a1c1a2d4a4c4a4b1c1bEd1aCc4d2a1c1b4c1aSc2a3d4a3c3a6c1bEd1aBc4a1d3c1b4c1aRc2a5d3a3c1a1c1a7bEd1aAc5a2d1a1c1b4c1aQc2a7d2a3c3a1d1a4bFc1d1aAc4a5b4c1a7e2a4d4a9c1a2c1a9c3a6c1bGd1a1c3a6c3a1d3a2b5a5e5a4d4aBc1a1d2a6c4a5c1bFa1c3a8c3a1d3a2b5c1a4e5a4d4aBc2a6c4a1c1a3c1bGc3a6c1a3c9b8c1e6b3c1a6c2a6c3a4c8a1c1bFc1a8c4a8c2a1c5b5e5bFa6c9a1c1a2c1bGd1a6c5aHc1b2e6bFe3a5c7a4c2bFd3a3c5aJc1b1e5bHe4a4c6a3c2bHd5a1c5a7c7a6e6bGe4a6c2a5bKd6a1c2a8cDa1e5aAc5b1e5aBc1bLd6c4a7c9a6e3aGe5b1a8c3bMd4a2c2a1c1a6c4aUe5b2a5bSd5a1c4a5c5aNd2a5e4b3a5bSa2d2a2c2a1c1a5c2a1c2aNd2a4e4b4a2d1a3bRc4a1c5a4c5aVe3b4c1a1d1a3c1bRc8a5c2a1c1aXe1c1b4c1a6bRc7a6c4aNc2a9c1b5a6c1bRc3a1c1a7c3aNc2aBb6a5c1bRaBc4aMc2a4c1a8b7c2a2bRc1aAc4aMc1a4c2a8c1b9a1bRc2a8c5aMc1a3c3a9c1bZc1a1c2a6c5aNc3a2c3aAbYc1d1a1c5a1c6aHc7a4c4a6d1b1a2bXc1d2a1cAaGc3a2d2a6c5a4b3a4c1bVd3a1c6a1c1aFc3a4d2a6c4a5b3a7bTc1d2a2c7aFc1d1a3d5a6c3a5b2a8c1bTd2aMd1c2d9a6c4aCc2bUc1aKd4c1d5a2d4a5c3aBc2bXaKd2a1d1c1d5a2d4a4c4a9c2b10c1aDd1b2a6c1a1dAa4c3a9c2b12c1aBb4a6c1a1d5a2d2a3c5a8c1b15aBb4a4c1a1c2aAc5a1c1a6c1b18aAb3d1a2c3a2c1a7cAa5c1b1AaEb3a3c2a4c6a1c1a8c2b1Bc2a4c1a5b4a2d1a1cDa7c1b1Nc1b5c1a4c7a2d2a5c1a1c1b1Wc1a3c5a3d2a3c1b22c1aDb26c2a6c4b29c1a2c1bLE',
+    camps: 'aBDb3a2Cb6aCc1a1Yb8aAc3a1VbAa6cAa1QbDa5cBa1PbDa4cCa1PbDa4cCa1Pb2a1b9a5cCa1Pb2a3b4a7cCa1Qb1a5b3a7cCa1Wb2a7cAa1Yb2a9c9a2Ac9a2Ac7a2Dc1a41f1a2Hf2aVh3a1h4a1Cf4aUh8a1Af7aShAa18fBaOhAa19fCaMhAa19fEaLh9a19fFaLh8a1AfEaNh6a1BfAa2f2aOh3a1Ff8a3f1a28f7a2Cf7a22i1aEf1d1a1Vi9aCd3a1SiBaBd5a1RiBaBd6a1PiCaBd7a1OiBaCd8a1MiCaDdAa1JiCaDdBa1JiAaEdBa1Ji9aFdAa1Oi1a1i3aFd7a1Ui1aGd5a2Ed4a9Cj2a2Fj3a2Dj4a3j1a2Bj2a3j2a9e3a1Zj2a2j2a5e8a1Zj5a5e8a20j5a5e8a20j4a5e8a20j5a4e8a3g4a1Tj6a4e8a3gAa1Kj1a1j7a3e9a2gCa1Jj8a4e8a3gBa1Jj9a5e7a3gBa1Kj6a8e5a3gCa1Mj1aCe4a3gCa1Ze4a3g6a26e2a4g4a21z3aBg1a23z4a26zDa25zEa23zFaUz5a15zDaUz7a15zBaUz7a16zBaTz6a19zAaTz5a1BzCaQz4a1Fz4a1z3aQz4a2Gz1aV4',
+    high: 'aBDc3a2Cc7aBb1a1Yc9a9b5a1TcCa4bAa1QcDa4bCa1PcDa4bCa1PcDa3bDa1OcDa4bDa1PcAa6bCa1Ob1a1c1a2c6a6bDa1Nb2a3c6a6bEa1Mb4a2c2a1c2a5bIa1Nb2a1c2a8bJa1Nb1a1b1c2a6bEa2b5a1Mb1a1b2a6b8a2b1a8b2a1Mb5a3bAa21b4a2bAa1b1a20b4a1bAa2b1a1Wb1a3bEa21bGa23bEa27bBa28b7a1b1a2Ab3a2Fb3aPb1a1Pb3a2Fb3aRb1a1Nb3a2Fb3aQb2aWb1a1Bb1a7b1aRb9a18b1a7b1aQbBa1Gb1aQbBa1Gb1aPbCa1Gb1aObCa17b1a4b1aTbCa17b2a4b4aPbCa17b3a4b3aPbBa17b5a3b3aPbAa18b6a2b3aQbAa18b9aRb1a3b6a18b1a2b6aPb1a3c1b7a19b6aTc3b3a1b3a19b4aQc8a4b8a1Yc6a5bAa1Yc3a5bCa20c1a5b7a26c1a2b8a2Bb7a25c2a2c1a1b6a27c1a4b5a23c2a2c2a2b1a1b5a27c1a5b4a2Db5a2b1a29b6a29b1a1b7a26bBa28bAaRb4a1Eb8aSb3a1Gb6aVb2a1Jb1aUb4a28b2a2b6a26b4a2b6a25b3a5b6a2Cb6a27b2a4b5a27b2a4b4a23b1aAb4a23b1a5b2a2b3a26bAa28b7a2Cb4a10I' },
+  { name: duckText("หุบผาโอเอซิส"), desc: duckText("เนินผากลางทะเลทราย รอบแหล่งน้ำเปิดโล่ง"), art: "canyon", sky: "#ffffdd", size: 90, landing: -52, radius: 5, main: {"x": 6.5, "y": 53.5, "half": 4}, mainCap: 8, cap: 0, gems: 150, videos: 5, royal: false,
+    rivers: [], bridges: [], lakes: [], ridges: [], roads: [], woods: [],
+    points: [[49.5,70.5],[33.5,41.5],[51.5,48.5],[63.5,14.5],[26.5,29.5],[58.5,24.5],[20.5,37.5],[60.5,51.5]], poles: [[45.5,67.5],[27.5,38.5],[46.5,44.5],[60.5,9.5],[30.5,26.5],[56.5,22.5],[15.5,40.5],[59.5,45.5]], posts: [[18.5,50.5],[12.5,49.5],[12.5,62.5],[20.5,64.5],[24.5,52.5]],
+    ground: 'bL8c9a4d2a1c3b1Yd1a2d2a2c5a2d2a6c2b2a3b1Oc1d4a1d1a1cLa1d1c1b1Md5a3c6a1c2aBc2d2a1c1b1Id1c2a6c7aFc2d1a2c1b1Gd2a1c1a5c6aIc1a4b1Fc1a3cAaIc1a1c2a4c1b1Cc2a1d1a2c8a1d2a3c1aDc4a5b1c2a2b14c1d2c1a1d1a3c6a2d2a3c2aDc3aBb13a1d1a1c1a6c3a8c4aEc3aAb12a1d2c1a4d4a8c6a8c1a6c1aAc1b10d2a1d1c3a3d3a7c9a6c3aGbZc1d3a2c3a3d2a5c7a3cCaEc1bYa3d3a1c4a6c8a5cCaEbUc5d5a3c3a3c7aAc2a2c3a2c2aDbSa6c1a2d3a4c2a3c7a8c3a4c2aHbRa7c2a2d1a2b2a2c1a3c5aAc1a4d2a1c2aGbQc1a8c3a2b3d1a1c2a2c3aCc1a2d4a1c3aFbPc1a6c7a1b3a3c1a2c3aCc1a3d2a2c3aFbNc1aAc6b2a3d1c1a3c1aDc1a4d2a1c4aDc1bMc1aGc6a1c1a3c1aDc1a4d2a1c4a8d1a3c1bNaMc2a1c1a2c1aDc1a8c3aCbOc1a9c3aTc3a5c4aAc1bPc1aBc6aOc3a4c3a1c1a3b3a4c1bPc1aBcBaAd1a3c2b1a2c2a2c1a1c7a1d1b3a3c1bPc3a4c3a2cDa9d2a2b3c4a2c1a1c3a1c2a2b3a3c1bPc1a2cCa1c3a3c1a1c2aBc1b4c4a2c7a4b1a3c2bOc1a4cAa1c3a4c1a2c2a9c1b5c1a1c2a2c6a7c2bPa7cDa4c2a1c3a7c1b7a2c1a2c5a2c2b1c1bRc1a9c8a9c6a5c1b8a2c1a2c4a3c1bTaEc2aDc6a3b9c1a2c1a2c4a4bRc1a1c5aPc5a2c1b9a6c3b1d1a3bQc4a1d2c3aOc4a2c1b9a6c2b3a3bQc3a2d2a2c2aPc1a3b9a7c1b4a3c1bLc3d1a2c2a2d4c2aSb9a8b3a5bKd1a1d2a4c2a1d1a1d2a1c2aRc1b8a8b1a6c1bIc1d6a2c4a1d3a1c3aUb3aHc1bId1a2d1a2d2a1c4a1d4c3aHd2aIc5a8c1bHc1a9c4a3d3a1c2a1d2aBd3aGc4a3c2a7c1bHa8c5a3d1a2d2a1c2aEd2aFc2a5c4a6bHc1aCc4a3d2a2c2a1d2a9d2a1d2aCc2a6c4a6bHaOc3d2aCd2aBc2a6c5a5c1bGc1aPc7aLc2a7c4a6c1bGaBc5a12c1a8c3a6c1bHaBc8aYc2a7c4a5c1bIaBc3aBc4aMc3a8c3a5c2bIaAc4aCc8aHc1aAc3a4c1bKaAc4aBc7aLc2a7c2a5c1bKc1a8c4a1d2a2c1a5c3a2c1a7c2a3c1a9c2a8c3a3c2bLa8c4a4c3a2c8a7c1a3c2a9c1a8c3a4c1bMc1a6c1a1c2a5cAa9c2a3c2a8c2a7c5a2c1bNc8a1c1a2d3cAa9c2a2c4a9c7a1c4a3c1bNc1a1c8a2d3c9aAc1a2c2a1c3a1d3a5cBa3bPa2c6a5c5aAc6a2c1a3c3d3a1d1a4c9a4bPc1a2c2a7c5aAc2d3c1a3c1a3c4a3d1a9c4a3c1bQc1a4d1a5c2a1c1aBc1a1d3a8c5aJc1bQc1a4d2a3c5aAc2a2d1a7d1a1c5aJc1bPc5a4c3a1c2aBc1a1d1a1d2a4d1a3c4aKbRa1cDaBc2a2d4a2d2a2c4aJc1bRa2cCaAb2c2a1d5a2d1a2c2a1c1aHc2bSc1a4c6a2c2a3d1a4b3a1c3a2d2a5c4aFb1c1bVc1a7c2a3c2a2d3a1b4a2c4a2c9aCc2bYc1a5c3a5c2a1d3a1b4a3cEaBc1b11c1a4c1a2d2a3c3a1d1a3d2a3c1b2cCa9c2b13c1a3c1a2d3a2c3a1d2a6b5c1a1c7a9c2b16a3c1a2d2a3c4a1d1a5c1b5c1a4d1aBc1b18c1a2c2a5c3a1c1a7c1b5c1a1d1a2d1aAc1b1Aa3cBa6c2b5c1a3d3a8c1b1Ca3cAa3c1bAa1d2a1d2a7c1b1Ec1a1c9a3bCa1d2a4c1b3c1b1Kc8bEc2a3c1b1Sc1b1c2bQX',
+    camps: 'aT5fBa24fEa23fFa5z2a1XfDa5z4a1Wf1a1fBa6z5a3z2a1Sf9a7zBa1Sf7aAzAa1Sf7a9zAa1Uf3aAzCa1Ph3aDzDa1Oh5aCzDa1Lh1a1h8a8z1a2zCaTg5aNh8aAzEaTg7aKhAaBzDaTg7aKhAaCzBaTg5aMhAaEz8aTg7aNh7aKz1aVg8aNh4a1Ig8a2Bg7a2BgBa27gBa28g4a3g2a26i2a2Fi4aEd1a1Xi7aDd1a1Wi9a9d1a1d2a1UiDa3d9a1Yi5a4dAa21i3a4dAa22i3a3dAa23i1a5d8a2Bd7aDe1a1Yd6aAe5a1e1a1Wd5a9eDa1Sd4a9eDa4j2aSb6a11eCa2j5aSb6a11eBa2j6aRb7a11eAa2j6aSb7a11e9a2j7aRbBaZe8a1j8aRbBa10e6a4j5aSbBa11e3a6j5aSbAa13e2a6j5aSbAa1Bj5aTb8a1Cj5aTb8a1Ej2aVb6aBCz3a4z1a29zAa21c4a3zBa1Yc5a3zCa1Yc5a3zBa1Zc5a3z9a21c5a3z7a23c6a3z3a26c6a3z2a27c7a29c9a27cAa29c8a2Ac7a2Bc6aXM',
+    high: 'aNQc2a2c2a2Fc1a1c1a2Fc3a6b1a2bBa1Rc6a7bFa1Ob1a1c5a6bIa1Lb3aAbIa1b1a1Lb1a1b2a8b1a2b3a1bDa1Mb1a1b3a6b2a2b3a2bDa1Lb6a3b8a4bEa1Jb4a4b8a6b8a1b3a1Mb3a3b7a9b6a3b1a1Nb3a2b5a2Ab6a2Db3aJb2a1Cc6aCb3aIb4a1Ac7aCb3aGb4a2b1a19c8aCb2aGb2a4b1a18c6aXb3a2b2a16c7b3aVb4a2b1a15c8b8aQb4a2b1a14c9bBaNb8a14c9a3b7aPb5a15cBa6b2aPb4a3b1a12cBaWb2a1b1a18c4a3c2aXb2a1b1a3b1a1Fb1a7c1aMb2a1Kb1a8c2aLb2a1Uc1aLb2a8Kb1a2Gb2a2b2a29c2a2b2a28c1a2c4a2b1a1b1a2b1a27c2a4b1a3b1a21c2a1c2a2c1a4b1a24c9a4b3a3b1a13b3aRc8a5b3a1b2a2b1aZb5aScCa4b3a2b2aXb6aRcEbAaWb6aScEbBaUb7aRcBa5bDaQb8aRcBa8bAaQb7aScBa3bBa4b1aOb8aScAa4bCaSb8aScAa4bBaUb7aTc8a4b1a2b2a1b5aUb8aTc8a4b4a3b2aVb8aVc6a1c1a2b5aLb2aDb7a13c1a1b2aOb2aKb1aWb1a8b2aNb2a2b1a1Fb2a6b5aLb2a1b3a1Fb2a2b7aLb3a1b3a1Gb4a1b5a2b1aDb1a3b8a1Gb4a2b3aHb2a1b7a1b1a1Jb4a3b1aEb1a1b1a2b4a1b3a26b2a4b2a2b2a27b1a5b2a1b2a2b1a1Nc2aHb2a2b5a1Qc3aIb2a1Uc5a2Bc2a2c3a2Bc2a3c2a2Bc2a2c3a2Cc5a3b1a13E' },
+  { name: duckText("ขุนเขานาขั้นบันได"), desc: duckText("ไต่นาขึ้นทีละชั้น มีเรือนไม้ริมน้ำ"), art: "paddy", sky: "#f0fffc", size: 90, landing: -52, radius: 5, main: {"x": 45.5, "y": 13.5, "half": 4}, mainCap: 8, cap: 0, gems: 150, videos: 5, royal: false,
+    rivers: [], bridges: [], lakes: [], ridges: [], roads: [], woods: [],
+    points: [[38.5,64.5],[50.5,68.5],[30.5,37.5],[15.5,59.5],[64.5,14.5],[84.5,34.5],[78.5,20.5],[65.5,30.5]], poles: [[35.5,58.5],[47.5,63.5],[26.5,33.5],[10.5,54.5],[59.5,9.5],[80.5,30.5],[75.5,15.5],[60.5,27.5]], posts: [[43.5,22.5],[39.5,17.5],[60.5,20.5],[67.5,21.5],[35.5,30.5]],
+    ground: 'bEAc4b22c4a1c1a2c3a1c1a3d3b1Wc5a1d2a5c2a4d4c1b1Tc3d2c3d2a5c2a1d8c2b1Kc1a3c5d3a1c3a6c2dAc1b1Hc1a9c2d2a3c3a5c7d5a1b1Dc2aCc3a5c1a7c2a2c2d4a2b1Bc1aGc2a4c2aBc2d3a2b1Bc1d1aGc2a1c4aCc1d2a3c1b1Ac1d1aHc7aBc2a5b19c1d2aHc4aEc2a6b17c1d3aHc4aEc2a7b16c1a1d2aGc5aDc3a7c1b14c1d1a1d2aBd1a4c3a1c1aDc3a8b14d5aBd3a2c5aCc3aCb10c1d3aCd4a2c4aDc3aDc1bXc2d5aAd3a2c5aEc2aEbXa1c1d6a8d4a1c3a2c3aCc2aCd2a1bWc2d6a2c1a4d5a1c3a4c2aCc3aAd2a1bWc2d5a3c2a2c1a1d2a3c2a5c2aEc2aCbUa3c3d1a1d1a3c2a1c1a7c2a3c4a6c1a3c1a1d2a1c1a4b2a6bUc1a2c4a4c3a1c1a5c3a4c4a6c1a3c1a1d3c2a2b3a6bUc1a1c5a4c3a1c1a1c8a3c2a8c2a2c2d3a1c1a1b4a6bSc1a1c5a1c3a2c2a2c3a1c4a4c3a8c3a2c2a3c2b3a7bQc1a3c3a5c1a2c3a1c5a6c4a9c2a3c1a3c2aAbOc1a5c3a5c2a1c3a2c2a7c2a1c1aAc3a2c2a3c1a9c1bOc1a6c1a7c5a2c1a5c7a4c1a6c5a4c2a8c1bOc1aFc4a2c1a3c5a6c3a6c4a5c2a8bOc2aFc1a1c2a1c2a2c6a5c2a1c1aDc4a8bNd2c2aEc1a1c2a1c1a2c1a1c3a6c2a1c2aBc5a9c1bLc1d1a2c1aEc4a1c6a6c4a1c2aAc5aAc1bKd4a1c1aEc4a2c2a1c1a6c5a2c2a8c5aBc1bJd5a1c2aBc6aAc5a5c2a7c2aDc2bHc1d5a3c1aCc5a6c8a7c2a1c1a3c3aBc1bKa2d5a2c2aEc3a1cBa9c9a9c2bLa1d3a1d4a1c1aJc6aFc6a7c1bOc1a1d3a1d5c1a9c3a8c1aMc1a9bOc1a3d2a4d2c2aAc3aGe3c6aEc1bLd2aDc3a4c7aFe4b7c7a6bMd2a4c8a2cCa1e4a9c1b2e3bFc1a3c1bLc1a4c2a1c8a2c4a1c1a1c1a4e4a8c1b2e4bHa2c1bKc5b5c2a1c1a1c1a1c2a3c3a6e4a6c1b5e3bIc1bZc3a2c2b2c3a5e4a5c1b5e4b1Xc2e4c4b7e4c6b1Te4bAc1a1e3a6d2a1c2b1Ne4bAc1a1e4a6d3a5bRa8c3b1c2bGe3b9d1aCd3a7c1bLc3aCc8bAe3b7c1aEd4a4c2bMc3a8cEa3c2b3e3b5c1aJd2a3c1bNa1c1a9c8a2c3a1c1a13bOc1a1c1a1Qc1bOc1a1c1aBc7a17c1bPc1a1c1aAc1a1c2a3c8aYc1bRc1a1c1aDc1a3c3a3c2aYc1bQc2a1c1aCc3a3c1a4c3aGb3aEbRc2a1c1aBc4a3c2a3c3aFb4aDc1bSc1a1c1aBc3a3c2a4c2aFd1b4aDbTc3aGc3a4c2aFd1b3aEbTa1c3aEc2a1c1a3c3aWc1bTc2a1cAa4c2a1c2a3c3aWc1bUc1a2cBa1c5a3c3aXc1bTc2a4c3a4c6a3c3aYc1bUc3a7d2a4c2a3c4aVc2bXc4a5d3a7c2a1c1aRc4b11a2c3a3d4a6c4aPc1b16a3c4a2d3a5c2aRc1b17c1a4c4a2d1a4c3aPc1b1Aa6c5a2c5aOc1b1Ba9c8aOc1b1Cc1aAc3a3b3a5c1b1c1b5a6c1b1FaFb4a5c1b1Uc1aDb4a5c1b1WaCb3a5c1b1Yc1b1c2aEc1b24c2a8c2bQM',
+    camps: 'aJ7g1a2Hg2a1Yb3aEg4a1Vb9aAg5a1SbCa9g7a2g2a1LbFa8gAa1MbEa8gAa1MbDaBg8a1NbBa8gCa5i5a1DbBa8gBa5i7a1CbBa8gAa6i7a1Cb3a2b3aBgAa6i8a1Bb3aHg7a7iBa1Ab1aJg3aAiCa1Ug1aBiCa26i7a2i2a1Xj2aAi5a20j3aBi5a1Zj4aAi3a21j4aBi1a22j4a2Ej4aIh4aXe1aTj6aHh4aXe3aRj6aGh4aVe1a1e5aRj6aEh5aUe8aRj6aDh6aTeAaQj7aCh6aSeBaQj5aEh6aReCa19h6aReBa19h7aSe9a19h7aTe9a19h5aWe7a1Ah3aYe7a2Be9a2Ae9a2Ce3aJEf7a2Bf8a2Af7a2Af7a2Af7a1Cz4aVf7a1Az8aTf8aHc5aMz7aVfCaEc5aLz7aVfCaEc7aIz8aVfBaFc8aHz7aWfBaEcAaGz7aWfDaCcAaAd1a5z7aYfBaCcAa4d1a4d4a3z6a17f3aCcBdDa3z5a1LcCdDa4z4a1KcDdCa6z2a1KcDdDa1ScCdDa1Tc9a3dBa1Wc6a5dBa26dAa1Gz1aRd9a1Gz5aPd7a1Gz8a3z2aId5a1HzEa25zDa26zCa2Bz9a2Cz6aQQ',
+    high: 'aGKb1a1b2a2Cb1a2b5a2Eb5a1Yc3a8b1a3b6a1Vc9a4b3a3b5a1ScCa3b5a1b7a2b2a1KcGa2b4a2bBa1KcGa2b1a4bCa1JcHa7bBa1JcHa4bEa1JcHa4bEa1Gc1a2cGa5bDa1Hc1a2cBa1c4a3b1a1bDa1KcBa3c2a5bCa1JcCa4c2a4bDa1LcAa3c2a5bEa1Db1a7c8a4c1a3b2a3bCa1Lc2a1c4a5c1a3b4a2bCa1Jc3a2c2a1c1a2c3a2b5a2b8a2b4a18b3a4c1a1c3a2c1a1c7a2b3a4b6a5b1a2b1a18b2a4c4a3c1a1c5a3c1b3a4b6a5b1a1Bb1a5c4a3c1a1c1a8b3a2b8a9b1a15b1a5b1a3c2a2b2a3c1a4b4a3b8a7b3a13b3a3b5a1c2a3b1a5b6a4b9a6b3a11b5a3b5a2c1a3b2a2b7a2b1a1bAa7b3a10b6a1b7a5b2a1b5a7b4a1b6a5b4a10bFa4b2a1b3a5b6a3b6a4b5a10bFa1b1a2b1a2b2a6b5a4bDa13bEa1b1a2b1a1b2a1b1a3b6a5bBa15bEa4b1a6b6a7bAa16bEa4b2a2b1a1b6a9b8a18bBa9b7aCb7a18bBa9b3aHb1a1b3a1Ab9a29b9a29b9a2AbAa2Ab4aJDb8a2AbCa26b8a27b1a1b9a8b1a1Yb1a1bIa1Yb1a1bBa7b1a1Xb1a1bAa1b1a2b3a1Zb1a1bDa1b3a3b3a1Tb1a1bCa3b3a1b4a1Tb1a1bBa4b3a2b3a1Tb1a1bBa3b3a2b4a1VbGa3b4a1WbEa2b1a1b3a1Vb1aAb4a2b1a2b3a1Vb2aBb1a5b3a1Wb4a3b4a6b3a1Zb7a2b4a2b3a22b5a3b7a25b3a4b6a27b2a3b5a2Ab2a1b4a2Eb2a18D' }
 ];
 var CUR = null, POINTS = [], TERRAIN = null, FIELD_INDEX = -1, fieldChanged = null;
 FIELDS.forEach(function (m) {   // ground: 0 open, 1 water, 2 rock, 3 woods, 4 bridge (walk, no building)
   var t = m.terrain = new Uint8Array(m.size * m.size), n = 0;
   m.ground.replace(/([a-e])([0-9A-Z]+)/g, function (_, k, run) { run = parseInt(run, 36); t.fill('abcde'.indexOf(k), n, n + run); n += run; });
-  m.points = m.points.map(function (p) { return { x: p[0], y: p[1] }; });
+  m.points = m.points.map(function (p, i) { var q = { x: p[0], y: p[1] }; if (m.poles) q.pole = { x: m.poles[i][0], y: m.poles[i][1] }; return q; });
+  if (!m.art) return;
+  function unpack(text, codes) { var a = new Uint8Array(m.size * m.size), at = 0; text.replace(/([a-z])([0-9A-Z]+)/g, function (_, k, run) { run = parseInt(run, 36); a.fill(codes.indexOf(k), at, at + run); at += run; }); return a; }
+  m.camp = unpack(m.camps, 'abcdefghijz'); m.high = unpack(m.high, 'abc');   // camp: 0 none, 1 the duck house, 2.. a camp, 10 a landing beach
+  m.caps = [0]; m.beach = []; m.camp.forEach(function (z, n) { if (z === 10) m.beach.push(n); else if (z) m.caps[z] = (m.caps[z] || 0) + 1; }); m.caps = m.caps.map(function (tiles) { return Math.floor((tiles || 0) / 6); });
 });
 function setField(i) {
   i = FIELDS[i] ? i : 0; if (i === FIELD_INDEX) return;
@@ -10240,7 +10272,13 @@ function terrainBlocks(x, y) { // ground troops
 
 // ---------- plots ----------
 // Plot 1 is the one round the duck house; plot n + 2 belongs to lamp post n. 0 = no power here.
+function campTile(m, x, y) { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= m.size || y >= m.size ? 0 : m.camp[y * m.size + x]; }
+function landingTile(m, x, y) { return m.camp ? campTile(m, x, y) === 10 : x - y < m.landing; }
 function plotAt(m, x, y, extra) {
+  if (m.camp) { // the camp's own tiles; walls may also stand just outside it
+    var z = campTile(m, x, y); if (z && z < 10) return z; if (!extra) return 0;
+    for (var e = extra; e > 0; e -= .8) for (var i = 0; i < 8; i++) { z = campTile(m, x + Math.cos(i * .7854) * e, y + Math.sin(i * .7854) * e); if (z && z < 10) return z; } return 0;
+  }
   if (Math.abs(x - m.main.x) < m.main.half + extra && Math.abs(y - m.main.y) < m.main.half + extra) return 1;
   var best = 0, bd = m.radius + extra; m.points.forEach(function (p, i) { var d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i + 2; } }); return best;
 }
@@ -10249,7 +10287,7 @@ function plotMask(m, walls) { // walls may also ring a plot
   for (var y = 1; y < N - 1; y++) for (var x = 1; x < N - 1; x++) if (!m.terrain[y * N + x]) a[y * N + x] = plotAt(m, x + .5, y + .5, walls ? 1.6 : 0);
   return a;
 }
-function plotCap(m, z, hq) { return z === 1 ? m.mainCap : m.cap || (hq >= 11 ? 12 : hq >= 9 ? 11 : hq >= 8 ? 10 : hq >= 7 ? 9 : 8); }
+function plotCap(m, z, hq) { if (m.camp && z > 1) return Math.min(m.caps[z] || 0, hq >= 11 ? 12 : hq >= 9 ? 11 : hq >= 8 ? 10 : hq >= 7 ? 9 : 8); return z === 1 ? m.mainCap : m.cap || (hq >= 11 ? 12 : hq >= 9 ? 11 : hq >= 8 ? 10 : hq >= 7 ? 9 : 8); }
 function plotFor(m, k, x, y) { // the one plot that holds this whole footprint, or 0
   var N = m.size, s = B[k].size; if (x < 1 || y < 1 || x + s > N - 1 || y + s > N - 1) return 0; if (k === 'wall') return plotMask(m, true)[y * N + x];
   var a = plotMask(m), z = a[y * N + x]; if (!z || k === 'hq' && z !== 1) return 0;
@@ -10301,6 +10339,8 @@ function spreadWith(list, m, start, GAP) { // GAP -1: the fullest bases line up 
     for (var y = 2; y < MAP - 2; y++) for (var x = 2; x < MAP - 2; x++) { var n = y * MAP + x; if (a[n] || used[n] || w[n] !== z) continue; var touch = false; for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) if (a[n + j * MAP + i] === z) touch = true; if (touch) ring.push({ x: x, y: y, u: x - y, v: x + y }); }
     ring.sort(function (p, q) { return p.u - q.u || p.v - q.v; }); ring.forEach(function (p) { if (walls.length) take(walls.shift(), p.x, p.y); });
   });
+  if (m.camp && walls.length) [z0].concat(far, spare).forEach(function (z) { // a second row outside the first, where the ground allows it
+    var w = plotMask(m, true); for (var y = 2; y < MAP - 2; y++) for (var x = 2; x < MAP - 2; x++) { var n = y * MAP + x; if (walls.length && !a[n] && !used[n] && w[n] === z) take(walls.shift(), x, y); } });
   walls.forEach(anywhere);
   return { list: out, fits: fits };
 }
@@ -10314,7 +10354,7 @@ function validField(f, hq) { // the part of an uploaded base that is not its bui
 var POST = { fork: 5, sling: 4, giant: 2, chef: 2 }, GUARD_SEES = 6.5, GUARD_LEASH = 8.5;
 var POST_RING = { 5: [[.7, .48], [-.2, .83], [-.83, .03], [-.31, -.79], [.64, -.56]], 4: [[.7, .48], [-.48, .7], [-.7, -.48], [.48, -.7]], 2: [[.45, .31], [-.45, -.31]] };
 function postCap(hq) { return hq < 2 ? 0 : hq < 3 ? 1 : Math.min(8, 2 + Math.floor(hq / 2)); }
-function postOpen(m, x, y) { var N = m.size; if (x < 1 || y < 1 || x > N - 1 || y > N - 1 || x - y < m.landing + 5) return false; var k = m.terrain[Math.floor(y) * N + Math.floor(x)]; return k === 0 || k === 4; }
+function postOpen(m, x, y) { var N = m.size; if (x < 1 || y < 1 || x > N - 1 || y > N - 1 || (m.camp ? landingTile(m, x, y) : x - y < m.landing + 5)) return false; var k = m.terrain[Math.floor(y) * N + Math.floor(x)]; return k === 0 || k === 4; }
 function postSpots(g) { return POST_RING[POST[g.k]].map(function (d) { return { x: g.x + d[0], y: g.y + d[1] }; }); }
 function defaultPosts(field, hq) { var kinds = ['fork', 'sling', 'giant', 'fork', 'chef']; return FIELDS[field].posts.slice().reverse().slice(0, Math.min(5, postCap(hq))).map(function (p, i) { return { k: kinds[i], x: p[0], y: p[1] }; }); }
 function placeGuards(list) {
@@ -10339,11 +10379,11 @@ guardCanSee = (function (raw) { return function (foe) { if (!raw(foe)) return fa
 var FIELD_DRILL = false;
 startRaid = (function (raw) { return function (n, online) {
   raw(n, online); R.drill = FIELD_DRILL; R.time = FIELD_TIME[online ? 'online' : R.drill ? 'drill' : 'cat'] + (CUR.cap ? 60 : 0); R.enc = new Uint8Array(MAP * MAP); R.fieldBudget = FIELDS_PER_STEP;
-  R.points = POINTS.map(function (p) { return { p: p, taken: false, b: R.buildings.filter(function (b) { if (b.k === 'wall') return false; var c = center(b), x = c.x - p.x, y = c.y - p.y; return x * x + y * y < POINT_RADIUS * POINT_RADIUS; }) }; });
+  R.points = POINTS.map(function (p, i) { return { p: p, taken: false, b: R.buildings.filter(function (b) { if (b.k === 'wall') return false; var c = center(b); if (CUR.camp) return campTile(CUR, c.x, c.y) === i + 2; var x = c.x - p.x, y = c.y - p.y; return x * x + y * y < POINT_RADIUS * POINT_RADIUS; }) }; });
   if (online && online.field) placeGuards(online.field.guards); else if (typeof localGuards === 'function') localGuards(n);
 }; })(startRaid);
 enclosed = function () { return R.enc; };   // landing is decided by the meadow and captured posts, not by walls
-function landingOk(x, y) { return x - y < LANDING_U || R.points.some(function (o) { var dx = o.p.x - x, dy = o.p.y - y; return (o.taken || !o.b.length) && dx * dx + dy * dy < POINT_RADIUS * POINT_RADIUS; }); }
+function landingOk(x, y) { if (CUR.camp) { var z = campTile(CUR, x, y), o = z > 1 && z < 10 && R.points[z - 2]; return z === 10 || !!o && (o.taken || !o.b.length); } return x - y < LANDING_U || R.points.some(function (o) { var dx = o.p.x - x, dy = o.p.y - y; return (o.taken || !o.b.length) && dx * dx + dy * dy < POINT_RADIUS * POINT_RADIUS; }); }
 canDeploy = function (x, y) {
   if (x < .3 || y < .3 || x > MAP - .3 || y > MAP - .3 || terrainBlocks(x, y) || !landingOk(x, y)) return false;
   return !R.buildings.some(function (b) { return !b.dead && b.k !== 'wall' && rectDist(x, y, b) < 1; });
@@ -10352,6 +10392,9 @@ freeSpot = (function (raw) { return function (cx, cy, r, seed) {
   for (var ring = 0; ring < 8; ring++) for (var i = 0; i < 16; i++) { var a = (i + seed * 5) / 16 * 6.283, rr = r + ring * .7, x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr; if (!terrainBlocks(x, y) && x > 1 && y > 1 && x < MAP - 1 && y < MAP - 1 && !inBuilding(x, y)) return { x: x, y: y }; }
   return raw(cx, cy, r, seed);
 }; })(freeSpot);
+
+// Towers on a hill see half a tile further, on a summit a whole one.
+groundLift = function (x, y) { return CUR && CUR.high ? CUR.high[Math.floor(y) * MAP + Math.floor(x)] * .5 : 0; };
 
 // Routes: one search per destination, shared by every duck going there.
 var SOLID = null;
@@ -10458,6 +10501,15 @@ chooseTarget = (function (raw) { return function (t) {
   if (t.focus && !t.focus.dead) return t.focus; if (!t.hold) return raw(t); if (t.idleUntil > R.now) return null;
   var all = R.buildings, got; R.buildings = all.filter(function (b) { return !b.dead && rectDist(t.hold.x, t.hold.y, b) < ORDER_HOLD; });
   try { got = raw(t); } finally { R.buildings = all; } if (!got) t.idleUntil = R.now + 400; return got;
+}; })(chooseTarget);
+// On the sculpted maps the nearest building can stand on a cliff with no way up yet: look for another one for a while.
+findPath = (function (raw) { return function (t, target, range) {
+  var path = raw(t, target, range); if (path === null && CUR.camp && !U[t.kind].air) (t.noWay || (t.noWay = {}))[target.id] = R.now + 3000; return path;
+}; })(findPath);
+chooseTarget = (function (raw) { return function (t) {
+  if (!CUR.camp || !t.noWay || t.focus && !t.focus.dead) return raw(t);
+  var all = R.buildings, some = all.filter(function (b) { return !(t.noWay[b.id] > R.now); }); if (some.length === all.length) { t.noWay = null; return raw(t); }
+  R.buildings = some; try { return raw(t); } finally { R.buildings = all; }
 }; })(chooseTarget);
 raidTick = (function (raw) { return function (dt) {
   if (!R || R.over) return; R.fieldBudget = FIELDS_PER_STEP; raw(dt); if (R.over) return;
@@ -10608,10 +10660,21 @@ function jarNews() {
   });
   sfx('colonel');
 }
+function landNews() {
+  popCard('pop-news', function (card) {
+    var face = document.createElement('img'), go = h('button', 'btn green', duckText('ดูแผนที่ใหม่')), later = h('button', 'btn', duckText('ไว้ก่อน')), row = h('div', 'pop-btns');
+    face.src = 'assets/p_royal_colonel.webp'; face.alt = ''; face.className = 'news-colonel'; card.parentNode.insertBefore(face, card); row.append(later, go);
+    card.append(h('b', 'news-who', duckText('🎖 ผู้พันเป็ด')), h('div', 'pop-title', duckText('ชัยภูมิใหม่ 4 แห่ง!')), h('p', 'pop-what', duckText('มีทั้งหน้าผา อ่าว และเนินสูง ป้อมบนที่สูงยิงได้ไกลขึ้น ฐานเดิมของเจ้ายังอยู่ครบ จะย้ายเมื่อไรก็ได้นะทหาร')), row);
+    function end() { D.landSeen = 1; writeSave(); popClose(); }
+    later.onclick = end; go.onclick = function () { end(); sfx('horn'); fieldMenu(); };
+  });
+  sfx('colonel');
+}
 popTick = (function (raw) { return function () {
   if (OPENING) return;
   if (D && D.mapNews && !POP_OPEN && screen === 'home' && !document.hidden && !window.duckViewingPanel && !document.querySelector('dialog[open]')) return mapNews();
   if (D && D.jarNews && !D.mapNews && D.name && typeof D.tut !== 'number' && !POP_OPEN && !SCOUT_EL && !activeDiamondNotice && !sheetOpen() && !placing && !moving && screen === 'home' && !document.hidden && !window.duckViewingPanel && !document.querySelector('dialog[open]')) return jarNews();
+  if (D && !D.landSeen && !D.mapNews && !D.jarNews && D.name && typeof D.tut !== 'number' && hqLv() >= 2 && !POP_OPEN && !SCOUT_EL && !activeDiamondNotice && !sheetOpen() && !placing && !moving && !selected && screen === 'home' && !document.hidden && !window.duckViewingPanel && !document.querySelector('dialog[open]')) return landNews();
   if (!(D && D.mapNews)) raw();
 }; })(popTick);
 
@@ -10677,13 +10740,22 @@ enterRaid = (function (raw) { return function (n, online) {
     prepareNestGuards({nestGuards:allianceNestTroops()});
     raidPreload();raidBar();raidHud();
   }
-  $('btn-end').textContent = FIELD_DRILL ? duckText('จบการซ้อม') : END_TEXT; var cu = FIELD_DRILL ? 4 : LANDING_U + 4; centerCamera(clamp(view.w / 34, 18, 60), { x: (MAP + cu) / 2, y: (MAP - cu) / 2 }); refreshCommandButton(); hud();
+  $('btn-end').textContent = FIELD_DRILL ? duckText('จบการซ้อม') : END_TEXT; var cu = FIELD_DRILL ? 4 : LANDING_U + 4, beach = !FIELD_DRILL && CUR.camp && CUR.beach[0]; centerCamera(clamp(view.w / 34, 18, 60), CUR.camp ? (beach ? beachMiddle(CUR) : { x: MAIN.x, y: MAIN.y }) : { x: (MAP + cu) / 2, y: (MAP - cu) / 2 }); refreshCommandButton(); hud();
 }; })(enterRaid);
+function beachMiddle(m) { // the middle of the widest beach, moved a little towards the duck house
+  if (m.beachAt) return m.beachAt; var N = m.size, best = null, seen = new Set();
+  m.beach.forEach(function (n) { if (seen.has(n)) return; var group = [n]; seen.add(n); for (var i = 0; i < group.length; i++) [1, -1, N, -N, N + 1, N - 1, 1 - N, -N - 1].forEach(function (d) { var k = group[i] + d; if (m.camp[k] === 10 && !seen.has(k)) { seen.add(k); group.push(k); } }); if (!best || group.length > best.length) best = group; });
+  var x = 0, y = 0; best.forEach(function (n) { x += n % N; y += Math.floor(n / N); }); x = x / best.length + .5; y = y / best.length + .5; var d = Math.hypot(m.main.x - x, m.main.y - y) || 1; return m.beachAt = { x: x + (m.main.x - x) / d * 6, y: y + (m.main.y - y) / d * 6 };
+}
 var END_TEXT = $('btn-end').textContent;
 goHome = (function (raw) { return function () { var drill = R && R.drill && R.fromGuard; FIELD_DRILL = false; document.body.classList.remove('drill'); setField(D.field.cur); raw(); $('rts-bar').hidden = true; if (drill) guardMode(true); }; })(goHome);
 function pointTaken(i) { if (R.drill) return; sfx('horn'); buzz('success'); heroCaption(duckText('⚡ ยึดเสาไฟแล้ว ส่งกำลังเสริมลงตรงนี้ได้')); }
 paintDeployZone = function (c, raid, flash) { if (raid.drill) return;
   function tint() { c.fillStyle = flash ? 'rgba(90,255,130,.42)' : 'rgba(110,255,150,.22)'; c.fill(); c.strokeStyle = 'rgba(235,255,235,.9)'; c.lineWidth = 2; c.setLineDash([10, 7]); c.stroke(); c.setLineDash([]); }
+  if (CUR.camp) { // tint exactly the ground where ducks may land
+    var key = FIELD_INDEX + ':' + raid.points.map(function (o) { return o.taken || !o.b.length ? 1 : 0; }).join(''); if (!raid.landMask || raid.landMask.key !== key) { raid.landMask = CUR.camp.map(function (z, n) { var o = z > 1 && z < 10 && raid.points[z - 2]; return !TERRAIN[n] && (z === 10 || o && (o.taken || !o.b.length)) ? 1 : 0; }); raid.landMask.key = key; }
+    areaOutline(raid.landMask, flash ? 'rgba(90,255,130,.42)' : 'rgba(110,255,150,.24)', 'rgba(235,255,235,.9)'); return;
+  }
   var a = toScreen(0, -LANDING_U), b = toScreen(MAP + LANDING_U, MAP), d = toScreen(0, MAP); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.closePath(); tint();
   raid.points.forEach(function (o) { if (!o.taken && o.b.length) return; var q = toScreen(o.p.x, o.p.y), r = POINT_RADIUS * cam.s; c.beginPath(); c.ellipse(q.x, q.y, r, r * ISO, 0, 0, 7); tint(); });
 };
@@ -10749,7 +10821,7 @@ function exitDrill(){
 raidTick = (function (raw) { return function (dt) { if (R && R.drill && !R.over) { R.now = battleClock(); drillTick(); } raw(dt); }; })(raidTick);
 function drillTick() {
   var w = R.waves || (R.waves = { n: 0, t: R.now }); if (w.n >= 3 || R.now - w.t < w.n * 14000 + 800) return; w.n++;
-  Object.keys(R.sent).forEach(function (k) { var n = w.n === 3 ? R.army[k] : Math.ceil(R.sent[k] / 3); for (var i = 0; i < n && R.army[k] > 0; i++) { R.pick = k; for (var q = 0; q < 12; q++) if ((function () { var u = LANDING_U - 1 - Math.random() * 9, v = MAP + (Math.random() - .5) * 16; return deploy((v + u) / 2, (v - u) / 2); })()) break; } });
+  Object.keys(R.sent).forEach(function (k) { var n = w.n === 3 ? R.army[k] : Math.ceil(R.sent[k] / 3); for (var i = 0; i < n && R.army[k] > 0; i++) { R.pick = k; for (var q = 0; q < 12; q++) if ((function () { if (CUR.camp) { var n = CUR.beach[Math.floor(Math.random() * CUR.beach.length)]; return deploy(n % MAP + .5, Math.floor(n / MAP) + .5); } var u = LANDING_U - 1 - Math.random() * 9, v = MAP + (Math.random() - .5) * 16; return deploy((v + u) / 2, (v - u) / 2); })()) break; } });
   R.pick = null; R.hudValues=null; heroCaption(duckText('🚨 ข้าศึกมาแล้ว ระลอก ') + w.n + '/3'); sfx('horn');
 }
 endRaid = (function (raw) { return function () {
@@ -10778,10 +10850,10 @@ function ownsField(i) { return i === 0 || D.field.owned.indexOf(i) >= 0; }
 function fieldMenu() {
   openSheet(duckText('แผนที่ฐานของฉัน'), function (body) {
     var grid = h('div', 'map-grid');
-    [0, 4, 1, 2, 3].forEach(function (i) {
-      var m = FIELDS[i], on = D.field.cur === i, own = ownsField(i), c = h('div', 'card map-card' + (on ? ' on' : own ? '' : ' locked')), pic = miniBase(220, m.terrain, GROUNDS[D.ground || 0].snow).c; pic.className = 'map-pic'; c.append(pic, h('b', '', m.name), h('small', '', m.desc));
+    [0, 5, 6, 7, 8, 4, 1, 2, 3].forEach(function (i) {
+      var m = FIELDS[i], on = D.field.cur === i, own = ownsField(i), c = h('div', 'card map-card' + (on ? ' on' : own ? '' : ' locked')), pic = m.art ? document.createElement('img') : miniBase(220, m.terrain, GROUNDS[D.ground || 0].snow).c, price = FIELDS[i].videos || FIELD_ADS; pic.className = 'map-pic'; if (m.art) { pic.src = 'assets/land_' + m.art + '.webp'; pic.alt = ''; pic.decoding = 'async'; c.classList.add('art'); } c.append(pic, h('b', '', m.name), h('small', '', m.desc));
       if (own) { c.append(h('span', 'map-go' + (on ? ' now' : ''), on ? duckText('✓ ใช้อยู่') : duckText('ใช้แผนที่นี้'))); c.onclick = function () { closeSheet(); if (!on) useField(i); }; }
-      else { var row = h('div', 'map-buy'), gem = h('button', 'btn green', '💎 ' + FIELDS[i].gems), ad = videoButton('▶ ' + (D.field.ads[i] || 0) + '/' + FIELD_ADS);
+      else { var row = h('div', 'map-buy'), gem = h('button', 'btn green', '💎 ' + FIELDS[i].gems), ad = videoButton('▶ ' + (D.field.ads[i] || 0) + '/' + price);
         gem.onclick = function () { duckConfirm(m.name, FIELDS[i].gems, function () { buyField(i); }); }; ad.onclick = function () { watchForField(i); }; row.append(gem); if (!m.royal) row.append(ad); c.append(row); if (m.royal) c.classList.add('royal'); }
       grid.append(c);
     });
@@ -10799,7 +10871,7 @@ function buyField(i) { // paid like a builder: the same wallet, the same undo wh
 function watchForField(i) {
   showRewardedVideo(function (earned) {
     if (!earned) { toast(duckText('ต้องดูวิดีโอจนจบถึงได้รางวัล')); return; } if (ownsField(i)) return;
-    D.field.ads[i] = (D.field.ads[i] || 0) + 1; var done = D.field.ads[i] >= FIELD_ADS; if (done) D.field.owned.push(i);
+    D.field.ads[i] = (D.field.ads[i] || 0) + 1; var done = D.field.ads[i] >= (FIELDS[i].videos || FIELD_ADS); if (done) D.field.owned.push(i);
     if (!writeSave()) toast(duckText('พื้นที่บันทึกไม่พอ')); if (done) fieldOwned(i); else if (sheetIs(duckText('แผนที่ฐานของฉัน'))) fieldMenu();
   });
 }
@@ -10826,17 +10898,18 @@ FIELDS.forEach(function (m) {
   while (rest.length) { var best = null; on.forEach(function (a) { rest.forEach(function (b) { var d = Math.hypot(a.x - b.x, a.y - b.y); if (!best || d < best.d) best = { a: a, b: b, d: d }; }); }); wires.push([best.a.i, best.b.i]); on.push(best.b); rest.splice(rest.indexOf(best.b), 1); }
   m.lines = wires.map(function (w) { // relay poles every few tiles, never standing in water
     var a = w[0] < 0 ? { x: MAIN.x - 1, y: MAIN.y - 1 } : poleAt(m.points[w[0]], m), b = poleAt(m.points[w[1]], m), n = Math.max(1, Math.round(Math.hypot(a.x - b.x, a.y - b.y) / 6.5)), mid = [];
-    for (var k = 1; k < n; k++) { var x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n, g = m.terrain[Math.floor(y) * MAP + Math.floor(x)]; if (g === 1 || g === 4 || Math.abs(x - MAIN.x) < MAIN.half && Math.abs(y - MAIN.y) < MAIN.half) continue; mid.push({ x: x, y: y }); }
+    for (var k = 1; k < n; k++) { var x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n, g = m.terrain[Math.floor(y) * MAP + Math.floor(x)]; if (g === 1 || g === 4 || g && m.art || Math.abs(x - MAIN.x) < MAIN.half && Math.abs(y - MAIN.y) < MAIN.half) continue; mid.push({ x: x, y: y }); }
     return { from: w[0], to: w[1], mid: mid };
   });
 });
-function poleAt(p, m) { var r = (m || CUR).radius * .69; return { x: p.x - r, y: p.y - r }; }   // the lamp stands at the back edge of its plot
+function poleAt(p, m) { if (p.pole) return p.pole; var r = (m || CUR).radius * .69; return { x: p.x - r, y: p.y - r }; }   // the lamp stands at the back edge of its plot
 function uvScreen(u, v) { return toScreen((v + u) / 2, (v - u) / 2); }
 function waterGap(m, u, v) { // how far from the nearest shore, in uv units; negative in the water
   var d = 1e9; m.rivers.forEach(function (r) { d = Math.min(d, Math.abs(u - r.at(v)) - r.half); }); m.lakes.forEach(function (l) { d = Math.min(d, (Math.hypot((u - l.u) / l.ru, (v - l.v) / l.rv) - 1) * Math.min(l.ru, l.rv)); }); return d; }
 GROUNDS.forEach(function (g) { g.stripes = 'rows'; });   // the checker pattern costs four times as much to paint on this many tiles
 var DECORS = [];
 fieldChanged = function () { DECOR = DECORS[FIELD_INDEX] || (DECORS[FIELD_INDEX] = {}); };
+var LAND_ART = {}, LAND_WIDE = 104, LAND_TALL = 64, LAND_COLS = 3, LAND_ROWS = 2;   // world units covered by a map picture, and the sharp pieces it is cut into
 // The land is painted in square tiles that are kept and reused. Painting the whole screen's land at once, as before, froze
 // the picture for a moment whenever the camera had moved far enough. Until a tile is ready a small picture of the whole map
 // shows in its place.
@@ -10869,7 +10942,7 @@ drawGround = function (want) {
   } else if (!zooming && !cameraFrame && !(gesture && gesture.moved) && (OPENING || !(LAND.next > t0))) { LAND.next = t0 + 250; if (OPENING) OPENING.warm = true; // then the ring just outside the screen, so a slow drag never meets a gap
     ring: for (j = j0 - 1; j <= j1 + 1; j++) for (i = i0 - 1; i <= i1 + 1; i++) { key = head + i + ',' + j; if (LAND.tiles.has(key)) continue; landTile(key, theme, s, i, j, px); if (OPENING) { OPENING.warm = false; if (performance.now() - t0 < 12) continue; } break ring; }
   }
-  if (gaps.length || i1 < i0) { ctx.fillStyle = GROUNDS[theme].outer[1]; ctx.fillRect(0, 0, view.w, view.h); ctx.drawImage(small.cv, ox + small.x * q, oy + small.y * q, 1280 * q, 960 * q); }
+  if (gaps.length || i1 < i0) { ctx.fillStyle = CUR.sky || GROUNDS[theme].outer[1]; ctx.fillRect(0, 0, view.w, view.h); ctx.drawImage(small.cv, ox + small.x * q, oy + small.y * q, 1280 * q, 960 * q); }
   function snap(v) { return Math.round(v * dpr) / dpr; }
   got.forEach(function (t) { var x = snap(ox + t[0] * step), y = snap(oy + t[1] * step); ctx.drawImage(t[2], x, y, snap(ox + (t[0] + 1) * step) - x, snap(oy + (t[1] + 1) * step) - y); });
   if (screen === 'raid' && R && !R.over && R.pick) paintDeployZone(ctx, R, !!(R.redFlash && now() - R.redFlash < 700));
@@ -10985,6 +11058,29 @@ paintGround = (function (raw) { return function (c, themeIndex) {
   });
   c.restore();
 }; })(paintGround);
+// Sculpted maps are pictures: one small one of the whole map, and sharp pieces that are fetched when the camera is close.
+function landArt(name) {
+  var a = LAND_ART[name]; if (a) return a; a = LAND_ART[name] = { parts: [], waiting: [] };
+  a.load = function (file) {
+    var im = new Image(); im.ok = false; im.dec = false; if (OPENING) OPENING.images.add(im);
+    function done() { im.ok = im.naturalWidth > 0; im.dec = true; LAND.tiles.forEach(function (cv) { LAND.free.push(cv); }); LAND.tiles.clear(); LAND.small.length = 0; LAND.seen = null; dirty = true; a.waiting.splice(0).forEach(function (f) { f(); }); }
+    im.src = 'assets/' + file; if (typeof im.decode === 'function') im.decode().then(done, done); else { im.onload = done; im.onerror = done; } return im;
+  };
+  a.whole = a.load('land_' + name + '.webp'); return a;
+}
+function dropLandArt(keep) { Object.keys(LAND_ART).forEach(function (k) { if (k !== keep) delete LAND_ART[k]; }); }
+fieldChanged = (function (raw) { return function () { raw(); if (screen === 'home' && !document.querySelector('.scout-pic')) dropLandArt(CUR.art); }; })(fieldChanged);
+function paintLandArt(c) {
+  var art = landArt(CUR.art), mid = toScreen(MAP / 2, MAP / 2), s = cam.s, x = mid.x - LAND_WIDE / 2 * s, y = mid.y - LAND_TALL / 2 * s, w = LAND_WIDE * s, h0 = LAND_TALL * s, sharp = s * c.getTransform().a > 16;
+  c.save(); c.imageSmoothingQuality = 'medium'; c.fillStyle = CUR.sky; c.fillRect(-2, -2, view.w + 4, view.h + 4);
+  if (art.whole.ok) c.drawImage(art.whole, x, y, w, h0);
+  if (sharp) for (var j = 0; j < LAND_ROWS; j++) for (var i = 0; i < LAND_COLS; i++) {
+    var pw = w / LAND_COLS, ph = h0 / LAND_ROWS, px = x + i * pw, py = y + j * ph; if (px > view.w || py > view.h || px + pw < 0 || py + ph < 0) continue;
+    var n = j * LAND_COLS + i, im = art.parts[n] || (art.parts[n] = art.load('land_' + CUR.art + '_' + (n + 1) + '.webp')); if (im.ok) c.drawImage(im, px, py, pw + .5, ph + .5);
+  }
+  c.restore();
+}
+paintGround = (function (raw) { return function (c, themeIndex) { if (CUR.art) return paintLandArt(c); raw(c, themeIndex); }; })(paintGround);
 // ---------- cheaper buildings in battle ----------
 // A building at rest is painted once at the current zoom and then copied; one that is firing, hit, damaged or fallen is
 // drawn the normal way. Anything fully off screen is skipped.
@@ -11162,12 +11258,12 @@ drawScene = (function (raw) { return function (dt, scale) {
 }; })(drawScene);
 
 // ---------- terrain previews ----------
-function miniBase(w, terrain, snow) { terrain = terrain || TERRAIN; var MAP = Math.round(Math.sqrt(terrain.length));
+function miniBase(w, terrain, snow) { terrain = terrain || TERRAIN; var sculpted = FIELDS.some(function (m) { return m.art && m.terrain === terrain; }); var MAP = Math.round(Math.sqrt(terrain.length));
   var c = document.createElement('canvas'), g = c.getContext('2d'), col = ['', '#58b9d8', '#8c8278', '#3f7a35', '#c08a52']; c.width = w; c.height = Math.round(w * ISO);
   function at(x, y) { return [(x - y + MAP) / (2 * MAP) * w, (x + y) / (2 * MAP) * c.height]; }
   function poly(a) { g.beginPath(); a.forEach(function (p, i) { var q = at(p[0], p[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.fill(); }
-  g.fillStyle = snow ? '#dfe9f2' : '#9cc98a'; poly([[0, 0], [MAP, 0], [MAP, MAP], [0, MAP]]);
-  for (var i = 0; i < MAP * MAP; i++) if (terrain[i]) { var x = i % MAP, y = i / MAP | 0; g.fillStyle = col[terrain[i]]; poly([[x, y], [x + 1.1, y], [x + 1.1, y + 1.1], [x, y + 1.1]]); }
+  g.fillStyle = sculpted ? '#58b9d8' : snow ? '#dfe9f2' : '#9cc98a'; if (!sculpted) poly([[0, 0], [MAP, 0], [MAP, MAP], [0, MAP]]);
+  for (var i = 0; i < MAP * MAP; i++) if (terrain[i] ? !sculpted || terrain[i] > 1 : sculpted) { var x = i % MAP, y = i / MAP | 0; g.fillStyle = terrain[i] ? col[terrain[i]] : '#9cc98a'; poly([[x, y], [x + 1.1, y], [x + 1.1, y + 1.1], [x, y + 1.1]]); }
   return { c: c, at: at };
 }
 // Previews of other bases are painted on the map those bases use.
@@ -11177,7 +11273,7 @@ scoutShow = (function (raw) { return function (base, visiting) { if (!base.field
     '#raid-hand{display:none!important}' +
     '.drill #troops,.guarding #home-ui{display:none!important}#btn-guard[hidden],#btn-map[hidden]{display:none}' +
     '#guard-bar{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(8px + var(--safe-b));display:flex;gap:6px;align-items:center;width:max-content;max-width:96vw;overflow-x:auto;padding:7px 10px;background:#fff7e6;border:2px solid #fff;border-radius:16px;box-shadow:0 3px 0 #d9b46a}#guard-bar[hidden]{display:none}#guard-bar .tcard{flex:none}#guard-bar .btn{flex:none;min-height:44px;margin:0}.guard-n{flex:none;font-size:13px;line-height:1.25;text-align:center}' +
-    '.map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.map-card{height:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;text-align:center;justify-content:flex-start}.map-card.on{outline:3px solid #5fcf3d}.map-card.locked .map-pic{opacity:.6}.map-pic{width:100%;max-width:96px;height:auto;aspect-ratio:4/3;object-fit:contain}.map-card small{font-size:13px;line-height:1.25;min-height:2.4em}.map-go{margin-top:auto;padding:5px 14px;border-radius:12px;background:#3f9e28;color:#fff;font-weight:800;font-size:14px}.map-go.now{background:#5f786a}.map-grid .map-card{min-width:0}.map-buy{display:flex;gap:4px;justify-content:center;margin-top:auto}.map-buy .btn{margin:0 0 4px;padding:4px 8px;min-height:40px;font-size:13px;white-space:nowrap}' +
+    '.map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.map-card{height:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;text-align:center;justify-content:flex-start}.map-card.on{outline:3px solid #5fcf3d}.map-card.locked .map-pic{opacity:.6}.map-pic{width:100%;max-width:96px;height:auto;aspect-ratio:4/3;object-fit:contain}.map-card small{font-size:13px;line-height:1.25;min-height:2.4em}.map-go{margin-top:auto;padding:5px 14px;border-radius:12px;background:#3f9e28;color:#fff;font-weight:800;font-size:14px}.map-go.now{background:#5f786a}.map-card.art{background:linear-gradient(#f2fbff,#cfeaf7);border-color:#6db7dc}.map-card.art .map-pic{max-width:none;aspect-ratio:104/64;object-fit:cover;border-radius:10px;opacity:1!important}.map-grid .map-card{min-width:0}.map-buy{display:flex;gap:4px;justify-content:center;margin-top:auto}.map-buy .btn{margin:0 0 4px;padding:4px 8px;min-height:40px;font-size:13px;white-space:nowrap}' +
     '.map-card.royal{background:linear-gradient(#fff8d8,#ffe08a);border-color:#e0a92c}.map-card.royal.locked .map-pic{opacity:1}' +
     '.pop-back.pop-news{background:rgba(6,10,18,.9);z-index:60;animation:news-dark .5s ease-out}.pop-news .pop-card{position:absolute;left:calc(var(--safe-l) + min(36vw,290px));right:calc(16px + var(--safe-r));top:50%;transform:translateY(-50%);max-width:460px;min-width:0;text-align:left;padding:14px 18px;animation:none}.pop-news .pop-what{font-size:16px;line-height:1.45;margin:6px 0 10px;min-height:2.9em}.pop-news .pop-btns{justify-content:flex-end}.news-who{font-size:13px;color:#8a5a10}' +
     '.news-colonel{position:absolute;left:calc(var(--safe-l) + 8px);bottom:0;width:min(34vw,78vh,300px);height:auto;transform-origin:50% 100%;animation:news-in .55s cubic-bezier(.2,1.4,.4,1),news-breathe 2.2s ease-in-out .55s infinite}@keyframes news-dark{from{background:rgba(6,10,18,0)}}@keyframes news-in{from{transform:translateY(100%)}}@keyframes news-breathe{50%{transform:scale(1.02,.975)}}@media(prefers-reduced-motion:reduce){.news-colonel{animation:none}}' +
