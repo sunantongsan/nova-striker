@@ -840,6 +840,78 @@
     showReferral(data.referral);
   }};
 
+  // Campaign calendar: UI only, no per-frame work and no client-side reward grants.
+  // Keep unverified campaigns closed until their authoritative raid endpoints are implemented and tested.
+  const campaignButton=document.getElementById('duck-campaign-shortcut');
+  const campaignLanguage=document.documentElement.lang;
+  const campaignLabel=({th:'กิจกรรม',en:'Events',id:'Acara','es-419':'Eventos','pt-BR':'Eventos',hi:'इवेंट','zh-Hans':'活动','zh-Hant':'活動',ja:'イベント',ar:'الفعاليات'})[campaignLanguage]||'Events';
+  const campaignTH=campaignLanguage==='th';
+  const ctext=(th,en)=>campaignTH?th:en;
+  const campaignStart=Date.parse('2027-01-01T00:00:00+07:00');
+  const campaignDay=86400000;
+  const campaignList=[
+    {key:'welcome',icon:'🎁',name:ctext('ต้อนรับผู้บัญชาการ','Welcome, Commander'),day:0,end:31,verified:true,
+      prize:ctext('2,027 เพชรพิเศษ','2,027 bonus diamonds'),
+      detail:ctext('บัญชี Google ใหม่ที่มีสิทธิ์ รับอัตโนมัติเมื่อเชื่อมบัญชีครั้งแรก ภายใน 31 ม.ค. ระบบตรวจสิทธิ์จากเซิร์ฟเวอร์','Eligible new Google accounts receive the bonus automatically on first link, by Jan 31 (Bangkok time). Eligibility is checked by the server.')},
+    {key:'invention',icon:'🛠️',name:ctext('นักประดิษฐ์เป็ด','Duck Inventor Cup'),day:4,end:18,verified:false,
+      prize:ctext('อันดับ 1–3: 1,000 / 600 / 300 เพชร • ร่วม 100','Top 3: 1,000 / 600 / 300 diamonds • Participation: 100'),
+      detail:ctext('ประกวดเป็ดประดิษฐ์และป้อมประดิษฐ์ แยกสองประเภท ส่งแบบที่มีอยู่แล้ว ประเภทละหนึ่งผลงาน ผ่านการตรวจสอบก่อนเปิดโหวต','Two categories: crafted ducks and crafted towers. Submit one existing design per category. Approved entries enter voting.')},
+    {key:'egg',icon:'🥚',name:ctext('ชิงไข่ทองคำ','Golden Egg Mission'),day:8,end:22,verified:false,
+      prize:ctext('ชนะ 1 / 3 / 5 / 10 ครั้ง: 50 / 100 / 150 / 250 เพชร','Win 1 / 3 / 5 / 10 battles: 50 / 100 / 150 / 250 diamonds'),
+      detail:ctext('สะสมชัยชนะในด่าน PvE ตามเงื่อนไข รางวัลแต่ละขั้นรับได้ครั้งเดียวเมื่อเซิร์ฟเวอร์ยืนยันผล','Complete eligible PvE victories. Each milestone can be rewarded once after server verification.')},
+    {key:'base',icon:'🏰',name:ctext('ฐานในฝัน','Dream Base Cup'),day:12,end:26,verified:false,
+      prize:ctext('อันดับ 1–3: 1,000 / 500 / 300 เพชร • ร่วม 50','Top 3: 1,000 / 500 / 300 diamonds • Participation: 50'),
+      detail:ctext('ส่งฐานจริงหนึ่งแบบ แบ่งระดับ HQ 1–5, 6–10, 11–15 ทีมงานตรวจสอบก่อนเปิดโหวต','Submit one existing base. HQ brackets: 1–5, 6–10 and 11–15. Approved entries enter voting.')}
+  ];
+  function campaignDate(day) {
+    return new Intl.DateTimeFormat(campaignTH?'th-TH':'en-US',{day:'numeric',month:'short',timeZone:'Asia/Bangkok'}).format(campaignStart+day*campaignDay);
+  }
+  function campaignState(entry,at) {
+    if(!entry.verified)return 'planned';
+    if(at>=campaignStart+entry.end*campaignDay)return 'closed';
+    // Existing New Year bonus already runs server-side before the promotional calendar.
+    return 'eligible';
+  }
+  function campaignNode(tag,cls,label) {
+    const e=document.createElement(tag);if(cls)e.className=cls;if(label!==undefined)e.textContent=label;return e;
+  }
+  function openCampaigns() {
+    if(screen!=='home'||window.duckViewingPanel||paymentOpen)return;
+    if(dailyRequest){dailyAction=openCampaigns;return;}
+    openSheet(campaignLabel,body=>{
+      const grid=campaignNode('div','duck-campaign-list');
+      const at=Date.now();
+      campaignList.forEach(item=>{
+        const state=campaignState(item,at);
+        const card=campaignNode('article','duck-campaign-card');
+        const head=campaignNode('div','duck-campaign-head');
+        head.append(campaignNode('span','duck-campaign-icon',item.icon),campaignNode('h3','',item.name));
+        const date=item.key==='welcome'?ctext('ถึง 31 ม.ค.','Until Jan 31'):ctext('แผนเปิด ','Target dates ')+campaignDate(item.day)+' – '+campaignDate(item.end-1);
+        const status=campaignNode('small','duck-campaign-status',state==='planned'?ctext('เตรียมเปิด • ยังส่งผลงานไม่ได้','Planned • not yet accepting entries'):state==='closed'?ctext('สิ้นสุดแล้ว','Ended'):ctext('ตามสิทธิ์บัญชี','Account eligibility'));
+        const prize=campaignNode('strong','duck-campaign-prize',item.prize);
+        card.dataset.campaign=item.key;
+        card.dataset.state=state;
+        card.append(head,campaignNode('small','duck-campaign-date',date),status,prize,campaignNode('p','',item.detail));
+        if(state==='eligible'){
+          if(baseOwner==='guest') {
+            if(navigator.onLine===false)card.append(campaignNode('small','',ctext('เชื่อมอินเทอร์เน็ตก่อน','Connect to the internet first')));
+            else addLinkButton(card);
+          } else {
+            const button=campaignNode('button','btn',ctext('เปิดกระเป๋าเพชร','Open diamond wallet'));
+            button.type='button';button.onclick=()=>{openWallet();scheduleLink(0);};card.append(button);
+          }
+        }
+        grid.append(card);
+      });
+      body.append(grid);
+    });
+  }
+  if(campaignButton){
+    campaignButton.querySelector('small').textContent=campaignLabel;
+    campaignButton.setAttribute('aria-label',campaignLabel);
+    campaignButton.onclick=openCampaigns;
+  }
+
   // Build Together: an authenticated, moderated event using the existing native RPC bridge.
   const communityButton=document.getElementById('duck-community-shortcut');
   const communityPanel=document.getElementById('duck-community');
