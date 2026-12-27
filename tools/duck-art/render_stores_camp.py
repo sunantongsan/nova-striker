@@ -17,6 +17,9 @@ gold = paint('E5A641', .46)
 copper = paint('A35432', .33)
 wood = paint('734831')
 board = paint('C3844B')
+honey_boards = [paint('797BB6'), paint('8989C4')]
+honey_sill = paint('525F86')
+honey_pallet = paint('595785')
 ivory = paint('FFF1CD')
 teal = paint('177C72')
 mint = paint('74C9AA')
@@ -105,10 +108,10 @@ def storage(k,lv):
     tier,trim=divmod(lv-1,3)
     base,light_col=palette[k]
     liquid=paint(base,.12); highlight=paint(light_col,.15)
-    box('Stone sill',(0,0,.09),(1.74,1.69,.18),slate,.12)
-    box('Painted pallet',(0,0,.20),(1.66,1.61,.16),{'honeyjar':wood,'veggiejar':teal,'syrupjar':violet}[k],.08)
+    box('Stone sill',(0,0,.09),(1.74,1.69,.18),honey_sill if k=='honeyjar' else slate,.12)
+    box('Painted pallet',(0,0,.20),(1.66,1.61,.16),{'honeyjar':honey_pallet,'veggiejar':teal,'syrupjar':violet}[k],.08)
     for i in range(5):
-        box('Deck board',((i-2)*.30,0,.293),(.29,1.50,.085),board,.025)
+        box('Deck board',((i-2)*.30,0,.293),(.29,1.50,.085),honey_boards[i%2] if k=='honeyjar' else board,.025)
     if k=='honeyjar':
         profile=[(.32,.42),(.39,.59),(.60,.67),(.96,.72),(1.17,.68),(1.33,.55),(1.39,.43)]
         rz,rr=1.39,.45
@@ -258,9 +261,10 @@ def tent(lv):
 
 def ruins(k):
     camp=k=='camp'; width=2.62 if camp else 1.64
-    box('Ruined foundation',(0,0,.068),(width,width*.92,.13),slate,.10)
+    box('Ruined foundation',(0,0,.068),(width,width*.92,.13),honey_sill if k=='honeyjar' else slate,.10)
+    broken_boards=honey_boards if k=='honeyjar' else (wood,board)
     for i,(x,y,a) in enumerate([(-.27,.20,.34),(.12,.25,-.55),(.19,-.24,.48)]):
-        o=box('Broken decking',(x*width/1.5,y,.17+i*.022),(width*.61,.17,.11),board if i%2 else wood,.028)
+        o=box('Broken decking',(x*width/1.5,y,.17+i*.022),(width*.61,.17,.11),broken_boards[i%2],.028)
         o.rotation_euler.z=a
     if camp:
         for i in range(3):

@@ -10,7 +10,8 @@ for(const n of ['HONEY_LIMIT','TOWER_GUNS','KIT_GUNS','TOWER_SLOTS']){
   vm.runInNewContext(line,e);
 }
 vm.runInNewContext(src.split('\n').find(l=>l.startsWith('Object.assign(KIT_NEED')),e);
-for(const n of ['kitGuns','kitLevel','kitPrice','towerKey','towerKits','towerMade','towerUsed','towerJob','freeTowerSlot','stationLevel','cleanTowerName','canPay','pay','towerRefit','towerChange','kitInstall','kitSave']){
+vm.runInNewContext(src.slice(src.indexOf('var HOUSE_GUNS='),src.indexOf('var KIT_REACH='))+'TOWER_GUNS=TOWER_GUNS.concat(HOUSE_GUNS);',e);
+for(const n of ['kitMoves','kitExtra','jarFits','houseLevel','kitRules','kitRulesOk','kitGuns','kitLevel','kitPrice','towerKey','towerKits','towerMade','towerUsed','towerJob','freeTowerSlot','stationLevel','cleanTowerName','canPay','pay','towerRefit','towerChange','kitInstall','kitSave']){
   const i=src.indexOf('function '+n+'(');
   assert(i>=0,n);
   let end=src.indexOf('\n',i);

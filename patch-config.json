@@ -1,15 +1,16 @@
 {
   "schema": 1,
   "channel": "test",
-  "nativeVersion": 70,
+  "nativeVersion": 71,
   "compatibleNativeVersions": [],
   "contentVersion": 280,
   "label": "0.4.32-duck-clans",
   "maxBytes": 67108864,
   "titan342": true,
   "duckBase": {
-    "nativeVersion": 70,
-    "contentVersion": 172,
-    "compatibleNativeVersions": []
+    "nativeVersion": 71,
+    "contentVersion": 200,
+    "compatibleNativeVersions": [],
+    "bundled": "native-71.json"
   }
 }

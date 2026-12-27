@@ -9,7 +9,7 @@ var noop=()=>{},sfx=noop,toast=noop,muzzleFx=noop,signalHqDefense=noop,D;
 `+['02-data','03-home','04-battle','08-field'].map(section).join('')+game.slice(game.indexOf('var KIT_NAMES='),game.indexOf('function kitPortrait('))+`
 R=null;return{TOWER_GUNS,DUCK_GUNS,KIT_NEED,KIT_SHOTS,kitGuns,kitForce,kitLevel,kitStats,kitPrice,kitImpact,kitShotSetup,kitFlight,kitName,towerTip,turretTick,shotTick,U,setR(v){R=v;}};`)();
 const four=[1,3,19,1,24,28];
-assert.equal(e.TOWER_GUNS.length,17);assert.equal(new Set(e.TOWER_GUNS).size,17);for(const id of e.DUCK_GUNS)assert(e.TOWER_GUNS.includes(id));
+assert.equal(e.TOWER_GUNS.length,26);assert.equal(new Set(e.TOWER_GUNS).size,26);for(const id of e.DUCK_GUNS)assert(e.TOWER_GUNS.includes(id));
 for(const id of e.TOWER_GUNS){assert(e.kitName(id)&&e.towerTip(id));assert(e.kitForce(id,true)>0);assert.equal(e.kitLevel([0,0,id,0],true),e.KIT_NEED[id]);}
 // Sockets open one workshop level at a time; the machine gun is there from the first.
 assert.deepEqual([[0,0,19,0],[0,0,19,19],[0,0,19,19,19],[0,0,19,19,19,19]].map(a=>e.kitLevel(a,true)),[1,2,3,4]);
@@ -34,12 +34,12 @@ function hit(id,dead){const T=[duck(14,11,1),duck(14.5,11.3,2),duck(30,30,3)],fr
   e.kitImpact({kit:id,n:0,fx:11,fy:11,dmg:100,target:T[0],from},{ducks:T,buildings:[],cats:[],fx:[],aidClock:1,now:1},(o,n)=>{o.hp-=n;});return{T,from};}
 assert(hit(21).T[0].sticky>1);assert(hit(20).T[0].garlic>1);assert(hit(25).from.hp>500,'the vacuum mends its tower');assert(hit(28).T[0].cool>0);
 const sweep=hit(19,true).T;assert(sweep[0].hp===1e5&&sweep[1].hp<1e5&&sweep[2].hp===1e5,'the burst moves on to the nearest duck');
-const files=fs.readdirSync(path.join(dir,'assets')).filter(f=>f.startsWith('forge_'));assert.deepEqual(files.sort(),e.TOWER_GUNS.map(String).concat('b1','b2').map(n=>'forge_'+n+'.webp').sort());
-console.log('PASS grand towers: 17 weapons, four sockets on two decks, machine-gun bursts, prices and effects');
+const files=fs.readdirSync(path.join(dir,'assets')).filter(f=>f.startsWith('forge_'));assert.deepEqual(files.sort(),e.TOWER_GUNS.map(String).concat('b1','b2','x1','x2').map(n=>'forge_'+n+'.webp').sort());
+console.log('PASS grand towers: 26 weapons, four sockets on two decks, machine-gun bursts, prices and effects');
 
 for(const id of e.TOWER_GUNS){
- const shot=(r,lv)=>volley([0,0,id,0],[duck(14,11,1)],false,r,lv).shots[0].dmg;
+ const shot=(r,lv)=>volley([0,0,id,0],[duck(id===46?17:14,11,1)],false,r,lv).shots[0].dmg;
  assert(shot(9,6)>shot(9,5));
  for(let r=7;r<=9;r++)assert(shot(r,5)>shot(r-1,5));
 }
-console.log('PASS actual damage by level and by ranks 7-9 on all 17 guns')
+console.log('PASS actual damage by level and by ranks 7-9 on all 26 guns')

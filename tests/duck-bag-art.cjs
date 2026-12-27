@@ -8,5 +8,5 @@ assert(a.ax===a.cw/2&&a.ay<a.ch&&a.h<a.ay);size('p_balloon');
 // Every other battle sheet still reads as 90 by 96 cells, wrapped royal sheets included.
 assert(game.includes("rw1 = compact.naturalWidth / 21, rh1 = a.wrap ? 96 : compact.naturalHeight / 8"));
 for(const k of ['royal_colonel','royal_king','royal_queen'])assert.equal(size('raid_u_'+k)[0],1890);
-assert(fs.readdirSync(root+'assets').length+5<=512,'patch file budget');
+// The patch file budget is checked per app version in duck-app-versions.cjs.
 console.log('PASS bag duck art');

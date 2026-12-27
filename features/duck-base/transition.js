@@ -13,6 +13,7 @@
   let queuedService;
   let googleLink = null;
   function openService(button, entry, rewards) {
+    if (dailyRequest) { dailyAction=()=>openService(button,entry,rewards); return; }
     if (window.duckViewingPanel) return;
     if (navigator.onLine === false && (entry === 'shop' || entry === 'checkin')) {
       toast(entry === 'shop' ? duckText('ต่ออินเทอร์เน็ตเพื่อเปิดร้านค้า') : duckText('ต่ออินเทอร์เน็ตเพื่อเช็กอิน')); return;
@@ -55,6 +56,7 @@
   let budgetRequest;
   let linkRequest;
   let waitingPurchase = false;
+  let dailyRequest = null, dailyAction = null;
   let syncTimer;
   // Confirm the signed-in wallet once per launch, including players whose bonus was already granted.
   let walletChecked = false;
@@ -332,7 +334,7 @@
   // from the account. Client-provided rewards can never mint paid wallet currency.
   function openPurchase() {
     if (navigator.onLine === false || window.duckViewingPanel || document.hidden || googleLink || referral || raidAd) return;
-    if (paymentOpen) { if (budgetRequest && D.duckPurchase) waitingPurchase = true; return; }
+    if (paymentOpen) { if ((budgetRequest || dailyRequest) && D.duckPurchase) waitingPurchase = true; return; }
     const b = D.duckBudget;
     if (!D.duckPurchase && (!b || (b.mode === 'active' && b.spent === b.acked))) {
       if (baseOwner === 'guest' || walletChecked) return;
@@ -569,7 +571,84 @@
   }
   window.addEventListener('online',()=>{inviteAttempts=0;queueInvite();});
   document.addEventListener('visibilitychange',()=>{if (!document.hidden) queueInvite();});
-  const paymentWindow = {novaCloudEvent:(event,msg) => inviteClaim ? receiveInvite(event,msg) : linkRequest ? receiveLink(event,msg) : budgetRequest ? receiveBudget(event,msg) : receivePayment(event,msg)};
+  // The daily notification is presentation only. Fetch the existing authenticated,
+  // read-only check-in status through the same silent native panel as wallet sync.
+  const dailyButton = document.getElementById('duck-checkin-shortcut');
+  let dailyStatus = null, dailyTimer, dailyCheckedAt = 0;
+  function dailyBadge() {
+    const available = !!dailyStatus && Date.now() < dailyStatus.expires && navigator.onLine !== false;
+    const state = available ? (dailyStatus.claimed ? 'claimed' : 'ready') : 'unknown';
+    if (dailyButton.dataset.dailyState === state) return;
+    dailyButton.dataset.dailyState = state;
+    const label = duckText('เช็กอินรายวัน') + (state === 'ready' ? ' · ' + duckText('รับรางวัล') : '');
+    dailyButton.setAttribute('aria-label', label);
+  }
+  function scheduleDaily(delay = 3000) {
+    clearTimeout(dailyTimer);
+    if (baseOwner === 'guest' || navigator.onLine === false || document.hidden) return;
+    dailyTimer = setTimeout(refreshDaily, Math.max(500,delay));
+  }
+  function rememberDaily(data) {
+    if (!data || data.owner !== baseOwner || baseOwner === 'guest' || walletOwner() !== baseOwner) return false;
+    const c = data.checkin233;
+    if (!c || typeof c.claimed !== 'boolean') return false;
+    const server = Date.parse(c.server_time), reset = Date.parse(c.next_reset);
+    const remaining = reset - server;
+    if (!Number.isFinite(remaining) || remaining <= 0 || remaining > 25*3600000) return false;
+    // A stale response may arrive after the player has already claimed today's reward.
+    if(dailyStatus && (server < dailyStatus.server || (c.day===dailyStatus.day && dailyStatus.claimed && !c.claimed))) return true;
+    dailyCheckedAt = Date.now();
+    dailyStatus = {claimed:c.claimed, day:c.day, server, expires:dailyCheckedAt+remaining};
+    dailyBadge();
+    scheduleDaily(remaining+1000);
+    return true;
+  }
+  // Also listen to authoritative responses from the check-in service iframe, including claims.
+  window.duckDailyStatus = rememberDaily;
+  function refreshDaily() {
+    dailyBadge();
+    if (baseOwner === 'guest' || navigator.onLine === false || document.hidden) return;
+    if (dailyStatus && Date.now() < dailyStatus.expires && Date.now()-dailyCheckedAt < 300000) {
+      scheduleDaily(dailyStatus.expires-Date.now()+1000); return;
+    }
+    // Do not interrupt construction, onboarding, another menu, a raid, wallet settlement or an ad.
+    if (!walletChecked || paymentOpen || window.duckViewingPanel || googleLink || referral || community || raidAd ||
+        D.duckPurchase || screen !== 'home' || D.tut !== 'done' || !D.name ||
+        (typeof placing !== 'undefined' && placing) || (typeof moving !== 'undefined' && moving) ||
+        document.getElementById('sheet').classList.contains('open') || document.getElementById('panel').classList.contains('open')) {
+      scheduleDaily(5000); return;
+    }
+    if (walletOwner() !== baseOwner) return;
+    dailyRequest = {id:'duck-daily-status-'+newId()};
+    paymentOpen = true; sentPurchase = null;
+    paymentTimer = setTimeout(()=>finishDaily(false),6000);
+    try { DuckHost.openPlayerPanel('account'); } catch (_) { finishDaily(false); }
+  }
+  function finishDaily(ok) {
+    const current = dailyRequest;
+    if (!current || current.finished) return;
+    current.finished = true;
+    clearTimeout(paymentTimer);
+    if (!ok) scheduleDaily(60000);
+    try { DuckHost.backToDucks(); } catch (_) {}
+    setTimeout(()=>{
+      if (dailyRequest !== current) return;
+      dailyRequest=null; paymentOpen=false;
+      const next=dailyAction;dailyAction=null;if(next)next();
+      if(waitingPurchase){waitingPurchase=false;setTimeout(openPurchase,0);}
+    },350);
+  }
+  function receiveDaily(event,msg) {
+    if (!dailyRequest || dailyRequest.finished || msg?.request_id !== dailyRequest.id) return;
+    finishDaily(event==='war' && rememberDaily(msg.data));
+  }
+  window.addEventListener('online',()=>{dailyBadge();scheduleDaily();});
+  window.addEventListener('offline',()=>{dailyBadge();clearTimeout(dailyTimer);});
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden){dailyBadge();scheduleDaily();}
+  });
+  dailyBadge();
+  const paymentWindow = {novaCloudEvent:(event,msg) => dailyRequest ? receiveDaily(event,msg) : inviteClaim ? receiveInvite(event,msg) : linkRequest ? receiveLink(event,msg) : budgetRequest ? receiveBudget(event,msg) : receivePayment(event,msg)};
   function receiveLink(event,msg) {
     if (!paymentOpen || !linkRequest || !msg || msg.request_id !== linkRequest) return;
     clearTimeout(paymentTimer);
@@ -584,6 +663,7 @@
       storeBalance(data.test_gems);
       walletChecked = true;
       queueInvite();
+      scheduleDaily(3000);
       D.linkBonusConfirmed = true;
       D.newYearGiftChecked = typeof data.new_year_received === 'boolean';
       delete D.newYearGiftPending;
@@ -597,6 +677,13 @@
     DuckHost.backToDucks();
   }
   function sendPayment() {
+    if (dailyRequest) {
+      if (dailyRequest.finished || sentPurchase===dailyRequest.id) return;
+      sentPurchase=dailyRequest.id;
+      try { NovaCloud.warRequest('test_status',JSON.stringify({checkin233:true}),dailyRequest.id); }
+      catch (_) { finishDaily(false); }
+      return;
+    }
     if (inviteClaim) {
       if (sentPurchase===inviteClaim.id) return;
       sentPurchase=inviteClaim.id;
@@ -641,6 +728,7 @@
   const referralPanel = document.getElementById('duck-referral');
   const inviteButton = document.getElementById('duck-invite-shortcut');
   inviteButton.onclick = () => {
+    if(dailyRequest){dailyAction=()=>inviteButton.onclick();return;}
     if (paymentOpen || window.duckViewingPanel) return;
     if (navigator.onLine === false) { toast(duckText('ยังติดต่อกระเป๋าไม่ได้ ลองอีกครั้งเมื่อมีเน็ต')); return; }
     opener = inviteButton;
@@ -768,6 +856,7 @@
   }
   const communityStateNames={pending:ct('รอตรวจสอบ','Pending review'),open:ct('เปิดโหวต','Voting open'),planned:ct('กำลังพัฒนา','In development'),released:ct('สร้างแล้ว','Released'),rejected:ct('ไม่ผ่านการตรวจสอบ','Not approved'),accepted:ct('รับความคิดเห็นแล้ว','Feedback accepted')};
   communityButton.onclick=()=>{
+    if(dailyRequest){dailyAction=()=>communityButton.onclick();return;}
     if(paymentOpen||window.duckViewingPanel)return;
     if(navigator.onLine===false){toast(ct('เชื่อมอินเทอร์เน็ตเพื่อร่วมกิจกรรม','Connect to the internet to participate'));return;}
     if(baseOwner==='guest'||walletOwner()!==baseOwner){
@@ -1032,6 +1121,10 @@
     googleLink = null;
     if (inviteClaim) { inviteClaim=null; queueInvite(6000); }
     const wasPayment = paymentOpen;
+    if(dailyRequest){
+      if(!dailyRequest.finished)scheduleDaily(60000);
+      dailyRequest=null;
+    }
     budgetRequest = null; linkRequest = null;
     clearTimeout(paymentTimer);
     paymentOpen = false;
@@ -1058,6 +1151,7 @@
       const next = queuedService; queuedService = null;
       opener = next.button; DuckHost.openPlayerPanel(next.entry);
     }
+    if (dailyAction) { const next=dailyAction;dailyAction=null;setTimeout(next,0); }
     if (waitingPurchase) { waitingPurchase = false; setTimeout(openPurchase,0); }
     else if (!wasPayment && (D.duckPurchase || D.duckBudget && (D.duckBudget.mode !== 'active' || D.duckBudget.spent > D.duckBudget.acked))) syncLater();
     scheduleLink();

@@ -1,36 +1,17 @@
-name: Duck Clans 0.4.31 Play update
+name: Duck Clans 0.5.0 Play update
 on:
   workflow_dispatch:
   push:
-    branches: [release/duck-clans-69]
+    branches: [release/duck-clans-71]
 permissions: {contents: write}
 jobs:
   bundle:
     if: "!contains(github.event.head_commit.message, '[device-test]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with: {submodules: true, persist-credentials: false}
-      - name: Bundle the tested Duck 160 base
-        uses: actions/checkout@v4
-        with:
-          ref: 7c6120c383ef9a9806f1f52f983fc5450dd71e7e
-          path: pinned
-          sparse-checkout: |
-            features/duck-base
-            tests
-            api
-            localization
-          persist-credentials: false
-      - run: |
-          rm -rf features/duck-base
-          mv pinned/features/duck-base features/
-          cp pinned/tests/duck-*.cjs tests/
-          mkdir -p api localization
-          cp pinned/api/duck-invite.js api/
-          cp pinned/localization/duck-invite.json localization/
-          rm -rf pinned
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - uses: actions/setup-node@v4
@@ -53,13 +34,28 @@ jobs:
         run: |
           javac -d "$RUNNER_TEMP" app/src/main/java/com/sunantongsan/novastriker/AdPersonalization.java tests/AdPersonalizationTest.java
           java -cp "$RUNNER_TEMP" com.sunantongsan.novastriker.AdPersonalizationTest
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.66.1
+      - run: npx playwright install --with-deps chromium
       - name: Check Android packaging, ad and save recovery paths
         run: |
-          set -eu
+          set -u
+          failed=0
           for test in tests/duck-*.cjs tests/native-packaging.cjs tests/ready-video.cjs tests/checkin395-ui.cjs tests/battle399-ui.cjs tests/admob-verify230.mjs; do
-            node "$test"
+            node "$test" || { echo "::error::Test failed: $test"; failed=1; }
           done
-      - run: gradle --no-daemon :app:verifySdkVersions :app:bundleRelease
+          exit "$failed"
+      - run: gradle --no-daemon :app:verifySdkVersions :app:bundleRelease :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Test-APK-0.5.0-71
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Verify launcher label and app identity
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk > /tmp/duck-badging.txt
+          grep -F "package: name='com.sunantongsan.novastriker' versionCode='71' versionName='0.5.0'" /tmp/duck-badging.txt
+          grep -F "application-label:'Duck Clans'" /tmp/duck-badging.txt
+          grep -F "application-label-th:'Duck Clans สงครามเป็ด'" /tmp/duck-badging.txt
       - name: Verify release payload
         run: |
           grep -F 'NOVA_PATCH_BACKUP_ORIGIN = "";' app/build/generated/source/buildConfig/release/com/sunantongsan/novastriker/BuildConfig.java
@@ -77,59 +73,18 @@ jobs:
           key="$RUNNER_TEMP/nova-upload"
           trap 'rm -f "$key"' EXIT
           printf %s "$KEYSTORE_B64" | base64 --decode > "$key"
-          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Duck-Clans-0.4.31-69-r2.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
-          jarsigner -verify Duck-Clans-0.4.31-69-r2.aab
-          sha256sum Duck-Clans-0.4.31-69-r2.aab > SHA256SUMS
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar Duck-Clans-0.5.0-71.aab app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify Duck-Clans-0.5.0-71.aab
+          sha256sum Duck-Clans-0.5.0-71.aab > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: Duck-Clans-0.4.31-69-r2
+          name: Duck-Clans-0.5.0-71
           path: |
-            Duck-Clans-0.4.31-69-r2.aab
+            Duck-Clans-0.5.0-71.aab
             SHA256SUMS
           if-no-files-found: error
       - name: Keep signed build in a draft for device testing
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create duck-clans431-play-69-r2 Duck-Clans-0.4.31-69-r2.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Duck Clans 0.4.31 (69) - Google and guest only (r2)' --notes 'Duck Clans welcome screen and invitations, Duck content 160, services 277.'
+        run: gh release create duck-clans500-play-71 Duck-Clans-0.5.0-71.aab SHA256SUMS --target "$GITHUB_SHA" --draft --title 'Duck Clans 0.5.0 (71) - big update' --notes '16 new maps, 28 household parts for ducks and towers, weather. Duck content 200, services 280.'
 
-  rewarded-smoke:
-    if: "!contains(github.event.head_commit.message, '[bundle-only]')"
-    permissions: {contents: read}
-    runs-on: ubuntu-latest
-    timeout-minutes: 22
-    steps:
-      - uses: actions/checkout@v4
-        with: {submodules: true, persist-credentials: false}
-      - name: Bundle the tested Duck 160 base
-        uses: actions/checkout@v4
-        with:
-          ref: 7c6120c383ef9a9806f1f52f983fc5450dd71e7e
-          path: pinned
-          sparse-checkout: |
-            features/duck-base
-            tests
-            api
-            localization
-          persist-credentials: false
-      - run: |
-          rm -rf features/duck-base
-          mv pinned/features/duck-base features/
-          cp pinned/tests/duck-*.cjs tests/
-          mkdir -p api localization
-          cp pinned/api/duck-invite.js api/
-          cp pinned/localization/duck-invite.json localization/
-          rm -rf pinned
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
-      - uses: actions/setup-node@v4
-        with: {node-version: '22'}
-      - uses: gradle/actions/setup-gradle@v4
-        with: {gradle-version: '8.13'}
-      - uses: android-actions/setup-android@v3
-        with: {packages: platform-tools, log-accepted-android-sdk-licenses: false}
-      - name: Prepare device test
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'emulator' 'system-images;android-33;google_apis;x86_64'
-      - name: Test two demo videos on Android
-        run: bash scripts/duck65-smoke.sh

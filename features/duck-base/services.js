@@ -93,6 +93,7 @@
       DuckHost.backToDucks();
       return;
     }
+    if (event === 'war' && result?.checkin233 && typeof parent.duckDailyStatus === 'function') parent.duckDailyStatus(result);
     if (event === 'war' && result && Number.isSafeInteger(result.test_gems) && result.test_gems >= 0 &&
         result.owner && result.owner === JSON.parse(NovaCloud.accountInfo()).id) {
       if (typeof parent.duckWalletConfirmed === 'function') parent.duckWalletConfirmed(result.owner, result.test_gems, !reward && message.request_id === balanceRequest);
