@@ -4024,7 +4024,7 @@ function drawTroop(t, projected) {
   if(t.jump) projected=toScreen(t.x,t.y,1.4*Math.sin(Math.PI*t.jump.progress));
   var raid = screen === 'raid', compact = raid&&!custom ? img(raidTroopFile(a)) : null;
   var patrol = t.side === 'hero' && screen === 'home';
-  var im = custom?null:patrol ? img(HOME_COLONEL.file) : raid && (crowdedRaid || cam.s <= 64) && !(compact.complete && !compact.naturalWidth) ? compact : img(a.file);
+  var im = custom?null:patrol ? img(HOME_COLONEL.file) : raid && (crowdedRaid || cam.s <= 64 || cameraFrame) && !(compact.complete && !compact.naturalWidth) ? compact : img(a.file);
   if (!custom&&!ready(im)) { if (!ready(compact)) return; im = compact; }
   var n = raid && R && R.online ? battleClock() : now(), alpha = 1, col;
   var atkQ = t.atk === undefined ? 9 : Math.max(0, (n - t.atk) / 520);
@@ -4155,7 +4155,14 @@ var ATK_POSE = {
   swoop: function (q) { var d = Math.sin(q * Math.PI); return { lift: -1.2 * d, f: .25 * d, rot: .18 * d, sx: 1 + .08 * d }; },
   hover: function (q) { var d = Math.sin(q * Math.PI); return { rot: .22 * d, f: .15 * d, jx: Math.sin(q * 70) * .03 }; },   // propeller duck tilts in to fire
   blow: function (q) { return { jx: Math.sin(q * 90) * .04, sx: 1 + .06 * Math.sin(q * 40), sy: 1 - .04 * Math.sin(q * 40),   // the fan shudders and blows
-    over: function (c, x, y, fx, fy, q, u) { for (var i = -1; i <= 1; i++) streak(c, x + fx * cam.s * (.3 + q * .6) - fy * i * cam.s * .2, y - u.h * cam.s * .4 + fx * i * cam.s * .1, fx, fy, cam.s * .35, 2, '#e8f6ff', .8 * (1 - q)); } }; },
+    over: function (c, x, y, fx, fy, q, u) {
+      c.strokeStyle = '#e8f6ff'; c.globalAlpha = .8 * (1 - q); c.lineWidth = 2; c.lineCap = 'round'; c.beginPath();
+      for (var i = -1; i <= 1; i++) {
+        var X = x + fx * cam.s * (.3 + q * .6) - fy * i * cam.s * .2, Y = y - u.h * cam.s * .4 + fx * i * cam.s * .1;
+        c.moveTo(X, Y); c.lineTo(X + fx * cam.s * .35, Y + fy * cam.s * .35);
+      }
+      c.stroke(); c.globalAlpha = 1;
+    } }; },
   hurl: function (q) { var b = q < .4 ? q / .4 : 0, h = bell(q, .4, .8); return { rot: -.12 * b + .2 * h, f: .12 * h, lift: .1 * b - .15 * h, jx: Math.sin(q * 60) * .015 }; },
   flail: function (q) { return { rot: Math.sin(q * 30) * .2, jx: Math.sin(q * 23) * .03, lift: .15 * Math.sin(q * Math.PI) }; },   // dangling balloon duck kicks about as it drops the cracker
   blast: function (q) { var w = Math.sin(q * 50) * .5 + .5; return { sx: 1 + .2 * q + .06 * w, sy: 1 + .15 * q - .06 * w }; }
@@ -4249,6 +4256,10 @@ function drawShot(s) {
     var launch = cam.s * Math.max(0, 1 - s.t / s.dur);
     p.x += s.paintX * launch; p.y += s.paintY * launch;
   }
+  // Keep the actual projectile/impact and trail lifetime; don't paint its body or shadow if both are offscreen.
+  var margin = Math.max(24, cam.s * 2, r * 4);
+  if ((p.x < -margin && g.x < -margin) || (p.x > view.w + margin && g.x > view.w + margin) ||
+      (p.y < -margin && g.y < -margin) || (p.y > view.h + margin && g.y > view.h + margin)) return;
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(g.x, g.y, r, r * .5, 0, 0, 7); ctx.fill();
   if (s.kind === 'carrot') {drawCarrot(s,p);return;}
   if (s.kind === 'popcorn') {drawPopcornShot(s,p);return;}
@@ -5053,6 +5064,9 @@ function drawParts(dt) {
     p.vz -= g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     if (p.z < 0) { p.z = 0; p.vz *= -.35; p.vx *= .6; p.vy *= .6; }
     var o = toScreen(p.x, p.y, p.z), sz = p.s * s + .6;
+    // Keep particle physics and expiry running, only cull the drawing.
+    var margin = Math.max(24, sz * 4, cam.s * 2);
+    if (o.x < -margin || o.x > view.w + margin || o.y < -margin || o.y > view.h + margin) continue;
     ctx.globalAlpha = Math.min(1, a * 1.6); ctx.fillStyle = p.c;
     if (p.k === 'spark') { var e = toScreen(p.x - p.vx * .06, p.y - p.vy * .06, p.z - p.vz * .06); ctx.strokeStyle = p.c; ctx.lineWidth = sz * .7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(e.x, e.y); ctx.stroke(); }
     else if (p.k === 'drop') { ctx.beginPath(); ctx.ellipse(o.x, o.y, sz * .55, sz * (1 + Math.min(1.5, Math.abs(p.vz) * .25)) * .6, 0, 0, 7); ctx.fill(); }
@@ -10927,7 +10941,14 @@ function landTile(key, theme, s, i, j, px) {
   var c = cv.getContext('2d'), k = px / side; c.setTransform(k, 0, 0, k, 0, 0); landCamera(side, side, s, i * side, j * side, function () { paintGround(c, theme); }); LAND.tiles.set(key, cv);
   if (LAND.tiles.size > LAND.keep) { var old = LAND.tiles.keys().next().value; LAND.free.push(LAND.tiles.get(old)); LAND.tiles.delete(old); } return cv;
 }
+function drawLandOverlays() {
+  if (screen === 'raid' && R && !R.over && R.pick) paintDeployZone(ctx, R, !!(R.redFlash && now() - R.redFlash < 700));
+  if (screen === 'home' && (placing || moving)) areaOutline(plotMask(CUR, placing && placing.k === 'wall' || moving && moving.items[0].b.k === 'wall'), 'rgba(130,255,150,.2)', 'rgba(235,255,225,.85)');
+}
 drawGround = function (want) {
+  // Sculpted terrain already has a low-resolution overview and six sharp image tiles.
+  // Draw those directly instead of creating a second canvas-tile cache at every zoom.
+  if (CUR.art) { paintLandArt(ctx); drawLandOverlays(); return; }
   var dpr = view.dpr, theme = groundTheme(), zooming = (gesture && gesture.pinch) || performance.now() < wheelZoomUntil, s = LAND.scale; want = want || cam.s;
   // While the camera moves, tiles of a nearby size are good enough; a still picture gets its exact size.
   if (!s || !zooming && Math.abs(want - s) > .001 && !(cam.s !== want && want < s && want > s * .7)) s = LAND.scale = want;
@@ -10938,15 +10959,14 @@ drawGround = function (want) {
   if (!zooming && !(cameraFrame && screen==='home') && gaps.length) { // nearest to the middle first, one a frame
     var mx = (i0 + i1) / 2, my = (j0 + j1) / 2; gaps.sort(function (a, b) { return Math.abs(a[0] - mx) + Math.abs(a[1] - my) - Math.abs(b[0] - mx) - Math.abs(b[1] - my); });
     var first = LAND.seen !== FIELD_INDEX + ':' + theme; if (first) { LAND.seen = FIELD_INDEX + ':' + theme; LAND.next = t0 + 4000; }   // a screen that has just opened is painted whole, while nothing moves yet
-    do { var g = gaps.shift(); got.push([g[0], g[1], landTile(g[2], theme, s, g[0], g[1], px)]); } while (gaps.length && first && (!OPENING || performance.now()-t0<12)); if (gaps.length) dirty = true;
+    do { var g = gaps.shift(); got.push([g[0], g[1], landTile(g[2], theme, s, g[0], g[1], px)]); } while (gaps.length && first && OPENING && performance.now()-t0<8); if (gaps.length) dirty = true;
   } else if (!zooming && !cameraFrame && !(gesture && gesture.moved) && (OPENING || !(LAND.next > t0))) { LAND.next = t0 + 250; if (OPENING) OPENING.warm = true; // then the ring just outside the screen, so a slow drag never meets a gap
     ring: for (j = j0 - 1; j <= j1 + 1; j++) for (i = i0 - 1; i <= i1 + 1; i++) { key = head + i + ',' + j; if (LAND.tiles.has(key)) continue; landTile(key, theme, s, i, j, px); if (OPENING) { OPENING.warm = false; if (performance.now() - t0 < 12) continue; } break ring; }
   }
   if (gaps.length || i1 < i0) { ctx.fillStyle = CUR.sky || GROUNDS[theme].outer[1]; ctx.fillRect(0, 0, view.w, view.h); ctx.drawImage(small.cv, ox + small.x * q, oy + small.y * q, 1280 * q, 960 * q); }
   function snap(v) { return Math.round(v * dpr) / dpr; }
   got.forEach(function (t) { var x = snap(ox + t[0] * step), y = snap(oy + t[1] * step); ctx.drawImage(t[2], x, y, snap(ox + (t[0] + 1) * step) - x, snap(oy + (t[1] + 1) * step) - y); });
-  if (screen === 'raid' && R && !R.over && R.pick) paintDeployZone(ctx, R, !!(R.redFlash && now() - R.redFlash < 700));
-  if (screen === 'home' && (placing || moving)) areaOutline(plotMask(CUR, placing && placing.k === 'wall' || moving && moving.items[0].b.k === 'wall'), 'rgba(130,255,150,.2)', 'rgba(235,255,225,.85)');
+  drawLandOverlays();
 };
 makeDecor = (function (raw) { return function (T, S) { // no flowers or tufts under water, on bridges, rocks or in the woods
   var d = raw(T, S); d.items = d.items.filter(function (i, n) { if (i.small && n % 5 > 1 || S.rice && n % 3 && S.rice.indexOf(i.st) >= 0) return false; return waterGap(CUR, i.x - i.y, i.x + i.y) > 1.4 && !(i.x > 0 && i.y > 0 && i.x < MAP && i.y < MAP && TERRAIN[Math.floor(i.y) * MAP + Math.floor(i.x)]); }); return d;
@@ -11060,10 +11080,16 @@ paintGround = (function (raw) { return function (c, themeIndex) {
 }; })(paintGround);
 // Sculpted maps are pictures: one small one of the whole map, and sharp pieces that are fetched when the camera is close.
 function landArt(name) {
-  var a = LAND_ART[name]; if (a) return a; a = LAND_ART[name] = { parts: [], waiting: [] };
+  var a = LAND_ART[name]; if (a) return a; a = LAND_ART[name] = { parts: [], waiting: [], sharpLoading: false };
   a.load = function (file) {
     var im = new Image(); im.ok = false; im.dec = false; if (OPENING) OPENING.images.add(im);
-    function done() { im.ok = im.naturalWidth > 0; im.dec = true; LAND.tiles.forEach(function (cv) { LAND.free.push(cv); }); LAND.tiles.clear(); LAND.small.length = 0; LAND.seen = null; dirty = true; a.waiting.splice(0).forEach(function (f) { f(); }); }
+    function done() {
+      im.ok = im.naturalWidth > 0; im.dec = true;
+      if (im !== a.whole) a.sharpLoading = false;
+      // These images no longer use LAND.tiles. Never discard the procedural ground cache on image decode.
+      if (LAND_ART[name] === a) dirty = true;
+      a.waiting.splice(0).forEach(function (f) { f(); });
+    }
     im.src = 'assets/' + file; if (typeof im.decode === 'function') im.decode().then(done, done); else { im.onload = done; im.onerror = done; } return im;
   };
   a.whole = a.load('land_' + name + '.webp'); return a;
@@ -11072,11 +11098,17 @@ function dropLandArt(keep) { Object.keys(LAND_ART).forEach(function (k) { if (k 
 fieldChanged = (function (raw) { return function () { raw(); if (screen === 'home' && !document.querySelector('.scout-pic')) dropLandArt(CUR.art); }; })(fieldChanged);
 function paintLandArt(c) {
   var art = landArt(CUR.art), mid = toScreen(MAP / 2, MAP / 2), s = cam.s, x = mid.x - LAND_WIDE / 2 * s, y = mid.y - LAND_TALL / 2 * s, w = LAND_WIDE * s, h0 = LAND_TALL * s, sharp = s * c.getTransform().a > 16;
-  c.save(); c.imageSmoothingQuality = 'medium'; c.fillStyle = CUR.sky; c.fillRect(-2, -2, view.w + 4, view.h + 4);
+  c.save(); c.imageSmoothingQuality = cameraFrame || (gesture && gesture.pinch) || crowdedRaid ? 'low' : 'medium'; c.fillStyle = CUR.sky; c.fillRect(-2, -2, view.w + 4, view.h + 4);
   if (art.whole.ok) c.drawImage(art.whole, x, y, w, h0);
   if (sharp) for (var j = 0; j < LAND_ROWS; j++) for (var i = 0; i < LAND_COLS; i++) {
     var pw = w / LAND_COLS, ph = h0 / LAND_ROWS, px = x + i * pw, py = y + j * ph; if (px > view.w || py > view.h || px + pw < 0 || py + ph < 0) continue;
-    var n = j * LAND_COLS + i, im = art.parts[n] || (art.parts[n] = art.load('land_' + CUR.art + '_' + (n + 1) + '.webp')); if (im.ok) c.drawImage(im, px, py, pw + .5, ph + .5);
+    var n = j * LAND_COLS + i, im = art.parts[n];
+    // Keep the overview visible during navigation. Decode at most one sharp piece
+    // at a time, after the camera stops, avoiding a burst of large texture uploads.
+    if (!im && art.whole.dec && !art.sharpLoading && !cameraFrame && !(gesture && gesture.pinch)) {
+      art.sharpLoading = true; im = art.parts[n] = art.load('land_' + CUR.art + '_' + (n + 1) + '.webp');
+    }
+    if (im && im.ok) c.drawImage(im, px, py, pw + .5, ph + .5);
   }
   c.restore();
 }
