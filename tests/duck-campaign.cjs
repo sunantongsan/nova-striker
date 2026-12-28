@@ -9,7 +9,9 @@ class Node{
  querySelector(tag){return this.children.find(c=>c.tag===tag)}
  setAttribute(k,v){this.attributes[k]=v}
 }
-for(const lang of ['th','en','ja']){
+const allLocales=['th','en','ja','id','pt-BR','es-419','hi','zh-Hans','zh-Hant','ar'];
+let englishCopy;
+for(const lang of ['en',...allLocales.filter(v=>v!=='en'),'unknown']){
  const button=new Node('button');button.append(new Node('small'));
  const document={documentElement:{lang},createElement:tag=>new Node(tag),getElementById:id=>id==='duck-campaign-shortcut'?button:null};
  const ctx={document,window:{},navigator:{onLine:true},screen:'home',paymentOpen:false,dailyRequest:null,dailyAction:null,baseOwner:'guest',Date:class extends Date{static now(){return Date.parse('2027-01-02T00:00:00+07:00')}},Intl};
@@ -19,12 +21,29 @@ for(const lang of ['th','en','ja']){
  ctx.openWallet=()=>walletCount++;
  ctx.scheduleLink=()=>refreshCount++;
  vm.createContext(ctx);
- vm.runInContext(code+'\nthis.states={campaignState,campaignList};',ctx);
+ vm.runInContext(code+'\nthis.states={campaignState,campaignList,campaignCopy,campaignLocale,campaignKeys,campaignLocales,campaignDate};',ctx);
+ const {campaignCopy,campaignLocale,campaignKeys,campaignLocales,campaignDate}=ctx.states;
+ assert.deepEqual(Object.keys(campaignLocales).sort(),allLocales.slice().sort());
+ assert.equal(campaignLocale,lang==='unknown'?'en':lang);
+ assert.equal(Object.keys(campaignCopy).length,campaignKeys.length);
+ assert.ok(campaignKeys.every(key=>typeof campaignCopy[key]==='string'&&campaignCopy[key].trim().length>0));
+ if(lang==='en')englishCopy=campaignCopy;
+ else if(lang==='unknown')assert.equal(JSON.stringify(campaignCopy),JSON.stringify(englishCopy));
+ else for(const key of campaignKeys)assert.notEqual(campaignCopy[key],englishCopy[key],lang+' untranslated '+key);
+ assert.equal(campaignDate(4),new Intl.DateTimeFormat(campaignLocale,{day:'numeric',month:'short',timeZone:'Asia/Bangkok'}).format(Date.parse('2027-01-05T00:00:00+07:00')));
  assert.equal(typeof button.onclick,'function');
  button.onclick();
  assert.equal(linkCount,1);
  const cards=sheet.children[0].children;
  assert.equal(cards.length,4);
+ assert.equal(button.children[0].textContent,campaignCopy.label);
+ for(let i=0;i<cards.length;i++){
+   const entry=ctx.states.campaignList[i];
+   assert.equal(cards[i].children[0].children[1].textContent,campaignCopy[entry.key+'Name']);
+   assert.equal(cards[i].children[3].textContent,campaignCopy[entry.key+'Prize']);
+   assert.equal(cards[i].children[4].textContent,campaignCopy[entry.key+'Detail']);
+ }
+ assert.equal(cards[1].children[2].textContent,campaignCopy.planned);
  assert.equal(cards[0].dataset.state,'eligible');
  for(const card of cards.slice(1)){assert.equal(card.dataset.state,'planned');assert.ok(!card.children.some(c=>c.tag==='button'))}
  const welcome=ctx.states.campaignList[0];
@@ -39,4 +58,5 @@ for(const lang of ['th','en','ja']){
  ctx.dailyRequest=null;ctx.baseOwner='guest';ctx.navigator.onLine=false;button.onclick();assert.equal(linkCount,1);
  assert.equal(button.attributes['aria-label'],button.children[0].textContent);
 }
-console.log('Campaign calendar checks passed: Thai/English/Japanese labels, four cards, server-pending gate, UTC+7 end, account and offline actions, raid/panel/daily guards.');
+console.log('Campaign calendar checks passed: all 10 game locales + English fallback, translated titles, dates, details and statuses, four cards, server-pending gate, UTC+7 end, account and offline actions, raid/panel/daily guards.');
+
