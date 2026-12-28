@@ -181,7 +181,7 @@ async function stress36(mode){
 
 
 async function stress480(mode){
- const gpuMode=mode.startsWith('--stressgl-');const mapMode=gpuMode?'webgl':mode==='--stressmap-cache'?'cached':mode==='--stressmap-focus'?'focus':mode==='--stressmap-focus-sprites'?'focus-sprites':'baseline',scenario=gpuMode?mode.slice('--stressgl-'.length):mode.startsWith('--stressmap-')?'mixed':mode.slice('--stress480-'.length),mixed=scenario.startsWith('mixed');
+ const marchMatch=mode.match(/^--stressmarch-(64|90)-(mixed|land|air|water)$/),marchMode=!!marchMatch,march=marchMode?{map:marchMatch[1]==='90'?4:3}:null;const gpuMode=mode.startsWith('--stressgl-');const mapMode=marchMode?'focus':gpuMode?'webgl':mode==='--stressmap-cache'?'cached':mode==='--stressmap-focus'?'focus':mode==='--stressmap-focus-sprites'?'focus-sprites':'baseline',scenario=marchMode?marchMatch[2]:gpuMode?mode.slice('--stressgl-'.length):mode.startsWith('--stressmap-')?'mixed':mode.slice('--stress480-'.length),mixed=scenario.startsWith('mixed');
  await prepareCustom();
  const specs=[{key:'maker',type:'land',wet:false,air:false,parts:[10,13,16,4,0,60,0],name:'Land wheels'},{key:'maker2',type:'air',wet:false,air:true,parts:[31,35,36,2,4,66,0],name:'Air propeller'},{key:'maker3',type:'water',wet:true,air:false,parts:[50,53,57,47,3,64,0],name:'Water oars'}];
  const designs=specs.filter(d=>mixed||d.type===scenario).map(d=>({...d,count:mixed?15:45}));
@@ -190,7 +190,7 @@ async function stress480(mode){
  for(const d of specs)await buildCustom(d.key,d.parts,d.name,'stress480-'+d.key);
  if(gpuMode)await evaluate(fs.readFileSync('qa/duck-android/sprite-batch.js','utf8'));
  await evaluate(fs.readFileSync('qa/duck-android/stress-480.js','utf8'));
- const start=await evaluate('QA480.open('+JSON.stringify(scenario)+','+JSON.stringify(designs)+','+(scenario!=='mixed-raid')+','+JSON.stringify(mapMode)+')');
+ const start=await evaluate('QA480.open('+JSON.stringify(scenario)+','+JSON.stringify(designs)+','+(!marchMode&&scenario!=='mixed-raid')+','+JSON.stringify(mapMode)+','+JSON.stringify(march)+')');
  assert.equal(start.ordinary,27);assert.equal(start.custom,9);assert.equal(start.mountSlots,108);assert.equal(start.customSlots,36);
  assert.equal(Object.values(start.housing).reduce((a,b)=>a+b,0),360);assert.equal(start.attackHousing,480);assert.equal(start.allyHousing,120);assert.equal(start.guardHousing,120);
  console.log('STRESS480 FIXTURE',JSON.stringify(start));
@@ -204,15 +204,15 @@ async function stress480(mode){
   await pause(2000);s=await evaluate('QA480.stats()');
   console.log('STRESS480 PROGRESS',JSON.stringify({stats:s.stats,peak:s.peak,rendered:s.rendered,fire:{towers:s.fire.allTowers,original:s.fire.original,custom:s.fire.custom,mountTowers:s.fire.mountTowers,mountSockets:s.fire.mountSockets,customSockets:s.fire.customSockets},frames:s.frames,heavyFrames:s.heavyFrames,art:s.art}));
   if(!shot&&(s.peak.shots>0||s.fire.allTowers>0)){shot=true;await screenshot('stress480-'+scenario+'-combat');}
-  if(!zoomed&&s.frames.samples>=100&&s.peak.activeTowers>0&&!s.stats.over){zoomed=true;await evaluate('QA480.focus()');await pause(500);await screenshot('stress480-'+scenario+'-zoom');}
+  if(!marchMode&&!zoomed&&s.frames.samples>=100&&s.peak.activeTowers>0&&!s.stats.over){zoomed=true;await evaluate('QA480.focus()');await pause(500);await screenshot('stress480-'+scenario+'-zoom');}
   if(s.stats.time<time-.1){time=s.stats.time;last=Date.now();}
   assert(s.stats.over||Date.now()-last<35000,'Battle timer stalled');
  }
  s=await evaluate('QA480.stats()');
  await screenshot('stress480-'+scenario+'-result');
  fs.writeFileSync(dir+'/stress480-'+scenario+'-result.json',JSON.stringify(s,null,2));console.log('STRESS480 FINAL',JSON.stringify(s));
- assert(s.stats.over,'Battle did not finish');if(mode.startsWith('--stressmap-')){assert.equal(s.mapMode,mapMode);if(mapMode==='cached'){assert(s.mapCache.terrainHit>0&&s.mapCache.overlayHit>0,'Map cache was not reused');assert(s.mapCache.bytes<=32*1024*1024,'Map cache memory budget exceeded');}if(mapMode==='focus-sprites'){assert(s.towerCache.hits>0&&s.towerCache.bakes>0,'Tower sprite cache not used');assert(s.towerCache.bytes<=24*1024*1024,'Tower sprite cache exceeds budget');}}assert.equal(s.rendered,36,'Not all 36 defenses entered actual renderer');
- assert.equal(s.guards.housing,120,'Guard roster capacity changed');assert.equal(s.allies.housing,120);assert(s.allies.used);if(scenario!=='mixed-raid'){assert(s.guards.activated&&s.guards.observed>0,'Clan nest defenders never activated');}
+ assert(s.stats.over,'Battle did not finish');if(mode.startsWith('--stressmap-')){assert.equal(s.mapMode,mapMode);if(mapMode==='cached'){assert(s.mapCache.terrainHit>0&&s.mapCache.overlayHit>0,'Map cache was not reused');assert(s.mapCache.bytes<=32*1024*1024,'Map cache memory budget exceeded');}if(mapMode==='focus-sprites'){assert(s.towerCache.hits>0&&s.towerCache.bakes>0,'Tower sprite cache not used');assert(s.towerCache.bytes<=24*1024*1024,'Tower sprite cache exceeds budget');}}if(marchMode){assert(s.march&&s.march.layout.points.length===9&&s.march.layout.points.every(p=>p.defenses.length===4),'Point layout invalid');assert(s.march.measure.visibleFrames>0&&s.rendered>0,'No viewport draw evidence');assert(s.march.contactFrames.samples>0,'No measured battle contact');}else assert.equal(s.rendered,36,'Not all 36 defenses entered actual renderer');
+ assert.equal(s.guards.housing,120,'Guard roster capacity changed');assert.equal(s.allies.housing,120);assert(s.allies.used);if(!marchMode&&scenario!=='mixed-raid'){assert(s.guards.activated&&s.guards.observed>0,'Clan nest defenders never activated');}
  assert(s.fire.allTowers>0&&s.fire.mountTowers>0&&s.fire.custom>0,'Insufficient genuine defensive attacks');
  assert(s.frames.samples>0&&s.peak.shots>0,'No real combat frame data');
  if(gpuMode){
@@ -226,7 +226,7 @@ async function stress480(mode){
  // actual coverage. These are explicitly checked for pressure scenarios.
  const gaps=[];for(const d of designs){const m=s.movement[d.key];if(!m||m.deployed!==d.count||m.attackers===0||(!d.air&&!d.wet&&m.distance<.5)||(d.air&&!m.flying)||(d.wet&&m.waterDistance<.5))gaps.push(d.type);}
  console.log('STRESS480 COVERAGE',JSON.stringify({gaps,movement:s.movement,guards:s.guards,allyPeak:s.peak.allyAttacking||0,stars:s.stats.stars,destroyed:s.stats.destroyed,pct:s.stats.pct,profile:s.profile,performanceGate:s.frames.p95<=33.4&&s.frames.over100ms===0}));
- if(scenario!=='mixed-raid'){assert.equal(gaps.length,0,'Missing real movement/attack coverage');assert(s.guards.attacking>0,'No real guard attacks');}
+ if(!marchMode&&scenario!=='mixed-raid'){assert.equal(gaps.length,0,'Missing real movement/attack coverage');assert(s.guards.attacking>0,'No real guard attacks');}
  assert(s.art.cacheBytes<=24*1024*1024,'Art pose cache exceeded 24 MiB');
  // Losing the fight is valid. FPS/stutter is reported, not hidden by a pass/fail cutoff.
  await returnHome();
@@ -286,7 +286,7 @@ async function run(){
   await evaluate(scene);
   console.log('SETUP',await evaluate('QA.setup()'));
   if(process.argv.includes('--builder-only')){await builderOnly();return;}
-  const stress480arg=process.argv.find(a=>/^--stressgl-(mixed|land|air|water)$/.test(a)||/^--stressmap-(base|cache|focus|focus-sprites)$/.test(a)||/^--stress480-(mixed-raid|mixed|land|air|water)$/.test(a));if(stress480arg){await stress480(stress480arg);return;}
+  const stress480arg=process.argv.find(a=>/^--stressmarch-(64|90)-(mixed|land|air|water)$/.test(a)||/^--stressgl-(mixed|land|air|water)$/.test(a)||/^--stressmap-(base|cache|focus|focus-sprites)$/.test(a)||/^--stress480-(mixed-raid|mixed|land|air|water)$/.test(a));if(stress480arg){await stress480(stress480arg);return;}
   const stress=process.argv.find(a=>/^--stress36-(mixed-raid|mixed|fork|prop)$/.test(a));if(stress){await stress36(stress);return;}
   for(const k of ['studio','forge']){
    assert.equal(await evaluate('QA.open('+JSON.stringify(k)+')'),true);
