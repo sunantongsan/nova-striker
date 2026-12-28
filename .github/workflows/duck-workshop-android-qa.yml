@@ -1,0 +1,84 @@
+name: Duck real workshop and Android combat (isolated QA)
+on:
+  push:
+    branches: ['wip/duck-clan-island-war-lab']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actual-workshop:
+    if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: release/duck-clans-71
+          path: native-release
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Capture the actual workshop
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa-deps" --no-package-lock playwright@1.51.1
+          export NODE_PATH="$RUNNER_TEMP/qa-deps/node_modules"
+          "$RUNNER_TEMP/qa-deps/node_modules/.bin/playwright" install --with-deps chromium
+          out="$(node qa/duck-android/prepare.cjs)"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$out" >/tmp/duck-qa-http.log 2>&1 &
+          trap 'kill $! || true' EXIT
+          SHOTS="$RUNNER_TEMP/workshop-shots" node qa/duck-android/test.cjs browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-workshop
+          path: ${{ runner.temp }}/workshop-shots
+          if-no-files-found: warn
+  android-combat:
+    if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: release/duck-clans-71
+          path: native-release
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build tools
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHOTS: ${{ runner.temp }}/android-shots
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash qa/duck-android/run-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-combat
+          path: ${{ runner.temp }}/android-shots
+          if-no-files-found: warn
