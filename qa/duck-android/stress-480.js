@@ -12,6 +12,39 @@
  function timed(label,fn,self,args){const r=state; if(!r||R!==r.raid)return fn.apply(self,args);
    const start=performance.now();try{return fn.apply(self,args);}finally{const delta=performance.now()-start;const p=r.profile[label]||(r.profile[label]={calls:0,ms:0,max:0});p.calls++;p.ms+=delta;p.max=Math.max(p.max,delta);}}
  const priorRaid=raidTick,priorPath=searchPath,priorDrawTroop=drawTroop,priorTroop=troopTick,priorShot=shotTick;
+ const priorGround=drawGround,priorOverlay=drawLandOverlays,priorDrawBuilding=drawBuilding,priorDrawShot=drawShot,priorDrawFx=drawFx;
+ drawBuilding=function(){return timed('drawBuilding',priorDrawBuilding,this,arguments);};
+ drawShot=function(){return timed('drawShot',priorDrawShot,this,arguments);};
+ drawFx=function(){return timed('drawFx',priorDrawFx,this,arguments);};
+ drawLandOverlays=function(){return timed('drawOverlay',priorOverlay,this,arguments);};
+ // The existing rendered original map is captured into a viewport bitmap.
+ // Only its visual layer changes. CUR, terrain, collision, AI, hit detection,
+ // landing rules and simulation are untouched. Separate deployment overlay.
+ function surface(r,kind,key,draw){
+   const w=canvas.width,h=canvas.height;
+   let q=r.mapCache[kind];if(!q)q=r.mapCache[kind]={cv:document.createElement('canvas'),key:null};
+   if(q.key!==key||q.cv.width!==w||q.cv.height!==h){
+     if(q.cv.width!==w)q.cv.width=w;if(q.cv.height!==h)q.cv.height=h;
+     const g=q.cv.getContext('2d'),old=ctx;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.setTransform(view.dpr,0,0,view.dpr,0,0);
+     ctx=g;try{draw();q.key=key;r.mapCache[kind+'Build']=(r.mapCache[kind+'Build']||0)+1;}finally{ctx=old;}
+   }else r.mapCache[kind+'Hit']=(r.mapCache[kind+'Hit']||0)+1;
+   ctx.drawImage(q.cv,0,0,view.w,view.h);
+ }
+ drawGround=function(want){
+   const r=state;
+   if(!r||R!==r.raid||r.mapMode!=='cached')return timed('drawGround',priorGround,this,arguments);
+   return timed('drawGround',function(){
+     const art=CUR.art?landArt(CUR.art):null;
+     // Load each existing sharp art tile through the original path; include
+     // decode state in invalidation so a placeholder is never frozen.
+     const sig=art?[art.whole?.dec,art.whole?.ok,art.sharpLoading,art.parts.map(i=>i?String(i.dec)+String(i.ok):'').join(',')].join(':'):[LAND.tiles.size,LAND.scale].join(':');
+     const key=[FIELD_INDEX,groundTheme(),view.dpr,view.w,view.h,cam.x,cam.y,cam.s,want||0,sig].join('|');
+     surface(r,'terrain',key,function(){const overlay=drawLandOverlays;drawLandOverlays=function(){};try{priorGround(want);}finally{drawLandOverlays=overlay;}});
+     const flash=!!(R.redFlash&&now()-R.redFlash<700),zones=R.points?.map(o=>o.taken||!o.b.length?1:0).join('')||'';
+     const overlayKey=[FIELD_INDEX,view.dpr,view.w,view.h,cam.x,cam.y,cam.s,R.pick,R.over,R.groundRevision,zones,flash].join('|');
+     surface(r,'overlay',overlayKey,function(){timed('drawOverlay',priorOverlay,null,[]);});
+   },this,[]);
+ };
  raidTick=function(){return timed('raidTick',priorRaid,this,arguments);};
  searchPath=function(){return timed('searchPath',priorPath,this,arguments);};
  drawTroop=function(){return timed('drawTroop',priorDrawTroop,this,arguments);};
@@ -19,7 +52,7 @@
  shotTick=function(){return timed('shotTick',priorShot,this,arguments);};
  function defense(b){return B[b.k].kind==='defense';}
  function stats(){let r=state; if(!r||!R)return null;
-  return {scenario:r.scenario,profile:r.profile,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
+  return {scenario:r.scenario,mapMode:r.mapMode,mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
  function summary(frames){let a=frames.slice().sort((a,b)=>a-b);return{samples:a.length,p50:a[Math.floor(a.length*.5)]||0,p95:a[Math.floor(a.length*.95)]||0,p99:a[Math.floor(a.length*.99)]||0,max:a[a.length-1]||0,over50ms:a.filter(x=>x>50).length,over100ms:a.filter(x=>x>100).length,over250ms:a.filter(x=>x>250).length};}
  function fixture(n){
   const b=rawBase(n),list=[{id:1,k:'hq',lv:15,x:0,y:0},{id:2,k:'forge',lv:11,x:0,y:0},{id:3,k:'alliance',lv:5,x:0,y:0}];let id=4,at=0;
@@ -77,10 +110,10 @@
   for(const [k,m] of Object.entries(R.makers))if(R.army[k]&&!modelReady(m.p,false))ok=false;
   return ok&&FusionLab.stats().atlas;
  }
- function open(scenario,designs,pressure){
+ function open(scenario,designs,pressure,mapMode){
   if(screen!=='home'||state&&state.raid&&!state.raid.over)throw Error('Fresh isolated home required');
   if(!['mixed','mixed-raid','land','air','water'].includes(scenario))throw Error('Unknown stress');
-  const r=state={scenario,designs,pressure,starting:true,startingOrRaid:true,profile:{},frames:[],heavyFrames:[],lastFire:{},original:{},custom:{},mount:{},drawn:{},guardSeen:{},guardAttacks:{},errors:[],peak:{guardLiving:0,visible:0,activeTowers:0,shots:0,fx:0,living:0,attacking:0},drawCount:0};
+  const r=state={scenario,designs,pressure,mapMode:mapMode||'baseline',mapCache:{},starting:true,startingOrRaid:true,profile:{},frames:[],heavyFrames:[],lastFire:{},original:{},custom:{},mount:{},drawn:{},guardSeen:{},guardAttacks:{},errors:[],peak:{guardLiving:0,visible:0,activeTowers:0,shots:0,fx:0,living:0,attacking:0},drawCount:0};
   D.army={};D.queue=[];D.res.honey=100000000;
   let hangar=D.buildings.find(b=>b.k==='hangar');if(!hangar){hangar={id:D.next++,k:'hangar',lv:12,x:2,y:2};D.buildings.push(hangar);}hangar.lv=12;
   for(const b of D.buildings.filter(b=>b.k==='barracks'))b.lv=15;
