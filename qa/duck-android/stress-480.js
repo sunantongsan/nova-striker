@@ -32,6 +32,23 @@
  }
  drawGround=function(want){
    const r=state;
+   if(r&&R===r.raid&&(r.mapMode==='focus'||r.mapMode==='focus-sprites')){
+     return timed('drawGround',function(){
+       // Render the original map overview only, never request zoom-detail tiles
+       // during the fight. Keep actual terrain/water geometry and landing overlay.
+       const art=CUR.art?landArt(CUR.art):null;
+       if(art){
+         const mid=toScreen(MAP/2,MAP/2),s=cam.s,w=LAND_WIDE*s,h=LAND_TALL*s;
+         ctx.fillStyle=CUR.sky;ctx.fillRect(0,0,view.w,view.h);
+         if(art.whole.ok)ctx.drawImage(art.whole,mid.x-w/2,mid.y-h/2,w,h);
+       }else{
+         const theme=groundTheme(),o=landSmall(theme),q=cam.s/o.s,ox=view.w/2+cam.x,oy=view.h/2+cam.y;
+         ctx.fillStyle=CUR.sky||GROUNDS[theme].outer[1];ctx.fillRect(0,0,view.w,view.h);
+         ctx.drawImage(o.cv,ox+o.x*q,oy+o.y*q,o.cv.width*q,o.cv.height*q);
+       }
+       timed('drawOverlay',priorOverlay,null,[]);
+     },this,[]);
+   }
    if(!r||R!==r.raid||r.mapMode!=='cached')return timed('drawGround',priorGround,this,arguments);
    return timed('drawGround',function(){
      const art=CUR.art?landArt(CUR.art):null;
@@ -52,7 +69,7 @@
  shotTick=function(){return timed('shotTick',priorShot,this,arguments);};
  function defense(b){return B[b.k].kind==='defense';}
  function stats(){let r=state; if(!r||!R)return null;
-  return {scenario:r.scenario,mapMode:r.mapMode,mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
+  return {scenario:r.scenario,mapMode:r.mapMode,towerCache:{bakes:r.towerBakes,hits:r.towerHits,bytes:r.towerBytes},mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
  function summary(frames){let a=frames.slice().sort((a,b)=>a-b);return{samples:a.length,p50:a[Math.floor(a.length*.5)]||0,p95:a[Math.floor(a.length*.95)]||0,p99:a[Math.floor(a.length*.99)]||0,max:a[a.length-1]||0,over50ms:a.filter(x=>x>50).length,over100ms:a.filter(x=>x>100).length,over250ms:a.filter(x=>x>250).length};}
  function fixture(n){
   const b=rawBase(n),list=[{id:1,k:'hq',lv:15,x:0,y:0},{id:2,k:'forge',lv:11,x:0,y:0},{id:3,k:'alliance',lv:5,x:0,y:0}];let id=4,at=0;
@@ -97,7 +114,40 @@
   if(!b.kit&&b.fire&&b.fire!==prev){r.original[b.id]=(r.original[b.id]||0)+1;mark(r,b);}
   if(gun&&R.fusionShots&&(R.fusionShots[gun]||0)>before){hit(r.mount,b.id,gun);mark(r,b);}
  };
- drawTurret=function(b,c,dead,atHome){rawDraw.apply(this,arguments);if(state&&R===state.raid&&screen==='raid'&&!dead&&defense(b)){state.drawn[b.id]=true;state.drawCount++;}};
+ function hasTowerImages(b){
+   if(b.kit)return modelReady(b.kit,true);
+   const a=levelArt(b.lv,ART.turrets[B[b.k].turret].stages);
+   return ready(img(a.file))&&(!a.pedestal||ready(img(a.pedestal)))&&FusionLab.mounted(b).every(g=>ready(partImage(true,g)))&&FusionLab.stats().atlas;
+ }
+ function cachedTower(r,b,c){
+   if(!hasTowerImages(b))return false;
+   // Original sprites, sixteen directions, discrete recoil/charge poses.
+   // No damage, cooldown, range or simulation state is changed.
+   const dir=((Math.round((b.aim||0)*8/Math.PI)%16)+16)%16;
+   const age=(R.now||now())-(b.fire||0),recoil=age<130?1:age<300?2:0,press=b.press>.20?2:b.press>0?1:0;
+   const key=[b.k,b.lv,b.kit?.join(',')||FusionLab.mounted(b).join(','),dir,recoil,press,b.frozenUntil>R.now?1:0].join('|');
+   const cache=r.towerImages,p=toScreen(c.x,c.y);
+   let q=cache.get(key);
+   if(!q){
+     if(r.towerBakeFrame===last)return false;
+     r.towerBakeFrame=last;
+     const cv=document.createElement('canvas'),s=48,W=7*s,H=7*s,ax=W/2,ay=H*.72;cv.width=W;cv.height=H;
+     const g=cv.getContext('2d'),prev=ctx,save={x:cam.x,y:cam.y,s:cam.s},d=view.dpr;
+     // Paint onto transparent sprite atlas frame without any pixel readback.
+     const obj={...b,aim:dir*Math.PI/8,fire:recoil===1?(R.now||now())-70:recoil===2?(R.now||now())-210:0,press:press===2?.3:press===1?.1:0,pop:0,hitAt:0};
+     try{ctx=g;view.dpr=1;cam.s=s;const z=toScreen(c.x,c.y);cam.x+=ax-z.x;cam.y+=ay-z.y;rawDraw(obj,c,false,false);}finally{ctx=prev;view.dpr=d;Object.assign(cam,save);}
+     q={cv,s,ax,ay,bytes:W*H*4};while(r.towerBytes+q.bytes>24*1024*1024&&cache.size){const k=cache.keys().next().value;r.towerBytes-=cache.get(k).bytes;cache.delete(k);}
+     cache.set(key,q);r.towerBytes+=q.bytes;r.towerBakes++;
+   }else{cache.delete(key);cache.set(key,q);r.towerHits++;}
+   const scale=cam.s/q.s,wob=wobble(b);ctx.save();ctx.translate(p.x,p.y);ctx.scale(wob[0],wob[1]);ctx.drawImage(q.cv,-q.ax*scale,-q.ay*scale,q.cv.width*scale,q.cv.height*scale);ctx.restore();
+   return true;
+ }
+ drawTurret=function(b,c,dead,atHome){
+   const r=state,active=r&&R===r.raid&&screen==='raid'&&!dead&&defense(b);
+   const used=active&&r.mapMode==='focus-sprites'&&!atHome&&cachedTower(r,b,c);
+   if(!used)rawDraw.apply(this,arguments);
+   if(active){r.drawn[b.id]=true;r.drawCount++;}
+ };
  drawScene=function(){if(state&&R===state.raid&&screen==='raid'){state.drawCount=0;timed('drawScene',rawScene,this,arguments);state.peak.visible=Math.max(state.peak.visible,state.drawCount);return;}return rawScene.apply(this,arguments);};
  function overview(){const b=layoutBounds(R.buildings),z=Math.min(view.w/(b.right-b.left+8),view.h/(b.bottom-b.top+8));cam.s=z;cam.x=-(b.left+b.right)/2*z;cam.y=-(b.top+b.bottom-3)/2*z;dirty=true;}
  function focus(){let a=R.troops.filter(t=>t.side==='duck'&&!t.dead);if(!a.length)return;let m=a.reduce((p,t)=>({x:p.x+t.x/a.length,y:p.y+t.y/a.length}),{x:0,y:0});centerCamera(34,m);dirty=true;}
@@ -113,7 +163,7 @@
  function open(scenario,designs,pressure,mapMode){
   if(screen!=='home'||state&&state.raid&&!state.raid.over)throw Error('Fresh isolated home required');
   if(!['mixed','mixed-raid','land','air','water'].includes(scenario))throw Error('Unknown stress');
-  const r=state={scenario,designs,pressure,mapMode:mapMode||'baseline',mapCache:{},starting:true,startingOrRaid:true,profile:{},frames:[],heavyFrames:[],lastFire:{},original:{},custom:{},mount:{},drawn:{},guardSeen:{},guardAttacks:{},errors:[],peak:{guardLiving:0,visible:0,activeTowers:0,shots:0,fx:0,living:0,attacking:0},drawCount:0};
+  const r=state={scenario,designs,pressure,mapMode:mapMode||'baseline',mapCache:{},towerImages:new Map(),towerBytes:0,towerBakes:0,towerHits:0,starting:true,startingOrRaid:true,profile:{},frames:[],heavyFrames:[],lastFire:{},original:{},custom:{},mount:{},drawn:{},guardSeen:{},guardAttacks:{},errors:[],peak:{guardLiving:0,visible:0,activeTowers:0,shots:0,fx:0,living:0,attacking:0},drawCount:0};
   D.army={};D.queue=[];D.res.honey=100000000;
   let hangar=D.buildings.find(b=>b.k==='hangar');if(!hangar){hangar={id:D.next++,k:'hangar',lv:12,x:2,y:2};D.buildings.push(hangar);}hangar.lv=12;
   for(const b of D.buildings.filter(b=>b.k==='barracks'))b.lv=15;
