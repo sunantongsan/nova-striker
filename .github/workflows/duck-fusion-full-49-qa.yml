@@ -1,0 +1,131 @@
+name: Full 49 defense / 360 housing stress (isolated QA)
+on:
+  push:
+    branches: ['wip/duck-fusion-full-49-qa']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-combat:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - api: 35
+            mode: --stress49-mixed-raid
+          - api: 35
+            mode: --stress49-mixed
+          - api: 35
+            mode: --stress49-fork
+          - api: 35
+            mode: --stress49-prop
+    if: github.ref == 'refs/heads/wip/duck-fusion-full-49-qa'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: release/duck-clans-71
+          path: native-release
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/checkout@v4
+        with:
+          repository: sunantongsan/wew-app
+          ref: 138887bb69b0c70a83f72fc7a3abce485eb7ce03
+          path: island-staging-server
+          persist-credentials: false
+      - run: node island-staging-server/scripts/prepare-raid-engine.cjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Select preinstalled Android SDK and build tools
+        run: |
+          SDK=/usr/local/lib/android/sdk
+          test -d "$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK/emulator" >> "$GITHUB_PATH"
+          export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHOTS: ${{ runner.temp }}/android-shots
+          QA_MODE: ${{ matrix.mode }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash qa/duck-android/run-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-${{ matrix.api }}-${{ matrix.mode }}
+          path: ${{ runner.temp }}/android-shots
+          if-no-files-found: warn
+
+  browser-combat:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [--stress49-mixed-raid, --stress49-mixed]
+    if: github.ref == 'refs/heads/wip/duck-fusion-full-49-qa'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: release/duck-clans-71
+          path: native-release
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: sunantongsan/wew-app
+          ref: 138887bb69b0c70a83f72fc7a3abce485eb7ce03
+          path: island-staging-server
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node island-staging-server/scripts/prepare-raid-engine.cjs
+      - name: Real RTS engine cross-check (not Android)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa-deps" --no-package-lock playwright@1.51.1
+          export NODE_PATH="$RUNNER_TEMP/qa-deps/node_modules"
+          "$RUNNER_TEMP/qa-deps/node_modules/.bin/playwright" install --with-deps chromium
+          out="$(node qa/duck-android/prepare.cjs)"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$out" >/tmp/duck-qa-http.log 2>&1 &
+          P1=$!
+          node qa/duck-android/server.cjs >/tmp/duck-qa-server.log 2>&1 &
+          P2=$!
+          trap 'kill "$P1" "$P2" || true' EXIT
+          for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:8766/duck-war/v1/health >/dev/null; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:8766/duck-war/v1/health >/dev/null || { cat /tmp/duck-qa-server.log; exit 1; }
+          SHOTS="$RUNNER_TEMP/browser-combat" node qa/duck-android/test.cjs browser ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-combat-${{ matrix.mode }}
+          path: ${{ runner.temp }}/browser-combat
+          if-no-files-found: warn

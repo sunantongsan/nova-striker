@@ -1,0 +1,115 @@
+// Isolated test-only benchmark. Real native71 game renderer, combat, damage,
+// AI, terrain, shot/FX and housing rules; never loaded by a release manifest.
+(function(){
+ 'use strict';
+ if(!window.DUCK_ISLAND_CONNECTED_STAGE||!window.FusionLab)throw Error('QA stage only');
+ const counts={slingshot:7,boxtower:6,carrottower:4,mortar:5,watergun:5,chili:4,flamecrew:4,popcorn:2,microwave:2,dryer:1};
+ const recipes=[[1,0,3,19,43,47],[1,2,29,20,24,48],[1,4,3,25,26,27]];
+ const rawBase=catBase,rawTick=turretTick,rawVolley=kitVolley,rawDraw=drawTurret,rawScene=drawScene,rawLanding=landingOk;
+ let state=null;
+ function defense(b){return B[b.k].kind==='defense';}
+ function stats(){let r=state; if(!r||!R)return null;
+  return {scenario:r.scenario,stats:QA.status(),initial:r.initial,peak:r.peak,fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
+ function summary(frames){let a=frames.slice().sort((a,b)=>a-b);return{samples:a.length,p50:a[Math.floor(a.length*.5)]||0,p95:a[Math.floor(a.length*.95)]||0,p99:a[Math.floor(a.length*.99)]||0,max:a[a.length-1]||0,over50ms:a.filter(x=>x>50).length,over100ms:a.filter(x=>x>100).length,over250ms:a.filter(x=>x>250).length};}
+ function fixture(n){
+  const b=rawBase(n),list=[{id:1,k:'hq',lv:15,x:0,y:0},{id:2,k:'forge',lv:11,x:0,y:0}];let id=3,at=0;
+  const pool=TOWER_GUNS.filter(k=>k!==46&&k!==3&&k!==29);
+  for(const [k,c] of Object.entries(counts)){
+   if(maxCount(k,15)!==c)throw Error('Max defense count mismatch '+k+' '+maxCount(k,15));
+   for(let i=0;i<c;i++){
+    let guns=[at%2?29:3];for(let j=0;j<3;j++)guns.push(pool[(at*3+j)%pool.length]);at++;
+    const o={id:id++,k,x:0,y:0,lv:bMaxLv(k,15),fusionMounts:{v:1,guns}};
+    if(!FusionLab.valid(o,guns,15,11)||guns.length!==4)throw Error('Illegal mount '+JSON.stringify(o));
+    list.push(o);
+   }
+  }
+  for(const kit of recipes){if(kitLevel(kit,true)>11||kitGuns(kit).length!==4||!jarFits(kitGuns(kit)))throw Error('Illegal custom blueprint '+kit);
+   for(let i=0;i<3;i++)list.push({id:id++,k:'slingshot',lv:bMaxLv('slingshot',15),x:0,y:0,kit:kit.slice(),powerLv:9,rangeLv:6});
+  }
+  if(kitCap(11)!==9||!kitRules(list.filter(b=>b.kit).map(b=>b.kit)))throw Error('Illegal custom tower capacity');
+  // Preserve representative economic buildings, while ensuring the exact defense limit.
+  for(const k of ['honeyjar','honeyjar','honeypump','camp','barracks'])list.push({id:id++,k,lv:15,x:0,y:0});
+  let placed;
+  for(const gap of [1,0,-1]){const p=spreadWith(list,stageField(n),undefined,gap);if(p.fits){placed=p.list;break;}}
+  if(!placed)throw Error('All 49 towers cannot fit legal plot layout on map '+stageField(n));
+  const m=FIELDS[stageField(n)],cells=new Set();
+  for(const b of placed){const sz=B[b.k].size;if(!plotFor(m,b.k,b.x,b.y))throw Error('Invalid plot '+b.id);
+   for(let y=b.y;y<b.y+sz;y++)for(let x=b.x;x<b.x+sz;x++){const key=y*m.size+x;if(cells.has(key)||m.terrain[key])throw Error('Overlap or blocked tiles '+b.id);cells.add(key);}
+  }
+  if(placed.filter(defense).length!==49)throw Error('Defense count changed during layout');
+  return Object.assign({},b,{buildings:placed,loot:{honey:0,veggie:0,syrup:0}});
+ }
+ catBase=function(n){return state&&state.starting?fixture(n):rawBase(n);};
+ // Pressure fixture only: allow deployment on all otherwise legal unoccupied
+ // dry tiles and nearby water. Normal mixed raid does NOT use this override.
+ landingOk=function(x,y){return state&&state.pressure&&state.startingOrRaid?true:rawLanding(x,y);};
+ function hit(obj,tid,gun){let p=obj[tid]||(obj[tid]={});p[gun]=(p[gun]||0)+1;}
+ function mark(r,b){r.lastFire[b.id]=performance.now();}
+ kitVolley=function(from,target,id,power,side){rawVolley.apply(this,arguments);if(state&&R===state.raid&&from.k&&from.kit&&defense(from)){hit(state.custom,from.id,id);mark(state,from);}};
+ turretTick=function(b,dt){
+  let r=state,active=r&&R===r.raid&&defense(b),prev=active&&b.fire,gun=active&&!b.kit&&FusionLab.mounted(b)[b.fusionCursor||0],before=gun&&R.fusionShots&&R.fusionShots[gun]||0;
+  rawTick.apply(this,arguments);
+  if(!active)return;
+  if(!b.kit&&b.fire&&b.fire!==prev){r.original[b.id]=(r.original[b.id]||0)+1;mark(r,b);}
+  if(gun&&R.fusionShots&&(R.fusionShots[gun]||0)>before){hit(r.mount,b.id,gun);mark(r,b);}
+ };
+ drawTurret=function(b,c,dead,atHome){rawDraw.apply(this,arguments);if(state&&R===state.raid&&screen==='raid'&&!dead&&defense(b)){state.drawn[b.id]=true;state.drawCount++;}};
+ drawScene=function(){if(state&&R===state.raid&&screen==='raid'){state.drawCount=0;rawScene.apply(this,arguments);state.peak.visible=Math.max(state.peak.visible,state.drawCount);return;}return rawScene.apply(this,arguments);};
+ function overview(){const b=layoutBounds(R.buildings),z=Math.min(view.w/(b.right-b.left+8),view.h/(b.bottom-b.top+8));cam.s=z;cam.x=-(b.left+b.right)/2*z;cam.y=-(b.top+b.bottom-3)/2*z;dirty=true;}
+ function focus(){let a=R.troops.filter(t=>t.side==='duck'&&!t.dead);if(!a.length)return;let m=a.reduce((p,t)=>({x:p.x+t.x/a.length,y:p.y+t.y/a.length}),{x:0,y:0});centerCamera(34,m);dirty=true;}
+ function loadArmor(){ // Load real assets before deployment. This is read-only.
+  let ok=true;
+  for(const b of R.buildings.filter(defense)){
+   if(b.kit){if(!modelReady(b.kit,true))ok=false;}
+   else {const a=levelArt(b.lv,ART.turrets[B[b.k].turret].stages);if(!ready(img(a.file)))ok=false;for(const g of FusionLab.mounted(b)){if(!ready(partImage(true,g)))ok=false;}}
+  }
+  for(const [k,m] of Object.entries(R.makers))if(R.army[k]&&!modelReady(m.p,false))ok=false;
+  return ok&&FusionLab.stats().atlas;
+ }
+ function open(scenario,designs,pressure){
+  if(screen!=='home'||state&&state.raid&&!state.raid.over)throw Error('Fresh isolated home required');
+  if(!['mixed','mixed-raid','fork','prop'].includes(scenario))throw Error('Unknown stress');
+  const r=state={scenario,designs,pressure,starting:true,startingOrRaid:true,frames:[],heavyFrames:[],lastFire:{},original:{},custom:{},mount:{},drawn:{},errors:[],peak:{visible:0,activeTowers:0,shots:0,fx:0,living:0,attacking:0},drawCount:0};
+  D.army={};D.queue=[];D.res.honey=100000000;
+  let hangar=D.buildings.find(b=>b.k==='hangar');if(!hangar){hangar={id:D.next++,k:'hangar',lv:12,x:2,y:2};D.buildings.push(hangar);}hangar.lv=12;
+  for(const b of D.buildings.filter(b=>b.k==='barracks'))b.lv=15;
+  for(const d of designs)if(!train(d.key,d.count))throw Error('Real training failed '+d.key);
+  const housing=Object.fromEntries(designs.map(d=>[d.key,D.army[d.key]*U[d.key].space]));
+  if(armySpace()!==360||armyUsed(true)!==360)throw Error('Army housing mismatch');
+  try{enterRaid(15);}finally{r.starting=false;}
+  r.raid=R;R.fusionTrial=true;r.initial={housing,ordinary:R.buildings.filter(b=>defense(b)&&!b.kit).length,custom:R.buildings.filter(b=>defense(b)&&b.kit).length,mountSlots:R.buildings.reduce((a,b)=>a+FusionLab.mounted(b).length,0),customSlots:R.buildings.reduce((a,b)=>a+(b.kit?kitGuns(b.kit).length:0),0),map:FIELD_INDEX,pressure,recipes,defenses:R.buildings.filter(defense).map(b=>({id:b.id,k:b.k,lv:b.lv,x:b.x,y:b.y,guns:b.kit?kitGuns(b.kit):FusionLab.mounted(b),custom:!!b.kit}))};
+  if(r.initial.ordinary!==40||r.initial.custom!==9||r.initial.mountSlots!==160||r.initial.customSlots!==36)throw Error('49 tower fixture incomplete');
+  overview();return r.initial;
+ }
+ function deployAll(){
+  let r=state,targets=R.buildings.filter(defense),h=center(R.headquarters),start=performance.now();
+  for(const d of r.designs){
+   R.pick=d.key;
+   const pts=[];
+   for(let y=.5;y<MAP;y++)for(let x=.5;x<MAP;x++)if(onWater(x,y)===d.wet&&canDeploy(x,y))pts.push({x,y});
+   if(!pts.length)throw Error('No legal '+(d.wet?'water':'dry')+' landing for '+d.key);
+   const preferred=r.pressure?targets.map(center):[h],used=new Set();
+   const ordered=preferred.map(c=>pts.slice().sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y)));
+   for(let i=0;i<d.count;i++){
+    const list=ordered[i%ordered.length],p=list.find(p=>!used.has(p.x+','+p.y))||list[i%Math.min(12,list.length)];used.add(p.x+','+p.y);
+    R.pick=d.key;if(!deploy(p.x,p.y))throw Error('Real deployment failed '+d.key+' '+i);
+   }
+  }
+  r.deployMs=performance.now()-start;
+  const total=r.designs.reduce((a,b)=>a+b.count,0);if(R.deployed!==total)throw Error('Incorrect real deployment '+R.deployed);
+  r.peak.living=total;let prev=performance.now(),prevCheck=0;
+  function observe(now){
+   const f=now-prev;prev=now;if(f>0)r.frames.push(f);
+   if(now-prevCheck>100){prevCheck=now;let living=R.troops.filter(t=>t.side==='duck'&&!t.dead);
+    r.active=Object.values(r.lastFire).filter(x=>now-x<1000).length;
+    r.peak.activeTowers=Math.max(r.peak.activeTowers,r.active);
+    r.peak.shots=Math.max(r.peak.shots,R.shots.length);r.peak.fx=Math.max(r.peak.fx,R.fx.length);
+    r.peak.attacking=Math.max(r.peak.attacking,living.filter(t=>t.atk>0).length);
+   }
+   if(r.active>=10&&f>0)r.heavyFrames.push(f);
+   if(!R.over&&R===r.raid)requestAnimationFrame(observe);
+  }
+  requestAnimationFrame(observe);return stats();
+ }
+ window.QA49={open,loadArmor,deployAll,overview,focus,stats};
+})();
