@@ -897,23 +897,39 @@ function designQuote(a,level){
 var DUCK_COLORS=8;
 function kitSlot(i){return i>=60?5:i>=50?Math.floor((i-50)/3):i>=40?3:i>=30?Math.floor((i-30)/3):i>=10&&i<19?Math.floor((i-10)/3):3;}
 function kitGear(a,key){return kitMoves(a).reduce(function(sum,i){return sum+(KIT_GEAR[i][key]||0);},(KIT_GEAR[a[0]][key]||0)+(KIT_GEAR[a[1]][key]||0)+(KIT_GEAR[a[2]][key]||0));}
-// The dragon jar fills two sockets, and a tower carries one.
-function jarFits(guns){var n=guns.filter(function(i){return i===46;}).length;return n<2&&guns.length+n<=4;}
-function houseLevel(a,tower){
+// The dragon jar fills two sockets on new towers. Existing four-gun jar towers
+// may retain their purchased fourth socket when refitting; never grant it to a new tower.
+function jarFits(guns,previous){
+  var n=guns.filter(function(i){return i===46;}).length;
+  if(n>1||guns.length>4)return false;
+  if(guns.length+n<=4)return true;
+  if(!Array.isArray(previous))return false;
+  var old=kitGuns(previous);
+  return old.length===4&&old.filter(function(i){return i===46;}).length===1&&old.every(function(i){return TOWER_GUNS.includes(i);});
+}
+function mixTowerGuns(lv,previous){
+  var open=TOWER_GUNS.filter(function(i){return KIT_NEED[i]<=lv;}),pick=[];
+  while(pick.length<Math.min(4,lv)&&open.length){
+    var id=open.splice(Math.floor(Math.random()*open.length),1)[0];
+    if(jarFits(pick.concat(id),previous))pick.push(id);
+  }
+  return pick;
+}
+function houseLevel(a,tower,previous){
   if(tower){
     var n=0;while(n<4&&a[2+n])n++;if(!n||a.slice(2+n,6).some(Boolean)||!a[6]&&!a[7]||a[6]&&!HOUSE_WEAR.includes(a[6])||a[7]&&!HOUSE_MOVES.includes(a[7]))return 99;
-    var plain=a.slice(0,2+n);if(n<2)plain.push(0);return Math.max(kitLevel(plain,true),a[6]?KIT_NEED[a[6]]:1,a[7]?KIT_NEED[a[7]]:1);
+    var plain=a.slice(0,2+n);if(n<2)plain.push(0);return Math.max(kitLevel(plain,true,previous),a[6]?KIT_NEED[a[6]]:1,a[7]?KIT_NEED[a[7]]:1);
   }
   if(a[4]<0||a[4]>=DUCK_COLORS||!HOUSE_MOVES.includes(a[5])||a[6]&&(!HOUSE_MOVES.includes(a[6])||a[6]<=a[5]))return 99;
   return Math.max(kitLevel(a.slice(0,4),false),KIT_NEED[a[5]],a[6]?KIT_NEED[a[6]]:1);
 }
-function kitLevel(a,tower){
-  if(Array.isArray(a)&&a.length===(tower?8:7)&&a.every(Number.isInteger))return houseLevel(a,tower);
+function kitLevel(a,tower,previous){
+  if(Array.isArray(a)&&a.length===(tower?8:7)&&a.every(Number.isInteger))return houseLevel(a,tower,previous);
   if(!Array.isArray(a)||!(a.length===4||!tower&&a.length===5&&a[4]>0&&a[4]<DUCK_COLORS||tower&&(a.length===5||a.length===6))||!a.every(Number.isInteger))return 99;
   if(tower){
     var guns=kitGuns(a);   // sockets fill in order, so only the second of a four-part design may be empty
     if(a[0]<0||a[0]>1||a[1]<0||a[1]>5||!a[2]||guns.length!==a.length-2&&!(a.length===4&&!a[3])||!guns.every(function(id){return TOWER_GUNS.includes(id);}))return 99;
-    if(!jarFits(guns))return 99;
+    if(!jarFits(guns,previous))return 99;
     return Math.max.apply(null,[a[0]?2:1,guns.length].concat(guns.map(function(id){return KIT_NEED[id];})));
   }
   for(var i=0;i<3;i++)if(!Object.hasOwn(KIT_GEAR,a[i])||a[i]>=60||kitSlot(a[i])!==i)return 99;
@@ -1292,6 +1308,7 @@ function paintTower(t, color) {
 }
 function towerAvailability(t) {
   var d = towerKits()[t], lv = stationLevel('forge', D.buildings), need = kitLevel(d.p, true);
+  if(need===99)return {status:'locked',reason:kitText('แบบอาวุธไม่ตรงกฎปัจจุบัน','Invalid weapon layout')};
   if(lv < need)return {status:'locked',reason:kitText('โรงงาน','Forge')+' Lv.'+need};
   if(!kitRulesOk(d.p))return {status:'complete',reason:kitGuns(d.p).indexOf(46)>=0?kitText('โอ่งมังกร 1 ต่อฐาน','One dragon jar'):kitText('กระจกเงา 2 ต่อฐาน','Two mirrors')};
   if(towerMade(d.p) >= TOWER_EACH)return {status:'complete',reason:kitText('ครบ 3 ป้อม','3 of 3 built')};
@@ -6806,7 +6823,7 @@ function towerChange(b,a){
 }
 function kitInstall(b,a,quoted,name){
   if(b&&!b.kit&&kitFull())return false;
-  if(!b||b.k!=='slingshot'||!b.lv||b.up||!D.buildings.includes(b)||kitLevel(a,true)>stationLevel('forge',D.buildings))return false;
+  if(!b||b.k!=='slingshot'||!b.lv||b.up||!D.buildings.includes(b)||kitLevel(a,true,b.kit)>stationLevel('forge',D.buildings))return false;
   if((!b.kit&&!towerKits()[towerUsed(a)])||towerMade(a,b)>=TOWER_EACH||!kitRulesOk(a,b))return false;
   var old=b.kit,price=old?towerChange(b,a).total:towerRefit(a);
   if(price!==quoted||!pay('honey',price))return false;
@@ -6922,7 +6939,13 @@ function kitLab(factory,selectedTower){
     var mine=shown();if(!mine.k)return towerResearch(a,factory.lv).price;
     return !target?towerBuildQuote(a).amount:target.kit&&towerKey(target.kit)===towerKey(a)?0:towerRefit(a);
   }
-  function requireLevel(l){note(tr('ปลดล็อกเมื่อโรงงาน Lv.','Requires workshop Lv.')+l);}
+  function requireLevel(l){
+    if(l===99){
+      if(tower&&!jarFits(kitGuns(a),refitting?target.kit:null))return note(tr('โอ่งมังกรใช้ 2 ช่อง ถอดอาวุธอื่นออกก่อน','The dragon jar needs 2 sockets. Remove a weapon first.'));
+      return note(tr('ชุดชิ้นส่วนไม่ถูกต้อง กรุณาตรวจสอบ','Invalid part layout. Please check the parts.'));
+    }
+    note(tr('ปลดล็อกเมื่อโรงงาน Lv.','Requires workshop Lv.')+l);
+  }
   function put(i,dest){
     if(!same())return;
     if(minimum(i)>factory.lv){requireLevel(minimum(i));return;}
@@ -6932,7 +6955,7 @@ function kitLab(factory,selectedTower){
       var guns=kitGuns(a),at=Math.min((dest||slot)-2,guns.length);
       if(at+1>factory.lv)return requireLevel(at+1);
       guns[at]=i;
-      if(!jarFits(guns)){if(guns.filter(function(g){return g===46;}).length>1)return note(tr('โอ่งมังกรใส่ได้ป้อมละ 1','One dragon jar per tower'));return note(tr('โอ่งมังกรใช้ 2 ช่อง ถอดอาวุธอื่นออกก่อน','The dragon jar needs 2 sockets. Remove a weapon first.'));}
+      if(!jarFits(guns,refitting?target.kit:null)){if(guns.filter(function(g){return g===46;}).length>1)return note(tr('โอ่งมังกรใส่ได้ป้อมละ 1','One dragon jar per tower'));return note(tr('โอ่งมังกรใช้ 2 ช่อง ถอดอาวุธอื่นออกก่อน','The dragon jar needs 2 sockets. Remove a weapon first.'));}
       slot=at+2;mount(guns);
     }else if(i>=60){
       var now1=kitMoves(a),have=now1.indexOf(i);if(have>=0)now1.splice(have,1);else{if(now1.length>1)now1.shift();now1.push(i);}
@@ -7102,7 +7125,8 @@ function kitLab(factory,selectedTower){
   }
   function commit(quote){
     if(performance.now()-lastRecruit<400)return;
-    if(kitLevel(a,tower)>factory.lv)return requireLevel(kitLevel(a,tower));
+    var need=kitLevel(a,tower,refitting?target.kit:null);
+    if(need>factory.lv)return requireLevel(need);
     if(!(tower&&shown().job)&&quote!==price()){edit();note(tr('ราคามีการเปลี่ยนแปลง','Price updated'));return;}
     if(!(tower&&shown().job)&&!canPay('honey',quote))return note(tr('น้ำผึ้งไม่พอ','Not enough honey'));
     if(!tower){
@@ -7165,7 +7189,7 @@ function kitLab(factory,selectedTower){
           if(!id&&!next)return note(tr('ใส่ช่อง ','Fill socket ')+(guns.length+1)+tr(' ก่อน',' first'));
           slot=n;tab=3;focus=id||focus;sfx('tap');edit();
         },'chip'+(slot===n&&!lock?' on':'')+(id?'':' empty')+(lock?' locked':''));
-        if(!id&&!jarFits(guns.concat(4)))b.classList.add('locked');b.dataset.socket=n;b.setAttribute('aria-label',tr('ช่องอาวุธ ','Socket ')+(i+1));
+        if(!id&&!jarFits(guns.concat(4),refitting?target.kit:null))b.classList.add('locked');b.dataset.socket=n;b.setAttribute('aria-label',tr('ช่องอาวุธ ','Socket ')+(i+1));
         if(id)b.append(iconBox(id),h('span','',kitName(id)));else b.append(h('i','',lock?'🔒':'＋'),h('span','',lock?'Lv.'+(i+1):tr('ว่าง','Empty')));
         b.append(h('small','',(i<2?tr('ชั้น 1','Deck 1'):tr('ชั้น 2','Deck 2'))));
         if(id&&guns.length>1){
@@ -7174,8 +7198,7 @@ function kitLab(factory,selectedTower){
         }
       });
       btn(middle,'🎲 '+tr('สุ่มป้อม','Mix'),function(){
-        var open=TOWER_GUNS.filter(function(i){return minimum(i)<=factory.lv;}),pick=[];
-        for(var i=0;i<Math.min(4,factory.lv);i++)pick.push(open.splice(Math.floor(Math.random()*open.length),1)[0]);
+        var pick=mixTowerGuns(factory.lv,refitting?target.kit:null);
         a=[factory.lv>1?1:0,Math.floor(Math.random()*6)];mount(pick.filter(Boolean));slot=2;focus=a[2];popAt=performance.now();sfx('build');edit();
       },'amber');
       var kinds=h('div','tabs');left.append(kinds);
@@ -7297,7 +7320,7 @@ function kitLab(factory,selectedTower){
       grid.replaceChildren();
       if(!rows.length){note(tr('ยังไม่มีแบบในหมวดนี้','No blueprints here yet'));return;}
       rows.forEach(function(row,index){
-        var plan=row.parts,lv=kitLevel(plan,tower);if(lv>11)return;
+        var plan=row.parts,lv=kitLevel(plan,tower,refitting?target.kit:null);if(lv>11)return;
         var box=h('div','panelkit'),pick=btn(box,'',function(){
           if(lv>factory.lv)return requireLevel(lv);
           a=plan.slice();popAt=performance.now();slot=tower?2:3;tab=3;focus=a[slot];edit();
