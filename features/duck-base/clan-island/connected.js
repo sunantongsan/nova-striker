@@ -37,8 +37,24 @@
         });
       },
       retry:()=>once(async()=>{const s=load();if(!s.op)return null;return sendPending(s);}),
-      // Only clear after explicit dismissal; a refresh shows actual server state.
-      discard:()=>{if(busy)throw Error('Request in progress');const s=load();s.op=null;save(s);},
+      // A client-only discard loses the nonce and can duplicate a committed
+      // donation after a timeout. Resolve or cancel it atomically at server.
+      discard:()=>once(async()=>{const s=load();if(!s.op)return null;
+        if(s.op.name==='islandWarStart')throw Error('War ticket must be recovered');
+        const outcome=await call('islandCancelOp',{name:s.op.name,nonce:s.op.payload.nonce});
+        if(outcome?.cancelled!==true&&outcome?.committed!==true)throw Error('Unknown cancellation receipt');
+        s.op=null;save(s);return outcome;
+      }),
+      link:prove=>once(async()=>{
+        if(typeof prove!=='function')throw Error('Account proof unavailable');
+        const c=await call('islandLinkChallenge',{});
+        if(c?.linked===true)return c;
+        if(!/^[a-f0-9]{64}$/.test(c?.challenge||'')||!Number.isFinite(c.expires)||c.expires<=Date.now())throw Error('Invalid or expired account challenge');
+        await prove(c.challenge);
+        const linked=await call('islandLinkComplete',{challenge:c.challenge});
+        if(linked?.linked!==true)throw Error('Account link not confirmed');
+        return linked;
+      }),
       queue:size=>once(()=>call('islandWarQueue',{size})),
       claim:id=>once(()=>call('islandWarClaim',{id})),
       record(events,ticks){
@@ -176,7 +192,11 @@
         const size=number(body,3,10,3);button(body,t('จับคู่สงคราม','Find war'),()=>action(()=>ctl.queue(qty(size,3,10))),off);
       }
       if(war.status==='active'&&war.eligible&&war.remaining>0)button(body,t('เปิดสนามรบ','Attack island'),()=>action(()=>ctl.mutate('islandWarStart',{army:Object.fromEntries(armyInputs.map(([k,n,max])=>[k,qty(n,0,max)]))}),true),off||!armyInputs.length);
-      if(war.status==='ended'&&war.eligible)button(body,t('ตรวจสิทธิ์รางวัล','Check reward entitlement'),()=>action(async()=>{const v=await ctl.claim(war.id);w.toast(t('บันทึกสิทธิ์รางวัลแล้ว ยังไม่โอนเข้าบัญชี','Entitlement recorded; wallet delivery not enabled')+' 💎 '+v.diamonds);}),off);
+      if(typeof w.DuckIslandAccountProof==='function')button(body,t('เชื่อมบัญชีรับรางวัล','Link reward account'),()=>action(()=>ctl.link(w.DuckIslandAccountProof)),off);
+      if(war.status==='ended'&&war.eligible)button(body,t('ตรวจสิทธิ์รางวัล','Check reward entitlement'),()=>action(async()=>{
+        const v=await ctl.claim(war.id);
+        w.toast((v.diamondDelivered?t('โอนเพชรเข้าบัญชีแล้ว','Diamonds delivered to account'):t('บันทึกสิทธิ์แล้ว รอการโอน','Reward recorded, awaiting delivery'))+' 💎 '+v.diamonds+(v.itemPending?t(' · อุปกรณ์รอส่งมอบ',' · Items pending'):''));
+      }),off);
       button(body,t('อัปเดตข้อมูล','Refresh'),open);
       button(body,t('กลับพันธมิตร','Back to clan'),w.allianceMenu);
     }

@@ -1,0 +1,43 @@
+name: Duck island and equipment staging checks (no deploy)
+on:
+  push:
+    branches: ['wip/duck-clan-island-war-lab']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: sunantongsan/wew-app
+          ref: 2f89c5055bb86f2d85d4ee8ff150c8336954d9ea
+          path: island-staging-server
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node island-staging-server/scripts/prepare-raid-engine.cjs
+      - run: node --test tests/duck-clan-island*.test.cjs tests/clan-island-connected.test.cjs tests/duck-workshop-icons.test.cjs
+      - name: Isolated SQL and real-browser integration
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/island-deps" --no-package-lock @electric-sql/pglite@0.3.14 playwright@1.51.1
+          export NODE_PATH="$RUNNER_TEMP/island-deps/node_modules"
+          node --test tests/clan-island-wallet-db.test.cjs
+          "$RUNNER_TEMP/island-deps/node_modules/.bin/playwright" install --with-deps chromium
+          export CHROMIUM_PATH="$(node -p "require('playwright').chromium.executablePath()")"
+          export DUCK_ISLAND_SERVER="$GITHUB_WORKSPACE/island-staging-server"
+          export ISLAND_SCREENSHOTS="$RUNNER_TEMP/island-shots"
+          mkdir -p "$ISLAND_SCREENSHOTS"
+          node tests/clan-island-browser.test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: island-staging-screens
+          path: ${{ runner.temp }}/island-shots
+          if-no-files-found: ignore

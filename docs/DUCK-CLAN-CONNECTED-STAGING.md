@@ -35,3 +35,23 @@ native71 and older Android builds still need full-device validation.
 - Production lock: no manifest/version bump, no merge, no new app upload,
   no database change and no activation until reviewed and tested, including
   the currently pending Google Play release and physical Android devices.
+
+## Additional staging iteration
+- New original workshop inventory art: 67 existing legacy and native71 ID cells over three transparent compressed
+  WebP atlases (two 800×640, one 1120×640), about 861 KiB combined.
+  The local-only builder hooks just the workshop part thumbnail renderer;
+  gameplay sprites, models, equipment statistics and existing saved IDs do
+  not change. Lazy decode and existing per-icon cache; missing art falls back
+  to existing art. The last classic grid cell is intentionally unused. Native71 household,
+  transport and wearable items (40–48, 50–58, 60–69) have their own atlas.
+- Lost non-war command dismissal now requires an atomic cancel/receipt
+  confirmation from the staging server. The same nonce persists through
+  disconnection. Link proof is only available through an explicitly supplied
+  authenticated native adapter, never an owner ID asserted by the client.
+- The draft PostgreSQL inbox lists only the signed-in owner's immutable reward
+  receipts. It does NOT transform entitlements into equipped items or import
+  them into the live local save. Wallet, visual, native and real identity
+  gates remain. Do not release based on mock results alone.
+- Local Node validation: 6 connected client tests, 4 icon tests, 14 original
+  domain/UI tests, 10 server tests passed. Physical Android and PGlite/browser
+  are still to be verified; no live manifests or player DB changed.

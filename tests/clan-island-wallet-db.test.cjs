@@ -28,5 +28,15 @@ test('SQL ledger proof is authenticated and retry credits exactly once',async()=
   await db.exec('reset role');
   assert.equal((await db.query('select gems from nova_private.test_wallets where user_id=$1',[owner])).rows[0].gems,300);
   assert.equal(Number((await db.query('select count(*) n from nova_private.duck_island_reward_receipts')).rows[0].n),1);
+  const inbox=()=>db.query('select public.duck_island_reward_inbox() v');
+  await db.exec("set role authenticated;select set_config('request.jwt.claim.sub','"+owner+"',false);");
+  const items=(await inbox()).rows[0].v;assert.equal(items.length,1);assert.equal(items[0].receipt,rid);assert.equal(items[0].parts,1);
+  await db.exec("select set_config('request.jwt.claim.sub','"+other+"',false);");
+  assert.deepEqual((await inbox()).rows[0].v,[]);
+  await db.exec("select set_config('request.jwt.claim.sub','33333333-2222-4333-8444-555555555555',false);");
+  await assert.rejects(inbox(),/account_required/);
+  await db.exec('reset role');await db.exec('set role anon');
+  await assert.rejects(inbox(),/permission denied/);
+
  }finally{await db.close();}
 });

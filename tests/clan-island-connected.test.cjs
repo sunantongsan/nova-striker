@@ -42,3 +42,23 @@ test('simultaneous mutations cannot race and account-specific journal is isolate
   await assert.rejects(a.mutate('islandWithdraw',{k:'fork',qty:1,purpose:'defense'}),/progress/);
   assert.equal(b.journal().op,null);resolve({id:'loan'});await pending;
 });
+
+test('lost request remains in journal until server atomically resolves cancellation',async()=>{
+  const db=storage(),calls=[];let attempt=0;
+  const client=create({storage:db,key:'cancel-test',nonce:()=> 'fixed-cancel-01',call:async(name,payload)=>{
+    calls.push({name,payload});if(attempt++<2)throw Error('network lost');return {committed:true,result:{ok:true}};
+  }});
+  await assert.rejects(client.mutate('islandDonate',{k:'fork',qty:5}),/network/);
+  await assert.rejects(client.discard(),/network/);
+  assert.equal(client.journal().op.payload.nonce,'fixed-cancel-01');
+  assert.deepEqual(await client.discard(),{committed:true,result:{ok:true}});
+  assert.deepEqual(calls[1],calls[2]);assert.equal(client.journal().op,null);
+});
+test('account link sends only server challenge, no client asserted owner or wallet balances',async()=>{
+  const challenge='a'.repeat(64),calls=[];
+  const client=create({storage:storage(),key:'link-test',nonce:()=> 'unused',call:async(n,p)=>{
+    calls.push([n,p]);return n==='islandLinkChallenge'?{challenge,expires:Date.now()+60000}:{linked:true};
+  }});
+  const proved=[];assert.deepEqual(await client.link(async c=>proved.push(c)),{linked:true});assert.deepEqual(proved,[challenge]);
+  assert.deepEqual(calls,[['islandLinkChallenge',{}],['islandLinkComplete',{challenge}]]);
+});

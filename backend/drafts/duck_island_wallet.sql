@@ -71,4 +71,23 @@ begin
 end $$;
 revoke all on function public.duck_island_deliver_reward(uuid,uuid,uuid,integer,integer,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.duck_island_deliver_reward(uuid,uuid,uuid,integer,integer,jsonb) to service_role;
+-- This inbox is an account-scoped view of delivered reward receipts. It
+-- does not consume parts or modify a player's custom troop plans.
+create function public.duck_island_reward_inbox()
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare me uuid:=auth.uid(); result jsonb;
+begin
+ if me is null or not exists(select 1 from auth.users where id=me and not coalesce(is_anonymous,false)) then
+   raise exception 'account_required';
+ end if;
+ select coalesce(jsonb_agg(to_jsonb(r) order by r.created_at desc,r.receipt),'[]'::jsonb)
+ into result from (
+   select receipt,war,diamonds,parts,blueprint,created_at
+   from nova_private.duck_island_reward_receipts
+   where owner=me order by created_at desc,receipt limit 100
+ ) r;
+ return result;
+end $$;
+revoke all on function public.duck_island_reward_inbox() from public,anon,authenticated,service_role;
+grant execute on function public.duck_island_reward_inbox() to authenticated;
 commit;
