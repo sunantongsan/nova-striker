@@ -64,6 +64,9 @@ async function runCustomArmy(designs,tag,trial=false){
    for(let i=0;i<d.count;i++){const p=pts[i%Math.min(12,pts.length)];R.pick=k;const n=R.troops.length;if(!deploy(...p))throw Error('Deployment failed '+k);const t=R.troops[n];if(!t||t.kind!==k)throw Error('Wrong troop kind');units[k].push(t);}
   }
   const mounts=${trial}?FusionLab.attachTrial():[];
+  // Center the real camera on the deployed army; otherwise the battle may run off-screen and miss all rendered poses.
+  const dks=Object.values(units).flat(), focus=dks.reduce((p,t)=>({x:p.x+t.x/dks.length,y:p.y+t.y/dks.length}),{x:0,y:0});
+  centerCamera(36,focus);dirty=true;
   window.qaBattle=R;window.qaCustom={units,summaries};
   const r=R;let last=0;window.qaFullFrames=[];let frameTime=performance.now();
   function observe(now){
@@ -75,6 +78,7 @@ async function runCustomArmy(designs,tag,trial=false){
   return {housing,mounts,stats:QA.status(),map:FIELD_INDEX,designs:Object.fromEntries(Object.entries(R.makers).map(([k,m])=>[k,m.p]))};
  })()`);
  assert.equal(first.stats.deployed,45);assert.equal(Object.values(first.housing).reduce((a,b)=>a+b,0),360);console.log('CUSTOM DEPLOY',tag,JSON.stringify(first));
+ await poll(async()=>evaluate('FusionLab.stats().poses>0'),30000);
  await screenshot(tag+'-deploy');
  const check=()=>evaluate("({stats:QA.status(),movement:qaCustom.summaries,art:FusionLab.stats(),mountShots:R.fusionShots||{}})");
  let s=await poll(async()=>{const x=await check();return x.stats.damage>0||x.stats.over?x:null;},90000);
@@ -94,12 +98,13 @@ async function runCustomArmy(designs,tag,trial=false){
 async function customTest(trial=false){
  await prepareCustom();
  const parts=[['maker',60,'Land wheels'],['maker2',66,'Air propeller'],['maker3',64,'Water oars']];
- for(const [key,part,name] of parts)await buildCustom(key,[10,13,16,4,0,part,0],name,'custom-'+key);
+ const distinct=[[10,13,16,4,0,60,0],[31,35,36,2,4,66,0],[50,53,57,47,3,64,0]];
+ for(const [i,[key,part,name]] of parts.entries())await buildCustom(key,trial?distinct[i]:[10,13,16,4,0,part,0],name,'custom-'+key);
  if(trial)await mountUI();
  await runCustomArmy(parts.map(([key,part])=>({key,count:15,wet:WET(part),air:AIR(part)})),trial?'fusion-mounted-mixed':'custom-mixed',trial);
 }
 async function mountUI(){
- const original=await evaluate("(()=>{const old=document.querySelector('#ndlab');if(old)old.querySelector('.exit').click();QA.dismissNotice();const b=D.buildings.find(b=>b.k==='slingshot'&&!b.kit);b.lv=14;delete b.up;D.res.honey=100000000;window.qaMount=b;selectBuilding(b);return {id:b.id,k:b.k,x:b.x,y:b.y,lv:b.lv};})()");
+ const original=await evaluate("(()=>{const old=document.querySelector('#ndlab');if(old)old.querySelector('.exit').click();QA.dismissNotice();let b=D.buildings.find(b=>b.k==='slingshot'&&!b.kit);if(!b){let spot;const c=center(D.buildings.find(b=>b.k==='hq'));const pts=[];for(let y=1;y<MAP-3;y++)for(let x=1;x<MAP-3;x++)if(footprintFree('slingshot',x,y))pts.push({x,y});pts.sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y));spot=pts[0];if(!spot)throw Error('No isolated mount fixture spot');b={id:D.next++,k:'slingshot',x:spot.x,y:spot.y,lv:14};D.buildings.push(b);}b.lv=14;delete b.up;D.res.honey=100000000;window.qaMount=b;selectBuilding(b);return {id:b.id,k:b.k,x:b.x,y:b.y,lv:b.lv};})()");
  assert(await evaluate("(()=>{const b=document.querySelector('[data-fusion-open]');if(!b)return false;b.click();return true;})()"));
  for(const [i,id] of [4,43,3,47].entries()){
    assert(await evaluate(`(()=>{const b=document.querySelector('[data-fusion-part="${id}"]');if(!b||b.disabled)return false;b.click();return true;})()`));

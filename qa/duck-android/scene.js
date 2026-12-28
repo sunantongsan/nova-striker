@@ -5,12 +5,12 @@
    // Click the existing game's "Later" button, not a fake UI or screenshot edit.
    const b=[...document.querySelectorAll('button')].find(b=>['Later','ไว้ก่อน'].includes(b.textContent.trim())&&b.getBoundingClientRect().width>0);
    if(b)b.click();
-   delete D.mapNews;delete D.jarNews;D.landSeen=true;writeSave();
+   delete D.mapNews;delete D.jarNews;D.landSeen=2;writeSave();
    if(typeof POP_OPEN!=='undefined'&&POP_OPEN)popClose();
   },
   setup(){
    if(!window.duckReady||typeof D!=='object')throw Error('Game not ready');
-   D.name='QA isolated'; D.tut='done'; delete D.mapNews; delete D.jarNews; D.landSeen=true; if(typeof popClose==='function')popClose();
+   D.name='QA isolated'; D.tut='done'; delete D.mapNews; delete D.jarNews; D.landSeen=2; if(typeof popClose==='function')popClose();
    if(typeof tutHide==='function')tutHide(); if(typeof closeSheet==='function')closeSheet();
    D.buildings.find(b=>b.k==='hq').lv=15;
    for(const [i,k] of ['studio','forge'].entries()){
