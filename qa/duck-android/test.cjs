@@ -10,70 +10,110 @@ async function returnHome(){
  await poll(async()=>evaluate("(()=>{const el=document.querySelector('.chest-stage');if(el){const keep=el.querySelector('.chest-foot button');if(el.classList.contains('done')&&keep)keep.click();else{const b=el.querySelector('.chest:not(:disabled)');if(b)b.click();}return false;}return screen==='home';})()"),45000);
  await pause(1000);
 }
-async function customTest(){
+
+const GUNS=[4,1,2,3,5,8,20,23,21,22,25,24,28,26,27,29,43,40,47,41,44,45,42,46,48];
+const MOVES=[60,61,62,63,64,65,66,67,68,69];
+const SUITS=[10,11,12,30,31,32,50,51,52],HATS=[13,14,15,33,34,35,53,54,55],PACKS=[16,17,18,36,37,38,56,57,58];
+const EQUIPMENT=GUNS.map((gun,n)=>[SUITS[n%9],HATS[(n+3)%9],PACKS[(n+6)%9],gun,n%8,MOVES[n%10],0]);
+const WET=p=>[62,63,64,68,69].includes(p),AIR=p=>[65,66,67].includes(p);
+const TABS={gun:['Gun','อาวุธ'],suit:['Suit','ชุด'],hat:['Hat','หมวก'],pack:['Pack','เป้'],move:['Move','เคลื่อนที่'],dye:['Dye','สีตัว']};
+async function selectTab(tab){
+ const labels=JSON.stringify(TABS[tab]);
+ await poll(async()=>evaluate(`(()=>{const el=document.querySelector('#ndlab');if(!el)return false;const b=[...el.querySelectorAll('.tabs button')].find(b=>${labels}.includes(b.textContent.trim()));if(!b)return false;b.click();return true;})()`),45000);
+}
+async function partSelect(tab,id){
+ await selectTab(tab);
+ const selector=JSON.stringify('#ndlab .parts [data-part="'+id+'"]');
+ await poll(async()=>evaluate('!!document.querySelector('+selector+')'),15000);
+ assert(await evaluate(`(()=>{const root=document.querySelector('#ndlab');const b=document.querySelector(${selector});if(!b||b.classList.contains('locked'))return false;if(${JSON.stringify(tab)}==='move'){for(const el of [...root.querySelectorAll('.parts [data-part].on')]){const old=root.querySelector('.parts [data-part="'+el.dataset.part+'"]');if(old&&old.classList.contains('on'))old.click();}}const p=document.querySelector(${selector});if(!p)return false;p.click();return !!document.querySelector(${selector}+'.on');})()`),'Cannot equip '+tab+' '+id);
+}
+async function prepareCustom(){
  const initial=await evaluate("(()=>{const cs=D.buildings.filter(b=>b.k==='camp');for(const b of cs)b.lv=15;for(let i=cs.length;i<4;i++)D.buildings.push({id:D.next++,k:'camp',x:10+i*4,y:29,lv:15});D.army={};D.queue=[];D.res.honey=100000000;return armySpace();})()");
  assert.equal(initial,360);
- const designs=[['maker',60,'Land wheels'],['maker2',66,'Air propeller'],['maker3',64,'Water oars']];
- for(const [key,part,name] of designs){
-  assert.equal(await evaluate('QA.open("studio")'),true);
-  assert.equal(await evaluate("(()=>{const el=document.querySelector('#ndlab');const b=[...el.querySelectorAll('.tabs button')].find(b=>['Move','เคลื่อนที่'].includes(b.textContent.trim()));if(!b)return false;b.click();return true;})()"),true);
-  await poll(async()=>evaluate("!!document.querySelector('#ndlab .parts [data-part=\""+part+"\"]')"));
-  const choice=await evaluate(`(()=>{const root=document.querySelector('#ndlab');for(const el of [...root.querySelectorAll('.parts [data-part].on')]){const id=el.dataset.part;const now=root.querySelector('.parts [data-part="'+id+'"]');if(now&&now.classList.contains('on'))now.click();}const b=root.querySelector('.parts [data-part="${part}"]');if(!b||b.classList.contains('locked'))return false;b.click();const name=root.querySelector('.bar input');if(name){name.value=${JSON.stringify(name)};name.dispatchEvent(new Event('input'));}return !!root.querySelector('.parts [data-part="${part}"].on');})()`);
-  assert.equal(choice,true,'Movement part must be equipped via workshop');
-  await screenshot('custom-'+key+'-workshop');
-  assert.equal(await evaluate("(()=>{const b=document.querySelector('#ndlab [data-action=commit]');if(!b)return false;b.click();return true;})()"),true);
-  await poll(async()=>evaluate("(()=>{const b=document.querySelector('.pop-spend .pop-btns .green');if(!b)return false;b.click();return true;})()"),15000);
-  const craft=await poll(async()=>evaluate('(()=>{const job=designJob('+JSON.stringify(key)+');return job?{parts:job.craft.p,until:job.craft.until,start:job.craft.start}:null;})()'),15000);
-  assert.deepEqual(craft.parts.slice(5).filter(Boolean),[part]);assert(craft.until>craft.start);
-  // Test-only advance of the real research completion function. Never touch a live save.
-  const result=await evaluate(`(()=>{finishCrafts(${craft.until});const p=designOf(${JSON.stringify(key)});if(!writeSave())return null;const saved=JSON.parse(localStorage.getItem(SAVE_KEY));const persisted=${JSON.stringify(key)}==='maker'?saved.maker:saved.makers[${JSON.stringify(key)}];return {parts:p,persisted,name:designName(${JSON.stringify(key)})};})()`);
-  assert.deepEqual(result.parts,craft.parts);assert.deepEqual(result.persisted,craft.parts);assert.equal(result.name,name);
-  console.log('CUSTOM DESIGN',key,JSON.stringify(result));
-  await evaluate("(()=>{const el=document.querySelector('#ndlab');if(el)el.querySelector('.exit').click();if(typeof popClose==='function')popClose();})()");
- }
+}
+async function buildCustom(key,parts,name,tag){
+ await evaluate("QA.dismissNotice()");
+ assert.equal(await evaluate('QA.open("studio")'),true);
+ await poll(async()=>evaluate("(()=>{QA.dismissNotice();return !!document.querySelector('#ndlab .parts [data-part]');})()"),45000);
+ for(const [tab,id] of [['suit',parts[0]],['hat',parts[1]],['pack',parts[2]],['gun',parts[3]],['move',parts[5]]])await partSelect(tab,id);
+ await selectTab('dye');
+ await poll(async()=>evaluate("document.querySelectorAll('#ndlab .parts.dyes button').length===8"),15000);
+ assert(await evaluate(`(()=>{const root=document.querySelector('#ndlab'),b=root.querySelectorAll('.parts.dyes button')[${parts[4]}];if(!b)return false;b.click();const n=root.querySelector('.bar input');if(!n)return false;n.value=${JSON.stringify(name)};n.dispatchEvent(new Event('input'));return true;})()`));
+ await screenshot(tag+'-workshop');
+ assert(await evaluate("(()=>{const b=document.querySelector('#ndlab [data-action=commit]');if(!b)return false;b.click();return true;})()"));
+ await poll(async()=>evaluate("(()=>{const b=document.querySelector('.pop-spend .pop-btns .green');if(!b)return false;b.click();return true;})()"),20000);
+ const craft=await poll(async()=>evaluate('(()=>{const job=designJob('+JSON.stringify(key)+');return job?{parts:job.craft.p,until:job.craft.until,start:job.craft.start}:null;})()'),20000);
+ assert.deepEqual(craft.parts,parts);assert(craft.until>craft.start);
+ const result=await evaluate(`(()=>{finishCrafts(${craft.until});const p=designOf(${JSON.stringify(key)});if(!writeSave())return null;const saved=JSON.parse(localStorage.getItem(SAVE_KEY));const persisted=${JSON.stringify(key)}==='maker'?saved.maker:saved.makers[${JSON.stringify(key)}];return {parts:p,persisted,name:designName(${JSON.stringify(key)})};})()`);
+ assert.deepEqual(result.parts,parts);assert.deepEqual(result.persisted,parts);assert.equal(result.name,name);console.log('CUSTOM DESIGN',tag,JSON.stringify(result));
+ await evaluate("(()=>{const el=document.querySelector('#ndlab');if(el)el.querySelector('.exit').click();if(typeof popClose==='function')popClose();})()");
+}
+async function runCustomArmy(designs,tag){
  const first=await evaluate(`(()=>{
-  for(const [k] of ${JSON.stringify(designs)})if(!train(k,15))throw Error('Training failed '+k);
+  D.army={};D.queue=[];for(const d of ${JSON.stringify(designs)})if(!train(d.key,d.count))throw Error('Training failed '+d.key);
   if(armyUsed(true)!==360||armySpace()!==360)throw Error('Incorrect army housing');
-  const housing=Object.fromEntries(${JSON.stringify(designs)}.map(([k])=>[k,D.army[k]*U[k].space]));
+  const housing=Object.fromEntries(${JSON.stringify(designs)}.map(d=>[d.key,D.army[d.key]*U[d.key].space]));
   enterRaid(15);const h=R.headquarters,units={},summaries={};
-  for(const [k,part] of ${JSON.stringify(designs)}){
-   R.pick=k;const wet=part===64,pts=[];
+  for(const d of ${JSON.stringify(designs)}){
+   const k=d.key,wet=d.wet;R.pick=k;const pts=[];
    for(let y=.5;y<MAP;y++)for(let x=.5;x<MAP;x++)if(onWater(x,y)===wet&&canDeploy(x,y))pts.push([x,y]);
    pts.sort((a,b)=>Math.hypot(a[0]-h.x,a[1]-h.y)-Math.hypot(b[0]-h.x,b[1]-h.y));
    if(!pts.length)throw Error('No '+(wet?'water':'land')+' deployment for '+k);
-   units[k]=[];summaries[k]={deployed:0,flying:0,water:0,land:0,waterDistance:0,distance:0,attackers:0};
-   for(let i=0;i<15;i++){const p=pts[i%Math.min(12,pts.length)];R.pick=k;const n=R.troops.length;if(!deploy(...p))throw Error('Deployment failed '+k);const t=R.troops[n];if(!t||t.kind!==k)throw Error('Wrong troop kind');units[k].push(t);}
+   units[k]=[];summaries[k]={deployed:0,flying:0,water:0,land:0,waterDistance:0,distance:0,attackers:0,jump:0,dive:0,ferry:0};
+   for(let i=0;i<d.count;i++){const p=pts[i%Math.min(12,pts.length)];R.pick=k;const n=R.troops.length;if(!deploy(...p))throw Error('Deployment failed '+k);const t=R.troops[n];if(!t||t.kind!==k)throw Error('Wrong troop kind');units[k].push(t);}
   }
   window.qaBattle=R;window.qaCustom={units,summaries};
   const r=R;let last=0;window.qaFullFrames=[];let frameTime=performance.now();
   function observe(now){
    window.qaFullFrames.push(now-frameTime);frameTime=now;
-   if(now-last>=100||r.over){last=now;for(const [k,arr] of Object.entries(units)){const q=summaries[k];q.deployed=arr.length;q.flying=Math.max(q.flying,arr.filter(t=>!t.dead&&flies(t)&&airAlt(t)>0).length);q.water=Math.max(q.water,arr.filter(t=>!t.dead&&onWater(t.x,t.y)).length);q.land=Math.max(q.land,arr.filter(t=>!t.dead&&!onWater(t.x,t.y)&&!flies(t)).length);q.attackers=Math.max(q.attackers,arr.filter(t=>t.atk>0).length);for(const t of arr){if(t.start){const d=Math.hypot(t.x-t.start.x,t.y-t.start.y);q.distance=Math.max(q.distance,d);if(t.swim&&onWater(t.x,t.y))q.waterDistance=Math.max(q.waterDistance,d);}}}}
+   if(now-last>=100||r.over){last=now;for(const [k,arr] of Object.entries(units)){const q=summaries[k];q.deployed=arr.length;q.flying=Math.max(q.flying,arr.filter(t=>!t.dead&&flies(t)&&airAlt(t)>0).length);q.water=Math.max(q.water,arr.filter(t=>!t.dead&&onWater(t.x,t.y)).length);q.land=Math.max(q.land,arr.filter(t=>!t.dead&&!onWater(t.x,t.y)&&!flies(t)).length);q.attackers=Math.max(q.attackers,arr.filter(t=>t.atk>0).length);q.jump=Math.max(q.jump,arr.filter(t=>t.jump).length);q.dive=Math.max(q.dive,arr.filter(t=>t.dive&&t.under).length);q.ferry=Math.max(q.ferry,...arr.map(t=>t.ferry?t.ferry.length:0));for(const t of arr){if(t.start){const d=Math.hypot(t.x-t.start.x,t.y-t.start.y);q.distance=Math.max(q.distance,d);if(t.swim&&onWater(t.x,t.y))q.waterDistance=Math.max(q.waterDistance,d);}}}}
    if(!r.over)requestAnimationFrame(observe);
   }
   requestAnimationFrame(observe);
   return {housing,stats:QA.status(),map:FIELD_INDEX,designs:Object.fromEntries(Object.entries(R.makers).map(([k,m])=>[k,m.p]))};
  })()`);
- assert.equal(first.stats.deployed,45);assert.deepEqual(first.housing,{maker:120,maker2:120,maker3:120});console.log('CUSTOM DEPLOY',JSON.stringify(first));
- await screenshot('custom-battle-deploy');
+ assert.equal(first.stats.deployed,45);assert.equal(Object.values(first.housing).reduce((a,b)=>a+b,0),360);console.log('CUSTOM DEPLOY',tag,JSON.stringify(first));
+ await screenshot(tag+'-deploy');
  const check=()=>evaluate("({stats:QA.status(),movement:qaCustom.summaries})");
- let s=await poll(async()=>{const x=await check();return x.stats.damage>0?x:null;},90000);
- await screenshot('custom-battle-combat');
+ let s=await poll(async()=>{const x=await check();return x.stats.damage>0||x.stats.over?x:null;},90000);
+ await screenshot(tag+'-combat');
  const deadline=Date.now()+Math.ceil(first.stats.time*1400)+90000;
  let lastTime=s.stats.time,progress=Date.now();
- while(!s.stats.over&&Date.now()<deadline){await pause(5000);s=await check();console.log('CUSTOM BATTLE',JSON.stringify(s));if(s.stats.time<lastTime-.1){lastTime=s.stats.time;progress=Date.now();}assert(s.stats.over||Date.now()-progress<35000,'Custom battle timer stalled');}
- await screenshot('custom-battle-result');
- const frames=await evaluate("(()=>{const a=qaFullFrames.slice().sort((a,b)=>a-b);return {samples:a.length,p95:a[Math.floor(a.length*.95)],p99:a[Math.floor(a.length*.99)],max:a[a.length-1],over100ms:a.filter(t=>t>100).length};})()");
- console.log('CUSTOM FINAL',JSON.stringify({first,...s,frames}));fs.writeFileSync(dir+'/custom-result.json',JSON.stringify({first,...s,frames},null,2));
+ while(!s.stats.over&&Date.now()<deadline){await pause(5000);s=await check();console.log('CUSTOM BATTLE',tag,JSON.stringify(s));if(s.stats.time<lastTime-.1){lastTime=s.stats.time;progress=Date.now();}assert(s.stats.over||Date.now()-progress<35000,'Custom battle timer stalled');}
+ await screenshot(tag+'-result');
+ const frames=await evaluate("(()=>{const a=qaFullFrames.slice().sort((a,b)=>a-b);return {samples:a.length,p50:a[Math.floor(a.length*.5)],p95:a[Math.floor(a.length*.95)],p99:a[Math.floor(a.length*.99)],max:a[a.length-1],over100ms:a.filter(t=>t>100).length};})()");
+ console.log('CUSTOM FINAL',tag,JSON.stringify({first,...s,frames}));fs.writeFileSync(dir+'/'+tag+'-result.json',JSON.stringify({first,...s,frames},null,2));
  assert(s.stats.over&&s.stats.damage>0,'Custom battle did not finish with damage');
- for(const [k] of designs){assert.equal(s.movement[k].deployed,15);assert(s.movement[k].attackers>0,k+' did not attack');assert(s.movement[k].distance>.5,k+' did not move');}
- assert.equal(s.movement.maker.flying,0);assert.equal(s.movement.maker.water,0);assert(s.movement.maker2.flying>0,'Air duck never flew');assert(s.movement.maker3.water>0&&s.movement.maker3.waterDistance>.5,'Water duck never moved through water');
+ for(const d of designs){const q=s.movement[d.key];assert.equal(q.deployed,d.count);assert(q.attackers>0,d.key+' did not attack');assert(q.distance>.5,d.key+' did not move');if(d.air)assert(q.flying>0,d.key+' never flew');else assert.equal(q.flying,0);if(d.wet)assert(q.water>0&&q.waterDistance>.5,d.key+' never moved through water');else if(!d.air)assert.equal(q.water,0);}
  await returnHome();
 }
+async function customTest(){
+ await prepareCustom();
+ const parts=[['maker',60,'Land wheels'],['maker2',66,'Air propeller'],['maker3',64,'Water oars']];
+ for(const [key,part,name] of parts)await buildCustom(key,[10,13,16,4,0,part,0],name,'custom-'+key);
+ await runCustomArmy(parts.map(([key,part])=>({key,count:15,wet:WET(part),air:AIR(part)})),'custom-mixed');
+}
+async function equipmentTest(batch){
+ const live=await evaluate("({guns:DUCK_GUNS.slice(),moves:HOUSE_MOVES.slice(),gear:Object.keys(KIT_GEAR).map(Number).filter(i=>i<60),colors:DUCK_COLORS})");
+ assert.deepEqual([...new Set(EQUIPMENT.map(p=>p[3]))].sort((a,b)=>a-b),live.guns.slice().sort((a,b)=>a-b));
+ assert.deepEqual([...new Set(EQUIPMENT.map(p=>p[5]))].sort((a,b)=>a-b),live.moves.slice().sort((a,b)=>a-b));
+ assert.deepEqual([...new Set(EQUIPMENT.flatMap(p=>p.slice(0,3)))].sort((a,b)=>a-b),live.gear.slice().sort((a,b)=>a-b));
+ assert.equal(new Set(EQUIPMENT.map(p=>p[4])).size,live.colors);
+ await prepareCustom();
+ for(let i=batch*5;i<Math.min((batch+1)*5,EQUIPMENT.length);i++){
+  const parts=EQUIPMENT[i],tag='equipment-'+String(i).padStart(2,'0')+'-gun'+parts[3]+'-move'+parts[5];
+  await evaluate("D.res.honey=100000000");
+  await buildCustom('maker',parts,'QA equipment '+i,tag);
+  await runCustomArmy([{key:'maker',count:45,wet:WET(parts[5]),air:AIR(parts[5])}],tag);
+  assert(await evaluate("dropDesign('maker')"),'Could not clear isolated blueprint');
+ }
+}
+
 async function run(){
  if(process.argv[2]==='android'){
   const pkg='com.sunantongsan.duckclans.qa';
   const adb=(...a)=>cp.execFileSync('adb',a,{encoding:'utf8'}).trim();
+  adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');
   adb('shell','am','start','-n',pkg+'/.MainActivity');
   const pid=await poll(()=>adb('shell','pidof',pkg));
   adb('forward','tcp:9222','localabstract:webview_devtools_remote_'+pid);
@@ -104,8 +144,10 @@ async function run(){
    await pause(1000);await evaluate('QA.dismissNotice()');await pause(500);await screenshot('workshop-'+k); console.log('WORKSHOP',k,JSON.stringify(stats));
    if(k==='studio'){await evaluate("(()=>{const grid=document.querySelector('#ndlab .parts');const b=[...grid.querySelectorAll('[data-part]')].find(x=>+x.dataset.part>=40);if(b){b.scrollIntoView({block:'center'});b.click();}})()");await pause(1400);await evaluate('QA.dismissNotice()');await pause(500);await screenshot('workshop-household');}
   }
+  const equipment=process.argv.find(a=>/^--equipment-[0-4]$/.test(a));
   if(process.argv.includes('--custom-only'))await customTest();
-  if((process.argv[2]==='android'&&!process.argv.includes('--custom-only')&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--war-only'))||process.argv.includes('--combat')||process.argv.includes('--battle-only')){
+  if(equipment)await equipmentTest(Number(equipment.slice(-1)));
+  if((process.argv[2]==='android'&&!equipment&&!process.argv.includes('--custom-only')&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--war-only'))||process.argv.includes('--combat')||process.argv.includes('--battle-only')){
    for(const [kind,count] of [['prop',36],['fork',360],['fan',12]]){
     const space=await evaluate('U['+JSON.stringify(kind)+'].space');assert.equal(space*count,360,'Army must use exactly 360 housing');console.log('ARMY',kind,JSON.stringify({count,space,housing:space*count}));
     const first=await evaluate('QA.fight('+JSON.stringify(kind)+','+count+')');assert.equal(first.deployed,count);
@@ -126,7 +168,7 @@ async function run(){
     await returnHome();
    }
   }
-  if((process.argv[2]==='android'&&!process.argv.includes('--custom-only')&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--battle-only'))||process.argv.includes('--combat')||process.argv.includes('--war-only')){
+  if((process.argv[2]==='android'&&!equipment&&!process.argv.includes('--custom-only')&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--battle-only'))||process.argv.includes('--combat')||process.argv.includes('--war-only')){
    await evaluate("(()=>{const el=document.querySelector('#ndlab');if(el)el.querySelector('.exit').click();QA.dismissNotice();})()");
    const war=await evaluate('QA.war()');assert.equal(war.deployed,60);assert.equal(war.allies,20);await screenshot('war-deploy');
    const combat=await poll(async()=>{const s=await evaluate('QA.status()');console.log('WAR',JSON.stringify(s));return s.damage>0?s:null;},90000);
