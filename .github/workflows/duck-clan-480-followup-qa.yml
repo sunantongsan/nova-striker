@@ -1,4 +1,4 @@
-name: Clan 480 follow-up: force coverage and CPU profiling
+name: Clan 480 follow-up - force coverage and CPU profiling
 on:
   push:
     branches: ['wip/duck-clan-480-followup-qa']
