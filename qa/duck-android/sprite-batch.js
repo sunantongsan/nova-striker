@@ -3,16 +3,16 @@
 (function(global){
 'use strict';
 const MAX_PAGES=4,MAX_QUADS=4096,STRIDE=6;
-function create(world){
+function create(world,options){
   const layer=document.createElement('canvas'),overlay=document.createElement('canvas');
   for(const c of [layer,overlay])c.style.cssText='position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none;';
   const gl=layer.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});
   if(!gl)throw Error('WebGL unavailable');
   const g=overlay.getContext('2d'),scratch=document.createElement('canvas'),sg=scratch.getContext('2d');
-  const size=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
-  if(size<1024||gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<MAX_PAGES)throw Error('Insufficient texture capacity');
+  const size=Math.min(options?.pageSize||2048,2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  if(size<128||gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<MAX_PAGES)throw Error('Insufficient texture capacity');
   const info=gl.getExtension('WEBGL_debug_renderer_info');
-  const stats={backend:'webgl1',renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),vendor:info?gl.getParameter(info.UNMASKED_VENDOR_WEBGL):gl.getParameter(gl.VENDOR),frames:0,sprites:0,drawCalls:0,uploads:0,hits:0,bytes:0,fallbacks:0,contextLosses:0,errors:[],directPoses:0,peakBatch:0,pageSize:size,software:false,overlay:true};
+  const stats={backend:'webgl1',renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),vendor:info?gl.getParameter(info.UNMASKED_VENDOR_WEBGL):gl.getParameter(gl.VENDOR),frames:0,sprites:0,drawCalls:0,uploads:0,uploadBytes:0,hits:0,bytes:0,recycles:0,downsampled:0,fallbacks:0,contextLosses:0,errors:[],directPoses:0,peakBatch:0,pageSize:size,software:false,overlay:true};
   stats.software=/swiftshader|llvmpipe|software|softpipe/i.test(stats.renderer);
   function shader(kind,src){const s=gl.createShader(kind);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   const p=gl.createProgram();
@@ -35,24 +35,36 @@ function create(world){
   function setupTexture(t,slot){gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}
   setupTexture(blank,0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
   for(let i=0;i<MAX_PAGES;i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,blank);}
-  function newPage(){if(pages.length>=MAX_PAGES)return null;const q={id:pages.length,t:gl.createTexture(),x:0,y:0,row:0};setupTexture(q.t,q.id);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null);pages.push(q);stats.bytes+=size*size*4;return q;}
+  function newPage(){if(pages.length>=MAX_PAGES)return null;const q={id:pages.length,t:gl.createTexture(),x:0,y:0,row:0,generation:0,used:0};setupTexture(q.t,q.id);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null);pages.push(q);stats.bytes+=size*size*4;return q;}
   function allocate(w,h){
     if(w>size||h>size)return null;
     for(let i=0;i<=pages.length;i++){
-      const q=pages[i]||newPage();if(!q)return null;let x=q.x,y=q.y,row=q.row;
+      const q=pages[i]||newPage();if(!q)break;let x=q.x,y=q.y,row=q.row;
       if(x+w>size){x=0;y+=row;row=0;}if(y+h>size)continue;
-      q.x=x+w;q.y=y;q.row=Math.max(row,h);return {q,x,y};
-    }return null;
+      q.x=x+w;q.y=y;q.row=Math.max(row,h);q.used=stats.frames;return {q,x,y};
+    }
+    // All shelves full: submit pending ordered sprites before any reuse.
+    // Old entries retain page-generation IDs and are lazily invalidated.
+    if(!pages.length)return null;
+    flush();const q=pages.reduce((a,b)=>b.used<a.used?b:a);
+    q.generation++;q.x=w;q.y=0;q.row=h;q.used=stats.frames;stats.recycles++;
+    return {q,x:0,y:0};
   }
-  function source(im,sx,sy,sw,sh){
+  function source(im,sx,sy,sw,sh,physical){
     let map=cache.get(im);if(!map){map=new Map();cache.set(im,map);}
-    const key=[sx,sy,sw,sh].join(','),old=map.get(key);if(old){stats.hits++;return old;}
-    const w=Math.ceil(sw),h=Math.ceil(sh),a=allocate(w+2,h+2);if(!a)return null;
+    // Use a quantized resolution based on actual transformed screen pixels.
+    // In overview a tiny duck should not reserve a full HD frame. On zoom
+    // demand the next sharper bucket, never upscale a source crop.
+    const maxSource=Math.max(sw,sh),bucket=Math.min(size-2,Math.max(32,2**Math.ceil(Math.log2(Math.max(1,physical)*1.25))));
+    const scale=Math.min(1,bucket/maxSource),w=Math.max(1,Math.ceil(sw*scale)),h=Math.max(1,Math.ceil(sh*scale));
+    const key=[sx,sy,sw,sh,w,h].join(','),old=map.get(key);
+    if(old&&old.generation===pages[old.id].generation){stats.hits++;pages[old.id].used=stats.frames;return old;}
+    const a=allocate(w+2,h+2);if(!a)return null;
     scratch.width=w;scratch.height=h;sg.drawImage(im,sx,sy,sw,sh,0,0,w,h);
     gl.activeTexture(gl.TEXTURE0+a.q.id);gl.bindTexture(gl.TEXTURE_2D,a.q.t);
     gl.texSubImage2D(gl.TEXTURE_2D,0,a.x+1,a.y+1,gl.RGBA,gl.UNSIGNED_BYTE,scratch);
-    const r={id:a.q.id,u0:(a.x+1.5)/size,v0:(a.y+1.5)/size,u1:(a.x+w+.5)/size,v1:(a.y+h+.5)/size};
-    map.set(key,r);stats.uploads++;return r;
+    const r={id:a.q.id,generation:a.q.generation,u0:(a.x+1.5)/size,v0:(a.y+1.5)/size,u1:(a.x+w+.5)/size,v1:(a.y+h+.5)/size};
+    map.set(key,r);stats.uploads++;stats.uploadBytes+=w*h*4;if(scale<1)stats.downsampled++;return r;
   }
   function flush(){if(!count)return;gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,data.subarray(0,count*6*STRIDE));gl.drawArrays(gl.TRIANGLES,0,count*6);stats.drawCalls++;stats.peakBatch=Math.max(stats.peakBatch,count);count=0;}
   function fail(reason){stats.fallbacks++;if(stats.errors.length<8)stats.errors.push(String(reason));failed=true;}
@@ -71,7 +83,7 @@ function create(world){
     dx+=(cx-sx)*dw/sw;dy+=(cy-sy)*dh/sh;dw*= (ex-cx)/sw;dh*= (ey-cy)/sh;sx=cx;sy=cy;sw=ex-cx;sh=ey-cy;
     const m=g.getTransform(),x0=m.a*dx+m.c*dy+m.e,y0=m.b*dx+m.d*dy+m.f,x1=x0+m.a*dw,y1=y0+m.b*dw,x2=x0+m.c*dh,y2=y0+m.d*dh,x3=x1+m.c*dh,y3=y1+m.d*dh;
     if(Math.max(x0,x1,x2,x3)<0||Math.min(x0,x1,x2,x3)>layer.width||Math.max(y0,y1,y2,y3)<0||Math.min(y0,y1,y2,y3)>layer.height)return;
-    let r;try{r=source(im,sx,sy,sw,sh);}catch(e){return nativeImage(all,e.message);}
+    let r;try{r=source(im,sx,sy,sw,sh,Math.max(Math.hypot(x1-x0,y1-y0),Math.hypot(x2-x0,y2-y0)));}catch(e){return nativeImage(all,e.message);}
     if(!r)return nativeImage(all,'GPU texture atlas budget exceeded');
     if(count>=MAX_QUADS)flush();
     let at=count*6*STRIDE,alpha=g.globalAlpha;
