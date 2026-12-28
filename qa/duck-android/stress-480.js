@@ -7,9 +7,19 @@
  const recipes=[[1,0,3,19,43,47],[1,2,29,20,24,48],[1,4,3,25,26,27]];
  const rawBase=catBase,rawTick=turretTick,rawVolley=kitVolley,rawDraw=drawTurret,rawScene=drawScene,rawLanding=landingOk;
  const rawGuardTick=nestGuardUnitTick;let state=null;
+ // Stage-only inclusive CPU profiling, sampled by calls. Nested timings must
+ // not be summed as independent time. GPU/raster stalls are not measured.
+ function timed(label,fn,self,args){const r=state; if(!r||R!==r.raid)return fn.apply(self,args);
+   const start=performance.now();try{return fn.apply(self,args);}finally{const delta=performance.now()-start;const p=r.profile[label]||(r.profile[label]={calls:0,ms:0,max:0});p.calls++;p.ms+=delta;p.max=Math.max(p.max,delta);}}
+ const priorRaid=raidTick,priorPath=searchPath,priorDrawTroop=drawTroop,priorTroop=troopTick,priorShot=shotTick;
+ raidTick=function(){return timed('raidTick',priorRaid,this,arguments);};
+ searchPath=function(){return timed('searchPath',priorPath,this,arguments);};
+ drawTroop=function(){return timed('drawTroop',priorDrawTroop,this,arguments);};
+ troopTick=function(){return timed('troopTick',priorTroop,this,arguments);};
+ shotTick=function(){return timed('shotTick',priorShot,this,arguments);};
  function defense(b){return B[b.k].kind==='defense';}
  function stats(){let r=state; if(!r||!R)return null;
-  return {scenario:r.scenario,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
+  return {scenario:r.scenario,profile:r.profile,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
  function summary(frames){let a=frames.slice().sort((a,b)=>a-b);return{samples:a.length,p50:a[Math.floor(a.length*.5)]||0,p95:a[Math.floor(a.length*.95)]||0,p99:a[Math.floor(a.length*.99)]||0,max:a[a.length-1]||0,over50ms:a.filter(x=>x>50).length,over100ms:a.filter(x=>x>100).length,over250ms:a.filter(x=>x>250).length};}
  function fixture(n){
   const b=rawBase(n),list=[{id:1,k:'hq',lv:15,x:0,y:0},{id:2,k:'forge',lv:11,x:0,y:0},{id:3,k:'alliance',lv:5,x:0,y:0}];let id=4,at=0;
@@ -49,13 +59,13 @@
  kitVolley=function(from,target,id,power,side){rawVolley.apply(this,arguments);if(state&&R===state.raid&&from.k&&from.kit&&defense(from)){hit(state.custom,from.id,id);mark(state,from);}};
  turretTick=function(b,dt){
   let r=state,active=r&&R===r.raid&&defense(b),prev=active&&b.fire,gun=active&&!b.kit&&FusionLab.mounted(b)[b.fusionCursor||0],before=gun&&R.fusionShots&&R.fusionShots[gun]||0;
-  rawTick.apply(this,arguments);
+  timed('turretTick',rawTick,this,arguments);
   if(!active)return;
   if(!b.kit&&b.fire&&b.fire!==prev){r.original[b.id]=(r.original[b.id]||0)+1;mark(r,b);}
   if(gun&&R.fusionShots&&(R.fusionShots[gun]||0)>before){hit(r.mount,b.id,gun);mark(r,b);}
  };
  drawTurret=function(b,c,dead,atHome){rawDraw.apply(this,arguments);if(state&&R===state.raid&&screen==='raid'&&!dead&&defense(b)){state.drawn[b.id]=true;state.drawCount++;}};
- drawScene=function(){if(state&&R===state.raid&&screen==='raid'){state.drawCount=0;rawScene.apply(this,arguments);state.peak.visible=Math.max(state.peak.visible,state.drawCount);return;}return rawScene.apply(this,arguments);};
+ drawScene=function(){if(state&&R===state.raid&&screen==='raid'){state.drawCount=0;timed('drawScene',rawScene,this,arguments);state.peak.visible=Math.max(state.peak.visible,state.drawCount);return;}return rawScene.apply(this,arguments);};
  function overview(){const b=layoutBounds(R.buildings),z=Math.min(view.w/(b.right-b.left+8),view.h/(b.bottom-b.top+8));cam.s=z;cam.x=-(b.left+b.right)/2*z;cam.y=-(b.top+b.bottom-3)/2*z;dirty=true;}
  function focus(){let a=R.troops.filter(t=>t.side==='duck'&&!t.dead);if(!a.length)return;let m=a.reduce((p,t)=>({x:p.x+t.x/a.length,y:p.y+t.y/a.length}),{x:0,y:0});centerCamera(34,m);dirty=true;}
  function loadArmor(){ // Load real assets before deployment. This is read-only.
@@ -70,7 +80,7 @@
  function open(scenario,designs,pressure){
   if(screen!=='home'||state&&state.raid&&!state.raid.over)throw Error('Fresh isolated home required');
   if(!['mixed','mixed-raid','land','air','water'].includes(scenario))throw Error('Unknown stress');
-  const r=state={scenario,designs,pressure,starting:true,startingOrRaid:true,frames:[],heavyFrames:[],lastFire:{},original:{},custom:{},mount:{},drawn:{},guardSeen:{},guardAttacks:{},errors:[],peak:{guardLiving:0,visible:0,activeTowers:0,shots:0,fx:0,living:0,attacking:0},drawCount:0};
+  const r=state={scenario,designs,pressure,starting:true,startingOrRaid:true,profile:{},frames:[],heavyFrames:[],lastFire:{},original:{},custom:{},mount:{},drawn:{},guardSeen:{},guardAttacks:{},errors:[],peak:{guardLiving:0,visible:0,activeTowers:0,shots:0,fx:0,living:0,attacking:0},drawCount:0};
   D.army={};D.queue=[];D.res.honey=100000000;
   let hangar=D.buildings.find(b=>b.k==='hangar');if(!hangar){hangar={id:D.next++,k:'hangar',lv:12,x:2,y:2};D.buildings.push(hangar);}hangar.lv=12;
   for(const b of D.buildings.filter(b=>b.k==='barracks'))b.lv=15;

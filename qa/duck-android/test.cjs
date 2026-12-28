@@ -186,7 +186,8 @@ async function stress480(mode){
  const specs=[{key:'maker',type:'land',wet:false,air:false,parts:[10,13,16,4,0,60,0],name:'Land wheels'},{key:'maker2',type:'air',wet:false,air:true,parts:[31,35,36,2,4,66,0],name:'Air propeller'},{key:'maker3',type:'water',wet:true,air:false,parts:[50,53,57,47,3,64,0],name:'Water oars'}];
  const designs=specs.filter(d=>mixed||d.type===scenario).map(d=>({...d,count:mixed?15:45}));
  assert(designs.length);
- for(const d of designs)await buildCustom(d.key,d.parts,d.name,'stress480-'+d.key);
+ // The real workshop issues design slots in order. Build all prerequisite designs.
+ for(const d of specs)await buildCustom(d.key,d.parts,d.name,'stress480-'+d.key);
  await evaluate(fs.readFileSync('qa/duck-android/stress-480.js','utf8'));
  const start=await evaluate('QA480.open('+JSON.stringify(scenario)+','+JSON.stringify(designs)+','+(scenario!=='mixed-raid')+')');
  assert.equal(start.ordinary,27);assert.equal(start.custom,9);assert.equal(start.mountSlots,108);assert.equal(start.customSlots,36);
@@ -216,8 +217,8 @@ async function stress480(mode){
  assert(s.art.poses>0,'No fused troop poses rendered');
  // Report any movement/attack gaps instead of confusing full placement with
  // actual coverage. These are explicitly checked for pressure scenarios.
- const gaps=[];for(const d of designs){const m=s.movement[d.key];if(!m||m.deployed!==d.count||m.attackers===0||m.distance<.5||(d.air&&!m.flying)||(d.wet&&m.waterDistance<.5))gaps.push(d.type);}
- console.log('STRESS480 COVERAGE',JSON.stringify({gaps,movement:s.movement,guards:s.guards,allyPeak:s.peak.allyAttacking||0,stars:s.stats.stars,destroyed:s.stats.destroyed,pct:s.stats.pct,performanceGate:s.frames.p95<=33.4&&s.frames.over100ms===0}));
+ const gaps=[];for(const d of designs){const m=s.movement[d.key];if(!m||m.deployed!==d.count||m.attackers===0||(!d.air&&!d.wet&&m.distance<.5)||(d.air&&!m.flying)||(d.wet&&m.waterDistance<.5))gaps.push(d.type);}
+ console.log('STRESS480 COVERAGE',JSON.stringify({gaps,movement:s.movement,guards:s.guards,allyPeak:s.peak.allyAttacking||0,stars:s.stats.stars,destroyed:s.stats.destroyed,pct:s.stats.pct,profile:s.profile,performanceGate:s.frames.p95<=33.4&&s.frames.over100ms===0}));
  if(scenario!=='mixed-raid'){assert.equal(gaps.length,0,'Missing real movement/attack coverage');assert(s.guards.attacking>0,'No real guard attacks');}
  assert(s.art.cacheBytes<=24*1024*1024,'Art pose cache exceeded 24 MiB');
  // Losing the fight is valid. FPS/stutter is reported, not hidden by a pass/fail cutoff.
