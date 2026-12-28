@@ -49,6 +49,8 @@ jobs:
             mode: --battle-only
           - api: 35
             mode: --war-only
+          - api: 35
+            mode: --custom-only
     if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -114,7 +116,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [--battle-only, --war-only]
+        mode: [--battle-only, --war-only, --custom-only]
     if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -151,6 +153,7 @@ jobs:
           trap 'kill "$P1" "$P2" || true' EXIT
           for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:8766/duck-war/v1/health >/dev/null; then break; fi; sleep 1; done
           curl -fsS http://127.0.0.1:8766/duck-war/v1/health >/dev/null || { cat /tmp/duck-qa-server.log; exit 1; }
+          if [ '${{ matrix.mode }}' = '--custom-only' ]; then node qa/duck-android/custom-server.cjs "$PWD/island-staging-server"; fi
           SHOTS="$RUNNER_TEMP/browser-combat" node qa/duck-android/test.cjs browser ${{ matrix.mode }}
       - uses: actions/upload-artifact@v4
         if: always()
