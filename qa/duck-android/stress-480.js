@@ -88,7 +88,25 @@
    for(const b of list.filter(b=>['hq','forge','alliance'].includes(b.k)))assigned.get(1).push(b);
    const defs=list.filter(defense);
    defs.forEach((b,i)=>assigned.get(nodes[i%9].z).push(b));
-   list.filter(b=>b!==hq&&!defense(b)&&!['forge','alliance'].includes(b.k)).forEach((b,i)=>assigned.get(selected[i%8].z).push(b));
+   // The market and royal maps have opposite landing directions. Place the
+   // shelters on six distinct approach plots, not by arbitrary x-y ordering.
+   // Evaluate real terrain/landing geometry once, outside the combat loop.
+   const starts=[];
+   for(let y=.5;y<m.size;y++)for(let x=.5;x<m.size;x++){
+     if(landingTile(m,x,y)&&!m.terrain[Math.floor(y)*m.size+Math.floor(x)])starts.push({x,y});
+   }
+   if(!starts.length)throw Error('No dry starting strip for point-map fixture');
+   const distToStart=(x,y)=>Math.sqrt(starts.reduce((d,p)=>Math.min(d,(x-p.x)**2+(y-p.y)**2),Infinity));
+   const approach=selected.map(n=>({...n,approach:distToStart(n.x,n.y)})).sort((a,b)=>a.approach-b.approach||a.z-b.z);
+   const shelters=list.filter(b=>b.k==='bunker');
+   const eligible=approach.filter(n=>assigned.get(n.z).length<plotCap(m,n.z,15));
+   if(eligible.length<shelters.length)throw Error('Insufficient distinct approach plots for bunkers');
+   shelters.forEach((b,i)=>assigned.get(eligible[i].z).push(b));
+   list.filter(b=>b!==hq&&!defense(b)&&!['forge','alliance','bunker'].includes(b.k)).forEach((b,i)=>{
+     const rotated=selected.slice(i%selected.length).concat(selected.slice(0,i%selected.length));
+     const n=rotated.find(p=>assigned.get(p.z).length<plotCap(m,p.z,15));
+     if(!n)throw Error('Insufficient economy building plot capacity');assigned.get(n.z).push(b);
+   });
    for(const n of nodes){
      const a=assigned.get(n.z);
      if(a.length>plotCap(m,n.z,15)+Number(n.z===1))throw Error('Plot capacity '+n.z);
@@ -104,7 +122,7 @@
        Object.assign(b,best);for(let Y=b.y;Y<b.y+sz;Y++)for(let X=b.x;X<b.x+sz;X++)used[Y*m.size+X]=1;
      }
    }
-   state.nodeLayout={size:m.size,points:nodes.map(n=>({...n,defenses:assigned.get(n.z).filter(defense).map(b=>b.id),buildings:assigned.get(n.z).map(b=>b.id)}))};
+   state.nodeLayout={size:m.size,landingCells:starts.length,points:nodes.map(n=>({...n,approachDistance:distToStart(n.x,n.y),defenses:assigned.get(n.z).filter(defense).map(b=>b.id),bunkers:assigned.get(n.z).filter(b=>b.k==='bunker').map(b=>({id:b.id,x:b.x,y:b.y,approachDistance:distToStart(b.x+1,b.y+1)})),buildings:assigned.get(n.z).map(b=>b.id)}))};
    if(state.nodeLayout.points.some(n=>n.defenses.length!==4))throw Error('Four defenses per node requirement');
    return list;
  }
@@ -264,7 +282,7 @@
   r.peak.living=total+allies.length;
   function useAid(living){
     if(!living.length||R.over||!R.tacPack.length||R.aidClock<R.tacNext)return;
-    const front=living.slice().sort((a,b)=>(b.x-b.y)-(a.x-a.y)),lead=front[0];
+    const front=living.slice().sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y)),lead=front[0];
     // Maximize coverage of a single circle, not each unit's position.
     const at=front.slice(0,Math.max(1,Math.ceil(front.length/3))).reduce((p,t,_,arr)=>({x:p.x+t.x/arr.length,y:p.y+t.y/arr.length}),{x:0,y:0});
     const loc=living.some(t=>Math.hypot(t.x-at.x,t.y-at.y)<4)?at:lead;
@@ -294,7 +312,7 @@
     if(r.march){
      const m=r.marchMeasure;m.activeSum+=r.active;m.activeSamples++;if(r.active>0){m.contactSamples++;m.contactActiveSum+=r.active;}
      if(living.length&&now-previousFollow>900){
-       previousFollow=now;const ordered=living.slice().sort((a,b)=>(b.x-b.y)-(a.x-a.y)),front=ordered.slice(0,Math.max(1,Math.ceil(ordered.length/3)));
+       previousFollow=now;const ordered=living.slice().sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y)),front=ordered.slice(0,Math.max(1,Math.ceil(ordered.length/3)));
        const at=front.reduce((a,t)=>({x:a.x+t.x/front.length,y:a.y+t.y/front.length}),{x:0,y:0});
        if(!anchor||Math.hypot(at.x-anchor.x,at.y-anchor.y)>3){centerCamera(34,at);anchor=at;m.cameraMoves++;dirty=true;}
      }
