@@ -55,11 +55,11 @@
    sentRevision=layoutRevision;
    const key=SAVE_KEY+'.island-connected-stage.v1';
    if(localStorage.getItem(key))throw Error('War journal is not fresh');
-   window.qaWarBefore=JSON.stringify({army:D.army,res:D.res,medals:D.medals,stars:D.stars});
-   window.qaWarClient=DuckIslandConnected.create({call:(n,p)=>raidCall(n,p),storage:localStorage,key,nonce:()=>crypto.randomUUID()});
+   window.qaWarClient=DuckIslandConnected({call:(n,p)=>raidCall(n,p),storage:localStorage,key,nonce:()=>crypto.randomUUID()});
    const st=await qaWarClient.state();if(st.war.status!=='active'||!st.war.eligible)throw Error('Invalid war fixture '+JSON.stringify(st.war));
    const ticket=await qaWarClient.mutate('islandWarStart',{army:{fork:40}});
    const j=qaWarClient.journal().battle;
+   window.qaWarBefore=JSON.stringify({army:D.army,res:D.res,medals:D.medals,stars:D.stars});
    enterRaid(0,{...ticket.battle,localDeadline:j.deadline});
    window.qaBattle=R;
    if(R.ally.length!==20)throw Error('Expected 20 allies '+R.ally.length);
