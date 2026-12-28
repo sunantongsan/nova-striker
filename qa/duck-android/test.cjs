@@ -139,37 +139,38 @@ async function equipmentTest(batch){
 }
 
 
-async function stress49(mode){
- const scenario=mode.slice('--stress49-'.length),mixed=scenario.startsWith('mixed');
+async function stress36(mode){
+ const scenario=mode.slice('--stress36-'.length),mixed=scenario.startsWith('mixed');
  await prepareCustom();
  const designs=mixed?[{key:'maker',count:15,wet:false},{key:'maker2',count:15,wet:false},{key:'maker3',count:15,wet:true}]:[{key:scenario,count:scenario==='fork'?360:36,wet:false}];
  if(mixed){
   const parts=[[10,13,16,4,0,60,0],[31,35,36,2,4,66,0],[50,53,57,47,3,64,0]];
-  for(const [i,d] of designs.entries())await buildCustom(d.key,parts[i],['Land wheels','Air propeller','Water oars'][i],'stress49-'+d.key);
+  for(const [i,d] of designs.entries())await buildCustom(d.key,parts[i],['Land wheels','Air propeller','Water oars'][i],'stress36-'+d.key);
  }
- await evaluate(fs.readFileSync('qa/duck-android/stress-49.js','utf8'));
- const start=await evaluate('QA49.open('+JSON.stringify(scenario)+','+JSON.stringify(designs)+','+(scenario!=='mixed-raid')+')');
- assert.equal(start.ordinary,40);assert.equal(start.custom,9);assert.equal(start.mountSlots,160);assert.equal(start.customSlots,36);
+ await evaluate(fs.readFileSync('qa/duck-android/stress-36.js','utf8'));
+ const start=await evaluate('QA36.open('+JSON.stringify(scenario)+','+JSON.stringify(designs)+','+(scenario!=='mixed-raid')+')');
+ assert.equal(start.ordinary,27);assert.equal(start.custom,9);assert.equal(start.mountSlots,108);assert.equal(start.customSlots,36);
  assert.equal(Object.values(start.housing).reduce((a,b)=>a+b,0),360);
- console.log('STRESS49 FIXTURE',JSON.stringify(start));
- await poll(()=>evaluate('QA49.loadArmor()'),90000);
- await pause(750);await screenshot('stress49-'+scenario+'-base');
- const deployed=await evaluate('QA49.deployAll()');assert.equal(deployed.stats.deployed,designs.reduce((a,d)=>a+d.count,0));
- console.log('STRESS49 DEPLOY',JSON.stringify(deployed));await screenshot('stress49-'+scenario+'-deploy');
+ console.log('STRESS36 FIXTURE',JSON.stringify(start));
+ await poll(()=>evaluate('QA36.loadArmor()'),90000);
+ await pause(750);await screenshot('stress36-'+scenario+'-base');
+ const deployed=await evaluate('QA36.deployAll()');assert.equal(deployed.stats.deployed,designs.reduce((a,d)=>a+d.count,0));
+ console.log('STRESS36 DEPLOY',JSON.stringify(deployed));await screenshot('stress36-'+scenario+'-deploy');
  const deadline=Date.now()+Math.ceil(deployed.stats.time*1400)+90000;
  let s=deployed,last=Date.now(),time=deployed.stats.time,shot=false,zoomed=false;
  while(!s.stats.over&&Date.now()<deadline){
-  await pause(2000);s=await evaluate('QA49.stats()');
-  console.log('STRESS49 PROGRESS',JSON.stringify({stats:s.stats,peak:s.peak,rendered:s.rendered,fire:{towers:s.fire.allTowers,original:s.fire.original,custom:s.fire.custom,mountTowers:s.fire.mountTowers,mountSockets:s.fire.mountSockets,customSockets:s.fire.customSockets},frames:s.frames,heavyFrames:s.heavyFrames,art:s.art}));
-  if(!shot&&(s.peak.shots>0||s.fire.allTowers>0)){shot=true;await screenshot('stress49-'+scenario+'-combat');}
-  if(!zoomed&&s.frames.samples>=100&&s.peak.activeTowers>0&&!s.stats.over){zoomed=true;await evaluate('QA49.focus()');await pause(500);await screenshot('stress49-'+scenario+'-zoom');}
+  await pause(2000);s=await evaluate('QA36.stats()');
+  console.log('STRESS36 PROGRESS',JSON.stringify({stats:s.stats,peak:s.peak,rendered:s.rendered,fire:{towers:s.fire.allTowers,original:s.fire.original,custom:s.fire.custom,mountTowers:s.fire.mountTowers,mountSockets:s.fire.mountSockets,customSockets:s.fire.customSockets},frames:s.frames,heavyFrames:s.heavyFrames,art:s.art}));
+  if(!shot&&(s.peak.shots>0||s.fire.allTowers>0)){shot=true;await screenshot('stress36-'+scenario+'-combat');}
+  if(!zoomed&&s.frames.samples>=100&&s.peak.activeTowers>0&&!s.stats.over){zoomed=true;await evaluate('QA36.focus()');await pause(500);await screenshot('stress36-'+scenario+'-zoom');}
   if(s.stats.time<time-.1){time=s.stats.time;last=Date.now();}
   assert(s.stats.over||Date.now()-last<35000,'Battle timer stalled');
  }
- s=await evaluate('QA49.stats()');
- await screenshot('stress49-'+scenario+'-result');
- fs.writeFileSync(dir+'/stress49-'+scenario+'-result.json',JSON.stringify(s,null,2));console.log('STRESS49 FINAL',JSON.stringify(s));
- assert(s.stats.over,'Battle did not finish');assert.equal(s.rendered,49,'Not all 49 defenses entered actual renderer');
+ s=await evaluate('QA36.stats()');
+ await screenshot('stress36-'+scenario+'-result');
+ fs.writeFileSync(dir+'/stress36-'+scenario+'-result.json',JSON.stringify(s,null,2));console.log('STRESS36 FINAL',JSON.stringify(s));
+ assert(s.stats.over,'Battle did not finish');assert.equal(s.rendered,36,'Not all 36 defenses entered actual renderer');
+ assert.equal(s.guards.housing,30,'Guard roster capacity changed');if(scenario!=='mixed-raid'){assert(s.guards.activated&&s.guards.observed>0,'Clan nest defenders never activated');}
  assert(s.fire.allTowers>0&&s.fire.mountTowers>0&&s.fire.custom>0,'Insufficient genuine defensive attacks');
  assert(s.frames.samples>0&&s.peak.shots>0,'No real combat frame data');
  if(mixed)assert(s.art.poses>0,'No fused troop poses rendered');
@@ -207,7 +208,7 @@ async function run(){
   await poll(()=>evaluate('!!window.duckReady'),120000);
   await evaluate(scene);
   console.log('SETUP',await evaluate('QA.setup()'));
-  const stress=process.argv.find(a=>/^--stress49-(mixed-raid|mixed|fork|prop)$/.test(a));if(stress){await stress49(stress);return;}
+  const stress=process.argv.find(a=>/^--stress36-(mixed-raid|mixed|fork|prop)$/.test(a));if(stress){await stress36(stress);return;}
   for(const k of ['studio','forge']){
    assert.equal(await evaluate('QA.open('+JSON.stringify(k)+')'),true);
    const stats=await poll(async()=>{const s=await evaluate('QA.icons()');console.log('ART',k,s.cards,s.painted,s.viewportCoverage,s.cardArea,s.atlases);return s.cards>0&&s.painted===s.cards&&s.viewportCoverage>=.90&&s.cardArea>100&&Object.values(s.atlases).every(Boolean)?s:null;},45000);
