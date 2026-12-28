@@ -19,4 +19,11 @@ if(!code.includes('var RAID_SERVER='))throw Error('Unsupported client');
 const replaced=code.replace(/var RAID_SERVER=\{[^\n]+\};/, 'var RAID_SERVER='+JSON.stringify({enabled:true,url})+';');
 if(replaced===code)throw Error('Could not configure local test endpoint');
 fs.writeFileSync(file,workshop.inject(replaced)+'\n;'+fs.readFileSync(path.join(root,'clan-island/workshop-icons.js'),'utf8')+'\n;window.DUCK_ISLAND_CONNECTED_STAGE=true;\n'+fs.readFileSync(path.join(root,'clan-island/connected.js'),'utf8'));
+// Load compatibility only in the staged bundle. Do not change the source or live manifest.
+const compat='webview-compat.js';
+fs.copyFileSync(path.join(root,'clan-island',compat),path.join(output,compat));
+const html=path.join(output,'index.html');
+const original=fs.readFileSync(html,'utf8');
+if(!original.includes('<head>'))throw Error('Missing staging page head');
+fs.writeFileSync(html,require('./duck-webview-css.cjs').withFallbacks(original).replace('<head>','<head><script src="'+compat+'"></script>'));
 console.log(output);

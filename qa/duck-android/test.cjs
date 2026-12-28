@@ -35,27 +35,33 @@ async function run(){
   console.log('SETUP',await evaluate('QA.setup()'));
   for(const k of ['studio','forge']){
    assert.equal(await evaluate('QA.open('+JSON.stringify(k)+')'),true);
-   const stats=await poll(async()=>{const s=await evaluate('QA.icons()');console.log('ART',k,s.cards,s.painted,s.atlases);return s.cards>0&&s.painted===s.cards&&Object.values(s.atlases).every(Boolean)?s:null;},45000);
+   const stats=await poll(async()=>{const s=await evaluate('QA.icons()');console.log('ART',k,s.cards,s.painted,s.viewportCoverage,s.cardArea,s.atlases);return s.cards>0&&s.painted===s.cards&&s.viewportCoverage>=.90&&s.cardArea>100&&Object.values(s.atlases).every(Boolean)?s:null;},45000);
    await pause(1000);await evaluate('QA.dismissNotice()');await pause(500);await screenshot('workshop-'+k); console.log('WORKSHOP',k,JSON.stringify(stats));
    if(k==='studio'){await evaluate("(()=>{const grid=document.querySelector('#ndlab .parts');const b=[...grid.querySelectorAll('[data-part]')].find(x=>+x.dataset.part>=40);if(b){b.scrollIntoView({block:'center'});b.click();}})()");await pause(1400);await evaluate('QA.dismissNotice()');await pause(500);await screenshot('workshop-household');}
   }
-  if(process.argv[2]==='android'||process.argv.includes('--combat')){
+  if((process.argv[2]==='android'&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--war-only'))||process.argv.includes('--combat')||process.argv.includes('--battle-only')){
    for(const [kind,count] of [['fork',360],['fan',12]]){
     const first=await evaluate('QA.fight('+JSON.stringify(kind)+','+count+')');assert.equal(first.deployed,count);
     await screenshot('battle-'+kind+'-deploy');
     const changed=await poll(async()=>{const s=await evaluate('QA.status()');console.log('BATTLE',kind,JSON.stringify(s));return s.damage>0&&(s.living<count||s.shots>0||s.destroyed>0)?s:null;},90000);
     await screenshot('battle-'+kind+'-combat');
-    let final=changed;const deadline=Date.now()+240000;
-    while(!final.over&&Date.now()<deadline){await pause(5000);final=await evaluate('QA.status()');console.log('BATTLE',kind,JSON.stringify(final));}
+    let final=changed;
+    assert(Number.isFinite(first.time)&&first.time>0&&first.time<=900,'Invalid battle timer');
+    const deadline=Date.now()+Math.ceil(first.time*1000*1.4)+90000;
+    let lastProgress=Date.now(),lastTime=final.time;
+    while(!final.over&&Date.now()<deadline){await pause(5000);final=await evaluate('QA.status()');console.log('BATTLE',kind,JSON.stringify(final));if(final.time<lastTime-.1){lastProgress=Date.now();lastTime=final.time;}assert(final.over||Date.now()-lastProgress<35000,'Battle timer stopped advancing');}
     await screenshot('battle-'+kind+'-result');
     fs.writeFileSync(dir+'/battle-'+kind+'-result.json',JSON.stringify({initial:first,combat:changed,final},null,2));
     assert(final.over,'Battle did not finish in allowed wall clock');assert(final.damage>0,'No damage');
     await evaluate('goHome()');await pause(2000);
    }
+  }
+  if((process.argv[2]==='android'&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--battle-only'))||process.argv.includes('--combat')||process.argv.includes('--war-only')){
+   await evaluate("(()=>{const el=document.querySelector('#ndlab');if(el)el.querySelector('.exit').click();QA.dismissNotice();})()");
    const war=await evaluate('QA.war()');assert.equal(war.deployed,60);assert.equal(war.allies,20);await screenshot('war-deploy');
    const combat=await poll(async()=>{const s=await evaluate('QA.status()');console.log('WAR',JSON.stringify(s));return s.damage>0?s:null;},90000);
    await screenshot('war-combat');
-   const result=await poll(()=>evaluate('QA.warResult()'),240000);await screenshot('war-result');
+   const result=await poll(()=>evaluate('QA.warResult()'),Math.ceil(Math.max(420,war.stats.time)*1400)+90000);await screenshot('war-result');
    fs.writeFileSync(dir+'/war-result.json',JSON.stringify({war,combat,...result},null,2));
    assert(result.result.points>0,'No verified war points');assert.equal(result.normalSaveUnchanged,true,'Normal save changed in war');
 

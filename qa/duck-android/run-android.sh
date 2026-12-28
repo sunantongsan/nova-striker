@@ -26,4 +26,4 @@ adb shell wm density 240
 adb install "$work/qa.apk"
 adb shell getprop ro.build.version.release
 adb shell dumpsys webviewupdate | head -20
-node qa/duck-android/test.cjs android
+node qa/duck-android/test.cjs android ${QA_MODE:-}

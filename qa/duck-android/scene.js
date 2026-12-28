@@ -28,7 +28,8 @@
    if(typeof POP_OPEN!=='undefined'&&POP_OPEN)popClose();
    const el=document.querySelector('#ndlab');
    const cards=el?[...el.querySelectorAll('.parts [data-part]')]:[];
-   return {visible:!!el, cards:cards.length, painted:cards.filter(b=>{const c=b.querySelector('canvas');if(!c)return false;const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<a.length;i+=4)if(a[i])return true;return false;}).length,atlases:Object.fromEntries(['kit_classic_icons.webp','kit_household_icons.webp','kit_inventions_icons.webp'].map(n=>[n,!!ready(img(n))])),body:el?.innerText.slice(0,300)};
+   const bounds=el?el.getBoundingClientRect():{width:0,height:0};const cardBounds=cards[0]?.getBoundingClientRect();
+   return {viewportCoverage:Math.min(bounds.width/innerWidth,bounds.height/innerHeight),cardArea:cardBounds?cardBounds.width*cardBounds.height:0,visible:!!el, cards:cards.length, painted:cards.filter(b=>{const c=b.querySelector('canvas');if(!c)return false;const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<a.length;i+=4)if(a[i])return true;return false;}).length,atlases:Object.fromEntries(['kit_classic_icons.webp','kit_household_icons.webp','kit_inventions_icons.webp'].map(n=>[n,!!ready(img(n))])),body:el?.innerText.slice(0,300)};
   },
   fight(kind,count){
    const dialog=document.querySelector('#ndlab');if(dialog)dialog.querySelector('.exit').click();if(typeof popClose==='function')popClose();

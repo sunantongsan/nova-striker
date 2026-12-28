@@ -39,6 +39,16 @@ jobs:
           path: ${{ runner.temp }}/workshop-shots
           if-no-files-found: warn
   android-combat:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 30
+            mode: --workshop-only
+          - api: 35
+            mode: --battle-only
+          - api: 35
+            mode: --war-only
     if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -85,8 +95,9 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           SHOTS: ${{ runner.temp }}/android-shots
+          QA_MODE: ${{ matrix.mode }}
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -95,11 +106,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-combat
+          name: android-${{ matrix.api }}-${{ matrix.mode }}
           path: ${{ runner.temp }}/android-shots
           if-no-files-found: warn
 
   browser-combat:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [--battle-only, --war-only]
     if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -136,10 +151,10 @@ jobs:
           trap 'kill "$P1" "$P2" || true' EXIT
           for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:8766/duck-war/v1/health >/dev/null; then break; fi; sleep 1; done
           curl -fsS http://127.0.0.1:8766/duck-war/v1/health >/dev/null || { cat /tmp/duck-qa-server.log; exit 1; }
-          SHOTS="$RUNNER_TEMP/browser-combat" node qa/duck-android/test.cjs browser --combat
+          SHOTS="$RUNNER_TEMP/browser-combat" node qa/duck-android/test.cjs browser ${{ matrix.mode }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-combat
+          name: browser-combat-${{ matrix.mode }}
           path: ${{ runner.temp }}/browser-combat
           if-no-files-found: warn
