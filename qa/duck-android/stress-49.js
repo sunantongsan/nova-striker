@@ -30,7 +30,7 @@
   // Preserve representative economic buildings, while ensuring the exact defense limit.
   for(const k of ['honeyjar','honeyjar','honeypump','camp','barracks'])list.push({id:id++,k,lv:15,x:0,y:0});
   let placed;
-  for(const gap of [1,0,-1]){const p=spreadWith(list,stageField(n),undefined,gap);if(p.fits){placed=p.list;break;}}
+  for(const gap of [1,0,-1]){const p=spreadWith(list,FIELDS[stageField(n)],undefined,gap);if(p.fits){placed=p.list;break;}}
   if(!placed)throw Error('All 49 towers cannot fit legal plot layout on map '+stageField(n));
   const m=FIELDS[stageField(n)],cells=new Set();
   for(const b of placed){const sz=B[b.k].size;if(!plotFor(m,b.k,b.x,b.y))throw Error('Invalid plot '+b.id);
