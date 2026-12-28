@@ -74,7 +74,7 @@
  shotTick=function(){return timed('shotTick',priorShot,this,arguments);};
  function defense(b){return B[b.k].kind==='defense';}
  function stats(){let r=state; if(!r||!R)return null;
-  return {tactics:DuckTacticsLab.status(),scenario:r.scenario,mapMode:r.mapMode,march:r.march?{...r.march,layout:r.nodeLayout,measure:r.marchMeasure,contactFrames:summary(r.contactFrames)}:null,gpu:r.gpu?{...r.gpu.stats,failed:r.gpu.failed}:null,gpuInitError:r.gpuInitError||null,towerCache:{bakes:r.towerBakes,hits:r.towerHits,bytes:r.towerBytes},mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
+  return {aidPolicy:'contact-first-v1',aidPolicyTrace:r.aidPolicyTrace||[],tactics:DuckTacticsLab.status(),scenario:r.scenario,mapMode:r.mapMode,march:r.march?{...r.march,layout:r.nodeLayout,measure:r.marchMeasure,contactFrames:summary(r.contactFrames)}:null,gpu:r.gpu?{...r.gpu.stats,failed:r.gpu.failed}:null,gpuInitError:r.gpuInitError||null,towerCache:{bakes:r.towerBakes,hits:r.towerHits,bytes:r.towerBytes},mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
  function summary(frames){let a=frames.slice().sort((a,b)=>a-b);return{samples:a.length,p50:a[Math.floor(a.length*.5)]||0,p95:a[Math.floor(a.length*.95)]||0,p99:a[Math.floor(a.length*.99)]||0,max:a[a.length-1]||0,over50ms:a.filter(x=>x>50).length,over100ms:a.filter(x=>x>100).length,over250ms:a.filter(x=>x>250).length};}
  function nodeLayout(list,m){
    // Eight connected existing outposts, selected across the full left-to-right
@@ -280,23 +280,57 @@
   r.movement={};for(const d of r.designs)r.movement[d.key]={deployed:r.ownUnits.filter(t=>t.kind===d.key).length,attackers:0,flying:0,water:0,waterDistance:0,distance:0};
   for(const t of r.ownUnits)t.qa480Origin={x:t.x,y:t.y};
   r.peak.living=total+allies.length;
+  // QA policy only: keep the original map, roster, recipes, damage, cooldown
+  // and legal landing rules. Compare with the prior speed-first run 52341991315.
+  // Select visible threats and the actual wounded troop cluster; no hidden
+  // artillery locations, fake HP or engine buffs are used.
   function useAid(living){
     if(!living.length||R.over||!R.tacPack.length||R.aidClock<R.tacNext)return;
     const front=living.slice().sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y)),lead=front[0];
-    // Maximize coverage of a single circle, not each unit's position.
-    const at=front.slice(0,Math.max(1,Math.ceil(front.length/3))).reduce((p,t,_,arr)=>({x:p.x+t.x/arr.length,y:p.y+t.y/arr.length}),{x:0,y:0});
-    const loc=living.some(t=>Math.hypot(t.x-at.x,t.y-at.y)<4)?at:lead;
-    let ordered=R.tacPack.slice();
-    // Use a free speed dose for the march, then freeze a visible tower at contact.
-    ordered.sort((a,b)=>priority(a)-priority(b));
-    function priority(s){if(R.tacCasts.length===0)return s.free&&s.p==='speed'?0:3;
-      if(s.p==='freeze')return 0;if(s.p==='smoke')return 1;if(s.p==='heal'&&!s.free)return 2;if(s.p==='attack')return 3;return 4;}
+    const threats=R.buildings.filter(b=>!b.dead&&B[b.k].kind==='defense'&&!b.veiled&&Math.hypot(center(b).x-lead.x,center(b).y-lead.y)<12)
+      .sort((a,b)=>Number((r.lastFire[b.id]||0)>performance.now()-1500)-Number((r.lastFire[a.id]||0)>performance.now()-1500)||Math.hypot(center(a).x-lead.x,center(a).y-lead.y)-Math.hypot(center(b).x-lead.x,center(b).y-lead.y));
+    const wounded=t=>Number.isFinite(t.max)&&t.max>0?Math.max(0,1-t.hp/t.max):0;
+    const loss=living.reduce((n,t)=>n+wounded(t),0)/living.length;
+    // Hold the first dose until contact instead of spending an 8s cooldown
+    // on movement. An emergency heal is allowed if damage is already observed.
+    if(!threats.length&&loss<.12)return;
+    const first=R.tacCasts.length===0;
+    function priority(s){
+      if(loss>=.12&&s.p==='heal'&&!s.free)return -3;
+      if(loss>=.22&&s.p==='heal')return -2;
+      if(first&&s.p==='smoke')return 0;
+      if(s.p==='freeze'&&threats.length)return 1;
+      if(s.p==='smoke')return 2;
+      if(s.p==='attack')return 3;
+      if(s.p==='heal')return loss>.02?4:8;
+      return 5;
+    }
+    const ordered=R.tacPack.slice().sort((a,b)=>priority(a)-priority(b));
     for(const slot of ordered){
-      let p=loc;if(slot.p==='freeze'){
-        const targets=R.buildings.filter(b=>!b.dead&&B[b.k].kind==='defense'&&!b.veiled&&Math.hypot(center(b).x-lead.x,center(b).y-lead.y)<15).sort((a,b)=>Math.hypot(center(a).x-lead.x,center(a).y-lead.y)-Math.hypot(center(b).x-lead.x,center(b).y-lead.y));
-        if(!targets.length)continue;p=center(targets[0]);
+      let p;
+      if(slot.p==='freeze'){
+        if(!threats.length)continue;
+        p=center(threats[0]);
+      }else{
+        if(slot.p==='heal'&&loss<.02)continue;
+        const radius=DuckTacticsRules.stats(slot.p,slot.rank,false).radius;
+        // Maximize the useful coverage of one circle, not the number of effects.
+        // This runs only when a cast is ready, not in the simulation tick.
+        let best=-1;
+        for(const t of front){
+          let score=0;
+          for(const u of living)if((u.x-t.x)**2+(u.y-t.y)**2<=radius**2)score+=slot.p==='heal'?wounded(u):1;
+          if(score>best){p=t;best=score;}
+        }
       }
-      const before=R.tacCasts.length;R.aidPick=slot.key;releaseAid(p.x,p.y);if(R.tacCasts.length>before)break;R.aidPick=null;
+      if(!p)continue;
+      const before=R.tacCasts.length;
+      R.aidPick=slot.key;releaseAid(p.x,p.y);
+      if(R.tacCasts.length>before){
+        (r.aidPolicyTrace||(r.aidPolicyTrace=[])).push({p:slot.p,loss,alive:living.length,visibleThreats:threats.length,time:R.aidClock});
+        break;
+      }
+      R.aidPick=null;
     }
   }
   let prev=performance.now(),prevCheck=0,previousFollow=0,previousTimeline=0,anchor=null;
