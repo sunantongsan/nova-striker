@@ -6,6 +6,17 @@ const fusion=path.resolve('labs/fusion-mounts');
 fs.copyFileSync(path.join(fusion,'art/fusion_chassis.webp'),path.join(out,'assets/fusion_chassis.webp'));
 fs.appendFileSync(path.join(out,'game.js'),'\n;'+fs.readFileSync(path.join(fusion,'fusion-client.js'),'utf8'));
 fs.appendFileSync(path.join(out,'game.js'),'\n;'+fs.readFileSync(path.resolve('labs/builder-hire-only/client.js'),'utf8'));
+// Tactical stage patches are deliberately absent from all release manifests.
+const game=path.join(out,'game.js'),tactics=path.resolve('labs/tactics');
+let src=fs.readFileSync(game,'utf8');
+function once(a,b){if(src.split(a).length!==2)throw Error('Tactical patch anchor mismatch: '+a);src=src.replace(a,b);}
+// Define the optional building before boot reads an existing isolated save.
+once("window.addEventListener('error', function (e) { window.duckError = String(e.message || e); });\nboot();",
+ "B.bunker={key:'bunker',name:kitText('บังเกอร์เป็ด','Duck bunker'),size:2,art:'alliance',hp:1100,res:'honey',cost:8000,time:120,kind:'bunker',unlock:3,max:[0,0,1,1,2,2,3,3,4,4,4,5,5,5,6]};\nwindow.addEventListener('error', function (e) { window.duckError = String(e.message || e); });\nboot();");
+once('card.dataset.group = d.wall || d.turret ? 2', "card.dataset.group = d.wall || d.turret || k==='bunker' ? 2");
+once('score = 1; R.buildings.forEach(function (b) { if (b.dead) return;', "score = 1; R.buildings.forEach(function (b) { if (b.dead || R.tacticsVersion===1 && b.tacMortar && b.tacMortar.phase==='hidden') return;");
+once("if(t.dead||t.side!=='duck'||t.under||t.invis>(R.now||battleClock()))return false;", "if(t.dead||t.side!=='duck'||t.under||t.invis>(R.now||battleClock())||t.tacSmoke&&(t.x-c.x)**2+(t.y-c.y)**2>6.25)return false;");
+fs.writeFileSync(game,src+'\n;'+fs.readFileSync(path.join(tactics,'rules.js'),'utf8')+'\n;'+fs.readFileSync(path.join(tactics,'client.js'),'utf8'));
 for(const dir of ['vendor/duck-war/web/assets','features/duck-base/assets']){
  const p=path.join(release,dir);
  if(!fs.existsSync(p))throw Error('Missing native art '+p);
@@ -18,3 +29,4 @@ for(const f of ['kit_arms.webp','kit_hall.webp','kit_soldier.webp','kit_mount.we
 const html=path.join(out,'index.html');
 fs.writeFileSync(html,fs.readFileSync(html,'utf8').replace('__DUCK_BASE_VERSION__','201').replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'self\' data: blob:; script-src \'self\' \'unsafe-inline\' \'unsafe-eval\' blob:; style-src \'self\' \'unsafe-inline\'; connect-src http://127.0.0.1:8766; img-src \'self\' data: blob:; media-src \'self\' data: blob:; font-src \'self\' data:; frame-src \'none\'">'));
 console.log(out);
+

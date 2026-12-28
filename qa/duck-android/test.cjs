@@ -149,7 +149,7 @@ async function stress36(mode){
  }
  await evaluate(fs.readFileSync('qa/duck-android/stress-36.js','utf8'));
  const start=await evaluate('QA36.open('+JSON.stringify(scenario)+','+JSON.stringify(designs)+','+(scenario!=='mixed-raid')+','+JSON.stringify(mapMode)+')');
- assert.equal(start.ordinary,27);assert.equal(start.custom,9);assert.equal(start.mountSlots,108);assert.equal(start.customSlots,36);
+ assert.equal(start.bunkers,6);assert.equal(start.tacticalPack.length,6);assert.equal(start.ordinary,27);assert.equal(start.custom,9);assert.equal(start.mountSlots,108);assert.equal(start.customSlots,36);
  assert.equal(Object.values(start.housing).reduce((a,b)=>a+b,0),360);
  console.log('STRESS36 FIXTURE',JSON.stringify(start));
  await poll(()=>evaluate('QA36.loadArmor()'),90000);
@@ -181,7 +181,7 @@ async function stress36(mode){
 
 
 async function stress480(mode){
- const marchMatch=mode.match(/^--stressmarch-(64|90)-(mixed|land|air|water)$/),marchMode=!!marchMatch,march=marchMode?{map:marchMatch[1]==='90'?4:3}:null;const gpuMode=mode.startsWith('--stressgl-');const mapMode=marchMode?'focus':gpuMode?'webgl':mode==='--stressmap-cache'?'cached':mode==='--stressmap-focus'?'focus':mode==='--stressmap-focus-sprites'?'focus-sprites':'baseline',scenario=marchMode?marchMatch[2]:gpuMode?mode.slice('--stressgl-'.length):mode.startsWith('--stressmap-')?'mixed':mode.slice('--stress480-'.length),mixed=scenario.startsWith('mixed');
+ const match=mode.match(/^--stresstactics-(mixed|land|air|water)$/),marchMatch=mode.match(/^--stressmarch-(64|90)-(mixed|land|air|water)$/),marchMode=!!(marchMatch||match),march=match?{map:['water','mixed'].includes(match[1])?9:4}:marchMode?{map:marchMatch[1]==='90'?4:3}:null;const gpuMode=mode.startsWith('--stressgl-');const mapMode=marchMode?'focus':gpuMode?'webgl':mode==='--stressmap-cache'?'cached':mode==='--stressmap-focus'?'focus':mode==='--stressmap-focus-sprites'?'focus-sprites':'baseline',scenario=match?match[1]:marchMode?marchMatch[2]:gpuMode?mode.slice('--stressgl-'.length):mode.startsWith('--stressmap-')?'mixed':mode.slice('--stress480-'.length),mixed=scenario.startsWith('mixed');
  await prepareCustom();
  const specs=[{key:'maker',type:'land',wet:false,air:false,parts:[10,13,16,4,0,60,0],name:'Land wheels'},{key:'maker2',type:'air',wet:false,air:true,parts:[31,35,36,2,4,66,0],name:'Air propeller'},{key:'maker3',type:'water',wet:true,air:false,parts:[50,53,57,47,3,64,0],name:'Water oars'}];
  const designs=specs.filter(d=>mixed||d.type===scenario).map(d=>({...d,count:mixed?15:45}));
@@ -189,9 +189,21 @@ async function stress480(mode){
  // The real workshop issues design slots in order. Build all prerequisite designs.
  for(const d of specs)await buildCustom(d.key,d.parts,d.name,'stress480-'+d.key);
  if(gpuMode)await evaluate(fs.readFileSync('qa/duck-android/sprite-batch.js','utf8'));
+ // Real lab transaction calls, persisted inventory and no accelerated timestamps.
+ const lab=await evaluate(`(()=>{let lab=D.buildings.find(b=>b.k==='lab');if(!lab){const p=nearestBuildSpot('lab',hqCenter());if(!p)throw Error('No lab plot');lab={id:D.next++,k:'lab',lv:6,...p};D.buildings.push(lab);}lab.lv=6;
+  D.res.honey=100000000;const before=JSON.stringify({bag:D.aidBag,ranks:D.aidRanks,buildings:D.buildings,coin:D.res.coin});
+  if(!DuckTacticsLab.research('heal')||!DuckTacticsLab.brew('heal','armor','Golden aid')||!DuckTacticsLab.brew('smoke','speed','Mist rush')||!DuckTacticsLab.brew('attack','heal','Durian power')||!DuckTacticsLab.brew('freeze','armor','Frost armor'))throw Error('Real lab craft failed');
+  if(DuckTacticsLab.brew('heal','','overflow'))throw Error('Capacity bypass');
+  if(DuckTacticsLab.available().length)throw Error('Instant craft bypass');
+  const same=before===JSON.stringify({bag:D.aidBag,ranks:D.aidRanks,buildings:D.buildings,coin:D.res.coin});
+  const saved=JSON.parse(localStorage.getItem(SAVE_KEY));aidMenu(true);
+  return {same,stored:saved.tacticalLab.stock.length,rank:saved.tacticalLab.ranks.heal};})()`);
+ assert(lab.same,'Existing player inventory/layout altered by crafting');assert.equal(lab.stored,4);assert.equal(lab.rank,2);
+ await screenshot('tactics-lab-crafting');await evaluate('closeSheet()');
+ await poll(()=>evaluate('DuckTacticsLab.available().length===4'),100000);
  await evaluate(fs.readFileSync('qa/duck-android/stress-480.js','utf8'));
  const start=await evaluate('QA480.open('+JSON.stringify(scenario)+','+JSON.stringify(designs)+','+(!marchMode&&scenario!=='mixed-raid')+','+JSON.stringify(mapMode)+','+JSON.stringify(march)+')');
- assert.equal(start.ordinary,27);assert.equal(start.custom,9);assert.equal(start.mountSlots,108);assert.equal(start.customSlots,36);
+ assert.equal(start.bunkers,6);assert.equal(start.tacticalPack.length,6);assert.equal(start.ordinary,27);assert.equal(start.custom,9);assert.equal(start.mountSlots,108);assert.equal(start.customSlots,36);
  assert.equal(Object.values(start.housing).reduce((a,b)=>a+b,0),360);assert.equal(start.attackHousing,480);assert.equal(start.allyHousing,120);assert.equal(start.guardHousing,120);
  console.log('STRESS480 FIXTURE',JSON.stringify(start));
  await poll(()=>evaluate('QA480.loadArmor()'),90000);
@@ -225,8 +237,16 @@ async function stress480(mode){
  // Report any movement/attack gaps instead of confusing full placement with
  // actual coverage. These are explicitly checked for pressure scenarios.
  const gaps=[];for(const d of designs){const m=s.movement[d.key];if(!m||m.deployed!==d.count||m.attackers===0||(!d.air&&!d.wet&&m.distance<.5)||(d.air&&!m.flying)||(d.wet&&m.waterDistance<.5))gaps.push(d.type);}
- console.log('STRESS480 COVERAGE',JSON.stringify({gaps,movement:s.movement,guards:s.guards,allyPeak:s.peak.allyAttacking||0,stars:s.stats.stars,destroyed:s.stats.destroyed,pct:s.stats.pct,profile:s.profile,performanceGate:s.frames.p95<=33.4&&s.frames.over100ms===0}));
+ console.log('STRESS480 COVERAGE',JSON.stringify({tactics:s.tactics,gaps,movement:s.movement,guards:s.guards,allyPeak:s.peak.allyAttacking||0,stars:s.stats.stars,destroyed:s.stats.destroyed,pct:s.stats.pct,profile:s.profile,performanceGate:s.frames.p95<=33.4&&s.frames.over100ms===0}));
  if(!marchMode&&scenario!=='mixed-raid'){assert.equal(gaps.length,0,'Missing real movement/attack coverage');assert(s.guards.attacking>0,'No real guard attacks');}
+ if(match){assert(s.tactics&&s.tactics.bunkers===6,'Bunker system missing');
+  assert.equal(s.tactics.guardGroups.reduce((a,g)=>a+g.housing,0),120);
+  assert(s.tactics.casts.length>=2,'Too few aids actually cast');
+  assert(Object.values(s.tactics.mortar).some(m=>m.rises>0),'Hidden mortar never surfaced');
+  if(scenario!=='air')assert(Object.values(s.tactics.mortar).some(m=>m.shots>0),'No real toast shots');
+  assert.equal(gaps.length,0,'Missing land/air/water movement or attack evidence: '+gaps.join(','));
+  assert(s.guards.attacking>0,'Bunker troops never reached actual combat');
+ }
  assert(s.art.cacheBytes<=24*1024*1024,'Art pose cache exceeded 24 MiB');
  // Losing the fight is valid. FPS/stutter is reported, not hidden by a pass/fail cutoff.
  await returnHome();
@@ -286,7 +306,7 @@ async function run(){
   await evaluate(scene);
   console.log('SETUP',await evaluate('QA.setup()'));
   if(process.argv.includes('--builder-only')){await builderOnly();return;}
-  const stress480arg=process.argv.find(a=>/^--stressmarch-(64|90)-(mixed|land|air|water)$/.test(a)||/^--stressgl-(mixed|land|air|water)$/.test(a)||/^--stressmap-(base|cache|focus|focus-sprites)$/.test(a)||/^--stress480-(mixed-raid|mixed|land|air|water)$/.test(a));if(stress480arg){await stress480(stress480arg);return;}
+  const stress480arg=process.argv.find(a=>/^--stresstactics-(mixed|land|air|water)$/.test(a)||/^--stressmarch-(64|90)-(mixed|land|air|water)$/.test(a)||/^--stressgl-(mixed|land|air|water)$/.test(a)||/^--stressmap-(base|cache|focus|focus-sprites)$/.test(a)||/^--stress480-(mixed-raid|mixed|land|air|water)$/.test(a));if(stress480arg){await stress480(stress480arg);return;}
   const stress=process.argv.find(a=>/^--stress36-(mixed-raid|mixed|fork|prop)$/.test(a));if(stress){await stress36(stress);return;}
   for(const k of ['studio','forge']){
    assert.equal(await evaluate('QA.open('+JSON.stringify(k)+')'),true);
@@ -332,4 +352,5 @@ async function run(){
  }catch(e){try{await screenshot('failure');}catch{}throw e;}finally{await cleanup?.();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}); 
+
 
