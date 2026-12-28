@@ -843,28 +843,34 @@
   // Campaign calendar: UI only, no per-frame work and no client-side reward grants.
   // Keep unverified campaigns closed until their authoritative raid endpoints are implemented and tested.
   const campaignButton=document.getElementById('duck-campaign-shortcut');
+  // Keep the complete localizations together; the server remains the eligibility authority.
   const campaignLanguage=document.documentElement.lang;
-  const campaignLabel=({th:'กิจกรรม',en:'Events',id:'Acara','es-419':'Eventos','pt-BR':'Eventos',hi:'इवेंट','zh-Hans':'活动','zh-Hant':'活動',ja:'イベント',ar:'الفعاليات'})[campaignLanguage]||'Events';
-  const campaignTH=campaignLanguage==='th';
-  const ctext=(th,en)=>campaignTH?th:en;
+  const campaignKeys=["label","welcomeName","welcomePrize","welcomeDetail","inventionName","inventionPrize","inventionDetail","eggName","eggPrize","eggDetail","baseName","basePrize","baseDetail","until","target","planned","ended","eligible","offline","wallet"];
+  const campaignLocales={
+    "th":["กิจกรรม","ต้อนรับผู้บัญชาการ","2,027 เพชรพิเศษ","บัญชี Google ใหม่ที่มีสิทธิ์ รับอัตโนมัติเมื่อเชื่อมบัญชีครั้งแรก ภายใน 31 ม.ค. (เวลาไทย) ระบบตรวจสิทธิ์จากเซิร์ฟเวอร์","นักประดิษฐ์เป็ด","อันดับ 1–3: 1,000 / 600 / 300 เพชร • ร่วม 100","ประกวดเป็ดประดิษฐ์และป้อมประดิษฐ์ แยกสองประเภท ส่งแบบที่มีอยู่แล้ว ประเภทละหนึ่งผลงาน ผ่านการตรวจสอบก่อนเปิดโหวต","ชิงไข่ทองคำ","ชนะ 1 / 3 / 5 / 10 ครั้ง: 50 / 100 / 150 / 250 เพชร","สะสมชัยชนะในด่าน PvE ตามเงื่อนไข รางวัลแต่ละขั้นรับได้ครั้งเดียวเมื่อเซิร์ฟเวอร์ยืนยันผล","ฐานในฝัน","อันดับ 1–3: 1,000 / 500 / 300 เพชร • ร่วม 50","ส่งฐานจริงหนึ่งแบบ แบ่งระดับ HQ 1–5, 6–10, 11–15 ทีมงานตรวจสอบก่อนเปิดโหวต","ถึง 31 ม.ค.","แผนเปิด","เตรียมเปิด • ยังเข้าร่วมไม่ได้","สิ้นสุดแล้ว","ตามสิทธิ์บัญชี","เชื่อมอินเทอร์เน็ตก่อน","เปิดกระเป๋าเพชร"],
+    "en":["Events","Welcome, Commander","2,027 bonus diamonds","Eligible new Google accounts receive the bonus automatically on first link, by Jan 31 (Bangkok time). Eligibility is checked by the server.","Duck Inventor Cup","Top 3: 1,000 / 600 / 300 diamonds • Participation: 100","Two categories: crafted ducks and crafted towers. Submit one existing design per category. Approved entries enter voting.","Golden Egg Mission","Win 1 / 3 / 5 / 10 battles: 50 / 100 / 150 / 250 diamonds","Complete eligible PvE victories. Each milestone can be rewarded once after server verification.","Dream Base Cup","Top 3: 1,000 / 500 / 300 diamonds • Participation: 50","Submit one existing base. HQ brackets: 1–5, 6–10 and 11–15. Approved entries enter voting.","Until Jan 31","Target dates","Planned • not yet open","Ended","Account eligibility","Connect to the internet first","Open diamond wallet"],
+    "ja":["イベント","ようこそ、司令官","ボーナスダイヤ 2,027個","対象となる新規Googleアカウントは、1月31日（バンコク時間）までの初回連携時にボーナスを自動で受け取れます。対象資格はサーバーが確認します。","アヒル発明コンテスト","1〜3位：ダイヤ 1,000 / 600 / 300個 • 参加賞：100個","自作アヒルと自作タワーの2部門。各部門に既存の設計を1点応募できます。審査を通過した作品が投票対象になります。","黄金の卵ミッション","1 / 3 / 5 / 10勝：ダイヤ 50 / 100 / 150 / 250個","条件を満たすPvE戦で勝利しましょう。各達成報酬はサーバー確認後、1回のみ受け取れます。","夢の基地コンテスト","1〜3位：ダイヤ 1,000 / 500 / 300個 • 参加賞：50個","既存の基地を1点応募。HQレベル1〜5、6〜10、11〜15の部門別に、審査を通過した作品が投票対象になります。","1月31日まで","開催予定","準備中 • まだ参加できません","終了","アカウントの対象資格","インターネットに接続してください","ダイヤのウォレットを開く"],
+    "id":["Acara","Selamat datang, Komandan","2.027 berlian bonus","Akun Google baru yang memenuhi syarat menerima bonus otomatis saat penautan pertama hingga 31 Jan (waktu Bangkok). Kelayakan diperiksa oleh server.","Lomba Penemu Bebek","3 besar: 1.000 / 600 / 300 berlian • Partisipasi: 100","Dua kategori: bebek dan menara rakitan. Kirim satu rancangan yang sudah ada per kategori. Karya yang lolos pemeriksaan masuk pemungutan suara.","Misi Telur Emas","Menang 1 / 3 / 5 / 10 kali: 50 / 100 / 150 / 250 berlian","Raih kemenangan PvE yang memenuhi syarat. Hadiah tiap target hanya dapat diterima sekali setelah verifikasi server.","Lomba Markas Impian","3 besar: 1.000 / 500 / 300 berlian • Partisipasi: 50","Kirim satu markas yang sudah ada. Kelompok HQ: 1–5, 6–10, dan 11–15. Karya yang lolos pemeriksaan masuk pemungutan suara.","Hingga 31 Jan","Tanggal rencana","Direncanakan • belum dibuka","Selesai","Kelayakan akun","Sambungkan ke internet terlebih dahulu","Buka dompet berlian"],
+    "pt-BR":["Eventos","Boas-vindas, comandante","2.027 diamantes de bônus","Novas contas Google elegíveis recebem o bônus automaticamente na primeira vinculação, até 31 de janeiro (horário de Bangkok). O servidor verifica a elegibilidade.","Copa de Inventores Patos","3 primeiros: 1.000 / 600 / 300 diamantes • Participação: 100","Duas categorias: patos e torres personalizados. Envie um projeto existente por categoria. Os aprovados entram na votação.","Missão do Ovo Dourado","Vença 1 / 3 / 5 / 10 batalhas: 50 / 100 / 150 / 250 diamantes","Consiga vitórias elegíveis em PvE. Cada meta só pode ser recompensada uma vez após a verificação do servidor.","Copa da Base dos Sonhos","3 primeiros: 1.000 / 500 / 300 diamantes • Participação: 50","Envie uma base existente. Faixas de HQ: 1–5, 6–10 e 11–15. As aprovadas entram na votação.","Até 31 de jan.","Datas previstas","Planejado • ainda não aberto","Encerrado","Elegibilidade da conta","Conecte-se à internet primeiro","Abrir carteira de diamantes"],
+    "es-419":["Eventos","¡Bienvenido, comandante!","2.027 diamantes de bonificación","Las cuentas nuevas de Google que cumplan los requisitos reciben el bono automáticamente al vincularse por primera vez, hasta el 31 de enero (hora de Bangkok). El servidor comprueba los requisitos.","Copa de Inventores Patos","Primeros 3: 1.000 / 600 / 300 diamantes • Participación: 100","Dos categorías: patos y torres personalizados. Envía un diseño existente por categoría. Los aprobados pasan a votación.","Misión del Huevo Dorado","Gana 1 / 3 / 5 / 10 batallas: 50 / 100 / 150 / 250 diamantes","Consigue victorias PvE que cumplan los requisitos. Cada objetivo se recompensa una sola vez tras la verificación del servidor.","Copa de la Base Soñada","Primeros 3: 1.000 / 500 / 300 diamantes • Participación: 50","Envía una base existente. Niveles de HQ: 1–5, 6–10 y 11–15. Las bases aprobadas pasan a votación.","Hasta el 31 de ene.","Fechas previstas","Planeado • aún no disponible","Finalizado","Requisitos de la cuenta","Conéctate a internet primero","Abrir cartera de diamantes"],
+    "hi":["इवेंट","स्वागत है, कमांडर","2,027 बोनस हीरे","पात्र नए Google खातों को 31 जनवरी (बैंकॉक समय) तक पहली बार लिंक करने पर बोनस अपने आप मिलेगा। पात्रता सर्वर जाँचता है।","डक आविष्कार प्रतियोगिता","शीर्ष 3: 1,000 / 600 / 300 हीरे • भागीदारी: 100","दो श्रेणियाँ: खुद बनाए डक और टावर। हर श्रेणी में एक मौजूदा डिज़ाइन भेजें। स्वीकृत डिज़ाइन पर मतदान होगा।","सुनहरे अंडे का मिशन","1 / 3 / 5 / 10 जीत: 50 / 100 / 150 / 250 हीरे","पात्र PvE लड़ाइयाँ जीतें। सर्वर की पुष्टि के बाद हर लक्ष्य का इनाम एक बार ही मिलेगा।","सपनों का बेस प्रतियोगिता","शीर्ष 3: 1,000 / 500 / 300 हीरे • भागीदारी: 50","एक मौजूदा बेस भेजें। HQ स्तर: 1–5, 6–10 और 11–15। स्वीकृत बेस पर मतदान होगा।","31 जनवरी तक","प्रस्तावित तारीखें","तैयारी जारी • अभी खुला नहीं","समाप्त","खाते की पात्रता","पहले इंटरनेट से कनेक्ट करें","हीरों का वॉलेट खोलें"],
+    "zh-Hans":["活动","欢迎，指挥官","2,027 额外钻石","符合资格的新 Google 账号在 1 月 31 日（曼谷时间）前首次绑定时自动获得奖励。资格由服务器核验。","鸭子发明大赛","前 3 名：1,000 / 600 / 300 钻石 • 参与奖：100","分为自制鸭子和自制炮塔两类，每类可提交一份已有设计。通过审核的作品进入投票。","金蛋争夺任务","赢得 1 / 3 / 5 / 10 场战斗：50 / 100 / 150 / 250 钻石","完成符合条件的 PvE 胜利。每项里程碑奖励经服务器核验后仅可领取一次。","梦想基地大赛","前 3 名：1,000 / 500 / 300 钻石 • 参与奖：50","提交一个已有基地。HQ 等级分组：1–5、6–10、11–15。审核通过的基地进入投票。","截至 1 月 31 日","计划日期","筹备中 • 尚未开放","已结束","账号资格","请先连接网络","打开钻石钱包"],
+    "zh-Hant":["活動","歡迎，指揮官","2,027 額外鑽石","符合資格的新 Google 帳號在 1 月 31 日（曼谷時間）前首次連結時自動獲得獎勵。資格由伺服器查驗。","鴨子發明大賽","前 3 名：1,000 / 600 / 300 鑽石 • 參加獎：100","分為自製鴨子和自製砲塔兩類，每類可提交一份現有設計。通過審核的作品進入投票。","金蛋爭奪任務","贏得 1 / 3 / 5 / 10 場戰鬥：50 / 100 / 150 / 250 鑽石","達成符合條件的 PvE 勝利。每項里程碑獎勵經伺服器確認後僅可領取一次。","夢想基地大賽","前 3 名：1,000 / 500 / 300 鑽石 • 參加獎：50","提交一個現有基地。HQ 等級分組：1–5、6–10、11–15。審核通過的基地進入投票。","截至 1 月 31 日","預計日期","籌備中 • 尚未開放","已結束","帳號資格","請先連上網路","開啟鑽石錢包"],
+    "ar":["الفعاليات","أهلاً بك أيها القائد","2,027 ماسة إضافية","تحصل حسابات Google الجديدة المؤهلة على الهدية تلقائياً عند الربط لأول مرة حتى 31 يناير (بتوقيت بانكوك). يتحقق الخادم من الأهلية.","كأس مخترعي البط","المراكز الثلاثة الأولى: 1,000 / 600 / 300 ماسة • المشاركة: 100","فئتان: البط والأبراج المصممة. أرسل تصميماً موجوداً واحداً لكل فئة. تدخل الأعمال المعتمدة التصويت.","مهمة البيضة الذهبية","الفوز 1 / 3 / 5 / 10 مرات: 50 / 100 / 150 / 250 ماسة","حقق انتصارات مؤهلة في معارك PvE. يمكن استلام جائزة كل مرحلة مرة واحدة بعد تحقق الخادم.","كأس القاعدة المثالية","المراكز الثلاثة الأولى: 1,000 / 500 / 300 ماسة • المشاركة: 50","أرسل قاعدة موجودة واحدة. فئات مستوى HQ: 1–5 و6–10 و11–15. تدخل القواعد المعتمدة التصويت.","حتى 31 يناير","التواريخ المبدئية","قيد الإعداد • لم تبدأ بعد","انتهت","أهلية الحساب","اتصل بالإنترنت أولاً","افتح محفظة الماس"]
+  };
+  const campaignLocale=Object.prototype.hasOwnProperty.call(campaignLocales,campaignLanguage)?campaignLanguage:'en';
+  const campaignCopy=Object.fromEntries(campaignKeys.map((key,index)=>[key,campaignLocales[campaignLocale][index]]));
+  const campaignLabel=campaignCopy.label;
   const campaignStart=Date.parse('2027-01-01T00:00:00+07:00');
   const campaignDay=86400000;
   const campaignList=[
-    {key:'welcome',icon:'🎁',name:ctext('ต้อนรับผู้บัญชาการ','Welcome, Commander'),day:0,end:31,verified:true,
-      prize:ctext('2,027 เพชรพิเศษ','2,027 bonus diamonds'),
-      detail:ctext('บัญชี Google ใหม่ที่มีสิทธิ์ รับอัตโนมัติเมื่อเชื่อมบัญชีครั้งแรก ภายใน 31 ม.ค. ระบบตรวจสิทธิ์จากเซิร์ฟเวอร์','Eligible new Google accounts receive the bonus automatically on first link, by Jan 31 (Bangkok time). Eligibility is checked by the server.')},
-    {key:'invention',icon:'🛠️',name:ctext('นักประดิษฐ์เป็ด','Duck Inventor Cup'),day:4,end:18,verified:false,
-      prize:ctext('อันดับ 1–3: 1,000 / 600 / 300 เพชร • ร่วม 100','Top 3: 1,000 / 600 / 300 diamonds • Participation: 100'),
-      detail:ctext('ประกวดเป็ดประดิษฐ์และป้อมประดิษฐ์ แยกสองประเภท ส่งแบบที่มีอยู่แล้ว ประเภทละหนึ่งผลงาน ผ่านการตรวจสอบก่อนเปิดโหวต','Two categories: crafted ducks and crafted towers. Submit one existing design per category. Approved entries enter voting.')},
-    {key:'egg',icon:'🥚',name:ctext('ชิงไข่ทองคำ','Golden Egg Mission'),day:8,end:22,verified:false,
-      prize:ctext('ชนะ 1 / 3 / 5 / 10 ครั้ง: 50 / 100 / 150 / 250 เพชร','Win 1 / 3 / 5 / 10 battles: 50 / 100 / 150 / 250 diamonds'),
-      detail:ctext('สะสมชัยชนะในด่าน PvE ตามเงื่อนไข รางวัลแต่ละขั้นรับได้ครั้งเดียวเมื่อเซิร์ฟเวอร์ยืนยันผล','Complete eligible PvE victories. Each milestone can be rewarded once after server verification.')},
-    {key:'base',icon:'🏰',name:ctext('ฐานในฝัน','Dream Base Cup'),day:12,end:26,verified:false,
-      prize:ctext('อันดับ 1–3: 1,000 / 500 / 300 เพชร • ร่วม 50','Top 3: 1,000 / 500 / 300 diamonds • Participation: 50'),
-      detail:ctext('ส่งฐานจริงหนึ่งแบบ แบ่งระดับ HQ 1–5, 6–10, 11–15 ทีมงานตรวจสอบก่อนเปิดโหวต','Submit one existing base. HQ brackets: 1–5, 6–10 and 11–15. Approved entries enter voting.')}
-  ];
+    {key:'welcome',icon:'🎁',day:0,end:31,verified:true},
+    {key:'invention',icon:'🛠️',day:4,end:18,verified:false},
+    {key:'egg',icon:'🥚',day:8,end:22,verified:false},
+    {key:'base',icon:'🏰',day:12,end:26,verified:false}
+  ].map(item=>({...item,name:campaignCopy[item.key+'Name'],prize:campaignCopy[item.key+'Prize'],detail:campaignCopy[item.key+'Detail']}));
   function campaignDate(day) {
-    return new Intl.DateTimeFormat(campaignTH?'th-TH':'en-US',{day:'numeric',month:'short',timeZone:'Asia/Bangkok'}).format(campaignStart+day*campaignDay);
+    return new Intl.DateTimeFormat(campaignLocale,{day:'numeric',month:'short',timeZone:'Asia/Bangkok'}).format(campaignStart+day*campaignDay);
   }
   function campaignState(entry,at) {
     if(!entry.verified)return 'planned';
@@ -886,18 +892,18 @@
         const card=campaignNode('article','duck-campaign-card');
         const head=campaignNode('div','duck-campaign-head');
         head.append(campaignNode('span','duck-campaign-icon',item.icon),campaignNode('h3','',item.name));
-        const date=item.key==='welcome'?ctext('ถึง 31 ม.ค.','Until Jan 31'):ctext('แผนเปิด ','Target dates ')+campaignDate(item.day)+' – '+campaignDate(item.end-1);
-        const status=campaignNode('small','duck-campaign-status',state==='planned'?ctext('เตรียมเปิด • ยังส่งผลงานไม่ได้','Planned • not yet accepting entries'):state==='closed'?ctext('สิ้นสุดแล้ว','Ended'):ctext('ตามสิทธิ์บัญชี','Account eligibility'));
+        const date=item.key==='welcome'?campaignCopy.until:campaignCopy.target+' '+campaignDate(item.day)+' – '+campaignDate(item.end-1);
+        const status=campaignNode('small','duck-campaign-status',state==='planned'?campaignCopy.planned:state==='closed'?campaignCopy.ended:campaignCopy.eligible);
         const prize=campaignNode('strong','duck-campaign-prize',item.prize);
         card.dataset.campaign=item.key;
         card.dataset.state=state;
         card.append(head,campaignNode('small','duck-campaign-date',date),status,prize,campaignNode('p','',item.detail));
         if(state==='eligible'){
           if(baseOwner==='guest') {
-            if(navigator.onLine===false)card.append(campaignNode('small','',ctext('เชื่อมอินเทอร์เน็ตก่อน','Connect to the internet first')));
+            if(navigator.onLine===false)card.append(campaignNode('small','',campaignCopy.offline));
             else addLinkButton(card);
           } else {
-            const button=campaignNode('button','btn',ctext('เปิดกระเป๋าเพชร','Open diamond wallet'));
+            const button=campaignNode('button','btn',campaignCopy.wallet);
             button.type='button';button.onclick=()=>{openWallet();scheduleLink(0);};card.append(button);
           }
         }
@@ -1238,3 +1244,4 @@
   });
   restoreGameAds();
 })();
+
