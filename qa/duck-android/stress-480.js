@@ -32,7 +32,7 @@
  }
  drawGround=function(want){
    const r=state;
-   if(r&&R===r.raid&&(r.mapMode==='focus'||r.mapMode==='focus-sprites')){
+   if(r&&R===r.raid&&(r.mapMode==='focus'||r.mapMode==='focus-sprites'||r.mapMode==='webgl')){
      return timed('drawGround',function(){
        // Render the original map overview only, never request zoom-detail tiles
        // during the fight. Keep actual terrain/water geometry and landing overlay.
@@ -69,7 +69,7 @@
  shotTick=function(){return timed('shotTick',priorShot,this,arguments);};
  function defense(b){return B[b.k].kind==='defense';}
  function stats(){let r=state; if(!r||!R)return null;
-  return {scenario:r.scenario,mapMode:r.mapMode,towerCache:{bakes:r.towerBakes,hits:r.towerHits,bytes:r.towerBytes},mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
+  return {scenario:r.scenario,mapMode:r.mapMode,gpu:r.gpu?{...r.gpu.stats,failed:r.gpu.failed}:null,gpuInitError:r.gpuInitError||null,towerCache:{bakes:r.towerBakes,hits:r.towerHits,bytes:r.towerBytes},mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
  function summary(frames){let a=frames.slice().sort((a,b)=>a-b);return{samples:a.length,p50:a[Math.floor(a.length*.5)]||0,p95:a[Math.floor(a.length*.95)]||0,p99:a[Math.floor(a.length*.99)]||0,max:a[a.length-1]||0,over50ms:a.filter(x=>x>50).length,over100ms:a.filter(x=>x>100).length,over250ms:a.filter(x=>x>250).length};}
  function fixture(n){
   const b=rawBase(n),list=[{id:1,k:'hq',lv:15,x:0,y:0},{id:2,k:'forge',lv:11,x:0,y:0},{id:3,k:'alliance',lv:5,x:0,y:0}];let id=4,at=0;
@@ -236,6 +236,35 @@
   }
   requestAnimationFrame(observe);return stats();
  }
+ 
+ const baseScene=drawScene,baseGround=drawGround;
+ function normalLayer(fn,target){return function(){const r=state;if(!r||!r.gpu||ctx!==r.gpu.proxy)return fn.apply(this,arguments);
+   const old=ctx;ctx=target==='ground'?r.nativeCtx:r.gpu.overlay;
+   try{ctx.setTransform(view.dpr,0,0,view.dpr,0,0);return fn.apply(this,arguments);}finally{ctx=old;}
+ };}
+ drawGround=normalLayer(baseGround,'ground');
+ drawFieldMarks=normalLayer(drawFieldMarks,'ground');drawAidZones=normalLayer(drawAidZones,'ground');
+ drawShot=normalLayer(drawShot,'overlay');drawFx=normalLayer(drawFx,'overlay');
+ drawSmoke=normalLayer(drawSmoke,'overlay');drawKingStream=normalLayer(drawKingStream,'overlay');drawParts=normalLayer(drawParts,'overlay');
+ const bakedMaker=battleMaker;
+ battleMaker=function(a,index,k){
+   const r=state;if(!r||!r.gpu||ctx!==r.gpu.proxy||r.gpu.failed)return bakedMaker.apply(this,arguments);
+   if(!modelReady(a,false))return bakedMaker.apply(this,arguments);
+   r.gpu.stats.directPoses++;paintMaker(ctx,a,index,0,0,k);
+ };
+ drawScene=function(){
+   const r=state;if(!r||r.mapMode!=='webgl'||R!==r.raid||screen!=='raid'||R.over){
+     if(r&&r.gpu){if(screen!=='raid'||R!==r.raid){r.gpu.destroy();r.gpu=null;}else r.gpu.hide();}
+     return baseScene.apply(this,arguments);
+   }
+   if(!r.gpu&&!r.gpuInitError){
+     try{r.gpu=DuckSpriteBatch.create(canvas);}catch(e){r.gpuInitError=String(e);}
+   }
+   if(!r.gpu||!r.gpu.begin())return baseScene.apply(this,arguments);
+   const native=ctx;r.nativeCtx=native;ctx=r.gpu.proxy;
+   try{return baseScene.apply(this,arguments);}finally{ctx=native;r.gpu.end();}
+ };
  window.QA480={open,loadArmor,deployAll,overview,focus,stats};
+
 })();
 

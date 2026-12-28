@@ -25,5 +25,7 @@ adb shell wm size 720x1280
 adb shell wm density 240
 adb install "$work/qa.apk"
 adb shell getprop ro.build.version.release
-adb shell dumpsys webviewupdate | head -20
+adb shell dumpsys webviewupdate | sed -n '1,20p'
 node qa/duck-android/test.cjs android ${QA_MODE:-}
+test -n "$(find "${SHOTS:-/tmp/duck-shots}" -name 'stress480-*-result.json' -print -quit)"
+echo "ANDROID COMBAT RESULT VERIFIED"

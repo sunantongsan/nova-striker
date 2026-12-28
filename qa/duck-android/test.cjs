@@ -181,13 +181,14 @@ async function stress36(mode){
 
 
 async function stress480(mode){
- const mapMode=mode==='--stressmap-cache'?'cached':mode==='--stressmap-focus'?'focus':mode==='--stressmap-focus-sprites'?'focus-sprites':'baseline',scenario=mode.startsWith('--stressmap-')?'mixed':mode.slice('--stress480-'.length),mixed=scenario.startsWith('mixed');
+ const gpuMode=mode.startsWith('--stressgl-');const mapMode=gpuMode?'webgl':mode==='--stressmap-cache'?'cached':mode==='--stressmap-focus'?'focus':mode==='--stressmap-focus-sprites'?'focus-sprites':'baseline',scenario=gpuMode?mode.slice('--stressgl-'.length):mode.startsWith('--stressmap-')?'mixed':mode.slice('--stress480-'.length),mixed=scenario.startsWith('mixed');
  await prepareCustom();
  const specs=[{key:'maker',type:'land',wet:false,air:false,parts:[10,13,16,4,0,60,0],name:'Land wheels'},{key:'maker2',type:'air',wet:false,air:true,parts:[31,35,36,2,4,66,0],name:'Air propeller'},{key:'maker3',type:'water',wet:true,air:false,parts:[50,53,57,47,3,64,0],name:'Water oars'}];
  const designs=specs.filter(d=>mixed||d.type===scenario).map(d=>({...d,count:mixed?15:45}));
  assert(designs.length);
  // The real workshop issues design slots in order. Build all prerequisite designs.
  for(const d of specs)await buildCustom(d.key,d.parts,d.name,'stress480-'+d.key);
+ if(gpuMode)await evaluate(fs.readFileSync('qa/duck-android/sprite-batch.js','utf8'));
  await evaluate(fs.readFileSync('qa/duck-android/stress-480.js','utf8'));
  const start=await evaluate('QA480.open('+JSON.stringify(scenario)+','+JSON.stringify(designs)+','+(scenario!=='mixed-raid')+','+JSON.stringify(mapMode)+')');
  assert.equal(start.ordinary,27);assert.equal(start.custom,9);assert.equal(start.mountSlots,108);assert.equal(start.customSlots,36);
@@ -214,7 +215,13 @@ async function stress480(mode){
  assert.equal(s.guards.housing,120,'Guard roster capacity changed');assert.equal(s.allies.housing,120);assert(s.allies.used);if(scenario!=='mixed-raid'){assert(s.guards.activated&&s.guards.observed>0,'Clan nest defenders never activated');}
  assert(s.fire.allTowers>0&&s.fire.mountTowers>0&&s.fire.custom>0,'Insufficient genuine defensive attacks');
  assert(s.frames.samples>0&&s.peak.shots>0,'No real combat frame data');
- assert(s.art.poses>0,'No fused troop poses rendered');
+ if(gpuMode){
+  assert(s.gpu&&!s.gpuInitError,'No WebGL: '+s.gpuInitError);
+  assert(s.gpu.frames>0&&s.gpu.directPoses>0&&s.gpu.sprites>0&&s.gpu.drawCalls>0,'No real WebGL troop/tower work');
+  assert(s.gpu.peakBatch>=10,'Sprite batching not used');
+  assert(s.gpu.bytes<=64*1024*1024,'GPU budget exceeded');
+  assert(!s.gpu.failed&&s.gpu.fallbacks===0&&s.gpu.contextLosses===0&&s.gpu.errors.length===0,'WebGL fallback / failure '+JSON.stringify(s.gpu));
+ }else assert(s.art.poses>0,'No fused troop poses rendered');
  // Report any movement/attack gaps instead of confusing full placement with
  // actual coverage. These are explicitly checked for pressure scenarios.
  const gaps=[];for(const d of designs){const m=s.movement[d.key];if(!m||m.deployed!==d.count||m.attackers===0||(!d.air&&!d.wet&&m.distance<.5)||(d.air&&!m.flying)||(d.wet&&m.waterDistance<.5))gaps.push(d.type);}
@@ -267,7 +274,7 @@ async function run(){
   cleanup=()=>socket.close();
  }else{
   const {chromium}=require('playwright');
-  const b=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const b=await chromium.launch({headless:true,args:['--no-sandbox','--enable-webgl','--enable-unsafe-swiftshader']});
   const p=await b.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1,hasTouch:true,locale:'th-TH'});
   p.on('pageerror',e=>console.log('PAGE ERROR',e.message));
   await p.route('**/*',r=>/^http:\/\/127\.0\.0\.1:876[56]\//.test(r.request().url())?r.continue():r.abort());
@@ -279,7 +286,7 @@ async function run(){
   await evaluate(scene);
   console.log('SETUP',await evaluate('QA.setup()'));
   if(process.argv.includes('--builder-only')){await builderOnly();return;}
-  const stress480arg=process.argv.find(a=>/^--stressmap-(base|cache|focus|focus-sprites)$/.test(a)||/^--stress480-(mixed-raid|mixed|land|air|water)$/.test(a));if(stress480arg){await stress480(stress480arg);return;}
+  const stress480arg=process.argv.find(a=>/^--stressgl-(mixed|land|air|water)$/.test(a)||/^--stressmap-(base|cache|focus|focus-sprites)$/.test(a)||/^--stress480-(mixed-raid|mixed|land|air|water)$/.test(a));if(stress480arg){await stress480(stress480arg);return;}
   const stress=process.argv.find(a=>/^--stress36-(mixed-raid|mixed|fork|prop)$/.test(a));if(stress){await stress36(stress);return;}
   for(const k of ['studio','forge']){
    assert.equal(await evaluate('QA.open('+JSON.stringify(k)+')'),true);
