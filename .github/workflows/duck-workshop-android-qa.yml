@@ -1,13 +1,13 @@
-name: Duck real workshop and Android combat (isolated QA)
+name: Duck Fusion art and combat (isolated QA)
 on:
   push:
-    branches: ['wip/duck-clan-island-war-lab']
+    branches: ['wip/duck-fusion-mounts-lab']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   actual-workshop:
-    if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
+    if: github.ref == 'refs/heads/wip/duck-fusion-mounts-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -41,7 +41,7 @@ jobs:
   android-combat:
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 4
       matrix:
         include:
           - api: 30
@@ -53,6 +53,8 @@ jobs:
           - api: 35
             mode: --custom-only
           - api: 35
+            mode: --mounts-only
+          - api: 35
             mode: --equipment-0
           - api: 35
             mode: --equipment-1
@@ -62,7 +64,7 @@ jobs:
             mode: --equipment-3
           - api: 35
             mode: --equipment-4
-    if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
+    if: github.ref == 'refs/heads/wip/duck-fusion-mounts-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -127,8 +129,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [--battle-only, --war-only, --custom-only]
-    if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
+        mode: [--custom-only, --mounts-only]
+    if: github.ref == 'refs/heads/wip/duck-fusion-mounts-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

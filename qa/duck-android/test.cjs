@@ -39,7 +39,8 @@ async function buildCustom(key,parts,name,tag){
  await selectTab('dye');
  await poll(async()=>evaluate("document.querySelectorAll('#ndlab .parts.dyes button').length===8"),15000);
  assert(await evaluate(`(()=>{const root=document.querySelector('#ndlab'),b=root.querySelectorAll('.parts.dyes button')[${parts[4]}];if(!b)return false;b.click();const n=root.querySelector('.bar input');if(!n)return false;n.value=${JSON.stringify(name)};n.dispatchEvent(new Event('input'));return true;})()`));
- await screenshot(tag+'-workshop');
+ await poll(async()=>evaluate('FusionLab.stats().atlas&&FusionLab.stats().preview>0'),30000);
+ await pause(400);await evaluate('QA.dismissNotice()');await screenshot(tag+'-workshop');
  assert(await evaluate("(()=>{const b=document.querySelector('#ndlab [data-action=commit]');if(!b)return false;b.click();return true;})()"));
  await poll(async()=>evaluate("(()=>{const b=document.querySelector('.pop-spend .pop-btns .green');if(!b)return false;b.click();return true;})()"),20000);
  const craft=await poll(async()=>evaluate('(()=>{const job=designJob('+JSON.stringify(key)+');return job?{parts:job.craft.p,until:job.craft.until,start:job.craft.start}:null;})()'),20000);
@@ -48,7 +49,7 @@ async function buildCustom(key,parts,name,tag){
  assert.deepEqual(result.parts,parts);assert.deepEqual(result.persisted,parts);assert.equal(result.name,name);console.log('CUSTOM DESIGN',tag,JSON.stringify(result));
  await evaluate("(()=>{const el=document.querySelector('#ndlab');if(el)el.querySelector('.exit').click();if(typeof popClose==='function')popClose();})()");
 }
-async function runCustomArmy(designs,tag){
+async function runCustomArmy(designs,tag,trial=false){
  const first=await evaluate(`(()=>{
   D.army={};D.queue=[];for(const d of ${JSON.stringify(designs)})if(!train(d.key,d.count))throw Error('Training failed '+d.key);
   if(armyUsed(true)!==360||armySpace()!==360)throw Error('Incorrect army housing');
@@ -62,19 +63,20 @@ async function runCustomArmy(designs,tag){
    units[k]=[];summaries[k]={deployed:0,flying:0,water:0,land:0,waterDistance:0,distance:0,attackers:0,jump:0,dive:0,ferry:0};
    for(let i=0;i<d.count;i++){const p=pts[i%Math.min(12,pts.length)];R.pick=k;const n=R.troops.length;if(!deploy(...p))throw Error('Deployment failed '+k);const t=R.troops[n];if(!t||t.kind!==k)throw Error('Wrong troop kind');units[k].push(t);}
   }
+  const mounts=${trial}?FusionLab.attachTrial():[];
   window.qaBattle=R;window.qaCustom={units,summaries};
   const r=R;let last=0;window.qaFullFrames=[];let frameTime=performance.now();
   function observe(now){
    window.qaFullFrames.push(now-frameTime);frameTime=now;
-   if(now-last>=100||r.over){last=now;for(const [k,arr] of Object.entries(units)){const q=summaries[k];q.deployed=arr.length;q.flying=Math.max(q.flying,arr.filter(t=>!t.dead&&flies(t)&&airAlt(t)>0).length);q.water=Math.max(q.water,arr.filter(t=>!t.dead&&onWater(t.x,t.y)).length);q.land=Math.max(q.land,arr.filter(t=>!t.dead&&!onWater(t.x,t.y)&&!flies(t)).length);q.attackers=Math.max(q.attackers,arr.filter(t=>t.atk>0).length);q.jump=Math.max(q.jump,arr.filter(t=>t.jump).length);q.dive=Math.max(q.dive,arr.filter(t=>t.dive&&t.under).length);q.ferry=Math.max(q.ferry,...arr.map(t=>t.ferry?t.ferry.length:0));for(const t of arr){if(t.start){const d=Math.hypot(t.x-t.start.x,t.y-t.start.y);q.distance=Math.max(q.distance,d);if(t.swim&&onWater(t.x,t.y))q.waterDistance=Math.max(q.waterDistance,d);}}}}
+   if(now-last>=100||r.over){last=now;for(const [k,arr] of Object.entries(units)){const q=summaries[k];q.deployed=arr.length;q.flying=Math.max(q.flying,arr.filter(t=>!t.dead&&flies(t)&&airAlt(t)>0).length);q.water=Math.max(q.water,arr.filter(t=>!t.dead&&onWater(t.x,t.y)).length);q.land=Math.max(q.land,arr.filter(t=>!t.dead&&!onWater(t.x,t.y)&&!flies(t)).length);q.attackers=Math.max(q.attackers,arr.filter(t=>t.atk>0).length);q.jump=Math.max(q.jump,arr.filter(t=>t.jump).length);q.dive=Math.max(q.dive,arr.filter(t=>t.dive&&t.under).length);q.ferry=Math.max(q.ferry,...arr.map(t=>t.ferry?t.ferry.length:0));q.swimmers=Math.max(q.swimmers||0,arr.filter(t=>!!t.swim).length);for(const t of arr){if(t.start){const d=Math.hypot(t.x-t.start.x,t.y-t.start.y);q.distance=Math.max(q.distance,d);if(t.swim&&onWater(t.x,t.y))q.waterDistance=Math.max(q.waterDistance,d);}}}}
    if(!r.over)requestAnimationFrame(observe);
   }
   requestAnimationFrame(observe);
-  return {housing,stats:QA.status(),map:FIELD_INDEX,designs:Object.fromEntries(Object.entries(R.makers).map(([k,m])=>[k,m.p]))};
+  return {housing,mounts,stats:QA.status(),map:FIELD_INDEX,designs:Object.fromEntries(Object.entries(R.makers).map(([k,m])=>[k,m.p]))};
  })()`);
  assert.equal(first.stats.deployed,45);assert.equal(Object.values(first.housing).reduce((a,b)=>a+b,0),360);console.log('CUSTOM DEPLOY',tag,JSON.stringify(first));
  await screenshot(tag+'-deploy');
- const check=()=>evaluate("({stats:QA.status(),movement:qaCustom.summaries})");
+ const check=()=>evaluate("({stats:QA.status(),movement:qaCustom.summaries,art:FusionLab.stats(),mountShots:R.fusionShots||{}})");
  let s=await poll(async()=>{const x=await check();return x.stats.damage>0||x.stats.over?x:null;},90000);
  await screenshot(tag+'-combat');
  const deadline=Date.now()+Math.ceil(first.stats.time*1400)+90000;
@@ -84,14 +86,36 @@ async function runCustomArmy(designs,tag){
  const frames=await evaluate("(()=>{const a=qaFullFrames.slice().sort((a,b)=>a-b);return {samples:a.length,p50:a[Math.floor(a.length*.5)],p95:a[Math.floor(a.length*.95)],p99:a[Math.floor(a.length*.99)],max:a[a.length-1],over100ms:a.filter(t=>t>100).length};})()");
  console.log('CUSTOM FINAL',tag,JSON.stringify({first,...s,frames}));fs.writeFileSync(dir+'/'+tag+'-result.json',JSON.stringify({first,...s,frames},null,2));
  assert(s.stats.over&&s.stats.damage>0,'Custom battle did not finish with damage');
- for(const d of designs){const q=s.movement[d.key];assert.equal(q.deployed,d.count);assert(q.attackers>0,d.key+' did not attack');assert(q.distance>.5,d.key+' did not move');if(d.air)assert(q.flying>0,d.key+' never flew');else assert.equal(q.flying,0);if(d.wet)assert(q.water>0&&q.waterDistance>.5,d.key+' never moved through water');else if(!d.air)assert.equal(q.water,0);}
+ for(const d of designs){const q=s.movement[d.key];assert.equal(q.deployed,d.count);assert(q.attackers>0,d.key+' did not attack');assert(q.distance>.5,d.key+' did not move');if(d.air)assert(q.flying>0,d.key+' never flew');else assert.equal(q.flying,0);if(d.wet)assert(q.water>0&&q.waterDistance>.5,d.key+' never moved through water');else if(!d.air){assert.equal(q.swimmers,0);assert.equal(q.waterDistance,0);if(q.water)console.log('LAND WET CELL OCCUPANCY (not swimming)',d.key,q.water);}}
+ assert(s.art.cacheBytes<=24*1024*1024&&s.art.poses>0,'Fused poses not rendered or cache exceeded');
+ if(trial){const equipped=first.mounts.flatMap(x=>x.guns);assert.equal(new Set(equipped).size,26);console.log('FUSION MOUNT COVERAGE',JSON.stringify({equipped,shotIds:Object.keys(s.mountShots),shots:s.mountShots}));assert(Object.keys(s.mountShots).length>0,'Mount attacks not observed');}
  await returnHome();
 }
-async function customTest(){
+async function customTest(trial=false){
  await prepareCustom();
  const parts=[['maker',60,'Land wheels'],['maker2',66,'Air propeller'],['maker3',64,'Water oars']];
  for(const [key,part,name] of parts)await buildCustom(key,[10,13,16,4,0,part,0],name,'custom-'+key);
- await runCustomArmy(parts.map(([key,part])=>({key,count:15,wet:WET(part),air:AIR(part)})),'custom-mixed');
+ if(trial)await mountUI();
+ await runCustomArmy(parts.map(([key,part])=>({key,count:15,wet:WET(part),air:AIR(part)})),trial?'fusion-mounted-mixed':'custom-mixed',trial);
+}
+async function mountUI(){
+ const original=await evaluate("(()=>{const old=document.querySelector('#ndlab');if(old)old.querySelector('.exit').click();QA.dismissNotice();const b=D.buildings.find(b=>b.k==='slingshot'&&!b.kit);b.lv=14;delete b.up;D.res.honey=100000000;window.qaMount=b;selectBuilding(b);return {id:b.id,k:b.k,x:b.x,y:b.y,lv:b.lv};})()");
+ assert(await evaluate("(()=>{const b=document.querySelector('[data-fusion-open]');if(!b)return false;b.click();return true;})()"));
+ for(const [i,id] of [4,43,3,47].entries()){
+   assert(await evaluate(`(()=>{const b=document.querySelector('[data-fusion-part="${id}"]');if(!b||b.disabled)return false;b.click();return true;})()`));
+   const q=await evaluate('FusionLab.quote(qaMount,'+id+')');assert(q&&q.ms>0&&q.price>0);
+   await pause(800);if(i===3)await screenshot('fusion-defense-preview');
+   assert(await evaluate("(()=>{const b=document.querySelector('[data-fusion-install]');if(!b||b.disabled)return false;b.click();return true;})()"));
+   const job=await evaluate('qaMount.fusionMounts.pending');assert.equal(job.id,id);
+   const snapshot=await evaluate(`(()=>{if(!FusionLab.complete(${job.until}))return false;const b=JSON.parse(localStorage.getItem(SAVE_KEY)).buildings.find(b=>b.id===qaMount.id);return {id:b.id,k:b.k,x:b.x,y:b.y,lv:b.lv,guns:b.fusionMounts.guns,kit:b.kit||null};})()`);
+   assert.deepEqual({id:snapshot.id,k:snapshot.k,x:snapshot.x,y:snapshot.y,lv:snapshot.lv},original);assert.equal(snapshot.kit,null);assert.equal(snapshot.guns.length,i+1);
+   await evaluate('closeSheet();FusionLab.mountSheet(qaMount)');
+ }
+ assert.equal(await evaluate('FusionLab.quote(qaMount,5)'),null);
+ await pause(1000);await screenshot('fusion-defense-installed');
+ await evaluate("closeSheet();selectBuilding(null);centerCamera(85,center(qaMount));dirty=true;");
+ await pause(1000);await screenshot('fusion-defense-home');
+ console.log('FUSION MOUNT SAVE',JSON.stringify(await evaluate('({id:qaMount.id,k:qaMount.k,mounts:qaMount.fusionMounts})')));
 }
 async function equipmentTest(batch){
  const live=await evaluate("({guns:DUCK_GUNS.slice(),moves:HOUSE_MOVES.slice(),gear:Object.keys(KIT_GEAR).map(Number).filter(i=>i<60),colors:DUCK_COLORS})");
@@ -146,8 +170,9 @@ async function run(){
   }
   const equipment=process.argv.find(a=>/^--equipment-[0-4]$/.test(a));
   if(process.argv.includes('--custom-only'))await customTest();
+  if(process.argv.includes('--mounts-only'))await customTest(true);
   if(equipment)await equipmentTest(Number(equipment.slice(-1)));
-  if((process.argv[2]==='android'&&!equipment&&!process.argv.includes('--custom-only')&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--war-only'))||process.argv.includes('--combat')||process.argv.includes('--battle-only')){
+  if((process.argv[2]==='android'&&!equipment&&!process.argv.includes('--mounts-only')&&!process.argv.includes('--custom-only')&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--war-only'))||process.argv.includes('--combat')||process.argv.includes('--battle-only')){
    for(const [kind,count] of [['prop',36],['fork',360],['fan',12]]){
     const space=await evaluate('U['+JSON.stringify(kind)+'].space');assert.equal(space*count,360,'Army must use exactly 360 housing');console.log('ARMY',kind,JSON.stringify({count,space,housing:space*count}));
     const first=await evaluate('QA.fight('+JSON.stringify(kind)+','+count+')');assert.equal(first.deployed,count);
@@ -168,7 +193,7 @@ async function run(){
     await returnHome();
    }
   }
-  if((process.argv[2]==='android'&&!equipment&&!process.argv.includes('--custom-only')&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--battle-only'))||process.argv.includes('--combat')||process.argv.includes('--war-only')){
+  if((process.argv[2]==='android'&&!equipment&&!process.argv.includes('--mounts-only')&&!process.argv.includes('--custom-only')&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--battle-only'))||process.argv.includes('--combat')||process.argv.includes('--war-only')){
    await evaluate("(()=>{const el=document.querySelector('#ndlab');if(el)el.querySelector('.exit').click();QA.dismissNotice();})()");
    const war=await evaluate('QA.war()');assert.equal(war.deployed,60);assert.equal(war.allies,20);await screenshot('war-deploy');
    const combat=await poll(async()=>{const s=await evaluate('QA.status()');console.log('WAR',JSON.stringify(s));return s.damage>0?s:null;},90000);

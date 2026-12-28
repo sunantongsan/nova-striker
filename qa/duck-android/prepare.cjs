@@ -2,6 +2,9 @@
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const out=cp.execFileSync(process.execPath,['scripts/duck-island-connected-stage.cjs','native71','http://127.0.0.1:8766/duck-war/v1'],{encoding:'utf8'}).trim();
 const release=path.resolve('native-release');
+const fusion=path.resolve('labs/fusion-mounts');
+fs.copyFileSync(path.join(fusion,'art/fusion_chassis.webp'),path.join(out,'assets/fusion_chassis.webp'));
+fs.appendFileSync(path.join(out,'game.js'),'\n;'+fs.readFileSync(path.join(fusion,'fusion-client.js'),'utf8'));
 for(const dir of ['vendor/duck-war/web/assets','features/duck-base/assets']){
  const p=path.join(release,dir);
  if(!fs.existsSync(p))throw Error('Missing native art '+p);
