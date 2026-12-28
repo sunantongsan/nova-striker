@@ -1,0 +1,19 @@
+name: Clan support capacity and medal shop rules (isolated QA)
+on:
+  push:
+    branches: ['wip/duck-clan-medal-shop-qa']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rules:
+    if: github.ref == 'refs/heads/wip/duck-clan-medal-shop-qa'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test labs/clan-economy-qa/rules.test.cjs
