@@ -51,7 +51,7 @@ returns jsonb language plpgsql security definer set search_path='' as $$
 declare prior nova_private.duck_island_reward_receipts%rowtype; balance bigint;
 begin
  if p_receipt is null or p_war is null or p_diamonds is null or p_parts is null or p_diamonds not in (50,150,300)
- or p_parts<>case when p_diamonds=300 then 1 else 0 end
+ or p_parts<>(case when p_diamonds=300 then 1 else 0 end)
  or (p_blueprint is not null and (p_diamonds<>300 or jsonb_typeof(p_blueprint)<>'array' or octet_length(p_blueprint::text)>4096))
  or not exists(select 1 from auth.users where id=p_owner and not coalesce(is_anonymous,false)) then raise exception 'invalid_reward'; end if;
  insert into nova_private.test_wallets(user_id) values(p_owner) on conflict do nothing;

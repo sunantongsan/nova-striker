@@ -47,7 +47,7 @@ const asset=path.join(base,'clan-island/island.webp');
     await page.getByRole('button',{name:'🏝 Alliance island',exact:true}).click();
     await page.getByText('Island level 1 · 🍯 0',{exact:true}).waitFor();
     const panel=await page.locator('#sheet').boundingBox();assert(panel.x>=-1&&panel.y>=-1&&panel.x+panel.width<=width+1&&panel.y+panel.height<=height+1);
-    assert.equal(await page.locator('img[alt="Alliance island"]').evaluate(i=>i.complete&&i.naturalWidth>0),true);
+    await page.waitForFunction(()=>{const i=document.querySelector('img[alt="Alliance island"]');return i&&i.complete&&i.naturalWidth>0;});
     if(width===844){
      await page.getByRole('button',{name:'Borrow for attack',exact:true}).click();
      await page.getByRole('button',{name:'Recall to island',exact:true}).waitFor();
