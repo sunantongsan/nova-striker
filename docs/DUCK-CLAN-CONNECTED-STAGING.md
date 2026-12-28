@@ -38,7 +38,7 @@ native71 and older Android builds still need full-device validation.
 
 ## Additional staging iteration
 - New original workshop inventory art: 67 existing legacy and native71 ID cells over three transparent compressed
-  WebP atlases (two 800×640, one 1120×640), about 861 KiB combined.
+  WebP atlases (two 800×640, one 1120×640), about 856 KiB combined (cell gutters cleaned).
   The local-only builder hooks just the workshop part thumbnail renderer;
   gameplay sprites, models, equipment statistics and existing saved IDs do
   not change. Lazy decode and existing per-icon cache; missing art falls back
@@ -53,5 +53,5 @@ native71 and older Android builds still need full-device validation.
   them into the live local save. Wallet, visual, native and real identity
   gates remain. Do not release based on mock results alone.
 - Local Node validation: 6 connected client tests, 4 icon tests, 14 original
-  domain/UI tests, 10 server tests passed. Physical Android and PGlite/browser
-  are still to be verified; no live manifests or player DB changed.
+  domain/UI tests, 10 server tests passed. Physical Android remains to be verified; isolated PGlite and Chromium
+  integration passed on GitHub Actions run 52268686511; no live manifests or player DB changed.

@@ -59,6 +59,7 @@ const workshop=fs.readFileSync(path.join(base,'clan-island/workshop-icons.js'),'
      await page.getByRole('button',{name:'Recall to island',exact:true}).waitFor({state:'detached'});
      assert.equal(app.store.islandState(uid,{},Date.now()).loans.length,0);
     }
+    if(process.env.ISLAND_SCREENSHOTS){await page.evaluate(()=>document.querySelector('#sheet .body')?.scrollTo(0,0));await page.screenshot({path:path.join(process.env.ISLAND_SCREENSHOTS,'island-top-'+width+'x'+height+'.png')});}
     await page.getByRole('button',{name:'Back to clan',exact:true}).scrollIntoViewIfNeeded();
     assert(await page.getByRole('button',{name:'Back to clan',exact:true}).isVisible());
     assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem(SAVE_KEY))),{playerAttack:null,army:{fork:99},res:{coin:77}});
@@ -69,7 +70,7 @@ const workshop=fs.readFileSync(path.join(base,'clan-island/workshop-icons.js'),'
         const imgs=Object.fromEntries(await Promise.all(files.map(async name=>{
           const img=new Image;img.src='assets/'+name;await img.decode();return [name,img];
         })));
-        const gallery=document.createElement('div');gallery.style.cssText='position:fixed;inset:0;z-index:100000;background:#223a3c;padding:8px;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;overflow:auto';
+        const gallery=document.createElement('div');gallery.style.cssText='position:fixed;inset:0;z-index:100000;background:#223a3c;padding:8px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;overflow:auto';
         document.body.appendChild(gallery);
         const ids=[...Array.from({length:39},(_,i)=>i),40,41,42,43,44,45,46,47,48,50,51,52,53,54,55,56,57,58,60,61,62,63,64,65,66,67,68,69];
         let valid=0;
