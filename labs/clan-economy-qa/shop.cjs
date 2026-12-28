@@ -6,16 +6,16 @@
 const {randomUUID}=require('node:crypto');
 const DAY=86400000,WEEK=7*DAY;
 const CATALOG=Object.freeze({
-  standard:Object.freeze({name:'พิมพ์เขียวอาวุธชั้นดี',tier:1,cost:60,memberMedals:100}),
-  rare:Object.freeze({name:'พิมพ์เขียวอาวุธหายาก',tier:2,cost:180,memberMedals:500}),
-  elite:Object.freeze({name:'พิมพ์เขียวอาวุธชั้นยอด',tier:3,cost:360,memberMedals:1500})
+  standard:Object.freeze({name:'พิมพ์เขียวปืนป๊อปคอร์น',tier:1,cost:60,memberMedals:100,partId:23,workshopLevel:2}),
+  rare:Object.freeze({name:'พิมพ์เขียวปืนแตงโม',tier:2,cost:180,memberMedals:500,partId:24,workshopLevel:6}),
+  elite:Object.freeze({name:'พิมพ์เขียวลำแสงสายรุ้ง',tier:3,cost:360,memberMedals:1500,partId:26,workshopLevel:8})
 });
 function install(db){
  db.exec(`CREATE TABLE IF NOT EXISTS clan_medal_capture(raid TEXT PRIMARY KEY,clan TEXT NOT NULL,owner TEXT NOT NULL,target TEXT NOT NULL,created INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS clan_medal_credit(raid TEXT PRIMARY KEY,clan TEXT NOT NULL,owner TEXT NOT NULL,target TEXT NOT NULL,day INTEGER NOT NULL,amount INTEGER NOT NULL CHECK(amount BETWEEN 0 AND 5));
  CREATE INDEX IF NOT EXISTS clan_medal_credit_owner ON clan_medal_credit(owner,day,target);
  CREATE TABLE IF NOT EXISTS clan_medal_redemption(receipt TEXT PRIMARY KEY,clan TEXT NOT NULL,actor TEXT NOT NULL,recipient TEXT NOT NULL,nonce TEXT NOT NULL,sku TEXT NOT NULL,cost INTEGER NOT NULL,at INTEGER NOT NULL,UNIQUE(actor,nonce));
- CREATE TABLE IF NOT EXISTS clan_medal_delivery(receipt TEXT PRIMARY KEY,recipient TEXT NOT NULL,sku TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN ('pending','delivered')));`);
+ CREATE TABLE IF NOT EXISTS clan_medal_delivery(receipt TEXT PRIMARY KEY,recipient TEXT NOT NULL,sku TEXT NOT NULL,grant_json TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN ('pending','delivered')));`);
  const sql=q=>db.prepare(q);
  const atomic=fn=>{db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}};
  const member=uid=>sql('SELECT m.* FROM alliance_members m JOIN players p ON p.id=m.player WHERE m.player=? AND p.bot=0').get(uid);
@@ -53,7 +53,7 @@ function install(db){
   return atomic(()=>{
    if(!Number.isSafeInteger(t)||typeof nonce!=='string'||!/^[a-zA-Z0-9_-]{8,128}$/.test(nonce)||!Object.hasOwn(CATALOG,sku))throw Error('invalid request');
    const old=sql('SELECT * FROM clan_medal_redemption WHERE actor=? AND nonce=?').get(actor,nonce);
-   if(old){if(old.recipient!==recipient||old.sku!==sku)throw Error('nonce conflict');return {receipt:old.receipt,recipient:old.recipient,sku:old.sku,cost:old.cost,pendingDelivery:sql('SELECT state FROM clan_medal_delivery WHERE receipt=?').get(old.receipt).state==='pending'};}
+   if(old){if(old.recipient!==recipient||old.sku!==sku)throw Error('nonce conflict');const delivery=sql('SELECT state,grant_json FROM clan_medal_delivery WHERE receipt=?').get(old.receipt);return {receipt:old.receipt,recipient:old.recipient,sku:old.sku,cost:old.cost,grant:JSON.parse(delivery.grant_json),pendingDelivery:delivery.state==='pending'};}
    const m=member(actor),target=member(recipient),item=CATALOG[sku];
    if(!m||!['leader','co'].includes(m.role)||!target||target.alliance!==m.alliance)throw Error('not authorized');
    if(rankTotal(m.alliance)<item.memberMedals)throw Error('clan rank threshold');
@@ -63,8 +63,9 @@ function install(db){
    if(n>=5)throw Error('clan weekly cap');
    const receipt=randomUUID();
    sql('INSERT INTO clan_medal_redemption VALUES(?,?,?,?,?,?,?,?)').run(receipt,m.alliance,actor,recipient,nonce,sku,item.cost,t);
-   sql('INSERT INTO clan_medal_delivery VALUES(?,?,?,?)').run(receipt,recipient,sku,'pending');
-   return {receipt,recipient,sku,cost:item.cost,pendingDelivery:true};
+   const grant={v:1,kind:'weapon-blueprint',partId:item.partId,minWorkshop:item.workshopLevel,quantity:1};
+   sql('INSERT INTO clan_medal_delivery VALUES(?,?,?,?,?)').run(receipt,recipient,sku,JSON.stringify(grant),'pending');
+   return {receipt,recipient,sku,cost:item.cost,grant,pendingDelivery:true};
   });
  }
  return {capture,credit,view,redeem};

@@ -68,7 +68,7 @@ test('leader/co redemption checks role, clan, rank, spendable balance, nonce and
  assert.throws(()=>f.shop.redeem('lead',{...req,recipient:'other'},t+3*DAY),/authorized/);
  assert.throws(()=>f.shop.redeem('lead',{...req,sku:'elite'},t+3*DAY),/rank/);
  assert.throws(()=>f.shop.redeem('lead',{...req,sku:'rare'},t+3*DAY),/insufficient/);
- const r=f.shop.redeem('lead',req,t+3*DAY);assert.equal(r.pendingDelivery,true);assert.equal(f.shop.view('co').balance,0);
+ const r=f.shop.redeem('lead',req,t+3*DAY);assert.equal(r.pendingDelivery,true);assert.deepEqual(r.grant,{v:1,kind:'weapon-blueprint',partId:23,minWorkshop:2,quantity:1});assert.equal(f.shop.view('co').balance,0);
  assert.deepEqual(f.shop.redeem('lead',req,t+3*DAY),r);
  assert.throws(()=>f.shop.redeem('lead',{...req,recipient:'co'},t+3*DAY),/nonce/);
  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM clan_medal_delivery').get().n,1);assert.deepEqual(f.db.prepare('SELECT * FROM players ORDER BY id').all(),f.before);f.db.close();
