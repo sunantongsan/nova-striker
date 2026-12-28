@@ -3,7 +3,11 @@ set -euo pipefail
 out="$(node qa/duck-android/prepare.cjs)"
 python3 -m http.server 8765 --bind 127.0.0.1 --directory "$out" >/tmp/duck-qa-http.log 2>&1 &
 PID=$!
-trap 'kill "$PID" || true' EXIT
+node qa/duck-android/server.cjs >/tmp/duck-qa-server.log 2>&1 &
+SID=$!
+trap 'kill "$PID" "$SID" || true' EXIT
+for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:8766/duck-war/v1/health >/dev/null; then break; fi; sleep 1; done
+curl -fsS http://127.0.0.1:8766/duck-war/v1/health >/dev/null || { cat /tmp/duck-qa-server.log; exit 1; }
 work="$(mktemp -d)"
 bt="$ANDROID_HOME/build-tools/35.0.0"
 jar="$ANDROID_HOME/platforms/android-35/android.jar"

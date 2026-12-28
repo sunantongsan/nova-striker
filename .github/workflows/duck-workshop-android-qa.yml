@@ -55,6 +55,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - uses: actions/checkout@v4
+        with:
+          repository: sunantongsan/wew-app
+          ref: 138887bb69b0c70a83f72fc7a3abce485eb7ce03
+          path: island-staging-server
+          persist-credentials: false
+      - run: node island-staging-server/scripts/prepare-raid-engine.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -64,6 +71,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - uses: android-actions/setup-android@v3
       - name: Build tools
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - uses: reactivecircus/android-emulator-runner@v2

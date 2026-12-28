@@ -22,7 +22,7 @@ async function run(){
  }else{
   const {chromium}=require('playwright');
   const b=await chromium.launch({headless:true,args:['--no-sandbox']});
-  const p=await b.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1,hasTouch:true});
+  const p=await b.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1,hasTouch:true,locale:'th-TH'});
   p.on('pageerror',e=>console.log('PAGE ERROR',e.message));
   await p.route('**/*',r=>/^http:\/\/127\.0\.0\.1:876[56]\//.test(r.request().url())?r.continue():r.abort());
   await p.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
@@ -35,18 +35,29 @@ async function run(){
   for(const k of ['studio','forge']){
    assert.equal(await evaluate('QA.open('+JSON.stringify(k)+')'),true);
    const stats=await poll(async()=>{const s=await evaluate('QA.icons()');console.log('ART',k,s.cards,s.painted,s.atlases);return s.cards>0&&s.painted===s.cards&&Object.values(s.atlases).every(Boolean)?s:null;},45000);
-   await pause(1000);await screenshot('workshop-'+k); console.log('WORKSHOP',k,JSON.stringify(stats));
+   await pause(1000);await evaluate('if(typeof POP_OPEN!=="undefined"&&POP_OPEN)popClose()');await screenshot('workshop-'+k); console.log('WORKSHOP',k,JSON.stringify(stats));
+   if(k==='studio'){await evaluate("(()=>{const grid=document.querySelector('#ndlab .parts');const b=[...grid.querySelectorAll('[data-part]')].find(x=>+x.dataset.part>=40);if(b){b.scrollIntoView({block:'center'});b.click();}})()");await pause(1400);await screenshot('workshop-household');}
   }
   if(process.argv[2]==='android'){
-   const first=await evaluate('QA.fight("fork",360)');assert.equal(first.deployed,360);
-   await screenshot('battle-deploy');
-   const changed=await poll(async()=>{const s=await evaluate('QA.status()'); console.log('BATTLE',JSON.stringify(s));return s.damage>0&&(s.living<360||s.shots>0||s.destroyed>0)?s:null;},90000);
-   await screenshot('battle-combat');
-   let final=changed;const deadline=Date.now()+220000;
-   while(!final.over&&Date.now()<deadline){await pause(5000);final=await evaluate('QA.status()');console.log('BATTLE',JSON.stringify(final));}
-   await screenshot('battle-result');
-   fs.writeFileSync(dir+'/battle-result.json',JSON.stringify({initial:first,combat:changed,final},null,2));
-   assert(final.over,'Battle did not finish in allowed wall clock');assert(final.damage>0,'No damage');
+   for(const [kind,count] of [['fork',360],['fan',12]]){
+    const first=await evaluate('QA.fight('+JSON.stringify(kind)+','+count+')');assert.equal(first.deployed,count);
+    await screenshot('battle-'+kind+'-deploy');
+    const changed=await poll(async()=>{const s=await evaluate('QA.status()');console.log('BATTLE',kind,JSON.stringify(s));return s.damage>0&&(s.living<count||s.shots>0||s.destroyed>0)?s:null;},90000);
+    await screenshot('battle-'+kind+'-combat');
+    let final=changed;const deadline=Date.now()+240000;
+    while(!final.over&&Date.now()<deadline){await pause(5000);final=await evaluate('QA.status()');console.log('BATTLE',kind,JSON.stringify(final));}
+    await screenshot('battle-'+kind+'-result');
+    fs.writeFileSync(dir+'/battle-'+kind+'-result.json',JSON.stringify({initial:first,combat:changed,final},null,2));
+    assert(final.over,'Battle did not finish in allowed wall clock');assert(final.damage>0,'No damage');
+    await evaluate('goHome()');await pause(2000);
+   }
+   const war=await evaluate('QA.war()');assert.equal(war.deployed,60);assert.equal(war.allies,20);await screenshot('war-deploy');
+   const combat=await poll(async()=>{const s=await evaluate('QA.status()');console.log('WAR',JSON.stringify(s));return s.damage>0?s:null;},90000);
+   await screenshot('war-combat');
+   const result=await poll(()=>evaluate('QA.warResult()'),240000);await screenshot('war-result');
+   fs.writeFileSync(dir+'/war-result.json',JSON.stringify({war,combat,...result},null,2));
+   assert(result.result.points>0,'No verified war points');assert.equal(result.normalSaveUnchanged,true,'Normal save changed in war');
+
   }
  }catch(e){try{await screenshot('failure');}catch{}throw e;}finally{await cleanup?.();}
 }
