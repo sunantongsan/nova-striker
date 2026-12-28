@@ -1,0 +1,15 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),test=require('node:test');
+const code=fs.readFileSync(__dirname+'/client.js','utf8');
+const Dfixture=()=>({builders:4,res:{coin:8000,honey:123456},next:10,buildings:[{id:1,k:'hq',lv:10,up:{until:999}},{id:2,k:'workshop',lv:1,workerCredited:true,x:5,y:6},{id:3,k:'workshop',lv:1,workerCredited:true,x:8,y:9},{id:4,k:'workshop',lv:0,up:{until:777}},{id:5,k:'workshop',lv:1,workerCredited:true,up:{until:888}},{id:6,k:'workshop',lv:1}],fitnessJobs:[{gym:9,k:'fork',until:300,rank:1}]});
+function boot(save=true){
+ const D=Dfixture(),calls=[],c={window:{DUCK_ISLAND_CONNECTED_STAGE:true},D,B:{workshop:{}},screen:'home',BUILDER_PRICES:[0,0,0,600,1200,2400,4800,9600],startPlacing:()=>{},confirmPlace:()=>{},placeBuilding:()=>{},hireBuilder:(...args)=>{calls.push(args);return true;},showHireBuilder:()=>{},toast:()=>{},duckText:x=>x,closeSheet:()=>{},duckConfirm:(name,price,done)=>{c.confirm={name,price,done}},document:{querySelector:()=>null},writeSave:()=>save,homeTiles:1,homeWallIndex:1,dirty:false,selectBuilding:()=>{},hud:()=>{}};
+ vm.createContext(c);vm.runInContext(code,c);return {c,D,calls,lab:c.window.BuilderHireLab};
+}
+const plain=x=>JSON.parse(JSON.stringify(x));
+test('direct hire invokes existing purchase once, without plot; cancel does not buy',()=>{const {c,calls}=boot();c.showHireBuilder();assert.equal(c.confirm.price,2400);assert.equal(calls.length,0);c.confirm.done();assert.deepEqual(calls,[[5]]);});
+test('reject new legacy barn placement and redirect to original confirm',()=>{const {c,calls}=boot();assert.equal(c.B.workshop.retired,true);assert.equal(c.placeBuilding('workshop',7,8),false);assert.equal(calls.length,0);c.confirm.done();assert.deepEqual(calls,[[5]]);});
+test('archive completed credited barns only; untouched wallet, builder entitlement, other jobs and IDs',()=>{const {D,lab}=boot();const original=plain(D),p=plain(lab.plan(D));assert.deepEqual(D,original);assert.deepEqual(p.removed,[2,3]);assert.deepEqual(p.waiting,[4,5,6]);assert.deepEqual(p.save.retiredBuilderBarns.items,original.buildings.slice(1,3));for(const k of ['builders','res','next','fitnessJobs'])assert.deepEqual(p.save[k],original[k]);assert.deepEqual(p.save.buildings,[original.buildings[0],...original.buildings.slice(3)]);const twice=plain(lab.plan(p.save));assert.deepEqual(twice.removed,[]);assert.deepEqual(twice.save,p.save);});
+test('rollback on local persistence failure',()=>{const {D,lab}=boot(false);const before=plain(D);assert.throws(()=>lab.stageCommit(),/rollback/);assert.deepEqual(D,before);});
+test('archive collision rejected, not overwritten',()=>{const {D,lab}=boot();D.retiredBuilderBarns={v:1,items:[{id:2,k:'workshop'}]};assert.throws(()=>lab.plan(D),/collision/);});
+test('successful commit does not add gems or increment builder count',()=>{const {D,lab}=boot();const before=plain(D);const result=plain(lab.stageCommit());assert.deepEqual(result.removed,[2,3]);assert.deepEqual(D.res,before.res);assert.equal(D.builders,before.builders);assert.equal(D.next,before.next);});

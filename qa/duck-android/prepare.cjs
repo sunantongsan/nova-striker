@@ -5,6 +5,7 @@ const release=path.resolve('native-release');
 const fusion=path.resolve('labs/fusion-mounts');
 fs.copyFileSync(path.join(fusion,'art/fusion_chassis.webp'),path.join(out,'assets/fusion_chassis.webp'));
 fs.appendFileSync(path.join(out,'game.js'),'\n;'+fs.readFileSync(path.join(fusion,'fusion-client.js'),'utf8'));
+fs.appendFileSync(path.join(out,'game.js'),'\n;'+fs.readFileSync(path.resolve('labs/builder-hire-only/client.js'),'utf8'));
 for(const dir of ['vendor/duck-war/web/assets','features/duck-base/assets']){
  const p=path.join(release,dir);
  if(!fs.existsSync(p))throw Error('Missing native art '+p);

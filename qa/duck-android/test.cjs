@@ -179,6 +179,29 @@ async function stress36(mode){
  await returnHome();
 }
 
+
+async function builderOnly(){
+ const old=await evaluate("(()=>{D.builders=4;D.res.coin=100000;const ids=[];for(let j=0;j<3;j++){let p;for(let y=1;y<MAP-3&&!p;y++)for(let x=1;x<MAP-3&&!p;x++)if(footprintFree('workshop',x,y))p={x,y};if(!p)throw Error('No isolated builder fixture plot');const id=D.next++;ids.push(id);D.buildings.push({id,k:'workshop',...p,lv:j===2?0:1,workerCredited:j!==2,...(j===2?{up:{until:now()+86400000}}:{})});}writeSave();hud();return {ids,builders:D.builders,coin:D.res.coin,next:D.next,other:D.buildings.filter(b=>b.k!=='workshop').map(b=>b.id)};})()");
+ assert.equal(old.builders,4);
+ const archive=await evaluate('BuilderHireLab.stageCommit()');assert.deepEqual(archive.removed,old.ids.slice(0,2));assert.deepEqual(archive.waiting,[old.ids[2]]);assert.equal(await evaluate('D.builders'),4);assert.equal(await evaluate('D.res.coin'),old.coin);assert.equal(await evaluate('D.next'),old.next);
+ await evaluate("buildMenu()");
+ assert.equal(await evaluate("!!document.querySelector('.base-catalog [data-k=workshop]')"),false);
+ await screenshot('builder-only-catalog');
+ assert(await evaluate("(()=>{const b=document.querySelector('.hire-builder');if(!b)return false;b.click();return true;})()"));
+ await poll(()=>evaluate("!!document.querySelector('.pop-spend .pop-btns .green')"),15000);
+ assert.equal(await evaluate('placing'),null);
+ await screenshot('builder-only-confirm');
+ assert(await evaluate("(()=>{const b=document.querySelector('.pop-spend .pop-btns button:not(.green)');if(!b)return false;b.click();return true;})()"));
+ assert.equal(await evaluate('D.builders'),4);assert.equal(await evaluate('D.res.coin'),old.coin);
+ assert(await evaluate("(()=>{const b=document.querySelector('.builder-pill');if(!b)return false;b.click();return true;})()"));
+ await poll(()=>evaluate("!!document.querySelector('.pop-spend .pop-btns .green')"),15000);
+ assert(await evaluate("(()=>{const b=document.querySelector('.pop-spend .pop-btns .green');if(!b)return false;b.click();return true;})()"));
+ const result=await evaluate("(()=>{const s=JSON.parse(localStorage.getItem(SAVE_KEY));return {builders:D.builders,coin:D.res.coin,next:D.next,placing,activeBarns:D.buildings.filter(b=>b.k==='workshop').map(b=>b.id),archive:D.retiredBuilderBarns.items.map(b=>b.id),persisted:{builders:s.builders,coin:s.res.coin,archive:s.retiredBuilderBarns.items.map(b=>b.id)}};})()");
+ console.log('BUILDER ONLY RESULT',JSON.stringify({old,archive,result}));fs.writeFileSync(dir+'/builder-only-result.json',JSON.stringify({old,archive,result},null,2));
+ assert.equal(result.builders,5);assert.equal(result.coin,old.coin-2400);assert.equal(result.next,old.next);assert.equal(result.placing,null);assert.deepEqual(result.activeBarns,[old.ids[2]]);assert.deepEqual(result.archive,old.ids.slice(0,2));assert.equal(result.persisted.builders,5);assert.equal(result.persisted.coin,result.coin);assert.deepEqual(result.persisted.archive,result.archive);
+ await screenshot('builder-only-purchased');
+}
+
 async function run(){
  if(process.argv[2]==='android'){
   const pkg='com.sunantongsan.duckclans.qa';
@@ -208,6 +231,7 @@ async function run(){
   await poll(()=>evaluate('!!window.duckReady'),120000);
   await evaluate(scene);
   console.log('SETUP',await evaluate('QA.setup()'));
+  if(process.argv.includes('--builder-only')){await builderOnly();return;}
   const stress=process.argv.find(a=>/^--stress36-(mixed-raid|mixed|fork|prop)$/.test(a));if(stress){await stress36(stress);return;}
   for(const k of ['studio','forge']){
    assert.equal(await evaluate('QA.open('+JSON.stringify(k)+')'),true);
