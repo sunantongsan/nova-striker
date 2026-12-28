@@ -40,8 +40,10 @@ async function run(){
    if(k==='studio'){await evaluate("(()=>{const grid=document.querySelector('#ndlab .parts');const b=[...grid.querySelectorAll('[data-part]')].find(x=>+x.dataset.part>=40);if(b){b.scrollIntoView({block:'center'});b.click();}})()");await pause(1400);await evaluate('QA.dismissNotice()');await pause(500);await screenshot('workshop-household');}
   }
   if((process.argv[2]==='android'&&!process.argv.includes('--workshop-only')&&!process.argv.includes('--war-only'))||process.argv.includes('--combat')||process.argv.includes('--battle-only')){
-   for(const [kind,count] of [['fork',360],['fan',12]]){
+   for(const [kind,count] of [['prop',36],['fork',360],['fan',12]]){
+    const space=await evaluate('U['+JSON.stringify(kind)+'].space');assert.equal(space*count,360,'Army must use exactly 360 housing');console.log('ARMY',kind,JSON.stringify({count,space,housing:space*count}));
     const first=await evaluate('QA.fight('+JSON.stringify(kind)+','+count+')');assert.equal(first.deployed,count);
+    await evaluate("(()=>{const r=window.qaBattle;window.qaFullFrames=[];let last=performance.now();function observe(t){window.qaFullFrames.push(t-last);last=t;if(!r.over)requestAnimationFrame(observe);}requestAnimationFrame(observe);})()");
     await screenshot('battle-'+kind+'-deploy');
     const changed=await poll(async()=>{const s=await evaluate('QA.status()');console.log('BATTLE',kind,JSON.stringify(s));return s.damage>0&&(s.living<count||s.shots>0||s.destroyed>0)?s:null;},90000);
     await screenshot('battle-'+kind+'-combat');
@@ -51,7 +53,9 @@ async function run(){
     let lastProgress=Date.now(),lastTime=final.time;
     while(!final.over&&Date.now()<deadline){await pause(5000);final=await evaluate('QA.status()');console.log('BATTLE',kind,JSON.stringify(final));if(final.time<lastTime-.1){lastProgress=Date.now();lastTime=final.time;}assert(final.over||Date.now()-lastProgress<35000,'Battle timer stopped advancing');}
     await screenshot('battle-'+kind+'-result');
-    fs.writeFileSync(dir+'/battle-'+kind+'-result.json',JSON.stringify({initial:first,combat:changed,final},null,2));
+    const fullFrames=await evaluate("(()=>{const a=window.qaFullFrames.slice().sort((x,y)=>x-y);return {samples:a.length,p50:a[Math.floor(a.length*.50)]||0,p95:a[Math.floor(a.length*.95)]||0,p99:a[Math.floor(a.length*.99)]||0,max:a[a.length-1]||0,over100ms:a.filter(t=>t>100).length};})()");
+    console.log('BATTLE FINAL',kind,JSON.stringify({count,space,housing:space*count,final,fullFrames}));
+    fs.writeFileSync(dir+'/battle-'+kind+'-result.json',JSON.stringify({count,space,housing:space*count,initial:first,combat:changed,final,fullFrames},null,2));
     assert(final.over,'Battle did not finish in allowed wall clock');assert(final.damage>0,'No damage');
     await evaluate('goHome()');await pause(2000);
    }
