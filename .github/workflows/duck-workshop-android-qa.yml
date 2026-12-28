@@ -86,7 +86,7 @@ jobs:
         env:
           SHOTS: ${{ runner.temp }}/android-shots
         with:
-          api-level: 30
+          api-level: 35
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -97,4 +97,49 @@ jobs:
         with:
           name: android-combat
           path: ${{ runner.temp }}/android-shots
+          if-no-files-found: warn
+
+  browser-combat:
+    if: github.ref == 'refs/heads/wip/duck-clan-island-war-lab'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: release/duck-clans-71
+          path: native-release
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: sunantongsan/wew-app
+          ref: 138887bb69b0c70a83f72fc7a3abce485eb7ce03
+          path: island-staging-server
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node island-staging-server/scripts/prepare-raid-engine.cjs
+      - name: Real RTS engine cross-check (not Android)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa-deps" --no-package-lock playwright@1.51.1
+          export NODE_PATH="$RUNNER_TEMP/qa-deps/node_modules"
+          "$RUNNER_TEMP/qa-deps/node_modules/.bin/playwright" install --with-deps chromium
+          out="$(node qa/duck-android/prepare.cjs)"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$out" >/tmp/duck-qa-http.log 2>&1 &
+          P1=$!
+          node qa/duck-android/server.cjs >/tmp/duck-qa-server.log 2>&1 &
+          P2=$!
+          trap 'kill "$P1" "$P2" || true' EXIT
+          for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:8766/duck-war/v1/health >/dev/null; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:8766/duck-war/v1/health >/dev/null || { cat /tmp/duck-qa-server.log; exit 1; }
+          SHOTS="$RUNNER_TEMP/browser-combat" node qa/duck-android/test.cjs browser --combat
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-combat
+          path: ${{ runner.temp }}/browser-combat
           if-no-files-found: warn

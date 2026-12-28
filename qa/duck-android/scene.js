@@ -1,6 +1,13 @@
 // TEST ONLY. Use the actual game globals, renderer, raid loop and UI.
 (function(){
  window.QA={
+  dismissNotice(){
+   // Click the existing game's "Later" button, not a fake UI or screenshot edit.
+   const b=[...document.querySelectorAll('button')].find(b=>['Later','ไว้ก่อน'].includes(b.textContent.trim())&&b.getBoundingClientRect().width>0);
+   if(b)b.click();
+   delete D.mapNews;delete D.jarNews;D.landSeen=true;writeSave();
+   if(typeof POP_OPEN!=='undefined'&&POP_OPEN)popClose();
+  },
   setup(){
    if(!window.duckReady||typeof D!=='object')throw Error('Game not ready');
    D.name='QA isolated'; D.tut='done'; delete D.mapNews; delete D.jarNews; D.landSeen=true; if(typeof popClose==='function')popClose();
@@ -34,6 +41,7 @@
     const x=h.x+Math.cos(k*Math.PI/12)*r,y=h.y+Math.sin(k*Math.PI/12)*r;
     if(canDeploy(x,y))pts.push([x,y]);
    }
+   if(!pts.length){for(let y=.5;y<MAP;y++)for(let x=.5;x<MAP;x++)if(canDeploy(x,y))pts.push([x,y]);pts.sort((a,b)=>Math.hypot(a[0]-h.x,a[1]-h.y)-Math.hypot(b[0]-h.x,b[1]-h.y));pts=pts.slice(0,12);}
    if(!pts.length)throw Error('No deployment cells');
    for(let i=0;i<count;i++){R.pick=kind; if(!deploy(...pts[i%pts.length]))throw Error('Deployment failed at '+i);}
    window.qaBattle=R; window.qaFrames=[];let last=performance.now();let start=last;

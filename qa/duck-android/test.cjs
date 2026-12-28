@@ -15,7 +15,8 @@ async function run(){
   const target=await poll(async()=>{const list=await (await fetch('http://127.0.0.1:9222/json')).json();return list.find(a=>a.url.includes('127.0.0.1:8765'));});
   const socket=new WebSocket(target.webSocketDebuggerUrl);await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});
   let id=0;const pending=new Map();
-  socket.onmessage=e=>{const m=JSON.parse(e.data);const cb=pending.get(m.id);if(cb){pending.delete(m.id);cb(m);}};
+  socket.onmessage=e=>{const m=JSON.parse(e.data);const cb=pending.get(m.id);if(cb){pending.delete(m.id);cb(m);}else if(m.method==='Runtime.exceptionThrown')console.log('ANDROID JS ERROR',JSON.stringify(m.params.exceptionDetails));};
+  socket.send(JSON.stringify({id:0,method:'Runtime.enable'}));
   evaluate=async expression=>{const n=++id;const p=new Promise(r=>pending.set(n,r));socket.send(JSON.stringify({id:n,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true}}));const m=await p;if(m.error||m.result?.exceptionDetails)throw Error(JSON.stringify(m.error||m.result.exceptionDetails));return m.result.result.value;};
   screenshot=async n=>fs.writeFileSync(dir+'/'+n+'.png',cp.execFileSync('adb',['exec-out','screencap','-p'],{maxBuffer:20e6}));
   cleanup=()=>socket.close();
@@ -35,10 +36,10 @@ async function run(){
   for(const k of ['studio','forge']){
    assert.equal(await evaluate('QA.open('+JSON.stringify(k)+')'),true);
    const stats=await poll(async()=>{const s=await evaluate('QA.icons()');console.log('ART',k,s.cards,s.painted,s.atlases);return s.cards>0&&s.painted===s.cards&&Object.values(s.atlases).every(Boolean)?s:null;},45000);
-   await pause(1000);await evaluate('if(typeof POP_OPEN!=="undefined"&&POP_OPEN)popClose()');await screenshot('workshop-'+k); console.log('WORKSHOP',k,JSON.stringify(stats));
-   if(k==='studio'){await evaluate("(()=>{const grid=document.querySelector('#ndlab .parts');const b=[...grid.querySelectorAll('[data-part]')].find(x=>+x.dataset.part>=40);if(b){b.scrollIntoView({block:'center'});b.click();}})()");await pause(1400);await screenshot('workshop-household');}
+   await pause(1000);await evaluate('QA.dismissNotice()');await pause(500);await screenshot('workshop-'+k); console.log('WORKSHOP',k,JSON.stringify(stats));
+   if(k==='studio'){await evaluate("(()=>{const grid=document.querySelector('#ndlab .parts');const b=[...grid.querySelectorAll('[data-part]')].find(x=>+x.dataset.part>=40);if(b){b.scrollIntoView({block:'center'});b.click();}})()");await pause(1400);await evaluate('QA.dismissNotice()');await pause(500);await screenshot('workshop-household');}
   }
-  if(process.argv[2]==='android'){
+  if(process.argv[2]==='android'||process.argv.includes('--combat')){
    for(const [kind,count] of [['fork',360],['fan',12]]){
     const first=await evaluate('QA.fight('+JSON.stringify(kind)+','+count+')');assert.equal(first.deployed,count);
     await screenshot('battle-'+kind+'-deploy');
