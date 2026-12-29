@@ -60,7 +60,7 @@
   "titan342": true,
   "duckBase": {
     "nativeVersion": 53,
-    "contentVersion": 177,
+    "contentVersion": 178,
     "compatibleNativeVersions": [
       54,
       55,
@@ -82,7 +82,7 @@
     ],
     "native71": {
       "nativeVersion": 71,
-      "contentVersion": 204
+      "contentVersion": 205
     }
   }
 }

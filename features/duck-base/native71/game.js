@@ -36,6 +36,7 @@ var scenePixelRatio = QUALITY[quality].ratio;
 // reallocating the canvas repeatedly when placing/removing the last wall.
 var denseHome = false, packedHome = false, massRaid = false;
 function tuneSceneResolution() {
+  smoothSample();
   var ratio = QUALITY[quality].ratio;
   var count = screen === 'home' && D ? D.buildings.length : 0;
   denseHome = count >= (denseHome ? 90 : 100);
@@ -44,6 +45,7 @@ function tuneSceneResolution() {
   massRaid = units >= (massRaid ? 100 : 140);
   if (packedHome || massRaid) ratio = Math.min(ratio, 1.25);
   else if (denseHome) ratio = Math.min(ratio, 1.5);
+  ratio = Math.min(ratio, smoothRatio());
   if (scenePixelRatio !== ratio) {
     scenePixelRatio = ratio; fit();
     // Resizing clears the canvas, even if the next idle frame isn't due.
@@ -12037,7 +12039,7 @@ function weatherSheet(kind, layer) { // a 512 px tile that repeats without a sea
   return weatherSheets[key] = cv.toDataURL();
 }
 function weatherTick() {
-  var home = screen === 'home', kind = CUR && CUR.weather && (home || screen === 'raid') && quality !== 'low' && !document.hidden && !document.querySelector('dialog[open]') && !window.duckViewingPanel && !(home && sheetOpen()) && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? CUR.weather : '';
+  var home = screen === 'home', kind = CUR && CUR.weather && (home || screen === 'raid' && !crowdedRaid) && !SMOOTH.level && quality !== 'low' && !document.hidden && !document.querySelector('dialog[open]') && !window.duckViewingPanel && !(home && sheetOpen()) && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? CUR.weather : '';
   if (kind === weatherKind) return; weatherKind = kind;
   if (!weatherBox) { if (!kind) return; weatherBox = h('div', 'map-weather'); weatherBox.append(h('i'), h('i')); canvas.after(weatherBox); }
   weatherBox.hidden = !kind; if (!kind) return; var w = WEATHER[kind];
@@ -12557,6 +12559,71 @@ homeTick = (function (raw) { return function () {
   document.querySelector('#home-ui .dock').append(b);
   var css = document.createElement('style'); css.textContent = ".chest-stage{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;overflow:hidden;background:radial-gradient(circle at 50% 55%,#3f8fe0 0,#1f4f9e 45%,#112c62 100%);animation:chest-in .3s}.chest-stage.look1{background:radial-gradient(circle at 50% 55%,#e9b973 0,#a86d35 45%,#5d3616 100%)}.chest-stage.look2{background:radial-gradient(circle at 50% 55%,#5cc6c0 0,#1f7f8e 45%,#0e4358 100%)}@keyframes chest-in{from{opacity:0}}.chest-rays{position:absolute;left:50%;top:55%;width:150vmax;height:150vmax;margin:-75vmax;will-change:transform;animation:chest-turn 40s linear infinite}@keyframes chest-turn{to{transform:rotate(1turn)}}.chest-title{position:relative;text-align:center;color:#fff;line-height:1.3}.chest-title b{display:block;font-size:clamp(22px,7.4vh,34px);font-weight:900;text-shadow:0 3px 0 #0004,0 0 14px #0005}.chest-title small{font-size:clamp(14px,4vh,17px);opacity:.92;font-weight:700}.chest-row{position:relative;display:flex;justify-content:center;gap:min(3vw,30px)}.chest{position:relative;width:min(25vw,50vh);aspect-ratio:1;border:0;background:none;padding:0;animation:chest-drop .5s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--n)*.09s)}@keyframes chest-drop{from{transform:translateY(-60vh)}}.chest:before{content:'';position:absolute;left:14%;right:14%;bottom:9%;height:13%;border-radius:50%;background:radial-gradient(closest-side,#0007,#0000)}.chest-pic{will-change:transform;position:absolute;inset:-6%;background-size:600% 100%;background-repeat:no-repeat;background-position:0 0}.chest:not(:disabled) .chest-pic{animation:chest-bob 1.7s ease-in-out infinite;animation-delay:calc(var(--n)*-.5s)}@keyframes chest-bob{50%{transform:translateY(-4%) scale(1.025,.985)}}.chest.opening .chest-pic{animation:chest-shake .3s linear}@keyframes chest-shake{20%{transform:rotate(-6deg)}50%{transform:rotate(6deg) scale(1.06)}80%{transform:rotate(-4deg)}}.chest.late{opacity:.62}.chest-prize{position:absolute;left:50%;top:1%;transform:translateX(-50%);width:76%;display:flex;flex-direction:column;align-items:center;padding:3% 2% 5%;border-radius:18px;border:3px solid #fff;background:linear-gradient(#fffdf2,#d9f0ff);box-shadow:0 6px 18px #0006;color:#173a52;animation:prize-up .5s cubic-bezier(.2,1.6,.4,1);line-height:1.25;z-index:2}.chest-prize.rare{background:linear-gradient(#fff6ff,#e5c8ff);border-color:#ffd54a;box-shadow:0 0 0 3px #a259ff,0 0 30px #ffd54acc}.chest-prize.honey{background:linear-gradient(#fffbe6,#ffe192)}@keyframes prize-up{from{transform:translate(-50%,60%) scale(.2)}}.chest-prize .loot-pic{width:64%;aspect-ratio:1}.chest-prize b{font-size:clamp(13px,4vh,17px);font-weight:900;text-align:center}.chest-prize small{font-size:13px;font-weight:800;color:#2779b5}.chest-prize.rare small{color:#8b3fd6}.chest-honey .ic{width:48px;height:48px;margin:6px;background-size:contain}.chest-prize:not(.mine){transform:translateX(-50%) scale(.8)}.chest-spark{position:absolute;left:50%;top:50%;width:12px;height:12px;border-radius:50%;background:#ffe66b;box-shadow:0 0 8px #fff;animation:chest-fly .8s ease-out forwards;pointer-events:none}@keyframes chest-fly{from{transform:rotate(var(--a)) translateX(0) scale(1.4)}to{transform:rotate(var(--a)) translateX(calc(var(--d)*1.5)) scale(0)}}.chest-foot{position:relative;display:flex;gap:14px;min-height:50px;z-index:3}.chest-foot .btn,.loot-acts .btn,.loot-stage .btn,.stall-card .btn{display:flex;align-items:center;justify-content:center;text-align:center}.chest-foot .btn{min-width:150px;min-height:48px;font-size:18px;animation:prize-pop .3s}@keyframes prize-pop{from{transform:scale(.6);opacity:0}}.loot-body{display:flex;flex-direction:column;gap:8px;overflow:hidden!important}.loot-tabs{display:flex;gap:6px;flex:none}.loot-tabs button{flex:1;min-height:44px;border:2px solid #e1c78c;border-radius:14px;background:#fff6df;color:#6b4a1c;font-weight:800;font-size:16px}.loot-tabs button.on{background:linear-gradient(#ffd763,#ffb52e);border-color:#fff;box-shadow:0 2px 0 #c98516;color:#5a3500}.loot-main{flex:1;min-height:0;display:grid;grid-template-columns:104px minmax(180px,1fr) minmax(270px,1.35fr);gap:10px}.loot-who,.loot-items{overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:3px}.loot-who button{flex:1 0 auto;max-height:104px;justify-content:center;display:flex;flex-direction:column;align-items:center;border:2px solid #d9c9a4;border-radius:14px;background:#fffaf0;padding:2px 2px 5px;color:#5b4322}.loot-who canvas{width:62px;height:54px}.loot-who b{font-size:13px;line-height:1.2}.loot-who .on{border-color:#38b24a;background:#e9fbdf;box-shadow:0 0 0 2px #38b24a55}.loot-who .off{filter:grayscale(1);opacity:.55}.loot-stage{position:relative;min-height:0;border-radius:18px;background:radial-gradient(ellipse 90% 42% at 50% 84%,#c9f08e 0,#8fd05c 99%,#9ad7f6 100%);border:3px solid #fff;box-shadow:inset 0 0 0 2px #8bbf6a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:6px;gap:4px;overflow:hidden}.loot-stage canvas{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);height:74%;width:auto;max-width:100%;object-fit:contain}.loot-title{position:absolute;top:5px;font-size:17px;color:#1c4a66;text-shadow:0 1px 0 #fff}.loot-stats{position:relative;background:#fffc;border-radius:10px;padding:2px 10px;font-size:13px;font-weight:800;color:#33502c}.loot-stage .btn{position:relative;min-height:40px;margin:0}.loot-empty{position:relative;font-size:13px;font-weight:800;color:#33502c;background:#fffc;border-radius:10px;padding:2px 10px}.loot-card{flex:none;display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:8px;padding:6px 8px;border-radius:14px;border:2px solid #9fcde8;background:linear-gradient(#fff,#e9f6ff);color:#204056}.loot-card.rare{border-color:#c596f2;background:linear-gradient(#fff,#f4e7ff)}.loot-card.on{box-shadow:0 0 0 3px #38b24a}.loot-card.none{filter:saturate(.25);opacity:.62}.loot-card.fresh{animation:loot-glow 1s ease-in-out infinite alternate}@keyframes loot-glow{to{box-shadow:0 0 0 4px #ffcb2f,0 0 18px #ffcb2f}}.loot-frame{position:relative;width:62px;height:62px;border-radius:12px;background:#ffffffb5}.loot-frame .loot-pic{width:100%;height:100%}.loot-n{position:absolute;right:-4px;bottom:-4px;background:#1d5d85;color:#fff;border-radius:9px;padding:0 6px;font:800 13px/19px system-ui}.loot-text{min-width:0;line-height:1.3}.loot-text b{display:block;font-size:15px}.loot-text small{display:block;font-size:13px}.loot-text em{display:block;font-size:13px;font-style:normal;color:#b0640a;font-weight:700}.loot-tier{font-size:13px;font-weight:800;color:#f0a100}.loot-tier s{text-decoration:none;color:#c9c9c9}.loot-acts{display:flex;flex-direction:column;gap:4px}.loot-acts .btn{min-height:42px;min-width:70px;margin:0;font-size:14px;padding:0 10px}.loot-ok{font-weight:800;color:#23913a;font-size:14px}.loot-hint{text-align:center;font-size:14px;margin:4px;color:#6b5a36;font-weight:700}.loot-main.shop{display:flex;flex-direction:column;overflow-y:auto}.loot-stall{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:3px}.stall-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;border-radius:18px;border:3px solid #9fcde8;background:linear-gradient(#fff,#dff1ff);padding:8px;color:#204056;line-height:1.3}.stall-card.rare{border-color:#c596f2;background:linear-gradient(#fff,#efdcff)}.stall-card .loot-pic{width:min(96px,22vh);height:min(96px,22vh)}.stall-card small{font-size:13px}.stall-card .btn{margin-top:auto;min-height:44px;width:100%}body #home-ui .home-actions #btn-loot:before{background:url(assets/nd_studio.webp) center/contain no-repeat!important}#btn-loot[hidden]{display:none!important}.battle-chests{display:flex;justify-content:center;gap:2px;margin-top:2px}.battle-chests .chest-pic{position:static;width:58px;height:58px;animation:chest-bob 1.4s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.chest-rays,.chest-pic,.loot-card.fresh{animation:none!important}}.loot-note{flex:none;margin:0;text-align:center;font-size:13px;line-height:1.3;font-weight:700;color:#8a6a2c}.chest-gift{display:flex;align-items:center;gap:8px;padding:2px 14px 2px 6px;border-radius:16px;border:2px solid #ffd54a;background:#fff8e2;color:#6b4a1c;font-size:13px;font-weight:700;line-height:1.25;animation:prize-pop .3s}.chest-gift .loot-pic{width:46px;height:46px}.chest-gift b{display:block;font-size:15px;color:#8b3fd6}"; document.head.appendChild(css);
 })();
+
+// ---- src/0675-smooth.js ----
+// Keeps big sculpted maps and assembled towers cheap on phones. A phone's graphics cache holds roughly 100 MB of decoded
+// pictures; a battle that touches more than that every frame decodes them again and again and drops to a few frames a second.
+// 1. The land is scaled once into a canvas a little larger than the screen, then copied while the camera rests or pans.
+var LAND_VIEW = { cv: null, key: '', x: 0, y: 0, moving: false, s: 0 };
+function dropLandView() { if (LAND_VIEW.cv) { LAND_VIEW.cv.width = LAND_VIEW.cv.height = 1; LAND_VIEW.cv = null; } LAND_VIEW.key = ''; }
+paintLandArt = (function (raw) { return function (c) {
+  var g = LAND_VIEW, art = c === ctx && landArt(CUR.art), steady = g.s === cam.s; g.s = cam.s;
+  if (!art || !art.whole.ok || !steady || gesture && gesture.pinch) return raw(c);
+  var d = view.dpr, mid = toScreen(MAP / 2, MAP / 2), ox = (mid.x - LAND_WIDE / 2 * cam.s) * d, oy = (mid.y - LAND_TALL / 2 * cam.s) * d;
+  var W = Math.ceil(view.w * d), Hh = Math.ceil(view.h * d), held = !!(cameraFrame || OPENING);
+  var key = CUR.art + ':' + cam.s + ':' + d + ':' + W + ':' + Hh + ':' + art.parts.filter(function (p) { return p && p.ok; }).length;
+  var x = Math.round(ox + g.x), y = Math.round(oy + g.y);
+  // A copy made while the camera moved may lack sharp pieces: make it again once the camera rests, which also fetches them.
+  if (!g.cv || g.key !== key || g.moving && !held || x > 0 || y > 0 || x + g.cv.width < W || y + g.cv.height < Hh) {
+    var mx = Math.round(W * .16), my = Math.round(Hh * .2), cv = g.cv || (g.cv = document.createElement('canvas'));
+    if (cv.width !== W + 2 * mx) cv.width = W + 2 * mx;
+    if (cv.height !== Hh + 2 * my) cv.height = Hh + 2 * my;
+    var p = cv.getContext('2d', { alpha: false }), w0 = view.w, h0 = view.h;
+    p.setTransform(d, 0, 0, d, 0, 0);
+    try { view.w = w0 + 2 * mx / d; view.h = h0 + 2 * my / d; raw(p); } finally { view.w = w0; view.h = h0; }
+    g.key = key; g.moving = held; g.x = -mx - ox; g.y = -my - oy; x = -mx; y = -my;
+  }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(g.cv, x, y); c.restore();
+  return true;
+}; })(paintLandArt);
+fieldChanged = (function (raw) { return function () { raw(); if (!CUR.art) dropLandView(); }; })(fieldChanged);
+
+// 2. Every tower weapon lives on its own sheet of about 3 MB, though a tower shows one small picture of it.
+//    Keep those pictures, so the sheets can leave the graphics cache.
+var TOWER_CUTS = new Map();
+framePart = (function (raw) { return function (g, tower, id, index, x, y, k, color) {
+  if (!tower || g !== ctx) return raw(g, tower, id, index, x, y, k, color);
+  var m = FORGE_FRAMES[id], j = index * 6; if (!m || !m[j + 2]) return;
+  var key = id + '/' + index, cv = TOWER_CUTS.get(key);
+  if (!cv) {
+    var tex = partImage(true, id); if (!ready(tex)) return;
+    cv = document.createElement('canvas'); cv.width = m[j + 2]; cv.height = m[j + 3];
+    cv.getContext('2d').drawImage(tex, m[j], m[j + 1], m[j + 2], m[j + 3], 0, 0, m[j + 2], m[j + 3]);
+    if (TOWER_CUTS.size >= 220) TOWER_CUTS.delete(TOWER_CUTS.keys().next().value);
+  } else TOWER_CUTS.delete(key);
+  TOWER_CUTS.set(key, cv);   // most recently used last
+  g.drawImage(cv, x + m[j + 4] * k, y + m[j + 5] * k, m[j + 2] * k, m[j + 3] * k);
+}; })(framePart);
+
+// 3. Below 20 frames a second the battle used to run in slow motion, because a frame never counted for more than 1/20 s.
+//    Step the simulation in the same small steps until it has caught up with the clock (at most 1/4 s a frame).
+var RAID_STEP_AT = 0;
+advanceRaid = (function (raw) { return function (dt) {
+  var t = performance.now(), gap = Math.min(.25, (t - RAID_STEP_AT) / 1000); RAID_STEP_AT = t;
+  if (dt < .0499 || gap <= .05) return raw(dt);
+  for (var n = Math.ceil(gap / .05), i = 0; i < n && R && !R.over; i++) raw(gap / n);
+}; })(advanceRaid);
+
+// 4. A phone that still cannot keep up gets a lighter picture by itself, until the game is opened again.
+var SMOOTH = { level: 0, at: 0, sum: 0, n: 0 };
+function smoothRatio() { return SMOOTH.level > 1 ? 1 : SMOOTH.level ? 1.25 : 2; }
+function smoothSample() {
+  var t = performance.now(), gap = t - SMOOTH.at; SMOOTH.at = t;
+  if (gap > 600 || document.hidden || OPENING || SMOOTH.level > 1) { SMOOTH.sum = SMOOTH.n = 0; return; }   // loading or coming back to the game
+  SMOOTH.sum += gap; if (++SMOOTH.n < 45) return;
+  if (SMOOTH.sum / SMOOTH.n > 45) SMOOTH.level++;
+  SMOOTH.sum = SMOOTH.n = 0;
+}
 
 window.addEventListener('error', function (e) { window.duckError = String(e.message || e); });
 boot();

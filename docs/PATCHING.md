@@ -25,3 +25,5 @@ Both current internal and closed tracks use the explicit `test` channel because 
 ## Validation
 
 `node tests/patch172.cjs` checks deterministic manifests, single-file delta updates, hashes, private-source exclusion and channel isolation. `PatchFilesTest` exercises truncated/corrupt/oversized downloads, disconnect/retry, atomic replacement and path restrictions on the real Java file installer. Android CI compiles the welcome screen and updater with the release bundle. Verify on a phone before promoting a native version to production.
+
+`tools/duck-smooth/smooth.js` is the source of the land copy, tower picture cache, battle catch-up and automatic picture level. `python3 tools/duck-smooth/apply.py` inserts it into both `features/duck-base` bundles; run it again after either bundle is rebuilt. Test: `node tests/duck-smooth.cjs`.
