@@ -6,6 +6,7 @@ for(const f of ['game.js','native71/game.js']){
 }
 let clock=0;const steps=[];
 const api=new Function('performance','steps',`var R={over:false},ctx={},OPENING=null,document={hidden:false},CUR={};function paintLandArt(){}function fieldChanged(){}function framePart(){}
+var cameraFrame=null,gesture=null,HOME_PAN_PADDING=1.3,LAND_COLS=2,LAND_ROWS=2,last=0,view={w:800,h:400},cam={x:0,y:0,s:1};function drawMovingCamera(){}var screen='raid',placing=null,moving=null,selected=null,guardPick=null,NEST_TOUR=null,SCOUT_EL=null;function sheetOpen(){return false;}
 function advanceRaid(dt){steps.push(dt)}${src}
 return {advanceRaid:d=>advanceRaid(d),sample:smoothSample,ratio:smoothRatio,SMOOTH}`)({now:()=>clock},steps);
 clock=1000;api.advanceRaid(.016);assert.deepEqual(steps.splice(0),[.016]);

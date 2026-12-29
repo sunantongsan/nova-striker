@@ -11,8 +11,14 @@ for(const f of ['game.js','native71/game.js']){
   // The design rules on their own.
   const a=s.indexOf('var KIT_GUNS='),b=s.indexOf('U.maker=Object.assign');
   const api=new Function('kitText','duckText','HONEY_LIMIT','HONEY_SLOT','U','R','center','damage',s.slice(a,b).replace(/function kitImpact|function kitShotSetup/g,'function _x')+
-    '\nfunction kitShotSetup(){} function kitImpact(){}\nvar AIR_LEVEL={};'+rules+
-    '\n[2000,8000,25000,60000,130000,250000].forEach(function(v,i){DESIGN_PRICE[i]=v;});return {kitLevel,designQuote,kitPrice,kitStats};')(x=>x,x=>x,Array(16).fill(1000),Array(16).fill(24),{fork:{}},null,x=>x,()=>{});
+    '\nfunction kitShotSetup(){} function kitImpact(){}\nvar AIR_LEVEL={},WEAPONS={fork:{rocket:{unit:"fork_rocket"}}},attack=function(t){return R.makers[t.kind]||null;};function canArm(k){return !U[k].hidden;}\n'+rules+
+    '\n[2000,8000,25000,60000,130000,250000].forEach(function(v,i){DESIGN_PRICE[i]=v;});return {U,R,WEAPONS,attack:function(t,u){return attack(t,null,u)},kitLevel,designQuote,kitPrice,kitStats};')(x=>x,x=>x,Array(16).fill(1000),Array(16).fill(24),{fork:{dmg:9,rate:1,range:.5,hit:'stab',space:1,hp:45},sling:{dmg:8,rate:1,range:3.5,hit:'shot',space:1,hp:22}},{makers:{}},x=>x,()=>{});
+  // Ordinary troops with the same weapons keep their body and never leave the borrowed shot behind.
+  for(const k of ['fork','sling'])for(const [i,gun] of [['seed',90],['sticks',91],['bigfork',92]]){
+    const w=api.WEAPONS[k][i],u=api.U[w.unit];assert.equal(u.gun,gun);assert(u.hidden&&u.range>=4&&u.dmg>0&&u.hp===api.U[k].hp&&w.price>0);
+    assert.equal(api.attack({side:'duck',kind:w.unit},u).p[3],gun);assert.deepEqual(api.R.makers,{});
+  }
+  assert(api.WEAPONS.fork.rocket,'the rocket fork stays');assert.equal(s.split('drawHeldGun(').length,4,f+' draws held weapons');
   for(const g of [90,91,92])for(const hat of [33,14,13])for(const suit of [30,11,10]){
     assert.equal(api.kitLevel([suit,hat,16,g],false),0);assert(api.kitPrice([suit,hat,16,g],false,1,0)>0);assert.equal(api.designQuote([suit,hat,16,g],1).price,5000);
   }

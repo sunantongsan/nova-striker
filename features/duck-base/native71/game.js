@@ -4195,11 +4195,13 @@ function drawTroop(t, projected) {
     var hc = HOME_COLONEL, at = dir * hc.poses.length + Math.max(0, hc.poses.indexOf(col));
     ctx.drawImage(im, at % hc.per * hc.cw, Math.floor(at / hc.per) * hc.ch, hc.cw, hc.ch, (hc.x - a.ax) * k, (hc.y - a.ay) * k, hc.cw * k, hc.ch * k);
   } else {
+    var heldAt = dir * 21 + col;
     if (a.wrap) { var cell = dir * a.frames + col; dir = Math.floor(cell / a.wrap); col = cell % a.wrap; }
     var cw = a.cw || L.cw, ch = a.ch || L.ch, sh = im !== compact && sheetFor(im, cw, ch, troopNeed(u, a)), row = sh && sh.rows[dir];
     if (row) { var gi = Math.floor(col / sh.per); ctx.drawImage(row[gi], (col - gi * sh.per) * sh.cw, 0, sh.cw, sh.ch, -a.ax * k, -a.ay * k, cw * k, ch * k); }
     else if (ready(compact)) { var rw1 = compact.naturalWidth / 21, rh1 = a.wrap ? 96 : compact.naturalHeight / 8; ctx.drawImage(compact, col*rw1, dir*rh1, rw1, rh1, -a.ax*k, -a.ay*k, cw*k, ch*k); }
     else ctx.drawImage(im, col * cw, dir * ch, cw, ch, -a.ax * k, -a.ay * k, cw * k, ch * k);
+    if (u.gun) drawHeldGun(ctx, t.kind, heldAt, k);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1;
   if (t.fitness && t.fitness < 5 && !t.dead) {
@@ -7840,7 +7842,7 @@ function armStats(k) {
 }
 function itemCard(side, b, slot, i, level) {
   var k = armPick, set = armsSet()[k] || {}, q = i && armItem(k, i), on = (set[slot] || null) === i;
-  var c = h('div', 'arm-item' + (on ? ' on' : ''), '<i>' + (q ? q.icon : slot === 'w' ? '🍴' : '➖') + '</i><span><b>' + (i ? armName(i) : slot === 'w' ? kitText('ส้อมเดิม', 'Original fork') : kitText('ไม่ใส่', 'None')) + '</b><small>' + (i ? armTip(i) : slot === 'w' ? kitText('ประชิด ตีไว', 'Close and quick') : kitText('พลังโจมตีเต็ม', 'Full damage')) + '</small></span>');
+  var c = h('div', 'arm-item' + (on ? ' on' : ''), '<i>' + (q ? q.icon : slot === 'w' ? '🍴' : '➖') + '</i><span><b>' + (i ? armName(i) : slot === 'w' ? (armPick === 'fork' ? kitText('ส้อมเดิม', 'Original fork') : kitText('อาวุธเดิม', 'Own weapon')) : kitText('ไม่ใส่', 'None')) + '</b><small>' + (i ? armTip(i) : slot === 'w' ? (armPick === 'fork' ? kitText('ประชิด ตีไว', 'Close and quick') : kitText('แบบดั้งเดิม', 'As it was')) : kitText('พลังโจมตีเต็ม', 'Full damage')) + '</small></span>');
   side.appendChild(c);
   function button(cls, text, go) { var x = h('button', 'btn ' + cls, text); x.disabled = !go; if (go) x.onclick = go; c.appendChild(x); return x; }
   if (on) return button('green', '✓', null);
@@ -7892,13 +7894,13 @@ function armPreview(cv, k) {
     ['#d8483a', '#fff4dc', '#d8483a'].forEach(function (c, i) { g.fillStyle = c; g.beginPath(); g.ellipse(-4, -72, 25 - i * 9, 28 - i * 10, 0, 0, 7); g.fill(); }); g.restore();
     if (ready(sheet)) {
       var dir = 0, col = atk < 1 ? L.attack[0] + Math.max(0, style.frames[Math.min(style.frames.length - 1, Math.floor(atk * style.frames.length))]) : L.idle[0] + Math.floor(t * 5) % L.idle[1];
-      if (a.wrap) { var cell = dir * a.frames + col; dir = Math.floor(cell / a.wrap); col = cell % a.wrap; }
+      var heldAt = dir * 21 + col; if (a.wrap) { var cell = dir * a.frames + col; dir = Math.floor(cell / a.wrap); col = cell % a.wrap; }
       var lift = u.air ? 34 + 4 * Math.sin(t * 3) : 0, lunge = !far && atk < 1 ? Math.sin(Math.min(1, atk * 1.5) * Math.PI) * 30 : 0, squash = atk < 1 ? .10 * Math.sin(atk * 9) * (1 - atk) : .02 * Math.sin(t * 5);
       g.fillStyle = 'rgba(40,60,20,.25)'; g.beginPath(); g.ellipse(dx + lunge, dy, 36 * scale, 13 * scale, 0, 0, 7); g.fill();
       if (set.s) { g.fillStyle = SAUCES[set.s].color; g.globalAlpha = .35 + .1 * Math.sin(t * 5); g.beginPath(); g.ellipse(dx + lunge, dy, 44 * scale, 18 * scale, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
-      g.save(); g.translate(dx + lunge, dy + lunge * .5 - lift); g.scale(scale * (1 - squash), scale * (1 + squash)); g.drawImage(sheet, col * cw, dir * ch, cw, ch, -a.ax, -a.ay, cw, ch); g.restore();
+      g.save(); g.translate(dx + lunge, dy + lunge * .5 - lift); g.scale(scale * (1 - squash), scale * (1 + squash)); g.drawImage(sheet, col * cw, dir * ch, cw, ch, -a.ax, -a.ay, cw, ch); if (u.gun) drawHeldGun(g, kind, heldAt, 1); g.restore();
     } else img(a.file);
-    if (far && q > .06 && q < hit) { var f = (q - .06) / (hit - .06), x = dx + 48 + (tx - dx - 60) * f, y = dy - 56 + (ty - 72 - dy + 56) * f - Math.sin(f * Math.PI) * 26, keep = ctx; try { ctx = g; if (u.hit === 'rocket') paintRocket(x, y, Math.atan2(ty - dy - 16 - Math.cos(f * Math.PI) * 80, tx - dx), 22, t); else { g.fillStyle = set.s ? SAUCES[set.s].color : '#fff2c0'; g.strokeStyle = '#7a5528'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.stroke(); } } finally { ctx = keep; } }
+    if (u.gun) { if (q > .06 && q < hit + .3) heldShot(g, u.gun, dx + 48, dy - 40, tx - 8, ty - 72, (q - .06) / (hit - .06)); } else if (far && q > .06 && q < hit) { var f = (q - .06) / (hit - .06), x = dx + 48 + (tx - dx - 60) * f, y = dy - 56 + (ty - 72 - dy + 56) * f - Math.sin(f * Math.PI) * 26, keep = ctx; try { ctx = g; if (u.hit === 'rocket') paintRocket(x, y, Math.atan2(ty - dy - 16 - Math.cos(f * Math.PI) * 80, tx - dx), 22, t); else { g.fillStyle = set.s ? SAUCES[set.s].color : '#fff2c0'; g.strokeStyle = '#7a5528'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.stroke(); } } finally { ctx = keep; } }
     if (q > hit && q < hit + .3) { var e = (q - hit) / .3; g.globalAlpha = 1 - e; g.strokeStyle = u.hit === 'rocket' ? '#ffb02b' : '#fff7d0'; g.lineWidth = 6 * (1 - e) + 1; g.beginPath(); g.arc(tx, ty - 72, 14 + 52 * e, 0, 7); g.stroke(); g.globalAlpha = 1; }
     if (set.s && (q > hit || lap)) spiceFx(g, set.s, tx, ty - 60, 46, t, set.s === 'soda' ? Math.max(0, 1 - Math.abs(q - hit - .25) * 3) : 1);
     if (far && u.hit === 'rocket' && q > hit && seen !== lap) seen = lap;
@@ -12564,30 +12566,128 @@ homeTick = (function (raw) { return function () {
 // ---- src/0675-smooth.js ----
 // Keeps big sculpted maps and assembled towers cheap on phones. A phone's graphics cache holds roughly 100 MB of decoded
 // pictures; a battle that touches more than that every frame decodes them again and again and drops to a few frames a second.
-// 1. The land is scaled once into a canvas a little larger than the screen, then copied while the camera rests or pans.
-var LAND_VIEW = { cv: null, key: '', x: 0, y: 0, moving: false, s: 0 };
-function dropLandView() { if (LAND_VIEW.cv) { LAND_VIEW.cv.width = LAND_VIEW.cv.height = 1; LAND_VIEW.cv = null; } LAND_VIEW.key = ''; }
-paintLandArt = (function (raw) { return function (c) {
-  var g = LAND_VIEW, art = c === ctx && landArt(CUR.art), steady = g.s === cam.s; g.s = cam.s;
-  if (!art || !art.whole.ok || !steady || gesture && gesture.pinch) return raw(c);
-  var d = view.dpr, mid = toScreen(MAP / 2, MAP / 2), ox = (mid.x - LAND_WIDE / 2 * cam.s) * d, oy = (mid.y - LAND_TALL / 2 * cam.s) * d;
-  var W = Math.ceil(view.w * d), Hh = Math.ceil(view.h * d), held = !!(cameraFrame || OPENING);
-  var key = CUR.art + ':' + cam.s + ':' + d + ':' + W + ':' + Hh + ':' + art.parts.filter(function (p) { return p && p.ok; }).length;
-  var x = Math.round(ox + g.x), y = Math.round(oy + g.y);
-  // A copy made while the camera moved may lack sharp pieces: make it again once the camera rests, which also fetches them.
-  if (!g.cv || g.key !== key || g.moving && !held || x > 0 || y > 0 || x + g.cv.width < W || y + g.cv.height < Hh) {
-    var mx = Math.round(W * .16), my = Math.round(Hh * .2), cv = g.cv || (g.cv = document.createElement('canvas'));
-    if (cv.width !== W + 2 * mx) cv.width = W + 2 * mx;
-    if (cv.height !== Hh + 2 * my) cv.height = Hh + 2 * my;
-    var p = cv.getContext('2d', { alpha: false }), w0 = view.w, h0 = view.h;
-    p.setTransform(d, 0, 0, d, 0, 0);
-    try { view.w = w0 + 2 * mx / d; view.h = h0 + 2 * my / d; raw(p); } finally { view.w = w0; view.h = h0; }
-    g.key = key; g.moving = held; g.x = -mx - ox; g.y = -my - oy; x = -mx; y = -my;
+// 1. The land is scaled once into a canvas and then copied pixel for pixel. While the camera moves, the contents slide over and
+//    only the narrow strip that comes into view is painted, so a drag has no heavy frames. The moving camera draws at another
+//    size than the resting one, so each has its own canvas; the moving one starts as a stretched copy of the resting one.
+var LAND_VIEWS = [{}, {}];   // 0 resting, 1 moving. x, y: land pixel at the canvas corner; v: the land pixels painted so far
+function dropLandViews() { LAND_VIEWS.forEach(function (g) { if (g.cv) g.cv.width = g.cv.height = 1; g.cv = null; g.art = ''; }); }
+function landParts(art) { var n = 0; for (var i = 0; i < LAND_COLS * LAND_ROWS; i++) if (art.parts[i] && art.parts[i].ok) n |= 1 << i; return n; }
+paintLandArt = (function (raw) {
+  function pen(g) { return g.cv.getContext('2d', { alpha: false }); }
+  function strip(g, x0, y0, x1, y1) { // land pixels
+    var d = g.d, rx = x0 - g.x, ry = y0 - g.y, rw = x1 - x0, rh = y1 - y0; if (rw <= 0 || rh <= 0) return;
+    var p = pen(g), v = [view.w, view.h, cam.x, cam.y, cam.s]; p.save(); p.setTransform(1, 0, 0, 1, 0, 0);
+    p.beginPath(); p.rect(rx, ry, rw, rh); p.clip(); p.setTransform(d, 0, 0, d, rx, ry);
+    try {
+      view.w = rw / d; view.h = rh / d; cam.s = g.s; cam.x = cam.y = 0; var m = toScreen(MAP / 2, MAP / 2);
+      cam.x = LAND_WIDE / 2 * g.s - m.x - x0 / d; cam.y = LAND_TALL / 2 * g.s - m.y - y0 / d; raw(p);
+    } finally { view.w = v[0]; view.h = v[1]; cam.x = v[2]; cam.y = v[3]; cam.s = v[4]; p.restore(); }
   }
-  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(g.cv, x, y); c.restore();
-  return true;
-}; })(paintLandArt);
-fieldChanged = (function (raw) { return function () { raw(); if (!CUR.art) dropLandView(); }; })(fieldChanged);
+  function cover(g, n) { // make sure rectangle n is painted
+    var v = g.v, w = n[2] - n[0], hh = n[3] - n[1], lx = Math.round(w * .1), ly = Math.round(hh * .12);
+    if (v && n[0] >= v[0] && n[1] >= v[1] && n[2] <= v[2] && n[3] <= v[3]) return;
+    if (!v || n[0] >= v[2] || n[2] <= v[0] || n[1] >= v[3] || n[3] <= v[1]) {
+      g.x = n[0] - Math.round((g.w - w) / 2); g.y = n[1] - Math.round((g.h - hh) / 2); g.v = n.slice(); strip(g, n[0], n[1], n[2], n[3]); return;
+    }
+    var t = [n[0] < v[0] ? n[0] - lx : v[0], n[1] < v[1] ? n[1] - ly : v[1], n[2] > v[2] ? n[2] + lx : v[2], n[3] > v[3] ? n[3] + ly : v[3]], x = g.x, y = g.y;
+    if (n[0] < v[0] && t[0] < x) x = n[2] - g.w; else if (n[2] > v[2] && t[2] > x + g.w) x = n[0];
+    if (n[1] < v[1] && t[1] < y) y = n[3] - g.h; else if (n[3] > v[3] && t[3] > y + g.h) y = n[1];
+    if (x !== g.x || y !== g.y) {
+      var p = pen(g); p.save(); p.setTransform(1, 0, 0, 1, 0, 0); p.globalCompositeOperation = 'copy'; p.drawImage(g.cv, g.x - x, g.y - y); p.restore(); g.x = x; g.y = y;
+    }
+    v = [Math.max(v[0], x), Math.max(v[1], y), Math.min(v[2], x + g.w), Math.min(v[3], y + g.h)];
+    t = [Math.max(t[0], x), Math.max(t[1], y), Math.min(t[2], x + g.w), Math.min(t[3], y + g.h)];
+    strip(g, t[0], v[1], v[0], v[3]); strip(g, v[2], v[1], t[2], v[3]); strip(g, t[0], t[1], t[2], v[1]); strip(g, t[0], v[3], t[2], t[3]); g.v = t;
+  }
+  return function (c) {
+    var art = c === ctx && !SCENE_PIECE && landArt(CUR.art); if (!art || !art.whole.ok) return raw(c);
+    var d = view.dpr, mid = toScreen(MAP / 2, MAP / 2), ox = (mid.x - LAND_WIDE / 2 * cam.s) * d, oy = (mid.y - LAND_TALL / 2 * cam.s) * d;
+    var W = Math.ceil(view.w * d), Hh = Math.ceil(view.h * d), moving = !!cameraFrame || !!(gesture && gesture.pinch), rest = LAND_VIEWS[0], g = LAND_VIEWS[moving ? 1 : 0];
+    var w = Math.round(W * 1.34), hh = Math.round(Hh * 1.4), n = [Math.floor(-ox), Math.floor(-oy)]; n.push(n[0] + W + 1, n[1] + Hh + 1);
+    if (!g.cv || g.art !== CUR.art || g.s !== cam.s || g.d !== d || g.w !== w || g.h !== hh || moving && g.stale) {
+      if (!g.cv) g.cv = document.createElement('canvas');
+      if (g.cv.width !== w) g.cv.width = w; if (g.cv.height !== hh) g.cv.height = hh;
+      g.art = CUR.art; g.s = cam.s; g.d = d; g.w = w; g.h = hh; g.v = null; g.stale = false; g.have = landParts(art);
+      var k = moving && rest.v && rest.art === g.art && rest.d === d ? g.s / rest.s : 0;
+      if (k > .5 && k < 2) {
+        g.x = n[0] - Math.round((w - W) / 2); g.y = n[1] - Math.round((hh - Hh) / 2);
+        var r = rest.v, a = [Math.max(g.x, Math.ceil(r[0] * k) + 1), Math.max(g.y, Math.ceil(r[1] * k) + 1), Math.min(g.x + w, Math.floor(r[2] * k) - 1), Math.min(g.y + hh, Math.floor(r[3] * k) - 1)];
+        if (a[2] - a[0] > 32 && a[3] - a[1] > 32) {
+          var q = pen(g); q.setTransform(1, 0, 0, 1, 0, 0); q.imageSmoothingQuality = 'low';
+          q.drawImage(rest.cv, r[0] - rest.x, r[1] - rest.y, r[2] - r[0], r[3] - r[1], r[0] * k - g.x, r[1] * k - g.y, (r[2] - r[0]) * k, (r[3] - r[1]) * k); g.v = a;
+        }
+      }
+    }
+    cover(g, n);
+    if (!moving) {   // sharp pieces: fetch one at a time while the camera rests, and paint each into its own place when it is ready
+      LAND_VIEWS[1].stale = true;
+      var have = landParts(art), pw = LAND_WIDE * g.s * d / LAND_COLS, ph = LAND_TALL * g.s * d / LAND_ROWS;
+      for (var i = 0; i < LAND_COLS * LAND_ROWS; i++) {
+        var x0 = i % LAND_COLS * pw, y0 = Math.floor(i / LAND_COLS) * ph, v = g.v, b = [Math.max(v[0], Math.floor(x0) - 1), Math.max(v[1], Math.floor(y0) - 1), Math.min(v[2], Math.ceil(x0 + pw) + 2), Math.min(v[3], Math.ceil(y0 + ph) + 2)], inside = b[2] > b[0] && b[3] > b[1];
+        if (have >> i & 1 && !(g.have >> i & 1)) { if (inside) strip(g, b[0], b[1], b[2], b[3]); g.have |= 1 << i; }
+        else if (inside && !art.parts[i] && g.s * d > 16 && !art.sharpLoading && !OPENING) { art.sharpLoading = true; art.parts[i] = art.load('land_' + CUR.art + '_' + (i + 1) + '.webp'); }
+      }
+    }
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(g.cv, n[0] - g.x, n[1] - g.y, W, Hh, 0, 0, W, Hh); c.restore(); return true;
+  };
+})(paintLandArt);
+fieldChanged = (function (raw) { return function () { raw(); if (!CUR.art) dropLandViews(); }; })(fieldChanged);
+
+// 1b. Dragging over the base shows a picture a third larger than the screen. When its edge came near, the whole base used to be
+//     painted again in one frame, about twice a second. Now the next picture is painted in six pieces, one a frame, while the
+//     finger still moves, and takes over when it is complete. The first one is made ready while the camera rests.
+var SCENE_NEXT = null, SCENE_PIECE = false, SCENE_COLS = 3, SCENE_ROWS = 2, SCENE_CV = null, PIECE_CV = null, restCam = '', restSince = 0;
+function sceneBusy() { return screen !== 'home' || OPENING || placing || moving || selected || guardPick || NEST_TOUR || SCOUT_EL || sheetOpen() || gesture && gesture.pinch || document.hidden; }
+function scenePlan(ax, ay) { // ax, ay: where the camera is heading, -1 to 1
+  var q = HOME_PAN_PADDING, dx = -ax * (q - 1) / 2 * view.w * .8, dy = -ay * (q - 1) / 2 * view.h * .8;
+  SCENE_NEXT = { n: 0, layout: layoutRevision, dpr: view.dpr, field: FIELD_INDEX,
+    image: { panX: cam.x, panY: cam.y, x: (cam.x - dx) / q, y: (cam.y - dy) / q, scale: cam.s / q, nativeScale: cam.s, wallPlan: null, time: last, w: view.w, h: view.h, raid: null, pendingDt: 0 } };
+}
+function sceneFits(N, t) {
+  var m = N && N.image; if (!m || N.layout !== layoutRevision || N.dpr !== view.dpr || N.field !== FIELD_INDEX || m.w !== view.w || m.h !== view.h || m.nativeScale !== cam.s || t - m.time > 20000) return false;
+  var q = cam.s / m.scale; return Math.abs(cam.x - q * m.x) <= (q - 1) * view.w / 2 && Math.abs(cam.y - q * m.y) <= (q - 1) * view.h / 2;
+}
+function scenePiece() {
+  var N = SCENE_NEXT, m = N.image, d = view.dpr, cw = canvas.width, ch = canvas.height, i = N.n % SCENE_COLS, j = Math.floor(N.n / SCENE_COLS);
+  if (!SCENE_CV) { SCENE_CV = document.createElement('canvas'); PIECE_CV = document.createElement('canvas'); }
+  if (SCENE_CV.width !== cw) SCENE_CV.width = cw; if (SCENE_CV.height !== ch) SCENE_CV.height = ch;
+  var pw = Math.ceil(cw / SCENE_COLS), ph = Math.ceil(ch / SCENE_ROWS); if (PIECE_CV.width !== pw) PIECE_CV.width = pw; if (PIECE_CV.height !== ph) PIECE_CV.height = ph;
+  var keep = [ctx, view.w, view.h, cam.x, cam.y, cam.s, cameraFrame], w = pw / d, hh = ph / d;
+  SCENE_PIECE = true;
+  try {
+    ctx = PIECE_CV.getContext('2d'); view.w = w; view.h = hh; cam.s = m.scale; cam.x = m.w / 2 + m.x - i * w - w / 2; cam.y = m.h / 2 + m.y - j * hh - hh / 2; cameraFrame = m;
+    drawScene(0, m.nativeScale);
+  } finally { ctx = keep[0]; view.w = keep[1]; view.h = keep[2]; cam.x = keep[3]; cam.y = keep[4]; cam.s = keep[5]; cameraFrame = keep[6]; SCENE_PIECE = false; }
+  var p = SCENE_CV.getContext('2d'); p.setTransform(1, 0, 0, 1, 0, 0); p.globalCompositeOperation = 'copy'; p.save(); p.beginPath(); p.rect(i * pw, j * ph, pw, ph); p.clip(); p.drawImage(PIECE_CV, i * pw, j * ph); p.restore();
+  N.n++;
+}
+function sceneDone(N) { return N && N.n >= SCENE_COLS * SCENE_ROWS; }
+function sceneSwap() {
+  var N = SCENE_NEXT; SCENE_NEXT = null; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'copy'; ctx.drawImage(SCENE_CV, 0, 0); ctx.restore(); cameraFrame = N.image;
+}
+drawMovingCamera = (function (raw) { return function (t, dt, raid) {
+  if (raid || sceneBusy() || !(gesture || t < panRest) || t < wheelZoomUntil) { SCENE_NEXT = null; return raw(t, dt, raid); }
+  if (SCENE_NEXT && !sceneFits(SCENE_NEXT, t)) SCENE_NEXT = null;
+  if (sceneDone(SCENE_NEXT)) {
+    var m = cameraFrame, near = !m || m.raid; if (!near) { var r = cam.s / m.scale; near = Math.abs(cam.x - r * m.x) > (r - 1) * view.w * .28 || Math.abs(cam.y - r * m.y) > (r - 1) * view.h * .28; }
+    if (near) { sceneSwap(); return raw(t, dt, raid); }
+  }
+  var before = cameraFrame; raw(t, dt, raid);
+  if (!cameraFrame || cameraFrame !== before) { SCENE_NEXT = null; return; }   // that frame painted everything: enough for now
+  if (!SCENE_NEXT) {
+    var q = cam.s / cameraFrame.scale, ax = (cam.x - q * cameraFrame.x) / ((q - 1) * view.w / 2), ay = (cam.y - q * cameraFrame.y) / ((q - 1) * view.h / 2), vx = cam.x - (drawMovingCamera.x || cam.x), vy = cam.y - (drawMovingCamera.y || cam.y), v = Math.hypot(vx, vy);
+    if (v > .5 && (ax * vx > 0 && Math.abs(ax) > .05 || ay * vy > 0 && Math.abs(ay) > .05)) scenePlan(vx / v, vy / v);
+  }
+  drawMovingCamera.x = cam.x; drawMovingCamera.y = cam.y;
+  if (SCENE_NEXT && !sceneDone(SCENE_NEXT)) scenePiece();
+}; })(drawMovingCamera);
+function sceneRest(t) { // called every frame: with nothing going on, prepare the first picture of the next drag
+  if (cameraFrame || sceneBusy() || gesture) return;
+  var key = [cam.x, cam.y, cam.s, layoutRevision, view.dpr, FIELD_INDEX].join();
+  if (key !== restCam) { restCam = key; restSince = t; SCENE_NEXT = null; return; }
+  if (t - restSince < 350 || SCENE_NEXT && (sceneDone(SCENE_NEXT) || !sceneFits(SCENE_NEXT, t))) return;
+  if (!SCENE_NEXT) scenePlan(0, 0); scenePiece();
+}
 
 // 2. Every tower weapon lives on its own sheet of about 3 MB, though a tower shows one small picture of it.
 //    Keep those pictures, so the sheets can leave the graphics cache.
@@ -12619,6 +12719,7 @@ advanceRaid = (function (raw) { return function (dt) {
 var SMOOTH = { level: 0, at: 0, sum: 0, n: 0 };
 function smoothRatio() { return SMOOTH.level > 1 ? 1 : SMOOTH.level ? 1.25 : 2; }
 function smoothSample() {
+  sceneRest(last);
   var t = performance.now(), gap = t - SMOOTH.at; SMOOTH.at = t;
   if (gap > 600 || document.hidden || OPENING || SMOOTH.level > 1) { SMOOTH.sum = SMOOTH.n = 0; return; }   // loading or coming back to the game
   SMOOTH.sum += gap; if (++SMOOTH.n < 45) return;
@@ -12661,6 +12762,24 @@ kitImpact=(function(raw){return function(s,scene,applyHit){
   var next=null,gap=1e9;near(2.4,function(o,d){if(d<gap){gap=d;next=o;}});   // the rest of a burst finds the nearest one
   if(next)hit(next,1);
 };})(kitImpact);
+// The starter weapons also fit the ordinary troops, at the arming desk. The duck keeps its body, health, speed and habits
+// (digging, summoning, flying) and shoots from a distance, for about the damage it had.
+var HELD_GUNS={seed:{gun:90,icon:'🍉',price:6000,min:3},sticks:{gun:91,icon:'🥢',price:8000,min:5},bigfork:{gun:92,icon:'🔱',price:10000,min:8}};
+Object.keys(U).filter(canArm).forEach(function(k){
+  var u=U[k],far=u.range>=2,rate=Math.max(1.2,Math.min(2.2,u.rate)),dps=u.hit==='blast'?8*u.space:u.dmg/u.rate;
+  WEAPONS[k]=WEAPONS[k]||{};
+  Object.keys(HELD_GUNS).forEach(function(i){
+    var q=HELD_GUNS[i],unit=k+'_'+i;
+    WEAPONS[k][i]={icon:q.icon,need:1,price:q.price,min:q.min,unit:unit};
+    U[unit]=Object.assign({},u,{key:unit,gun:q.gun,hidden:true,hit:'shot',shot:undefined,splash:0,rate:rate,range:Math.max(4,u.range),
+      dmg:Math.round(dps*rate*(far?1.05:.8)/(KIT_POWER[q.gun]*(KIT_SHOTS[q.gun]||1))*10)/10});
+  });
+});
+attack=(function(raw){return function(t,target,u){
+  var id=t.side==='duck'&&U[t.kind]&&U[t.kind].gun;if(!id)return raw(t,target,u);
+  R.makers[t.kind]={p:[0,0,0,id],s:{delay:u.rate,power:1}};   // the volley of a designed duck, for this one shot
+  try{return raw(t,target,u);}finally{delete R.makers[t.kind];}
+};})(attack);
 
 // ---- src/0672-starter-looks.js ----
 // Pictures, shots and prices of the starter weapons (client only).
@@ -12729,6 +12848,23 @@ kitBurst=(function(raw){return function(g,id,x,y,r,q,n,big){
   }
   g.restore();
 };})(kitBurst);
+// ---------- the same weapons in the hands of ordinary troops ----------
+Object.assign(ARM_TEXT,{seed:TOY_TEXT[90],sticks:TOY_TEXT[91],bigfork:TOY_TEXT[92]});
+Object.keys(U).forEach(function(k){if(U[k].gun)ATK_KIND[k]='launch';});
+// Weapon frames share the grip of the original duck model; riders, flyers and animals hold it a little elsewhere (sheet pixels, size).
+var HELD_AT={pig:[0,-38,1.12],kite:[4,-44,1.12],fan:[8,-16,1.15],egret:[-12,-8,.95],dog:[-16,-18,.9],prop:[-8,-8,.95],plane:[-16,-4,.75],balloon:[-30,-14,.95],giant:[4,-2,1.2],pot:[4,-2,1.2]};
+function drawHeldGun(g,kind,index,k){
+  var u=U[kind],at=HELD_AT[u.art]||[0,0,1.12];framePart(g,false,u.gun,index,at[0]*k,at[1]*k,k*at[2]);
+}
+function heldShot(g,id,x,y,X,Y,f){ // the practice yard
+  for(var j=0;j<(KIT_SHOTS[id]||1);j++){var q=f*1.35-j*.12;if(q<=0||q>=1)continue;kitBeam(g,id,x,y,x+(X-x)*q,y+(Y-y)*q-Math.sin(q*Math.PI)*20,8,1,q,null);}
+}
+sauceBadge=(function(raw){return function(card,k,set){
+  raw(card,k,set);var id=U[armedKind(k,set)].gun;if(!id||!card)return;
+  var b=h('i','gun-badge');b.style.backgroundPosition=(id-90)*50+'% 50%';card.appendChild(b);
+};})(sauceBadge);
+raidPreload=(function(raw){return function(){raw();if(R.arms&&Object.keys(R.arms).some(function(k){return U[armedKind(k,R.arms)].gun;}))img('maker_90.webp');};})(raidPreload);
+(function(){var c=document.createElement('style');c.textContent='.gun-badge{position:absolute;left:3%;bottom:26%;width:36%;aspect-ratio:208/176;background:url(assets/kit_starter.webp) 0 50%/300% 100% no-repeat;filter:drop-shadow(0 1px 2px #000a);pointer-events:none;z-index:2}';document.head.append(c);})();
 
 // ---- src/068-starter-duck.js ----
 // First minute: a new player assembles a duck for free, takes three of them into the first cat raid and keeps the design.

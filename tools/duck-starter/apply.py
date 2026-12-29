@@ -16,6 +16,17 @@ for f in ('game.js','native71/game.js'):
         s=s.replace(a,a+"      if(i>=90){if(!ready(img('kit_starter.webp')))return null;var sc=document.createElement('canvas');sc.width=150;sc.height=116;kitArt(sc.getContext('2d'),i,75,58,134);return kitIcons[key]=sc;}\n")
         a="id===23||id===3||id===19?.1:0"; assert s.count(a)==1
         s=s.replace(a,"id===23||id===3||id===19||id>=90?.1:0")
+    if 'drawHeldGun(ctx' not in s:
+        def one(x,y):
+            global s
+            assert s.count(x)==1,(f,s.count(x),x[:60]); s=s.replace(x,y)
+        one("  } else {\n    if (a.wrap) { var cell = dir * a.frames + col; dir","  } else {\n    var heldAt = dir * 21 + col;\n    if (a.wrap) { var cell = dir * a.frames + col; dir")
+        one("    else ctx.drawImage(im, col * cw, dir * ch, cw, ch, -a.ax * k, -a.ay * k, cw * k, ch * k);\n","    else ctx.drawImage(im, col * cw, dir * ch, cw, ch, -a.ax * k, -a.ay * k, cw * k, ch * k);\n    if (u.gun) drawHeldGun(ctx, t.kind, heldAt, k);\n")
+        one("      if (a.wrap) { var cell = dir * a.frames + col; dir = Math.floor(cell / a.wrap); col = cell % a.wrap; }\n      var lift","      var heldAt = dir * 21 + col; if (a.wrap) { var cell = dir * a.frames + col; dir = Math.floor(cell / a.wrap); col = cell % a.wrap; }\n      var lift")
+        one("g.drawImage(sheet, col * cw, dir * ch, cw, ch, -a.ax, -a.ay, cw, ch); g.restore();","g.drawImage(sheet, col * cw, dir * ch, cw, ch, -a.ax, -a.ay, cw, ch); if (u.gun) drawHeldGun(g, kind, heldAt, 1); g.restore();")
+        one("    if (far && q > .06 && q < hit) {","    if (u.gun) { if (q > .06 && q < hit + .3) heldShot(g, u.gun, dx + 48, dy - 40, tx - 8, ty - 72, (q - .06) / (hit - .06)); } else if (far && q > .06 && q < hit) {")
+        one("kitText('ส้อมเดิม', 'Original fork')","(armPick === 'fork' ? kitText('ส้อมเดิม', 'Original fork') : kitText('อาวุธเดิม', 'Own weapon'))")
+        one("kitText('ประชิด ตีไว', 'Close and quick')","(armPick === 'fork' ? kitText('ประชิด ตีไว', 'Close and quick') : kitText('แบบดั้งเดิม', 'As it was'))")
     s=s.replace(" + (info.channel === 'test' ? duckText(' · รุ่นทดสอบ') : '')",'')
     s=s.replace("tr('แบบใหม่อยู่ในรุ่นทดสอบ','New designs are preview-only')","tr('แบบนี้ยังแชร์ไม่ได้ เก็บไว้ใช้ในฐานได้ตามปกติ','This design cannot be shared yet. You can still use it.')")
     p.write_text(s,encoding='utf8')

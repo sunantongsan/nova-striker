@@ -65,4 +65,21 @@ kitBurst=(function(raw){return function(g,id,x,y,r,q,n,big){
   }
   g.restore();
 };})(kitBurst);
+// ---------- the same weapons in the hands of ordinary troops ----------
+Object.assign(ARM_TEXT,{seed:TOY_TEXT[90],sticks:TOY_TEXT[91],bigfork:TOY_TEXT[92]});
+Object.keys(U).forEach(function(k){if(U[k].gun)ATK_KIND[k]='launch';});
+// Weapon frames share the grip of the original duck model; riders, flyers and animals hold it a little elsewhere (sheet pixels, size).
+var HELD_AT={pig:[0,-38,1.12],kite:[4,-44,1.12],fan:[8,-16,1.15],egret:[-12,-8,.95],dog:[-16,-18,.9],prop:[-8,-8,.95],plane:[-16,-4,.75],balloon:[-30,-14,.95],giant:[4,-2,1.2],pot:[4,-2,1.2]};
+function drawHeldGun(g,kind,index,k){
+  var u=U[kind],at=HELD_AT[u.art]||[0,0,1.12];framePart(g,false,u.gun,index,at[0]*k,at[1]*k,k*at[2]);
+}
+function heldShot(g,id,x,y,X,Y,f){ // the practice yard
+  for(var j=0;j<(KIT_SHOTS[id]||1);j++){var q=f*1.35-j*.12;if(q<=0||q>=1)continue;kitBeam(g,id,x,y,x+(X-x)*q,y+(Y-y)*q-Math.sin(q*Math.PI)*20,8,1,q,null);}
+}
+sauceBadge=(function(raw){return function(card,k,set){
+  raw(card,k,set);var id=U[armedKind(k,set)].gun;if(!id||!card)return;
+  var b=h('i','gun-badge');b.style.backgroundPosition=(id-90)*50+'% 50%';card.appendChild(b);
+};})(sauceBadge);
+raidPreload=(function(raw){return function(){raw();if(R.arms&&Object.keys(R.arms).some(function(k){return U[armedKind(k,R.arms)].gun;}))img('maker_90.webp');};})(raidPreload);
+(function(){var c=document.createElement('style');c.textContent='.gun-badge{position:absolute;left:3%;bottom:26%;width:36%;aspect-ratio:208/176;background:url(assets/kit_starter.webp) 0 50%/300% 100% no-repeat;filter:drop-shadow(0 1px 2px #000a);pointer-events:none;z-index:2}';document.head.append(c);})();
 
