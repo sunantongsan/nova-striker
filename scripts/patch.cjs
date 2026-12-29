@@ -56,7 +56,8 @@ function build(source=root,output=path.join(root,'patch-dist')){
   const next=config.duckBase.native71;
   if(next){
    if(next.nativeVersion!==71||next.contentVersion<201||duckVersions.includes(71))throw Error('Invalid native 71 Duck patch');
-   require('./duck-base-patch.cjs').buildDuckPatch(path.join(base,'native71'),output,next,[]);
+   const native71=path.join(base,'native71'),native71Art=path.join(native71,'assets');
+   require('./duck-base-patch.cjs').buildDuckPatch(native71,output,next,fs.existsSync(native71Art)?fs.readdirSync(native71Art).filter(p=>p.endsWith('.webp')):[]);
   }
  }
  return manifest;

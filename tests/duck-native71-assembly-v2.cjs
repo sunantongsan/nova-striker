@@ -20,8 +20,9 @@ assert.equal(e.freeDesignSlot(),'maker6');assert.equal(e.kitLevel(D.maker,false)
 const guns=Array.from(e.DUCK_GUNS),bodies=Array.from(e.TROOP_BODIES);let count=0;
 for(let body=1;body<=bodies.length;body++)for(const gun of guns)for(const move of [60,62,66]){
  const p=[10,13,16,gun,0,move,0,body];assert(e.kitLevel(p,false)<=11,JSON.stringify(p));assert.equal(e.kitBody(p),bodies[body-1]);
- const stats=e.kitStats(p,false,11),cost=e.kitPrice(p,false,15,2);assert(Number.isFinite(cost)&&cost>0);assert(stats.hp>0&&stats.delay>0&&stats.power>0);count++;
+ const stats=e.kitStats(p,false,11),cost=e.kitPrice(p,false,15,2);assert(Number.isFinite(cost)&&cost>0);assert(stats.hp>0&&stats.delay>0&&stats.power>0);const bare=[0,0,0,gun,0,move,0,body];assert(e.kitLevel(bare,false)<=11);assert(Number.isFinite(e.kitPrice(bare,false,15,2)));assert(e.kitStats(bare,false,11).hp>0);count++;
 }
+assert.equal(e.kitLevel([0,0,0,4],false),99);
 for(const p of [[10,13,16,4,0,0,60,1],[10,13,16,4,0,66,62,1],[10,13,16,4,0,0,0,20],[10,13,16,4,8,0,0,1],[10,13,16,4,0,0,0,0]])assert.equal(e.kitLevel(p,false),99);
 const studio=D.buildings[1],p=[10,13,16,4,0,60,0,12],honey=D.res.honey;
 success=false;assert(!e.startDesign(studio,p,'test'));assert.equal(D.res.honey,honey);assert(!studio.craft);
