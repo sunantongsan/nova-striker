@@ -943,7 +943,7 @@ function kitLevel(a,tower,previous){
     if(!a.every(Number.isInteger)||!kitBody(a)||a[4]<0||a[4]>=DUCK_COLORS||(!a[5]&&a[6]))return 99;
     for(var i=0;i<3;i++)if(a[i]&&(!Object.hasOwn(KIT_GEAR,a[i])||a[i]>=60||kitSlot(a[i])!==i))return 99;
     if(!DUCK_GUNS.includes(a[3])||a[5]&&!HOUSE_MOVES.includes(a[5])||a[6]&&(!HOUSE_MOVES.includes(a[6])||a[6]<=a[5]))return 99;
-    return Math.max.apply(null,a.slice(0,4).concat(kitMoves(a)).map(function(i){return KIT_NEED[i]||1;}));
+    return Math.max.apply(null,a.slice(0,4).concat(kitMoves(a)).map(function(i){return i in KIT_NEED?KIT_NEED[i]:1;}));
   }
   if(Array.isArray(a)&&a.length===(tower?8:7)&&a.every(Number.isInteger))return houseLevel(a,tower,previous);
   if(!Array.isArray(a)||!(a.length===4||!tower&&a.length===5&&a[4]>0&&a[4]<DUCK_COLORS||tower&&(a.length===5||a.length===6))||!a.every(Number.isInteger))return 99;
@@ -972,7 +972,7 @@ function kitStats(a,tower,lv,b){
       speed:Math.max(.4,(1+kitGear(a,'speed'))*(a[3]===46?.68:1)),heal:kitGear(a,'heal'),hp:Math.max(.4,1+kitGear(a,'hp'))*(a[3]===46?.82:1)*(kitMoves(a).length>1?.88:1)};
 }
 function kitPrice(a,tower,level,rank){
-  var v={0:0,19:12,4:10,1:15,2:20,3:23,5:26,8:32,20:14,23:18,21:20,22:22,25:25,24:28,28:29,26:32,27:34,29:36,40:20,41:23,43:20,47:22,44:25,45:28,42:30,46:44,48:36};
+  var v={0:0,90:5,91:8,92:10,19:12,4:10,1:15,2:20,3:23,5:26,8:32,20:14,23:18,21:20,22:22,25:25,24:28,28:29,26:32,27:34,29:36,40:20,41:23,43:20,47:22,44:25,45:28,42:30,46:44,48:36};
   function tier(i,base){return !i?0:i>=30?3+i%3:i-base;}
   if(tower&&a.length===8)return Math.ceil(HONEY_LIMIT[level]*(35+a[0]*10+v[a[2]]+(v[a[3]]||0)+((v[a[4]]||0)+(v[a[5]]||0))*.6+(a[6]?10+KIT_NEED[a[6]]:0)+(a[7]?8+KIT_NEED[a[7]]:0))/100);
   if(tower)return Math.ceil(HONEY_LIMIT[level]*(35+a[0]*10+v[a[2]]+v[a[3]]+((v[a[4]]||0)+(v[a[5]]||0))*.6)/100);
@@ -7087,6 +7087,7 @@ function kitLab(factory,selectedTower,entry,entryBody){
     var v=h('canvas','');v.width=150;v.height=116;
     var flat=i===0||i===9,key=(tower?'t':'d')+i+(flat?':'+a[1]:''),p=KIT_CROP[i];
     function cut(){
+      if(i>=90){if(!ready(img('kit_starter.webp')))return null;var sc=document.createElement('canvas');sc.width=150;sc.height=116;kitArt(sc.getContext('2d'),i,75,58,134);return kitIcons[key]=sc;}
       if(i>=40){if(!ready(img('kit_house.webp')))return null;var hc=document.createElement('canvas'),hq=houseCell(i,tower);hc.width=150;hc.height=116;hc.getContext('2d').drawImage(img('kit_house.webp'),hq[0],hq[1],hq[2],hq[3],8,1,134,114);return kitIcons[key]=hc;}
       var file=tower?'forge_b1.webp':i>=20?'kit_parts.webp':i===9?'kit_mount.webp':i>=10?'kit_soldier.webp':'kit_arms.webp';
       if(!ready(img(file)))return null;
@@ -7446,7 +7447,7 @@ function kitLab(factory,selectedTower,entry,entryBody){
     }
   }
   function publish(remove){
-    if(!tower&&kitBody(a))return note(tr('แบบใหม่อยู่ในรุ่นทดสอบ','New designs are preview-only'));
+    if(!tower&&kitBody(a))return note(tr('แบบนี้ยังแชร์ไม่ได้ เก็บไว้ใช้ในฐานได้ตามปกติ','This design cannot be shared yet. You can still use it.'));
     if(loading)return;
     var sent=a.slice(),publishStamp=stamp;loading=true;note(tr('กำลังเชื่อมต่อ…','Connecting…'));
     syncBase(true).then(function(){if(!same())throw Error();return raidCall('publishPlan',{kind:kind,parts:sent,remove:remove});}).then(function(){
@@ -7567,7 +7568,7 @@ function kitLab(factory,selectedTower,entry,entryBody){
     var beam=id===2||id===25||id===26,x=112,y=176,X=280,Y=160,arc=id===24?104:id===27||id===29?62:id===21?44:id===20?14:0,n=KIT_SHOTS[id]||1;
     if(beam){if(t>.25&&t<.95)kitBeam(c,id,x,y,X,Y,7,Math.min(1,(.95-t)*4),null);}
     else for(i=0;i<n;i++){
-      var s={n:i,t:t-i*(id===23||id===3||id===19?.1:0),dur:id===19?.4:.62};if(id===22&&i){s.back=.55;s.dur+=.55;s.t=t;}if(id===27){s.hold=.6;s.dur+=.6;}
+      var s={n:i,t:t-i*(id===23||id===3||id===19||id>=90?.1:0),dur:id===19?.4:.62};if(id===22&&i){s.back=.55;s.dur+=.55;s.t=t;}if(id===27){s.hold=.6;s.dur+=.6;}
       if(s.t<0||s.t>=s.dur)continue;var w=kitFlight(s);kitBeam(c,id,x,y,x+(X-x)*w,y+(Y-y)*w-Math.sin(w*Math.PI)*arc+(id===3?(i?14:-14):0),7,1,w,s);
     }
     var hitAt=id===27?1.22:beam?.32:id===19?.4+Math.min(5,Math.max(0,Math.floor((t-.4)/.1)))*.1:.62,q=(t-hitAt)/.75;if(q>0)kitBurst(c,id,X,Y,(TOY_SIZE[id]||(id===8?1.5:.9))*48,q,Math.floor(ms/2100)%5);
@@ -8392,7 +8393,7 @@ function aboutMenu() {
   openSheet(duckText('เกี่ยวกับเกม'), function (body) {
     var box = h('div', 'credits');
     box.appendChild(h('div', 'cr-h', duckText('Duck Clans สงครามเป็ด')));
-    box.appendChild(h('div', 'cr-l', duckText('เวอร์ชัน ') + (info.label || '-') + duckText(' · แพตช์ฐาน ') + $('home-ui').dataset.contentVersion + (info.channel === 'test' ? duckText(' · รุ่นทดสอบ') : '')));
+    box.appendChild(h('div', 'cr-l', duckText('เวอร์ชัน ') + (info.label || '-') + duckText(' · แพตช์ฐาน ') + $('home-ui').dataset.contentVersion));
     box.appendChild(h('div', 'cr-l', duckText('กองทัพเป็ดบุกฐานแมว สร้างฐาน ฝึกเป็ด แล้วออกไปบุก!')));
     body.appendChild(box); backRow(body, otherMenu);
   });
@@ -12624,6 +12625,248 @@ function smoothSample() {
   if (SMOOTH.sum / SMOOTH.n > 45) SMOOTH.level++;
   SMOOTH.sum = SMOOTH.n = 0;
 }
+
+// ---- src/0671-starter-rules.js ----
+// Starter weapons and level-0 parts. This text is shared word for word by both game bundles and the raid server,
+// so a replay always gives the same result. A design made only of level-0 parts needs no workshop.
+var STARTER_GUNS=[90,91,92];
+DUCK_GUNS=STARTER_GUNS.concat(DUCK_GUNS);
+Object.assign(KIT_NEED,{90:0,91:0,92:0,10:0,11:0,30:0,13:0,14:0,33:0,16:0});
+Object.assign(KIT_POWER,{90:.27,91:.58,92:1.05});
+Object.assign(KIT_SHOTS,{90:4,91:2});
+Object.assign(KIT_SPEED,{90:22,91:20,92:13});
+Object.assign(KIT_ARC,{90:.12,91:.4,92:.7});
+kitShotSetup=(function(raw){return function(shot,id,j){
+  raw(shot,id,j);
+  if(id===90&&j)shot.t=-j*.09;
+  if(id===91&&j)shot.t=-j*.16;
+};})(kitShotSetup);
+kitImpact=(function(raw){return function(s,scene,applyHit){
+  if(!(s.kit>=90))return raw(s,scene,applyHit);
+  scene=scene||R;
+  var t=s.target,id=s.kit;if(!t)return;
+  var at=t.k?center(t):t,list=s.from.k?scene.ducks:scene.buildings.concat(scene.cats);
+  function hit(o,m){
+    if(o.dead)return;
+    var p=o.k?center(o):o;
+    if(scene.fx.length<128)scene.fx.push({t:'kit',id:id,big:0,n:s.n||0,x:p.x,y:p.y,sx:at.x,sy:at.y,life:.4,max:.4});
+    (applyHit||damage)(o,s.dmg*m,s.from);
+  }
+  function near(radius,each){
+    for(var i=0;i<list.length;i++){var o=list[i];if(o===t||o.dead||o.under||o.invis>scene.now)continue;
+      var p=o.k?center(o):o,d=(p.x-at.x)*(p.x-at.x)+(p.y-at.y)*(p.y-at.y);if(d<=radius*radius)each(o,d);}
+  }
+  if(id===92){var left=3;hit(t,1);near(1.8,function(o){if(left-->0)hit(o,.4);});return;}
+  if(!t.dead){hit(t,1);return;}
+  var next=null,gap=1e9;near(2.4,function(o,d){if(d<gap){gap=d;next=o;}});   // the rest of a burst finds the nearest one
+  if(next)hit(next,1);
+};})(kitImpact);
+
+// ---- src/0672-starter-looks.js ----
+// Pictures, shots and prices of the starter weapons (client only).
+Object.assign(KIT_COLOR,{90:'#ff4b61',91:'#ffc450',92:'#cfe9ff'});
+Object.assign(TOY_SIZE,{90:.55,91:.75,92:1.05});
+Object.assign(KIT_SFX,{90:'cracker',91:'twang',92:'swing'});
+Object.assign(MAKER_FRAMES,{"90":[2,2,56,66,26,-76,62,2,59,67,25,-74,125,2,56,66,26,-76,185,2,51,66,27,-79,240,2,57,65,29,-61,301,2,47,64,21,-63,352,2,45,61,16,-61,401,2,47,64,21,-63,452,2,57,65,29,-61,513,2,41,66,34,-67,558,2,36,67,35,-70,598,2,41,66,34,-67,643,2,59,58,16,-92,706,2,64,57,15,-93,774,2,53,59,21,-88,831,2,59,58,16,-92,894,2,56,66,26,-76,954,2,59,42,-28,-72,2,73,58,47,-27,-76,64,73,16,10,6,-35,84,73,0,0,-128,-157,88,73,37,71,18,-52,129,73,38,72,16,-50,171,73,37,71,18,-52,212,73,35,71,20,-54,251,73,41,71,8,-40,296,73,49,68,-8,-50,349,73,52,64,-15,-50,405,73,49,68,-8,-50,458,73,41,71,8,-40,503,73,46,70,2,-47,553,73,48,68,0,-49,605,73,46,70,2,-47,655,73,41,64,17,-70,700,73,44,59,25,-68,748,73,37,65,13,-67,789,73,41,64,17,-70,834,73,37,71,18,-52,875,73,63,44,-21,-73,942,73,62,48,-20,-77,2,149,28,24,-8,-31,34,149,0,0,-128,-157,38,149,57,67,-30,-39,99,149,61,66,-34,-37,164,149,57,67,-30,-39,225,149,54,66,-26,-40,283,149,67,65,-43,-30,354,149,67,60,-50,-47,425,149,65,57,-52,-51,494,149,67,60,-50,-47,565,149,67,65,-43,-30,636,149,64,58,-42,-35,704,149,63,52,-41,-35,771,149,64,58,-42,-35,839,149,65,53,-25,-51,908,149,70,48,-16,-42,2,220,58,55,-32,-53,64,220,65,53,-25,-51,133,220,57,67,-30,-39,194,220,54,62,-21,-73,252,220,50,65,-17,-75,306,220,18,32,-19,-35,328,220,0,0,-128,-157,332,220,59,50,-64,-43,395,220,64,51,-69,-43,463,220,59,50,-64,-43,526,220,57,51,-61,-43,587,220,68,50,-77,-39,659,220,63,56,-73,-63,726,220,61,56,-71,-71,791,220,63,56,-73,-63,858,220,68,50,-77,-39,930,220,65,54,-73,-46,2,291,63,53,-71,-47,69,291,65,54,-73,-46,138,291,71,49,-61,-50,213,291,77,47,-57,-41,294,291,63,52,-65,-56,361,291,71,49,-61,-50,436,291,59,50,-64,-43,499,291,47,67,-20,-71,550,291,41,66,-14,-70,595,291,18,32,-28,-45,617,291,0,0,-128,-157,621,291,58,58,-82,-65,683,291,61,61,-84,-68,748,291,58,58,-82,-65,810,291,54,55,-78,-63,868,291,61,61,-86,-67,933,291,51,60,-68,-84,2,362,46,60,-61,-90,52,362,51,60,-68,-84,107,362,61,61,-86,-67,172,362,51,64,-75,-75,227,362,47,64,-71,-77,278,362,51,64,-75,-75,333,362,60,60,-75,-78,397,362,65,63,-79,-68,466,362,53,67,-74,-88,523,362,60,60,-75,-78,587,362,58,58,-82,-65,649,362,50,62,-31,-70,703,362,53,63,-31,-69,760,362,26,29,-32,-55,790,362,0,0,-128,-157,794,362,36,65,-55,-95,834,362,38,66,-54,-97,876,362,36,65,-55,-95,916,362,34,64,-55,-92,954,362,36,62,-49,-94,2,433,40,57,-41,-102,46,433,42,53,-37,-103,92,433,40,57,-41,-102,136,433,36,62,-49,-94,176,433,32,61,-48,-98,212,433,26,59,-48,-98,242,433,32,61,-48,-98,278,433,41,62,-58,-102,323,433,44,64,-69,-94,371,433,37,70,-50,-112,412,433,41,62,-58,-102,457,433,36,65,-55,-95,497,433,63,55,-42,-74,564,433,62,53,-42,-70,630,433,28,25,-20,-62,662,433,0,0,-128,-157,666,433,55,47,-27,-103,725,433,60,48,-27,-104,789,433,55,47,-27,-103,848,433,52,47,-28,-102,904,433,65,42,-24,-97,2,507,65,32,-17,-95,71,507,65,35,-13,-93,140,507,65,32,-17,-95,209,507,65,42,-24,-97,278,507,64,36,-22,-97,346,507,63,34,-22,-97,413,507,64,36,-22,-97,481,507,65,58,-40,-115,550,507,70,57,-54,-113,624,507,58,58,-26,-119,686,507,65,58,-40,-115,755,507,55,47,-27,-103,814,507,53,61,-32,-74,871,507,50,60,-33,-72,925,507,19,25,1,-58,948,507,1,1,34,-48,953,507,58,50,6,-97,2,572,63,49,6,-94,69,572,58,50,6,-97,131,572,55,50,6,-98,190,572,65,49,12,-83,259,572,52,48,21,-78,315,572,42,46,29,-74,361,572,52,48,21,-78,417,572,65,49,12,-83,486,572,51,52,22,-86,541,572,41,54,30,-89,586,572,51,52,22,-86,641,572,71,38,-10,-104,716,572,77,37,-20,-105,797,572,63,41,2,-105,864,572,71,38,-10,-104,939,572,58,50,6,-97,2,630,46,54,-26,-73,52,630,41,57,-27,-74,97,630,17,21,10,-47,118,630,0,0,-128,-157],"91":[122,630,63,50,31,-62,189,630,65,55,30,-61,258,630,63,50,31,-62,325,630,61,47,31,-63,390,630,57,67,36,-53,451,630,47,70,20,-57,502,630,43,72,15,-58,549,630,47,70,20,-57,600,630,57,67,36,-53,661,630,53,64,23,-57,718,630,52,59,22,-56,774,630,53,64,23,-57,831,630,53,33,27,-69,888,630,56,34,27,-70,948,630,51,28,31,-65,2,706,53,33,27,-69,59,706,63,50,31,-62,126,706,50,49,-19,-81,180,706,57,39,-26,-82,241,706,14,16,4,-39,259,706,0,0,-128,-157,263,706,59,61,7,-38,326,706,62,63,5,-36,392,706,59,61,7,-38,455,706,57,59,8,-40,516,706,62,70,2,-28,582,706,53,68,-12,-41,639,706,57,68,-20,-45,700,706,53,68,-12,-41,757,706,62,70,2,-28,823,706,56,62,-1,-35,883,706,57,58,-5,-37,944,706,56,62,-1,-35,2,780,57,34,8,-47,63,780,58,33,18,-45,125,780,51,34,6,-45,180,780,57,34,8,-47,241,780,59,61,7,-38,304,780,74,47,-32,-76,382,780,74,54,-32,-83,460,780,35,27,-15,-34,499,780,1,1,-1,13,504,780,68,50,-42,-24,576,780,76,50,-49,-23,656,780,68,50,-42,-24,728,780,62,51,-36,-26,794,780,86,51,-62,-17,884,780,88,42,-71,-36,2,845,86,39,-73,-42,92,845,88,42,-71,-36,184,845,86,51,-62,-17,274,845,85,39,-63,-24,363,845,84,36,-62,-26,451,845,85,39,-63,-24,540,845,58,40,-29,-35,602,845,55,46,-15,-33,661,845,59,37,-40,-34,724,845,58,40,-29,-35,786,845,68,50,-42,-24,858,845,63,78,-30,-89,925,845,60,83,-23,-93,989,845,30,41,-28,-44,2,932,1,1,-35,3,7,932,83,47,-88,-34,94,932,89,45,-94,-33,187,932,83,47,-88,-34,274,932,79,47,-83,-34,357,932,93,42,-102,-29,454,932,84,41,-94,-48,542,932,79,41,-89,-56,625,932,84,41,-94,-48,713,932,93,42,-102,-29,810,932,84,50,-94,-42,898,932,79,54,-89,-48,2,990,84,50,-94,-42,90,990,70,57,-71,-56,164,990,69,58,-63,-45,237,990,71,57,-80,-61,312,990,70,57,-71,-56,386,990,83,47,-88,-34,473,990,41,90,-16,-94,518,990,40,90,-10,-94,562,990,19,43,-28,-56,585,990,1,1,-49,-22,590,990,68,68,-94,-75,662,990,68,72,-95,-79,734,990,68,68,-94,-75,806,990,67,63,-92,-71,877,990,64,73,-93,-79,945,990,49,70,-67,-94,2,1084,44,69,-58,-99,50,1084,49,70,-67,-94,103,1084,64,73,-93,-79,171,1084,48,76,-76,-87,223,1084,47,77,-74,-90,274,1084,48,76,-76,-87,326,1084,56,78,-79,-96,386,1084,60,77,-83,-84,450,1084,56,84,-82,-105,510,1084,56,78,-79,-96,570,1084,68,68,-94,-75,642,1084,50,84,-31,-92,696,1084,57,82,-31,-88,757,1084,28,40,-32,-66,789,1084,0,0,-128,-157,793,1084,43,79,-66,-109,840,1084,47,82,-67,-113,891,1084,43,79,-66,-109,938,1084,40,78,-65,-106,2,1172,52,78,-64,-110,58,1172,53,68,-41,-113,115,1172,57,62,-37,-112,176,1172,53,68,-41,-113,233,1172,52,78,-64,-110,289,1172,56,75,-55,-112,349,1172,57,73,-52,-112,410,1172,56,75,-55,-112,470,1172,47,85,-65,-125,521,1172,48,85,-75,-117,573,1172,40,92,-57,-134,617,1172,47,85,-65,-125,668,1172,43,79,-66,-109,715,1172,74,61,-42,-79,793,1172,74,57,-42,-74,871,1172,35,28,-20,-64,910,1172,0,0,-128,-157,914,1172,68,57,-26,-113,2,1268,76,57,-27,-113,82,1268,68,57,-26,-113,154,1268,62,56,-26,-111,220,1268,86,47,-24,-102,310,1268,88,39,-17,-102,402,1268,86,37,-13,-101,492,1268,88,39,-17,-102,584,1268,86,47,-24,-102,674,1268,85,49,-22,-99,763,1268,84,49,-22,-101,851,1268,85,49,-22,-99,940,1268,58,74,-29,-132,2,1346,55,72,-40,-132,61,1346,59,74,-19,-135,124,1346,58,74,-29,-132,186,1346,68,57,-26,-113,258,1346,63,27,-33,-65,325,1346,60,23,-37,-60,389,1346,30,11,-2,-53,423,1346,1,1,34,-48,428,1346,66,24,22,-87,498,1346,78,30,16,-89,580,1346,66,24,22,-87,650,1346,57,35,26,-85,711,1346,80,43,22,-83,795,1346,63,57,31,-83,862,1346,58,56,31,-81,924,1346,63,57,31,-83,2,1424,80,43,22,-83,86,1424,63,52,31,-83,153,1424,58,53,31,-85,215,1424,63,52,31,-83,282,1424,61,42,10,-106,347,1424,59,46,4,-113,410,1424,54,38,26,-102,468,1424,61,42,10,-106,533,1424,66,24,22,-87,603,1424,41,37,-25,-75,648,1424,36,37,-30,-74,688,1424,17,14,9,-47,709,1424,0,0,-128,-157],"92":[713,1424,69,36,31,-76,786,1424,66,31,32,-67,856,1424,69,36,31,-76,929,1424,70,42,31,-84,2,1481,58,37,33,-51,64,1481,51,54,7,-62,119,1481,52,63,-6,-65,175,1481,51,54,7,-62,230,1481,58,37,33,-51,292,1481,47,32,24,-54,343,1481,45,32,21,-59,392,1481,47,32,24,-54,443,1481,50,99,24,-123,497,1481,54,102,22,-126,555,1481,48,79,32,-117,607,1481,50,100,24,-123,661,1481,69,36,31,-76,734,1481,124,40,-77,-65,862,1481,126,45,-79,-68,2,1587,62,22,-22,-32,68,1587,0,0,-128,-157,72,1587,29,47,25,-48,105,1587,32,47,19,-44,141,1587,29,47,25,-48,174,1587,31,48,28,-52,209,1587,60,49,-2,-29,273,1587,101,44,-46,-42,378,1587,113,43,-61,-46,495,1587,101,44,-46,-42,600,1587,60,49,-2,-29,664,1587,74,49,-14,-45,742,1587,76,49,-16,-52,822,1587,74,49,-14,-45,900,1587,31,97,27,-99,935,1587,45,98,30,-99,984,1587,24,90,25,-92,2,1689,31,97,27,-99,37,1689,29,47,25,-48,70,1689,129,71,-69,-93,203,1689,130,75,-69,-97,337,1689,62,37,-33,-41,403,1689,1,1,-1,13,408,1689,66,54,-30,-44,478,1689,79,55,-40,-44,561,1689,66,54,-30,-44,631,1689,54,54,-21,-44,689,1689,104,54,-63,-36,797,1689,122,73,-86,-71,2,1790,125,76,-93,-80,131,1790,122,73,-86,-71,257,1790,104,54,-63,-36,365,1790,106,77,-67,-61,475,1790,103,86,-65,-70,582,1790,106,77,-67,-61,692,1790,27,93,1,-80,723,1790,41,83,9,-67,768,1790,35,93,-16,-82,807,1790,27,93,1,-80,838,1790,66,54,-30,-44,908,1790,64,121,-21,-117,2,1915,61,123,-18,-118,67,1915,29,60,-25,-56,100,1915,0,0,-128,-157,104,1915,101,87,-92,-70,209,1915,105,93,-97,-73,318,1915,101,87,-92,-70,423,1915,96,81,-86,-66,523,1915,113,98,-108,-74,640,1915,95,119,-95,-111,739,1915,87,122,-89,-121,830,1915,95,119,-95,-111,2,2042,113,98,-108,-74,119,2042,95,119,-95,-95,218,2042,87,124,-89,-101,309,2042,95,119,-95,-95,408,2042,50,89,-49,-76,462,2042,53,66,-38,-49,519,2042,60,104,-67,-93,583,2042,50,89,-49,-76,637,2042,101,87,-92,-70,742,2042,51,127,-10,-113,797,2042,54,124,-10,-109,855,2042,29,60,-30,-64,888,2042,0,0,-128,-157,892,2042,81,119,-100,-109,2,2173,75,123,-98,-112,81,2173,81,119,-100,-109,166,2173,85,115,-101,-106,255,2173,61,123,-91,-112,320,2173,51,127,-58,-133,375,2173,52,125,-46,-139,431,2173,51,127,-58,-133,486,2173,61,123,-91,-112,551,2173,47,131,-71,-123,602,2173,45,132,-66,-126,651,2173,47,131,-71,-123,702,2173,50,95,-74,-97,756,2173,54,72,-76,-70,814,2173,55,117,-80,-120,873,2173,50,95,-74,-97,927,2173,81,119,-100,-109,2,2309,124,86,-47,-84,130,2309,126,78,-47,-76,260,2309,62,36,-40,-59,326,2309,1,1,-35,-48,331,2309,29,133,-54,-143,364,2309,32,134,-51,-145,400,2309,29,133,-54,-143,433,2309,29,130,-59,-139,466,2309,60,125,-58,-140,530,2309,101,108,-55,-140,635,2309,113,97,-52,-136,752,2309,101,108,-55,-140,857,2309,60,125,-58,-140,921,2309,74,123,-60,-143,2,2447,76,121,-60,-144,82,2447,74,123,-60,-143,160,2447,28,113,-58,-136,192,2447,39,93,-75,-114,235,2447,23,135,-49,-157,262,2447,28,113,-58,-136,294,2447,29,133,-54,-143,327,2447,129,45,-60,-53,460,2447,130,42,-61,-46,594,2447,62,21,-29,-50,660,2447,0,0,-128,-157,664,2447,66,116,-36,-149,734,2447,79,110,-39,-146,817,2447,66,116,-36,-149,887,2447,54,120,-33,-151,2,2586,104,85,-41,-127,110,2586,122,50,-36,-107,236,2586,125,36,-32,-97,365,2586,122,50,-36,-107,491,2586,104,85,-41,-127,599,2586,106,74,-39,-124,709,2586,103,69,-38,-123,816,2586,106,74,-39,-124,926,2586,27,95,-28,-155,957,2586,33,74,-50,-145,2,2685,30,95,-14,-157,36,2685,27,95,-28,-155,67,2685,66,116,-36,-149,137,2685,64,83,-43,-68,205,2685,61,88,-43,-68,270,2685,29,44,-4,-57,303,2685,1,1,34,-47,308,2685,67,48,25,-115,379,2685,72,41,25,-106,455,2685,67,48,25,-115,526,2685,60,56,26,-124,590,2685,72,22,36,-78,666,2685,63,23,32,-66,733,2685,86,49,3,-80,823,2685,63,23,32,-66,890,2685,72,22,36,-78,2,2805,62,19,33,-79,68,2805,59,19,30,-81,131,2805,62,19,33,-79,197,2805,50,67,-1,-143,251,2805,53,67,-15,-145,308,2805,50,64,17,-143,362,2805,50,67,-1,-143,416,2805,67,48,25,-115,487,2805,51,87,-41,-78,542,2805,54,90,-44,-78,600,2805,27,44,1,-49,631,2805,1,1,48,-22]});
+Object.assign(TOY_TEXT,{
+  90:['ปืนเมล็ดแตงโม','Melon seed gun','พ่นเมล็ดรัว 4 เม็ด เป้าล้มแล้วยิงตัวถัดไป','Spits 4 seeds, then finds the next target'],
+  91:['ตะเกียบบิน','Flying chopsticks','ยิงตะเกียบทีละคู่ เป้าล้มแล้วพุ่งต่อ','Fires a pair, then flies on to the next target'],
+  92:['ส้อมยักษ์','Giant fork','ขว้างส้อมหมุน โดนเป้าข้างเคียงอีก 3','A spinning throw that also hits 3 neighbours']});
+// The first designs used to cost 80,000 honey and an hour or more. Parts of level 6 and up keep their price.
+[2000,8000,25000,60000,130000,250000].forEach(function(v,i){DESIGN_PRICE[i]=v;});
+[1,5,15,45,120,200].forEach(function(v,i){DESIGN_MIN[i]=v;});
+B.studio.cost=20000;
+kitSlot=(function(raw){return function(i){return i>=90?3:raw(i);};})(kitSlot);
+makerSheet=(function(raw){return function(i){return i>=90?90:raw(i);};})(makerSheet);
+kitTip=(function(raw){return function(i){return i>=90?kitText(TOY_TEXT[i][2],TOY_TEXT[i][3]):raw(i);};})(kitTip);
+kitArt=(function(raw){return function(g,id,x,y,w,paint){
+  if(!(id>=90))return raw(g,id,x,y,w,paint);
+  var im=img('kit_starter.webp');if(ready(im))g.drawImage(im,(id-90)*208,0,208,176,x-w/2,y-w*.423,w,w*.846);
+};})(kitArt);
+function starterShot(g,id,z){   // pointing right, z = size in pixels
+  g.lineCap=g.lineJoin='round';
+  if(id===90){
+    g.fillStyle='#fff';g.beginPath();g.ellipse(0,0,z*1.45,z*.95,0,0,7);g.fill();
+    g.fillStyle='#2a1710';g.beginPath();g.moveTo(z*1.25,0);g.quadraticCurveTo(0,-z*1.1,-z*1.05,0);g.quadraticCurveTo(0,z*1.1,z*1.25,0);g.fill();
+    g.fillStyle='#ffffffb0';g.beginPath();g.ellipse(-z*.25,-z*.25,z*.32,z*.14,-.3,0,7);g.fill();
+  }else if(id===91){
+    [-.42,.42].forEach(function(o){
+      g.strokeStyle='#5b2a12';g.lineWidth=z*.72;g.beginPath();g.moveTo(-z*3.4,o*z*1.5);g.lineTo(z*3.4,o*z*.7);g.stroke();
+      g.strokeStyle='#f0b862';g.lineWidth=z*.42;g.stroke();
+      g.strokeStyle='#e8323c';g.lineWidth=z*.5;g.beginPath();g.moveTo(-z*3.3,o*z*1.5);g.lineTo(-z*1.9,o*z*1.34);g.stroke();
+    });
+  }else{
+    [['#2c3a55',z*.34],['',0]].forEach(function(c,i){
+      g.strokeStyle=i?'#8c4a1c':c[0];g.lineWidth=z*.42+c[1];g.beginPath();g.moveTo(-z*3.6,0);g.lineTo(z*.6,0);g.stroke();
+      g.strokeStyle=i?'#e3eefb':c[0];g.lineWidth=z*.36+c[1];
+      g.beginPath();g.moveTo(z*.7,-z*1.3);g.lineTo(z*.7,z*1.3);for(var k=0;k<4;k++){var y=(-1.3+k*2.6/3)*z;g.moveTo(z*.7,y);g.lineTo(z*2.7,y);}g.stroke();
+    });
+    g.fillStyle='#ffc83d';g.beginPath();g.arc(-z*3.6,0,z*.5,0,7);g.fill();
+  }
+}
+kitBeam=(function(raw){return function(g,id,x,y,X,Y,size,fade,progress,s){
+  if(!(id>=90))return raw(g,id,x,y,X,Y,size,fade,progress,s);
+  var dx=X-x,dy=Y-y,d=Math.hypot(dx,dy);if(d<.1)return;
+  var a=Math.atan2(dy,dx),z=size*(id===90?.62:id===91?.62:.95),trail=Math.min(d,size*(id===90?4:7));
+  g.save();g.globalAlpha*=fade;g.lineCap='round';
+  if(progress!=null&&progress<.22)toyStar(g,x,y,size*(1.8+progress*9),KIT_COLOR[id]);
+  g.strokeStyle=id===90?'rgba(255,75,97,.55)':'rgba(255,255,255,.55)';g.lineWidth=z*(id===92?1.3:.8);
+  g.beginPath();g.moveTo(X-Math.cos(a)*trail,Y-Math.sin(a)*trail);g.lineTo(X,Y);g.stroke();
+  g.translate(X,Y);g.rotate(id===92?a+(progress||0)*Math.PI*4:a);starterShot(g,id,z);g.restore();
+};})(kitBeam);
+kitBurst=(function(raw){return function(g,id,x,y,r,q,n,big){
+  if(!(id>=90))return raw(g,id,x,y,r,q,n,big);
+  if(!(q>=0&&q<1))return;
+  var i,a,hot=1-q,out=1-hot*hot;g.save();g.globalAlpha*=Math.min(1,hot*1.6);g.translate(x,y);g.lineCap='round';
+  if(q<.45)toyStar(g,0,0,r*(1.2-q),id===90?'#ff6a78':id===91?'#ffd84a':'#e3f2ff');
+  if(id===90){
+    g.fillStyle='#ff4b61';for(i=0;i<7;i++){a=i*.9+n;g.beginPath();g.arc(Math.cos(a)*r*out*1.2,Math.sin(a)*r*out*.9,r*.2*hot+1,0,7);g.fill();}
+    g.fillStyle='#2a1710';for(i=0;i<5;i++){a=i*1.26+.4+n;g.beginPath();g.ellipse(Math.cos(a)*r*out*1.5,Math.sin(a)*r*out*1.1,r*.13,r*.08,a,0,7);g.fill();}
+  }else{
+    var lines=id===91?2:4;g.strokeStyle='#fff';g.lineWidth=Math.max(1,r*.2*hot);
+    for(i=0;i<lines;i++){var o=(i-(lines-1)/2)*r*.42;g.beginPath();g.moveTo(-r*1.1*out+o,-r*1.0*out);g.lineTo(r*1.1*out+o,r*1.0*out);g.stroke();}
+    g.strokeStyle=KIT_COLOR[id];g.lineWidth=Math.max(1,r*.12*hot);g.beginPath();g.ellipse(0,0,r*(.4+out),r*(.3+out*.75),0,0,7);g.stroke();
+  }
+  g.restore();
+};})(kitBurst);
+
+// ---- src/068-starter-duck.js ----
+// First minute: a new player assembles a duck for free, takes three of them into the first cat raid and keeps the design.
+// It is saved as an ordinary design (D.maker). All parts here are level 0, so it can be trained, redressed and taken
+// online before the player owns a workshop. The last tile of each row shows what the workshop unlocks later.
+var STARTER_COUNT=3, STARTER_FEE=500, STARTER_PICKS=[
+  {slot:3,name:['อาวุธ','Weapon'],ids:[90,91,92],tease:27},
+  {slot:1,name:['หมวก','Hat'],ids:[33,14,13],tease:35},
+  {slot:0,name:['ชุด','Suit'],ids:[30,11,10],tease:32}
+], STARTER_EL=null;
+function starterWaiting(){ return !!D&&!D.starterDuck&&!designOf('maker')&&!D.hasReturnedFromRaid&&!D.playerAttack&&!Object.prototype.hasOwnProperty.call(D.catStars||{},1); }
+// Below the workshop the first design can be redressed from the army menu. Later the workshop takes over.
+function starterCan(){ return !!D&&!D.playerAttack&&!stationLevel('studio',D.buildings)&&(!designOf('maker')||kitLevel(designOf('maker'),false)<1); }
+function starterClose(){ if(STARTER_EL){ cancelAnimationFrame(STARTER_EL.frame); STARTER_EL.remove(); STARTER_EL=null; dirty=true; } }
+function starterOpen(first){
+  if(STARTER_EL)return;
+  var old=designOf('maker'), fee=first||!old?0:STARTER_FEE;
+  tutHide(); closeSheet();
+  var a=old?old.slice():[30,33,16,90], tiles=[], fired=-1e9, bump=performance.now(), root=h('div','');
+  root.id='starter-duck'; root.setAttribute('role','dialog'); root.setAttribute('aria-modal','true'); root.setAttribute('aria-label',kitText('ประกอบเป็ดตัวแรก','Build your first duck'));
+  var stage=h('div','sd-stage'), title=h('div','sd-title'), canvas2=h('canvas',''), name=h('div','sd-name'), side=h('div','sd-side'), foot=h('div','sd-foot');
+  title.append(h('b','',old?kitText('แต่งเป็ดใหม่','Redress your duck'):kitText('ประกอบเป็ดตัวแรกของคุณ','Build your first duck')),h('i','',fee?'🍯 '+fee:kitText('ฟรี!','Free!')));
+  canvas2.width=720; canvas2.height=640; var g=canvas2.getContext('2d'); g.imageSmoothingQuality='high';
+  stage.append(title,canvas2,name);
+  var hint=0;
+  function locked(id){ name.textContent='🔒 '+kitName(id)+' · '+kitText('ปลดล็อกที่โรงงานประดิษฐ์ทหาร','Unlocks at the troop workshop'); clearTimeout(hint); hint=setTimeout(function(){if(STARTER_EL===root)mark();},1800); sfx('tap'); }
+  function choose(slot,id){ a[slot]=id; bump=performance.now(); if(slot===3)fired=bump+120; mark(); sfx('tap'); }
+  STARTER_PICKS.forEach(function(row){
+    var line=h('div','sd-row'); line.append(h('span','',kitText(row.name[0],row.name[1])));
+    row.ids.concat(row.tease).forEach(function(id){
+      var lock=id===row.tease;
+      var b=h('button',''), c=h('canvas',''); c.width=150; c.height=120; b.type='button'; b.setAttribute('aria-label',kitName(id));
+      b.append(c); if(lock){b.className='lock';b.append(h('i','','🔒'));} b.onclick=function(){if(lock)locked(id);else choose(row.slot,id);}; line.append(b); tiles.push({b:b,c:c,id:id,slot:row.slot,ready:false});
+    });
+    side.append(line);
+  });
+  var dice=h('button','sd-dice','🎲'), go=h('button','sd-go',first?kitText('⚔ ไปถล่มฐานแมว!','⚔ Raid the cats!'):fee?kitText('ใช้แบบนี้','Use this')+' · 🍯 '+fee:kitText('รับเป็ดตัวนี้ฟรี','Take this duck'));
+  dice.type=go.type='button'; dice.setAttribute('aria-label',kitText('สุ่ม','Random'));
+  dice.onclick=function(){ STARTER_PICKS.forEach(function(row){var rest=row.ids.filter(function(i){return i!==a[row.slot];});a[row.slot]=rest[Math.floor(Math.random()*rest.length)];}); bump=performance.now(); fired=bump+120; mark(); sfx('tap'); };
+  go.onclick=function(){
+    if(!STARTER_EL||go.disabled)return; go.disabled=true;
+    var step=D.tut, army=D.army.maker, before=old&&designName('maker'), mark0=D.starterDuck;
+    if(!starterCan()){ starterClose(); return; }
+    if(fee&&!pay('honey',fee)){ go.disabled=false; return; }
+    setDesign('maker',a.slice(0,4),before||'');
+    // The first raid is offline and may be over the camp limit; coming home settles that.
+    if(!old)D.army.maker=(army||0)+(first?STARTER_COUNT:Math.max(0,Math.min(STARTER_COUNT,Math.floor((armySpace()-armyUsed(true))/U.maker.space))));
+    D.starterDuck=mark0||{on:1};
+    if(first){ D.tut=6; TUT_SHOWN=-1; }
+    if(writeSave()===false){
+      if(old)setDesign('maker',old,before);else setDesign('maker',null);
+      if(army===undefined)delete D.army.maker;else D.army.maker=army;
+      if(mark0===undefined)delete D.starterDuck;
+      if(fee)D.res.honey+=fee; D.tut=step; go.disabled=false; return;
+    }
+    starterClose(); baseChanged();
+    if(first){ enterRaid(1); return; }
+    sfx('build'); toast(kitText('ได้เป็ดแบบใหม่แล้ว ฝึกเพิ่มได้ที่เมนูกองทัพ','New duck ready. Train more in the army menu.'),true); armyMenu();
+  };
+  // Returning players on a new phone can go straight to the base and link their account.
+  var skip=h('button','sd-skip',first?kitText('ข้าม','Skip'):kitText('ปิด','Close')); skip.type='button';
+  skip.onclick=function(){ if(!first){starterClose();return;} D.starterDuck={skip:1,taught:1}; if(writeSave()===false){delete D.starterDuck;return;} starterClose(); TUT_SHOWN=-1; };
+  foot.append(skip,dice,go); side.append(foot); root.append(stage,side); document.body.append(root); STARTER_EL=root;
+  function mark(){
+    tiles.forEach(function(t){var on=a[t.slot]===t.id;t.b.classList.toggle('on',on);t.b.setAttribute('aria-pressed',String(on));});
+    name.textContent=kitName(a[3])+' · '+kitName(a[1])+' · '+kitName(a[0]);
+  }
+  function paint(){
+    if(STARTER_EL!==root)return; root.frame=requestAnimationFrame(paint);
+    var t=performance.now(), pop=Math.max(0,1-(t-bump)/260), since=t-fired, rec=since>=0&&since<420?1-since/420:0;
+    g.clearRect(0,0,720,640);
+    g.save(); g.translate(335,560); g.scale(1+pop*.07,1-pop*.06);
+    if(!kitModel(g,a,false,0,0,330,.6,rec,false,t)){ g.fillStyle='#fff'; g.font='700 34px sans-serif'; g.textAlign='center'; g.fillText(kitText('กำลังเรียกเป็ด…','Calling the duck…'),0,-260); }
+    g.restore();
+    tiles.forEach(function(k){
+      if(k.ready)return; var x=k.c.getContext('2d'); x.clearRect(0,0,150,120); kitArt(x,k.id,75,60,138);
+      k.ready=x.getImageData(75,60,1,1).data[3]>0||x.getImageData(60,45,30,30).data.some(function(v){return v>0;});
+    });
+  }
+  mark(); paint(); sfx('colonel');
+}
+// Step 0 was an unused introduction step, so saved step numbers keep their meaning.
+TUT_STEPS[0]={hidden:true,skip:function(){return !starterWaiting();},enter:function(){},done:function(){
+  if(starterWaiting()&&screen==='home'&&!sheetOpen()&&!placing&&!POP_OPEN)starterOpen(true);
+  return false;
+}};
+// Back from the free battle the usual building and training lesson runs once, without a second forced raid.
+TUT_STEPS[5].skip=function(){return !!(D.starterDuck&&D.starterDuck.taught&&D.starterDuck.on);};
+TUT_STEPS[7]={hidden:true,done:function(){
+  if(screen!=='home')return false;
+  if(D.starterDuck&&!D.starterDuck.taught){
+    D.starterDuck.taught=1; D.tut=1;
+    // As many as the first camp holds come home, whatever happened to them, and the rest of the army fits around them.
+    if(designOf('maker')){
+      var size=U.maker.space;
+      D.army.maker=Math.min(STARTER_COUNT,Math.floor(armySpace()/size));
+      if(armyUsed(true)>armySpace()&&D.army.fork)D.army.fork=Math.max(0,D.army.fork-Math.ceil((armyUsed(true)-armySpace())/U.fork.space));
+    }
+    toast(kitText('เป็ดของคุณเข้าค่ายแล้ว! ฝึกเพิ่มหรือแต่งใหม่ได้ที่เมนูกองทัพ','Your ducks joined the camp! Train more or redress them in the army menu.'),true);
+  }
+  return true;
+}};
+startRaid=(function(raw){return function(n,online){
+  var out=raw(n,online);
+  if(!online&&n===1&&D.starterDuck&&!D.starterDuck.taught&&R.army.maker)R.pick='maker';
+  return out;
+};})(startRaid);
+armyMenu=(function(raw){return function(air){
+  raw(air);
+  var grid=$('sheet').querySelector('.army-catalog .cards');
+  if(air===true||!grid||grid.querySelector('.design-add')||!starterCan()||typeof D.tut==='number'&&D.tut<TUT_STEPS.length&&!designOf('maker'))return;
+  var has=!!designOf('maker'), plus=h('button','design-add','<i>'+(has?'🎨':'＋')+'</i><b>'+(has?kitText('แต่งเป็ดใหม่','Redress duck'):kitText('ประกอบเป็ด','Build a duck'))+'</b><small>'+(has?'🍯 '+STARTER_FEE:kitText('ฟรี','Free'))+'</small>'), cell=h('div','troop-wrap');
+  plus.onclick=function(){closeSheet();starterOpen(false);};
+  cell.append(plus); grid.prepend(cell);
+  var card=grid.querySelector('.troop[data-k="maker"]'); if(card)grid.prepend(card.parentNode);
+};})(armyMenu);
+(function(){
+  var css=document.createElement('style');
+  css.textContent='#starter-duck{position:fixed;inset:0;z-index:66;display:flex;gap:1.5vw;padding:max(2vh,env(safe-area-inset-top)) max(2vw,env(safe-area-inset-right)) max(2vh,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left));background:url(assets/kit_hall.webp) center/cover,#7fc3df;font-family:inherit;color:#3b2a14;touch-action:manipulation}'+
+  '#starter-duck .sd-stage{flex:1 1 46%;min-width:0;display:flex;flex-direction:column;align-items:center}'+
+  '#starter-duck .sd-title{display:flex;align-items:center;gap:1vw;background:#fffaf0;border:3px solid #ffc83d;border-radius:3vh;padding:.6vh 2vw;font-size:clamp(14px,5vh,30px);white-space:nowrap}'+
+  '#starter-duck .sd-title i{font-style:normal;font-weight:800;background:#e42f1e;color:#fff;border-radius:2vh;padding:0 1vw}'+
+  '#starter-duck canvas{display:block}#starter-duck .sd-stage>canvas{flex:1 1 0;min-height:0;max-width:100%;object-fit:contain}'+
+  '#starter-duck .sd-name{background:#1d1230cc;color:#fff;border-radius:2vh;padding:.4vh 1.4vw;font-size:clamp(11px,3.6vh,20px);font-weight:700;text-align:center}'+
+  '#starter-duck .sd-side{flex:1 1 54%;min-width:0;display:flex;flex-direction:column;gap:1.6vh}'+
+  '#starter-duck .sd-row{flex:1 1 0;min-height:0;display:grid;grid-template-columns:4.2em repeat(4,1fr);gap:.8vw;align-items:stretch;background:#fffaf0ee;border-radius:2.4vh;padding:1vh .8vw;font-size:clamp(12px,3.8vh,20px)}'+
+  '#starter-duck .sd-row span{align-self:center;font-weight:800;text-align:center}'+
+  '#starter-duck .sd-row button{min-width:0;min-height:0;border:3px solid #d8cdb5;border-radius:2vh;background:radial-gradient(circle at 50% 36%,#fff,#e8f3e4);padding:.4vh;display:flex;align-items:center;justify-content:center}'+
+  '#starter-duck .sd-row button.lock{position:relative;filter:grayscale(.75);opacity:.8}#starter-duck .sd-row button.lock i{position:absolute;right:4%;bottom:2%;font-style:normal;font-size:clamp(12px,4.4vh,24px)}'+
+  '#starter-duck .sd-row button.on{border-color:#ff9d1e;background:radial-gradient(circle at 50% 36%,#fff,#ffe39a);box-shadow:0 0 0 2px #ff9d1e}'+
+  '#starter-duck .sd-row canvas{max-width:100%;max-height:100%;object-fit:contain}'+
+  '#starter-duck .sd-foot{flex:0 0 auto;display:flex;gap:1vw}'+
+  '#starter-duck .sd-foot button{height:clamp(46px,15vh,84px);border:0;border-radius:2.6vh;font:inherit;font-weight:800;color:#fff;box-shadow:inset 0 -5px 0 #0003}'+
+  '#starter-duck .sd-skip{padding:0 1.4vw;background:#0006;font-size:clamp(12px,3.6vh,18px)!important}'+
+  '#starter-duck .sd-dice{width:clamp(56px,10vw,110px);background:#4ba8ef;font-size:clamp(22px,7vh,40px)!important}'+
+  '#starter-duck .sd-go{flex:1;background:#ff7a1a;font-size:clamp(17px,6vh,34px)!important;text-shadow:0 2px 0 #0004}';
+  document.head.append(css);
+})();
 
 window.addEventListener('error', function (e) { window.duckError = String(e.message || e); });
 boot();
