@@ -35,5 +35,19 @@ assert.equal(e.makerKeys().length,480);assert.equal(e.freeDesignSlot(),undefined
 assert(!e.validMakerKey('maker481'));assert(!e.validMakerKey('maker06'));assert(!e.validMakerKey('__proto__'));
 assert.equal(JSON.stringify([D.maker,D.army,D.res.coin,D.fitnessRanks]),before);
 assert.deepEqual(e.kitStats(D.maker,false,11),legacy);
-assert(src.includes('assembly preview: server validation required'),'QA must not send unsupported army to production');
+assert(src.includes('requiresAssembly?assemblyServerReady():Promise.resolve()'),'New armies require a compatible server before upload');
+assert(src.includes("h.service!=='duck-war'||h.assemblyVersion!==1"));
 console.log('PASS assembly v2:',count,'body/weapon/movement combinations, old data and rank, 480 library slots, no occupied-plan deletion and save rollback');
+
+// Never allow the new army format to reach a rolled-back or unsupported server.
+(async()=>{
+ let reply={service:'duck-war',version:1},requests=[];
+ const ctx={Promise,Date,AbortController,setTimeout,clearTimeout,RAID_SERVER:{url:'https://example.invalid/duck-war/v1',enabled:true},D:{},makerKeys:()=>['maker6'],makerNumber:()=>6,kitBody:()=>null,designOf:()=>[],screen:'home',navigator:{onLine:true},oldRaidApp:()=>false,deviceTicket:()=> '0'.repeat(64),
+ fetch:async(url,opts)=>{requests.push(url);return {ok:true,json:async()=>url.endsWith('/health')?reply:{ok:true}}}};
+ vm.runInNewContext(src.slice(src.indexOf('var assemblyServerUntil='),src.indexOf('function raidQueue(')),ctx);
+ await assert.rejects(ctx.raidCall('uploadBase',{}),/assembly server unavailable/);
+ assert.equal(requests.length,1);assert(requests[0].endsWith('/health'));
+ reply={service:'duck-war',version:1,assemblyVersion:1};
+ await ctx.raidCall('uploadBase',{});assert(requests[2].endsWith('/uploadBase'));
+ console.log('PASS assembly protocol guard: unsupported server blocked; compatible server accepts new army');
+})().catch(e=>{console.error(e);process.exitCode=1});

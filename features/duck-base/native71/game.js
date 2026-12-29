@@ -8789,15 +8789,30 @@ function deviceTicket() {
   }
   return ticket;
 }
+// Verify protocol support before any request carrying a new-format army.
+var assemblyServerUntil=0,assemblyServerCheck=null;
+function assemblyServerReady(){
+  if(Date.now()<assemblyServerUntil)return Promise.resolve();
+  if(assemblyServerCheck)return assemblyServerCheck;
+  var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},5000);
+  assemblyServerCheck=fetch(RAID_SERVER.url+'/health',{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal}).then(function(r){
+    if(!r.ok)throw Error('assembly server unavailable');
+    return r.json();
+  }).then(function(h){
+    if(h.service!=='duck-war'||h.assemblyVersion!==1)throw Error('assembly server unavailable');
+    assemblyServerUntil=Date.now()+15000;
+  }).finally(function(){clearTimeout(timer);assemblyServerCheck=null;});
+  return assemblyServerCheck;
+}
 function raidCall(name,data) {
-  if(D&&makerKeys().some(function(k){return makerNumber(k)>5||!!kitBody(designOf(k));})&&!(location.hostname==='127.0.0.1'&&/^http:\/\/127\.0\.0\.1:\d+\/duck-war\/v1$/.test(RAID_SERVER.url)))return Promise.reject(Error('assembly preview: server validation required'));
   data=Object.assign({},data,{assemblyVersion:1});
   if (screen === 'raid' && R && !R.over) return Promise.reject(Error('battle'));
   if (navigator.onLine === false) return Promise.reject(Error('offline'));
   if (!RAID_SERVER.enabled) return Promise.reject(Error('config'));
   if (oldRaidApp()) return Promise.reject(Error('update'));
   var controller = new AbortController(), timeout = setTimeout(function () { controller.abort(); },12000);
-  return Promise.resolve().then(function () {
+  var requiresAssembly=D&&makerKeys().some(function(k){return makerNumber(k)>5||!!kitBody(designOf(k));});
+  return (requiresAssembly?assemblyServerReady():Promise.resolve()).then(function () {
     return fetch(RAID_SERVER.url+'/'+name,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal,
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+deviceTicket()},body:JSON.stringify(data)});
   }).then(function (r) { return r.json().then(function (v) {
