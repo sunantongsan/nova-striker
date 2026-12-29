@@ -28,9 +28,12 @@ try {
   const separate=JSON.parse(fs.readFileSync(path.join(output,'patches/duck/native-71/manifest.json')));
   assert.equal(separate.nativeVersion,71);assert.equal(separate.contentVersion,duckConfig.native71.contentVersion);
   const art=fs.readdirSync(path.join(source,'features/duck-base/native71/assets')).filter(f=>f.endsWith('.webp')).sort().map(f=>'assets/'+f);
-  assert.equal(art.length,19);
+  // The starter weapons are in both versions on purpose; every other picture here belongs to native 71 alone.
+  const shared=['assets/kit_starter.webp','assets/maker_90.webp'],own=art.filter(f=>!shared.includes(f));
+  assert.equal(own.length,19);
+  for(const f of shared)assert.equal(separate.files.find(x=>x.path===f).sha256,base.files.find(x=>x.path===f).sha256);
   assert.deepEqual(separate.files.map(f=>f.path),['index.html','game.js','bridge.js','services.js','transition.js',...art]);
-  assert(!base.files.some(f=>art.includes(f.path)),'new assembly body images must not enter native53-70 patches');
+  assert(!base.files.some(f=>own.includes(f.path)),'new assembly body images must not enter native53-70 patches');
   for(const f of separate.files.filter(f=>art.includes(f.path)))assert.equal(fs.statSync(path.join(output,'objects',f.sha256)).size,f.size);
   assert.notEqual(separate.files.find(f=>f.path==='game.js').sha256,base.files.find(f=>f.path==='game.js').sha256);
   assert(fs.readFileSync(path.join(output,'objects',separate.files.find(f=>f.path==='index.html').sha256),'utf8').includes('data-content-version="'+separate.contentVersion+'"'));
