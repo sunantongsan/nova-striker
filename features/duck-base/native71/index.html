@@ -594,6 +594,7 @@ body:has(#ndlab) .pop-back{z-index:9600}
       <button type="button" id="duck-checkin-shortcut" data-home-service="checkin" aria-label="เช็กอินรายวัน"><img src="../assets/checkin-calendar-340.webp" alt=""><small>เช็กอิน</small><i class="activity-dot" aria-hidden="true"></i></button>
       <button type="button" id="duck-invite-shortcut" aria-label="ชวนเพื่อน"><span aria-hidden="true">🎁</span><small>ชวนเพื่อน</small></button>
       <button type="button" id="duck-community-shortcut" aria-label="ร่วมสร้างเกม"><span aria-hidden="true">💡</span><small>ร่วมสร้างเกม</small></button>
+      <button type="button" id="duck-campaign-shortcut" aria-label="กิจกรรม"><span aria-hidden="true">🏆</span><small>กิจกรรม</small></button>
     </nav>
     <button type="button" id="quick-toggle" aria-controls="quick-tools" aria-expanded="false"></button>
     <nav id="quick-tools" hidden class="duck-home-tools" aria-label="บริการหน้าฐาน">
@@ -1520,6 +1521,21 @@ body #home-ui .home-actions [data-home-service=shop]:after{
 .community-check{display:flex;align-items:flex-start;gap:6px;font-size:13px;line-height:1.4;margin:9px 0}
 .community-check input{flex:none;width:20px;height:20px}
 .community-status{color:#8b4a23;font-size:13px;min-height:1em}
+body #home-ui .home-actions #duck-activities #duck-campaign-shortcut{background:linear-gradient(#fff6c4,#f5ca6d)!important;border-color:#fff3bc!important}
+body #home-ui #duck-campaign-shortcut:before{display:none}
+body #home-ui .home-actions #duck-campaign-shortcut span{display:block;font-size:24px;line-height:26px}
+.duck-campaign-list{display:grid;grid-template-columns:1fr;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;padding:2px 0}
+.duck-campaign-card{box-sizing:border-box;min-width:0;border:1px solid #e1c68b;border-radius:12px;background:#fff8e3;color:#304a3f;padding:10px;overflow-wrap:anywhere}
+.duck-campaign-card[data-state=planned]{background:#f5f2e6}
+.duck-campaign-head{display:flex;align-items:center;gap:6px}
+.duck-campaign-head h3{font-size:16px;line-height:1.2;margin:0;color:#264734}
+.duck-campaign-icon{font-size:24px;line-height:1;flex:none}
+.duck-campaign-card p{font-size:13px;line-height:1.4;margin:6px 0}
+.duck-campaign-date,.duck-campaign-status,.duck-campaign-prize{display:block;margin-top:5px}
+.duck-campaign-date{color:#5f6c60}
+.duck-campaign-status{font-weight:700;color:#795a25}
+.duck-campaign-prize{font-size:13px;color:#286c46;line-height:1.4}
+.duck-campaign-card .btn{margin-top:7px;min-height:44px;white-space:normal}
 </style>
 </body>
 </html>
