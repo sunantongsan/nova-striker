@@ -554,6 +554,25 @@ body:has(#ndlab) .pop-back{z-index:9600}
 #ndlab .tabs button.locked small{pointer-events:none}
 #ndlab .gallery button{touch-action:pan-y}
 </style>
+<style>
+/* Assembly hub: reuse the game's light, readable workshop palette. */
+#btn-loot .assembly-dock-icon{display:block;font-size:clamp(22px,4.4vh,35px);line-height:1.05}
+#sheet:has(.assembly-hub){inset:0;margin:auto;width:min(850px,94vw);height:fit-content;max-height:calc(100dvh - 12px);border:3px solid #fff6d8;border-radius:18px;background:#fff8e7;box-shadow:0 4px 0 #b58d48,0 12px 24px #22434555}
+#sheet:has(.assembly-hub) .sheet-head{padding:5px 12px;background:linear-gradient(105deg,#347c87,#5aa8b4);font-size:clamp(16px,3.7vh,21px);text-shadow:0 1px #245762}
+#sheet:has(.assembly-hub) .sheet-head .x{width:34px;height:34px;flex:none}
+#sheet .assembly-hub{padding:9px 12px;display:flex;flex-direction:column;gap:9px;min-height:0;overflow:auto;overscroll-behavior:contain;color:#274d56}
+.assembly-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.assembly-tile{border:2px solid #e4cb98;border-radius:13px;padding:8px 5px;min-height:clamp(84px,26vh,134px);background:#fffdf1;box-shadow:0 3px 0 #c7ad79;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#214c56;transition:transform .09s;min-width:0;overflow-wrap:anywhere}
+.assembly-tile:active,.assembly-aux:active{transform:translateY(2px);box-shadow:none}
+.assembly-tile b{font-size:clamp(13px,3.5vh,19px);line-height:1.12}
+.assembly-tile small{font-size:clamp(10px,2.6vh,14px);line-height:1.2;max-width:100%}
+.assembly-icon{font-size:clamp(28px,9vh,49px);line-height:1}
+.assembly-land{background:#e9f5c6;border-color:#acd08a}.assembly-water{background:#dcf5ff;border-color:#91c9e5}.assembly-air{background:#e9e9ff;border-color:#b1b9e9}.assembly-defense{background:#fff0cc;border-color:#deb776}
+.assembly-locked{filter:saturate(.4);background:#ecebe4;color:#647273}
+.assembly-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#sheet .assembly-tools .assembly-aux{flex:1 1 auto;min-width:0;min-height:34px;padding:5px 8px;font-size:clamp(11px,2.8vh,15px);line-height:1.2;background:#e6f0ea;color:#285259;border:1px solid #9ebcbc;box-shadow:0 2px 0 #9bb7a9;white-space:normal}
+@media(max-width:560px){.assembly-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.assembly-tile{min-height:80px}}
+</style>
 </head>
 <body>
 <div id="language-loading" role="status" aria-live="polite"><div class="load-status"><span>กำลังโหลดแพตช์ฐาน</span><progress max="3" aria-hidden="true"></progress><button id="language-load-retry" type="button" class="btn" hidden>ลองอีกครั้ง</button></div></div>

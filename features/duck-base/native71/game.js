@@ -6891,7 +6891,7 @@ function towerTune(b){
 }
 
 var kitIcons=Object.create(null);
-function kitLab(factory,selectedTower){
+function kitLab(factory,selectedTower,entry){
   if($('ndlab')||!factory||!factory.lv||screen!=='home')return;
   var kind0=factory.k;
   var labFiles=kind0==='forge'?['kit_arms.webp','kit_hall.webp','forge_b1.webp']:['kit_arms.webp','kit_soldier.webp','kit_mount.webp','kit_parts.webp','kit_hall.webp'];labFiles.push('kit_house.webp','kit_blast.webp');
@@ -6900,11 +6900,14 @@ function kitLab(factory,selectedTower){
   // Opened from a tower: refit that one. Opened from the workshop: research, or put up a new one.
   var target=selectedTower||null,made=tower&&Object.keys(towerKits())[0],own=tower&&(target&&target.kit||made&&towerKits()[made].p);
   if(target&&!target.kit&&kitFull())return toast(tr('ป้อมครบแล้ว เลือกป้อมประดิษฐ์เดิม','Limit reached. Pick an existing custom tower.'));
-  var draft=tower?target&&target.kit?target.towerName||'':made?towerKits()[made].n:'':makerKeys().length?designName(makerKeys()[0]):'';
-  var a=(tower?own||[0,0,19,0]:designOf(makerKeys()[0])||[10,13,16,4]).slice();
+  var branch=!tower&&ASSEMBLY_TROOPS[entry]?entry:null,initial=branch?assemblyExisting(branch):makerKeys()[0];
+  var draft=tower?target&&target.kit?target.towerName||'':made?towerKits()[made].n:'':initial?designName(initial):'';
+  var a=(tower?own||[0,0,19,0]:initial?designOf(initial):branch?assemblyPreset(branch,factory.lv):[10,13,16,4]).slice();
+  if(branch){slot=tab=5;}
+
   var refitting=!!(tower&&target&&target.kit);
   if(refitting&&kitGuns(a).length<Math.min(4,factory.lv))slot=2+kitGuns(a).length;
-  var popAt=-1e9,focus=a[slot]||a[2],mode='edit',stamp=0,drag=null,closeTimer,frame=0,trial=null,loading=false;
+  var popAt=-1e9,focus=branch?kitMoves(a)[0]||assemblyMovement(branch,factory.lv)||60:a[slot]||a[2],mode='edit',stamp=0,drag=null,closeTimer,frame=0,trial=null,loading=false;
   var root=h('div','');root.id='ndlab';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');
   document.body.append(root);
   var bar=h('div','bar'),bench=h('div','bench'),foot=h('div','foot'),message=h('div','kitmessage'),stage=h('canvas','stage');
@@ -6913,7 +6916,7 @@ function kitLab(factory,selectedTower){
   var same=function(){return root.isConnected&&D===owner&&D.buildings.includes(factory);};
   function note(t){message.textContent=t;clearTimeout(closeTimer);closeTimer=setTimeout(function(){message.textContent='';},2400);}
   function close(){cancelAnimationFrame(frame);clearTimeout(closeTimer);root.remove();dirty=true;}
-  root.back=function(){if(mode==='edit')close();else edit();};
+  root.back=function(){if(mode==='edit'){close();if(entry)assemblyMenu(entry==='defense'?'defense':null);}else edit();};
   function btn(parent,text,fn,cls){
     var b=h('button',cls||'');b.textContent=text;
     b.onclick=function(){if(same()&&b.isConnected)fn();};parent.append(b);return b;
@@ -7091,8 +7094,9 @@ function kitLab(factory,selectedTower){
   }
   function fresh(){
     if(tower){var one=TOWER_GUNS.filter(function(g){return minimum(g)<=factory.lv;}).find(function(g){return !towerUsed([0,0,g,0]);});a=[0,3,one||19,0];draft='';slot=2;focus=a[2];popAt=performance.now();sfx('tap');return edit();}
-    a=[10,13,16,4];for(var i=0;designUsed(a)&&i<60;i++)a=[10+i%3,13+Math.floor(i/3)%3,16,DUCK_GUNS.filter(function(g){return minimum(g)<=factory.lv;})[i%Math.max(1,Math.min(6,factory.lv))]||4];
-    draft='';focus=a[3];slot=tab=3;sfx('tap');edit();
+    a=branch?assemblyPreset(branch,factory.lv):[10,13,16,4];
+    for(var i=0;designUsed(a)&&i<60;i++){var next=[10+i%3,13+Math.floor(i/3)%3,16,DUCK_GUNS.filter(function(g){return minimum(g)<=factory.lv;})[i%Math.max(1,Math.min(6,factory.lv))]||4];if(branch)next=next.concat(a.slice(4));if(kitLevel(next,false)<=factory.lv)a=next;}
+    draft='';focus=branch?kitMoves(a)[0]||60:a[3];slot=tab=branch?5:3;sfx('tap');edit();
   }
   function shelf(now0){
     if(tower){
@@ -7120,7 +7124,9 @@ function kitLab(factory,selectedTower){
   function shuffle(){
     function any(list){list=list.filter(function(i){return minimum(i)<=factory.lv;});return list[Math.floor(Math.random()*list.length)];}
     a=[any([10,11,12,30,31,32,50,51,52]),any([13,14,15,33,34,35,53,54,55]),any([16,17,18,36,37,38,56,57,58]),any(DUCK_GUNS)];
-    var dye=Math.floor(Math.random()*DUCK_COLORS),ways=[];if(Math.random()<.7){ways=[any(HOUSE_MOVES)];if(Math.random()<.4){var more=any(HOUSE_MOVES);if(more!==ways[0])ways.push(more);}}
+    var dye=Math.floor(Math.random()*DUCK_COLORS),ways=[];
+    if(branch){ways=[any(ASSEMBLY_TROOPS[branch].moves)];}
+    if(!branch&&Math.random()<.7){ways=[any(HOUSE_MOVES)];if(Math.random()<.4){var more=any(HOUSE_MOVES);if(more!==ways[0])ways.push(more);}}
     tail(dye,ways.filter(Boolean));focus=a[3];slot=tab=3;sfx('build');edit();
   }
   function commit(quote){
@@ -7232,7 +7238,7 @@ function kitLab(factory,selectedTower){
     // The shelf of parts stays in the page; a tap only moves the highlight.
     var kept=tab===4&&!tower?null:gridEls[tab],grid=kept||h('div','parts'+(!tower&&tab===4?' dyes':''));left.append(grid);if(!tower&&tab===4);else gridEls[tab]=grid;
     if(kept)grid.querySelectorAll('[data-part]').forEach(function(b){b.classList.toggle('on',wearing(+b.dataset.part));});
-    var choices=tower?tab===6?HOUSE_WEAR.slice().sort(function(p,q){return minimum(p)-minimum(q);}):tab===7?HOUSE_MOVES:TOWER_GUNS:tab===3?DUCK_GUNS.slice().sort(function(p,q){return minimum(p)-minimum(q);}):tab<3?[10+tab*3,11+tab*3,12+tab*3,30+tab*3,31+tab*3,32+tab*3,50+tab*3,51+tab*3,52+tab*3].sort(function(p,q){return minimum(p)-minimum(q);}):tab===5?HOUSE_MOVES:[];
+    var choices=tower?tab===6?HOUSE_WEAR.slice().sort(function(p,q){return minimum(p)-minimum(q);}):tab===7?HOUSE_MOVES:TOWER_GUNS:tab===3?DUCK_GUNS.slice().sort(function(p,q){return minimum(p)-minimum(q);}):tab<3?[10+tab*3,11+tab*3,12+tab*3,30+tab*3,31+tab*3,32+tab*3,50+tab*3,51+tab*3,52+tab*3].sort(function(p,q){return minimum(p)-minimum(q);}):tab===5?assemblyMoveOrder(branch):[];
     if(!kept)choices.forEach(function(i){part(grid,i,false);});
     if(!tower&&tab===4)DUCK_COLOR_NAMES.forEach(function(name,i){
       var b=btn(grid,'',function(){tail(i,kitMoves(a));sfx('tap');edit();},(a[4]||0)===i?'on':''),v=h('canvas','');v.width=150;v.height=116;b.append(v,h('span','',tr(name[0],name[1])));
@@ -12277,9 +12283,93 @@ goHome = (function (raw) { return function () {
   if (D.loot && D.loot.pend && R && R.over && R.result && R.result.prize) { screen = 'raid'; return chestStage(function () { raw(); lootButton(); }); }
   return raw.apply(this, arguments);
 }; })(goHome);
+// The dock shortcut is a workshop hub, not a reward-gated inventory button.
+var ASSEMBLY_TROOPS={
+  land:{name:['ทหารบก','Land troops'],moves:[60,61],icon:'🛞',detail:['ล้อ · สปริง · อาวุธ','Wheels · springs · weapons']},
+  water:{name:['ทหารเรือ','Naval troops'],moves:[62,63,64,68,69],icon:'🛟',detail:['เรือ · ดำน้ำ · ขนส่ง','Boats · diving · transport']},
+  air:{name:['ทหารอากาศ','Air troops'],moves:[65,66,67],icon:'🪂',detail:['ร่ม · ใบพัด · ลูกโป่ง','Gliders · propellers · balloons']}
+};
+function assemblyMovement(branch,lv){
+  var group=ASSEMBLY_TROOPS[branch];
+  return group&&group.moves.find(function(i){return KIT_NEED[i]<=lv;});
+}
+function assemblyPreset(branch,lv){
+  var p=[10,13,16,4],move=assemblyMovement(branch,lv);
+  return move?p.concat([0,move,0]):p;
+}
+function assemblyMoveOrder(branch){
+  var group=ASSEMBLY_TROOPS[branch];
+  return group?group.moves.concat(HOUSE_MOVES.filter(function(i){return !group.moves.includes(i);})):HOUSE_MOVES.slice();
+}
+function assemblySupports(p,branch){
+  if(!p||!ASSEMBLY_TROOPS[branch])return false;
+  var moves=kitMoves(p),group=ASSEMBLY_TROOPS[branch];
+  if(moves.some(function(i){return group.moves.includes(i);}))return true;
+  return branch==='land'&&(!moves.length||moves.includes(63));
+}
+function assemblyExisting(branch){
+  return makerKeys().find(function(k){return assemblySupports(designOf(k),branch);});
+}
+function assemblyWorkshop(kind){
+  return D.buildings.filter(function(b){return b.k===kind&&b.lv>0;}).sort(function(a,b){return b.lv-a.lv||Number(!!a.up)-Number(!!b.up);})[0];
+}
+function assemblyMenu(section){
+  if(!D||screen!=='home')return;
+  var owner=D,studio=assemblyWorkshop('studio'),forge=assemblyWorkshop('forge'),tr=kitText;
+  function valid(b){return D===owner&&screen==='home'&&(!b||D.buildings.includes(b));}
+  function explain(kind,need){
+    if(!valid())return;
+    var b=assemblyWorkshop(kind);
+    if(!b){toast(tr('สร้างโรงงานก่อน','Build the workshop first'));return buildMenu();}
+    toast(tr('ปลดล็อกเมื่อโรงงาน Lv.','Requires workshop Lv.')+need);
+    closeSheet();centerCamera(cam.s,center(b));selectBuilding(b);
+  }
+  function launchTroop(branch){
+    if(!valid(studio))return;
+    var group=ASSEMBLY_TROOPS[branch],need=Math.min.apply(null,group.moves.map(function(i){return KIT_NEED[i];}));
+    if(!studio||!assemblyMovement(branch,studio.lv))return explain('studio',need);
+    kitLab(studio,null,branch);
+  }
+  function title(){return section==='defense'?tr('ประกอบป้อมป้องกัน','Assemble defenses'):tr('ประกอบ','Assemble');}
+  openSheet(title(),function(body){
+    body.classList.add('assembly-hub');
+    function tile(parent,cls,icon,label,detail,action){
+      var b=h('button','assembly-tile '+cls),i=h('span','assembly-icon'),name=h('b'),info=h('small');
+      b.type='button';i.textContent=icon;name.textContent=label;info.textContent=detail;
+      b.append(i,name,info);b.onclick=function(){if(valid()){sfx('tap');action();}};parent.append(b);return b;
+    }
+    function aux(parent,label,fn){var b=h('button','btn assembly-aux');b.type='button';b.textContent=label;b.onclick=function(){if(valid())fn();};parent.append(b);return b;}
+    var row=h('div','assembly-grid');body.append(row);
+    if(section!=='defense'){
+      Object.keys(ASSEMBLY_TROOPS).forEach(function(branch){
+        var g=ASSEMBLY_TROOPS[branch],need=Math.min.apply(null,g.moves.map(function(i){return KIT_NEED[i];})),ready=studio&&assemblyMovement(branch,studio.lv),desc=ready?tr(g.detail[0],g.detail[1]):'🔒 '+tr('โรงงาน Lv.','Workshop Lv.')+need;
+        tile(row,'assembly-'+branch+(!ready?' assembly-locked':''),g.icon,tr(g.name[0],g.name[1]),desc,function(){launchTroop(branch);});
+      });
+      tile(row,'assembly-defense','🏰',tr('ป้อมป้องกัน','Defenses'),tr('ประกอบ · ปรับป้อมเดิม','Build · refit towers'),function(){assemblyMenu('defense');});
+      var tools=h('div','assembly-tools');body.append(tools);
+      aux(tools,tr('ติดอาวุธทหารเดิม','Arm existing troops'),function(){if(studio&&valid(studio))armsMenu(studio);else explain('studio',1);});
+      aux(tools,tr('ชุดเสริมทั้งกอง','Army-wide gear'),function(){if(studio&&valid(studio))workMenu(studio);else explain('studio',1);});
+      aux(tools,tr('คลังของแต่งเดิม','Fitted items'),function(){lootOpen();});
+      return;
+    }
+    var tools=h('div','assembly-tools');body.insertBefore(tools,row);
+    aux(tools,'‹ '+tr('กลับ','Back'),function(){assemblyMenu();});
+    aux(tools,tr('ชุดเสริมป้อมทั้งหมด','Defense-wide gear'),function(){if(forge&&valid(forge))workMenu(forge);else explain('forge',1);});
+    aux(tools,tr('ของแต่งป้อมเดิม','Tower items'),function(){lootOpen('slingshot');});
+    tile(row,'assembly-defense'+(!forge?' assembly-locked':''),'＋',tr('ออกแบบป้อมใหม่','Design a new tower'),forge?tr('โรงงาน Lv.','Workshop Lv.')+forge.lv:tr('สร้างโรงงานก่อน','Build the forge first'),function(){if(forge&&valid(forge))kitLab(forge,null,'defense');else explain('forge',1);});
+    D.buildings.filter(function(b){return b.k==='slingshot'&&b.lv&&(b.kit||!kitFull());}).sort(function(a,b){return Number(!!b.kit)-Number(!!a.kit)||a.id-b.id;}).forEach(function(b){
+      var text=tr('Lv.','Lv.')+b.lv+' · #'+b.id+(b.up?' · '+tr('กำลังอัปเกรด','Upgrading'):b.kit?' · '+tr('ปรับอาวุธ','Refit'):' · '+tr('แต่งป้อม','Customize'));
+      tile(row,'assembly-defense'+(!forge||b.up?' assembly-locked':''),'🏰',buildingName(b),text,function(){
+        if(!valid(b))return;if(!forge||!valid(forge))return explain('forge',1);
+        if(b.up)return toast(tr('ป้อมกำลังอัปเกรด','Tower is upgrading'));
+        kitLab(forge,b,'defense');
+      });
+    });
+  });
+}
 function lootButton() {
-  var b = $('btn-loot'); if (!b) return; var s = D.loot, any = s && (Object.keys(s.bag).length || s.first);
-  b.hidden = !any || typeof D.tut === 'number' && !D.hasReturnedFromRaid;
+  var b = $('btn-loot'); if (!b || !D) return;
+  b.hidden = typeof D.tut === 'number' && !D.hasReturnedFromRaid;
 }
 popTick = (function (raw) { return function () {
   if (CHEST_EL) return;
@@ -12295,9 +12385,9 @@ homeTick = (function (raw) { return function () {
   var out = raw(); lootButton(); return out;
 }; })(homeTick);
 (function () {
-  var b = h('button','round','<span class="loot-ico"></span><small>' + kitText('ของแต่ง','Items') + '</small>'); b.id = 'btn-loot'; b.hidden = true; b.onclick = function () { lootOpen(); };
+  var b = h('button','round','<span class="assembly-dock-icon" aria-hidden="true">🛠️</span><small>' + kitText('ประกอบ','Assemble') + '</small>'); b.id = 'btn-loot'; b.hidden = true; b.setAttribute('aria-label',kitText('ประกอบ','Assemble')); b.onclick = function () { assemblyMenu(); };
   document.querySelector('#home-ui .dock').append(b);
-  var css = document.createElement('style'); css.textContent = ".chest-stage{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;overflow:hidden;background:radial-gradient(circle at 50% 55%,#3f8fe0 0,#1f4f9e 45%,#112c62 100%);animation:chest-in .3s}.chest-stage.look1{background:radial-gradient(circle at 50% 55%,#e9b973 0,#a86d35 45%,#5d3616 100%)}.chest-stage.look2{background:radial-gradient(circle at 50% 55%,#5cc6c0 0,#1f7f8e 45%,#0e4358 100%)}@keyframes chest-in{from{opacity:0}}.chest-rays{position:absolute;left:50%;top:55%;width:150vmax;height:150vmax;margin:-75vmax;will-change:transform;animation:chest-turn 40s linear infinite}@keyframes chest-turn{to{transform:rotate(1turn)}}.chest-title{position:relative;text-align:center;color:#fff;line-height:1.3}.chest-title b{display:block;font-size:clamp(22px,7.4vh,34px);font-weight:900;text-shadow:0 3px 0 #0004,0 0 14px #0005}.chest-title small{font-size:clamp(14px,4vh,17px);opacity:.92;font-weight:700}.chest-row{position:relative;display:flex;justify-content:center;gap:min(3vw,30px)}.chest{position:relative;width:min(25vw,50vh);aspect-ratio:1;border:0;background:none;padding:0;animation:chest-drop .5s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--n)*.09s)}@keyframes chest-drop{from{transform:translateY(-60vh)}}.chest:before{content:'';position:absolute;left:14%;right:14%;bottom:9%;height:13%;border-radius:50%;background:radial-gradient(closest-side,#0007,#0000)}.chest-pic{will-change:transform;position:absolute;inset:-6%;background-size:600% 100%;background-repeat:no-repeat;background-position:0 0}.chest:not(:disabled) .chest-pic{animation:chest-bob 1.7s ease-in-out infinite;animation-delay:calc(var(--n)*-.5s)}@keyframes chest-bob{50%{transform:translateY(-4%) scale(1.025,.985)}}.chest.opening .chest-pic{animation:chest-shake .3s linear}@keyframes chest-shake{20%{transform:rotate(-6deg)}50%{transform:rotate(6deg) scale(1.06)}80%{transform:rotate(-4deg)}}.chest.late{opacity:.62}.chest-prize{position:absolute;left:50%;top:1%;transform:translateX(-50%);width:76%;display:flex;flex-direction:column;align-items:center;padding:3% 2% 5%;border-radius:18px;border:3px solid #fff;background:linear-gradient(#fffdf2,#d9f0ff);box-shadow:0 6px 18px #0006;color:#173a52;animation:prize-up .5s cubic-bezier(.2,1.6,.4,1);line-height:1.25;z-index:2}.chest-prize.rare{background:linear-gradient(#fff6ff,#e5c8ff);border-color:#ffd54a;box-shadow:0 0 0 3px #a259ff,0 0 30px #ffd54acc}.chest-prize.honey{background:linear-gradient(#fffbe6,#ffe192)}@keyframes prize-up{from{transform:translate(-50%,60%) scale(.2)}}.chest-prize .loot-pic{width:64%;aspect-ratio:1}.chest-prize b{font-size:clamp(13px,4vh,17px);font-weight:900;text-align:center}.chest-prize small{font-size:13px;font-weight:800;color:#2779b5}.chest-prize.rare small{color:#8b3fd6}.chest-honey .ic{width:48px;height:48px;margin:6px;background-size:contain}.chest-prize:not(.mine){transform:translateX(-50%) scale(.8)}.chest-spark{position:absolute;left:50%;top:50%;width:12px;height:12px;border-radius:50%;background:#ffe66b;box-shadow:0 0 8px #fff;animation:chest-fly .8s ease-out forwards;pointer-events:none}@keyframes chest-fly{from{transform:rotate(var(--a)) translateX(0) scale(1.4)}to{transform:rotate(var(--a)) translateX(calc(var(--d)*1.5)) scale(0)}}.chest-foot{position:relative;display:flex;gap:14px;min-height:50px;z-index:3}.chest-foot .btn,.loot-acts .btn,.loot-stage .btn,.stall-card .btn{display:flex;align-items:center;justify-content:center;text-align:center}.chest-foot .btn{min-width:150px;min-height:48px;font-size:18px;animation:prize-pop .3s}@keyframes prize-pop{from{transform:scale(.6);opacity:0}}.loot-body{display:flex;flex-direction:column;gap:8px;overflow:hidden!important}.loot-tabs{display:flex;gap:6px;flex:none}.loot-tabs button{flex:1;min-height:44px;border:2px solid #e1c78c;border-radius:14px;background:#fff6df;color:#6b4a1c;font-weight:800;font-size:16px}.loot-tabs button.on{background:linear-gradient(#ffd763,#ffb52e);border-color:#fff;box-shadow:0 2px 0 #c98516;color:#5a3500}.loot-main{flex:1;min-height:0;display:grid;grid-template-columns:104px minmax(180px,1fr) minmax(270px,1.35fr);gap:10px}.loot-who,.loot-items{overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:3px}.loot-who button{flex:1 0 auto;max-height:104px;justify-content:center;display:flex;flex-direction:column;align-items:center;border:2px solid #d9c9a4;border-radius:14px;background:#fffaf0;padding:2px 2px 5px;color:#5b4322}.loot-who canvas{width:62px;height:54px}.loot-who b{font-size:13px;line-height:1.2}.loot-who .on{border-color:#38b24a;background:#e9fbdf;box-shadow:0 0 0 2px #38b24a55}.loot-who .off{filter:grayscale(1);opacity:.55}.loot-stage{position:relative;min-height:0;border-radius:18px;background:radial-gradient(ellipse 90% 42% at 50% 84%,#c9f08e 0,#8fd05c 99%,#9ad7f6 100%);border:3px solid #fff;box-shadow:inset 0 0 0 2px #8bbf6a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:6px;gap:4px;overflow:hidden}.loot-stage canvas{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);height:74%;width:auto;max-width:100%;object-fit:contain}.loot-title{position:absolute;top:5px;font-size:17px;color:#1c4a66;text-shadow:0 1px 0 #fff}.loot-stats{position:relative;background:#fffc;border-radius:10px;padding:2px 10px;font-size:13px;font-weight:800;color:#33502c}.loot-stage .btn{position:relative;min-height:40px;margin:0}.loot-empty{position:relative;font-size:13px;font-weight:800;color:#33502c;background:#fffc;border-radius:10px;padding:2px 10px}.loot-card{flex:none;display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:8px;padding:6px 8px;border-radius:14px;border:2px solid #9fcde8;background:linear-gradient(#fff,#e9f6ff);color:#204056}.loot-card.rare{border-color:#c596f2;background:linear-gradient(#fff,#f4e7ff)}.loot-card.on{box-shadow:0 0 0 3px #38b24a}.loot-card.none{filter:saturate(.25);opacity:.62}.loot-card.fresh{animation:loot-glow 1s ease-in-out infinite alternate}@keyframes loot-glow{to{box-shadow:0 0 0 4px #ffcb2f,0 0 18px #ffcb2f}}.loot-frame{position:relative;width:62px;height:62px;border-radius:12px;background:#ffffffb5}.loot-frame .loot-pic{width:100%;height:100%}.loot-n{position:absolute;right:-4px;bottom:-4px;background:#1d5d85;color:#fff;border-radius:9px;padding:0 6px;font:800 13px/19px system-ui}.loot-text{min-width:0;line-height:1.3}.loot-text b{display:block;font-size:15px}.loot-text small{display:block;font-size:13px}.loot-text em{display:block;font-size:13px;font-style:normal;color:#b0640a;font-weight:700}.loot-tier{font-size:13px;font-weight:800;color:#f0a100}.loot-tier s{text-decoration:none;color:#c9c9c9}.loot-acts{display:flex;flex-direction:column;gap:4px}.loot-acts .btn{min-height:42px;min-width:70px;margin:0;font-size:14px;padding:0 10px}.loot-ok{font-weight:800;color:#23913a;font-size:14px}.loot-hint{text-align:center;font-size:14px;margin:4px;color:#6b5a36;font-weight:700}.loot-main.shop{display:flex;flex-direction:column;overflow-y:auto}.loot-stall{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:3px}.stall-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;border-radius:18px;border:3px solid #9fcde8;background:linear-gradient(#fff,#dff1ff);padding:8px;color:#204056;line-height:1.3}.stall-card.rare{border-color:#c596f2;background:linear-gradient(#fff,#efdcff)}.stall-card .loot-pic{width:min(96px,22vh);height:min(96px,22vh)}.stall-card small{font-size:13px}.stall-card .btn{margin-top:auto;min-height:44px;width:100%}body #home-ui .home-actions #btn-loot:before{background:url(assets/loot_treasure.webp) 0 50%/600% auto no-repeat!important}#btn-loot[hidden]{display:none!important}.battle-chests{display:flex;justify-content:center;gap:2px;margin-top:2px}.battle-chests .chest-pic{position:static;width:58px;height:58px;animation:chest-bob 1.4s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.chest-rays,.chest-pic,.loot-card.fresh{animation:none!important}}.loot-note{flex:none;margin:0;text-align:center;font-size:13px;line-height:1.3;font-weight:700;color:#8a6a2c}.chest-gift{display:flex;align-items:center;gap:8px;padding:2px 14px 2px 6px;border-radius:16px;border:2px solid #ffd54a;background:#fff8e2;color:#6b4a1c;font-size:13px;font-weight:700;line-height:1.25;animation:prize-pop .3s}.chest-gift .loot-pic{width:46px;height:46px}.chest-gift b{display:block;font-size:15px;color:#8b3fd6}"; document.head.appendChild(css);
+  var css = document.createElement('style'); css.textContent = ".chest-stage{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;overflow:hidden;background:radial-gradient(circle at 50% 55%,#3f8fe0 0,#1f4f9e 45%,#112c62 100%);animation:chest-in .3s}.chest-stage.look1{background:radial-gradient(circle at 50% 55%,#e9b973 0,#a86d35 45%,#5d3616 100%)}.chest-stage.look2{background:radial-gradient(circle at 50% 55%,#5cc6c0 0,#1f7f8e 45%,#0e4358 100%)}@keyframes chest-in{from{opacity:0}}.chest-rays{position:absolute;left:50%;top:55%;width:150vmax;height:150vmax;margin:-75vmax;will-change:transform;animation:chest-turn 40s linear infinite}@keyframes chest-turn{to{transform:rotate(1turn)}}.chest-title{position:relative;text-align:center;color:#fff;line-height:1.3}.chest-title b{display:block;font-size:clamp(22px,7.4vh,34px);font-weight:900;text-shadow:0 3px 0 #0004,0 0 14px #0005}.chest-title small{font-size:clamp(14px,4vh,17px);opacity:.92;font-weight:700}.chest-row{position:relative;display:flex;justify-content:center;gap:min(3vw,30px)}.chest{position:relative;width:min(25vw,50vh);aspect-ratio:1;border:0;background:none;padding:0;animation:chest-drop .5s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--n)*.09s)}@keyframes chest-drop{from{transform:translateY(-60vh)}}.chest:before{content:'';position:absolute;left:14%;right:14%;bottom:9%;height:13%;border-radius:50%;background:radial-gradient(closest-side,#0007,#0000)}.chest-pic{will-change:transform;position:absolute;inset:-6%;background-size:600% 100%;background-repeat:no-repeat;background-position:0 0}.chest:not(:disabled) .chest-pic{animation:chest-bob 1.7s ease-in-out infinite;animation-delay:calc(var(--n)*-.5s)}@keyframes chest-bob{50%{transform:translateY(-4%) scale(1.025,.985)}}.chest.opening .chest-pic{animation:chest-shake .3s linear}@keyframes chest-shake{20%{transform:rotate(-6deg)}50%{transform:rotate(6deg) scale(1.06)}80%{transform:rotate(-4deg)}}.chest.late{opacity:.62}.chest-prize{position:absolute;left:50%;top:1%;transform:translateX(-50%);width:76%;display:flex;flex-direction:column;align-items:center;padding:3% 2% 5%;border-radius:18px;border:3px solid #fff;background:linear-gradient(#fffdf2,#d9f0ff);box-shadow:0 6px 18px #0006;color:#173a52;animation:prize-up .5s cubic-bezier(.2,1.6,.4,1);line-height:1.25;z-index:2}.chest-prize.rare{background:linear-gradient(#fff6ff,#e5c8ff);border-color:#ffd54a;box-shadow:0 0 0 3px #a259ff,0 0 30px #ffd54acc}.chest-prize.honey{background:linear-gradient(#fffbe6,#ffe192)}@keyframes prize-up{from{transform:translate(-50%,60%) scale(.2)}}.chest-prize .loot-pic{width:64%;aspect-ratio:1}.chest-prize b{font-size:clamp(13px,4vh,17px);font-weight:900;text-align:center}.chest-prize small{font-size:13px;font-weight:800;color:#2779b5}.chest-prize.rare small{color:#8b3fd6}.chest-honey .ic{width:48px;height:48px;margin:6px;background-size:contain}.chest-prize:not(.mine){transform:translateX(-50%) scale(.8)}.chest-spark{position:absolute;left:50%;top:50%;width:12px;height:12px;border-radius:50%;background:#ffe66b;box-shadow:0 0 8px #fff;animation:chest-fly .8s ease-out forwards;pointer-events:none}@keyframes chest-fly{from{transform:rotate(var(--a)) translateX(0) scale(1.4)}to{transform:rotate(var(--a)) translateX(calc(var(--d)*1.5)) scale(0)}}.chest-foot{position:relative;display:flex;gap:14px;min-height:50px;z-index:3}.chest-foot .btn,.loot-acts .btn,.loot-stage .btn,.stall-card .btn{display:flex;align-items:center;justify-content:center;text-align:center}.chest-foot .btn{min-width:150px;min-height:48px;font-size:18px;animation:prize-pop .3s}@keyframes prize-pop{from{transform:scale(.6);opacity:0}}.loot-body{display:flex;flex-direction:column;gap:8px;overflow:hidden!important}.loot-tabs{display:flex;gap:6px;flex:none}.loot-tabs button{flex:1;min-height:44px;border:2px solid #e1c78c;border-radius:14px;background:#fff6df;color:#6b4a1c;font-weight:800;font-size:16px}.loot-tabs button.on{background:linear-gradient(#ffd763,#ffb52e);border-color:#fff;box-shadow:0 2px 0 #c98516;color:#5a3500}.loot-main{flex:1;min-height:0;display:grid;grid-template-columns:104px minmax(180px,1fr) minmax(270px,1.35fr);gap:10px}.loot-who,.loot-items{overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:3px}.loot-who button{flex:1 0 auto;max-height:104px;justify-content:center;display:flex;flex-direction:column;align-items:center;border:2px solid #d9c9a4;border-radius:14px;background:#fffaf0;padding:2px 2px 5px;color:#5b4322}.loot-who canvas{width:62px;height:54px}.loot-who b{font-size:13px;line-height:1.2}.loot-who .on{border-color:#38b24a;background:#e9fbdf;box-shadow:0 0 0 2px #38b24a55}.loot-who .off{filter:grayscale(1);opacity:.55}.loot-stage{position:relative;min-height:0;border-radius:18px;background:radial-gradient(ellipse 90% 42% at 50% 84%,#c9f08e 0,#8fd05c 99%,#9ad7f6 100%);border:3px solid #fff;box-shadow:inset 0 0 0 2px #8bbf6a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:6px;gap:4px;overflow:hidden}.loot-stage canvas{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);height:74%;width:auto;max-width:100%;object-fit:contain}.loot-title{position:absolute;top:5px;font-size:17px;color:#1c4a66;text-shadow:0 1px 0 #fff}.loot-stats{position:relative;background:#fffc;border-radius:10px;padding:2px 10px;font-size:13px;font-weight:800;color:#33502c}.loot-stage .btn{position:relative;min-height:40px;margin:0}.loot-empty{position:relative;font-size:13px;font-weight:800;color:#33502c;background:#fffc;border-radius:10px;padding:2px 10px}.loot-card{flex:none;display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:8px;padding:6px 8px;border-radius:14px;border:2px solid #9fcde8;background:linear-gradient(#fff,#e9f6ff);color:#204056}.loot-card.rare{border-color:#c596f2;background:linear-gradient(#fff,#f4e7ff)}.loot-card.on{box-shadow:0 0 0 3px #38b24a}.loot-card.none{filter:saturate(.25);opacity:.62}.loot-card.fresh{animation:loot-glow 1s ease-in-out infinite alternate}@keyframes loot-glow{to{box-shadow:0 0 0 4px #ffcb2f,0 0 18px #ffcb2f}}.loot-frame{position:relative;width:62px;height:62px;border-radius:12px;background:#ffffffb5}.loot-frame .loot-pic{width:100%;height:100%}.loot-n{position:absolute;right:-4px;bottom:-4px;background:#1d5d85;color:#fff;border-radius:9px;padding:0 6px;font:800 13px/19px system-ui}.loot-text{min-width:0;line-height:1.3}.loot-text b{display:block;font-size:15px}.loot-text small{display:block;font-size:13px}.loot-text em{display:block;font-size:13px;font-style:normal;color:#b0640a;font-weight:700}.loot-tier{font-size:13px;font-weight:800;color:#f0a100}.loot-tier s{text-decoration:none;color:#c9c9c9}.loot-acts{display:flex;flex-direction:column;gap:4px}.loot-acts .btn{min-height:42px;min-width:70px;margin:0;font-size:14px;padding:0 10px}.loot-ok{font-weight:800;color:#23913a;font-size:14px}.loot-hint{text-align:center;font-size:14px;margin:4px;color:#6b5a36;font-weight:700}.loot-main.shop{display:flex;flex-direction:column;overflow-y:auto}.loot-stall{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:3px}.stall-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;border-radius:18px;border:3px solid #9fcde8;background:linear-gradient(#fff,#dff1ff);padding:8px;color:#204056;line-height:1.3}.stall-card.rare{border-color:#c596f2;background:linear-gradient(#fff,#efdcff)}.stall-card .loot-pic{width:min(96px,22vh);height:min(96px,22vh)}.stall-card small{font-size:13px}.stall-card .btn{margin-top:auto;min-height:44px;width:100%}body #home-ui .home-actions #btn-loot:before{background:url(assets/nd_studio.webp) center/contain no-repeat!important}#btn-loot[hidden]{display:none!important}.battle-chests{display:flex;justify-content:center;gap:2px;margin-top:2px}.battle-chests .chest-pic{position:static;width:58px;height:58px;animation:chest-bob 1.4s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.chest-rays,.chest-pic,.loot-card.fresh{animation:none!important}}.loot-note{flex:none;margin:0;text-align:center;font-size:13px;line-height:1.3;font-weight:700;color:#8a6a2c}.chest-gift{display:flex;align-items:center;gap:8px;padding:2px 14px 2px 6px;border-radius:16px;border:2px solid #ffd54a;background:#fff8e2;color:#6b4a1c;font-size:13px;font-weight:700;line-height:1.25;animation:prize-pop .3s}.chest-gift .loot-pic{width:46px;height:46px}.chest-gift b{display:block;font-size:15px;color:#8b3fd6}"; document.head.appendChild(css);
 })();
 
 window.addEventListener('error', function (e) { window.duckError = String(e.message || e); });
