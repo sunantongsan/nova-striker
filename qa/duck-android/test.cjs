@@ -244,6 +244,9 @@ async function stress480(mode){
   assert(s.tactics.casts.length>=2,'Too few aids actually cast');
   assert(Object.values(s.tactics.mortar).some(m=>m.rises>0),'Hidden mortar never surfaced');
   if(scenario!=='air')assert(Object.values(s.tactics.mortar).some(m=>m.shots>0),'No real toast shots');
+  const trace=s.tactics.toastTrace;assert(trace,'Missing locked artillery evidence');assert.equal(trace.lockErrors,0,'Toast shell followed its target');
+  if(scenario!=='air'){assert(trace.launched>0,'No locked toast launch');assert(trace.landed>0,'No locked toast impact');}
+  assert(trace.landed<=trace.launched,'Invalid toast trace');
   assert.equal(gaps.length,0,'Missing land/air/water movement or attack evidence: '+gaps.join(','));
   assert(s.guards.attacking>0,'Bunker troops never reached actual combat');
  }

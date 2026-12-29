@@ -124,7 +124,7 @@
  startRaid=function(n,online){
    oldStart.apply(this,arguments);
    if(online||n<2&&!R.drill)return;
-   R.tacticsVersion=1;R.tacPack=newPack();R.tacZones=[];R.tacCasts=[];R.tacNext=0;R.tacMortarLog={};
+   R.tacticsVersion=1;R.tacPack=newPack();R.tacZones=[];R.tacCasts=[];R.tacNext=0;R.tacMortarLog={};R.tacToastTrace={launched:0,landed:0,lockErrors:0,movingTargets:0,warningDraws:0};
    for(const b of R.buildings)if(b.k==='mortar'&&!b.kit){b.tacMortar={phase:'hidden',next:0};b.veiled=true;}
    R.occupancy=null;
  };
@@ -273,9 +273,47 @@
      button.onclick=()=>{if(R.manual)toggleRaidHand();R.aidPick=R.aidPick===slot.key?null:slot.key;raidBar();};bar.append(button);
    }
  };
+ // The native shotTick follows living targets. Tactical artillery instead
+ // locks the splash point at launch, so moving troops can leave the marked area.
+ // This affects only the original toast shot in the explicitly local trial.
+ const originalShoot=shoot,originalShotTick=shotTick,toastLocks=new WeakMap();
+ shoot=function(from,to,kind){
+   const before=local()?R.shots.length:0;
+   const result=originalShoot.apply(this,arguments);
+   if(local()&&from&&from.tacMortar&&kind==='toast'){
+     for(let i=before;i<R.shots.length;i++){
+       const s=R.shots[i];if(s.kind!=='toast'||s.from!==from||!s.splash||s.kit)continue;
+       toastLocks.set(s,{x:s.tx,y:s.ty,target:s.target});
+       s.target=null;R.tacToastTrace.launched++;
+     }
+   }
+   return result;
+ };
+ shotTick=function(s,dt){
+   const lock=local()?toastLocks.get(s):null;
+   const result=originalShotTick.apply(this,arguments);
+   if(lock){
+     if(s.tx!==lock.x||s.ty!==lock.y)R.tacToastTrace.lockErrors++;
+     if(result){
+       R.tacToastTrace.landed++;
+       if(lock.target&&Math.hypot(lock.target.x-lock.x,lock.target.y-lock.y)>.5)R.tacToastTrace.movingTargets++;
+       toastLocks.delete(s);
+     }
+   }
+   return result;
+ };
  const oldZones=drawAidZones;
  drawAidZones=function(){
    oldZones();if(!local())return;
+   for(const s of R.shots){
+     const lock=toastLocks.get(s);if(!lock)continue;
+     const p=toScreen(lock.x,lock.y),edge=toScreen(lock.x+s.splash,lock.y+s.splash),side=toScreen(lock.x+s.splash,lock.y-s.splash);
+     const rx=Math.abs(side.x-p.x)/Math.SQRT2,ry=Math.abs(edge.y-p.y)/Math.SQRT2;
+     if(rx<=0||ry<=0||p.x+rx<0||p.x-rx>view.w||p.y+ry<0||p.y-ry>view.h)continue;
+     ctx.save();ctx.fillStyle='#ed713b';ctx.strokeStyle='#ffb74c';ctx.lineWidth=2;
+     ctx.beginPath();ctx.ellipse(p.x,p.y,rx,ry,0,0,Math.PI*2);ctx.globalAlpha=.12;ctx.fill();ctx.globalAlpha=.85;ctx.stroke();ctx.restore();
+     R.tacToastTrace.warningDraws++;
+   }
    for(const z of R.tacZones){const p=toScreen(z.x,z.y),r=cam.s*z.radius,def=shop[z.key];ctx.save();ctx.fillStyle=def.color;ctx.strokeStyle=def.color;ctx.lineWidth=2;ctx.globalAlpha=.18;ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*ISO,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.85;ctx.stroke();ctx.font=Math.max(16,cam.s*.38)+'px sans-serif';ctx.textAlign='center';ctx.fillText(def.icon,p.x,p.y);ctx.restore();}
  };
  // Visual-only enlargement: keeping the 2x2 footprint is important for
@@ -341,5 +379,5 @@
    else{const theme=groundTheme(),o=landSmall(theme),q=cam.s/o.s,ox=view.w/2+cam.x,oy=view.h/2+cam.y;ctx.fillStyle=CUR.sky||GROUNDS[theme].outer[1];ctx.fillRect(0,0,view.w,view.h);ctx.drawImage(o.cv,ox+o.x*q,oy+o.y*q,o.cv.width*q,o.cv.height*q);}
    drawLandOverlays();
  };
- window.DuckTacticsLab={version:1,brew,research,capacity,available,cast:castTactical,inventory:()=>JSON.parse(JSON.stringify(book())),status:()=>local()?{mortar:R.tacMortarLog,bunkers:R.buildings.filter(b=>b.k==='bunker').length,guardGroups:R.nestGuards?.groups?.map(g=>({id:g.nest.id,housing:g.housing,out:g.out,ids:g.list.map(a=>a.id)})),casts:R.tacCasts,pack:R.tacPack.map(s=>({...s})),cooldown:Math.max(0,R.tacNext-R.aidClock)}:null};
+ window.DuckTacticsLab={version:1,brew,research,capacity,available,cast:castTactical,inventory:()=>JSON.parse(JSON.stringify(book())),status:()=>local()?{toastTrace:{...R.tacToastTrace},mortar:R.tacMortarLog,bunkers:R.buildings.filter(b=>b.k==='bunker').length,guardGroups:R.nestGuards?.groups?.map(g=>({id:g.nest.id,housing:g.housing,out:g.out,ids:g.list.map(a=>a.id)})),casts:R.tacCasts,pack:R.tacPack.map(s=>({...s})),cooldown:Math.max(0,R.tacNext-R.aidClock)}:null};
 })();
