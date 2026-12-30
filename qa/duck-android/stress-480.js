@@ -238,19 +238,19 @@
   if(armySpace()!==360||armyUsed(true)!==360)throw Error('Army housing mismatch');
   try{enterRaid(15);}finally{r.starting=false;}
   r.raid=R;R.fusionTrial=true;R.qaRevealAllFog=!!march?.revealAll;R.bodyPerfCandidate=!!(r.bodyStress&&(r.mapMode==='focus-sprites'||r.mapMode==='webgl')&&!R.online);if(R.bodyPerfCandidate){R.bodyPerfFastPath=true;R.bodyPerfFastTarget=true;R.guardRouteMetrics={searched:0,deferred:0,astarCalls:0,expanded:0,rubbleCulled:0};}if(R.tacticsVersion!==1||R.tacPack.length!==6)throw Error('Tactical pack missing '+JSON.stringify(R.tacPack));
-  if(r.bodyStress){if(R.online||!window.DUCK_ISLAND_CONNECTED_STAGE)throw Error('Offline QA only');R.army=Object.fromEntries(designs.map(d=>[d.key,d.count]));if(Object.values(R.army).reduce((a,b)=>a+b,0)!==480)throw Error('Expected 480 attacker bodies');}
+  if(r.bodyStress){if(R.online||!window.DUCK_ISLAND_CONNECTED_STAGE)throw Error('Offline QA only');R.army=Object.fromEntries(designs.map(d=>[d.key,d.count]));if(Object.values(R.army).reduce((a,b)=>a+b,0)!==(march?.support80?360:480))throw Error('Incorrect main attacker bodies');}
   // Only a synthetic donated roster is injected, via the real existing clan nest defense path.
   // 120 housing, 16 real units. Actual predefined units are used because clan
   // donation/replay does not yet carry independently-owned custom water blueprints.
   // Rank zero corresponds to the current staging donation implementation.
   if(r.bodyStress){
    // QA-only overload bypass of the normal <=60 roster limit, not a production capacity change.
-   r.guardRoster=Array.from({length:120},(_,i)=>({id:'qa-guard-'+i,k:i%2?'sling':'fork',rank:0}));r.allyRoster=[];
+   r.guardRoster=Array.from({length:march?.support80?80:120},(_,i)=>({id:'qa-guard-'+i,k:i%2?'sling':'fork',rank:0}));r.allyRoster=march?.support80?Array.from({length:80},(_,i)=>({id:'qa-ally-'+i,k:i%2?'sling':'fork',rank:0})):[];
    if(U.fork.space!==1||U.sling.space!==1||U.sling.hit!=='shot')throw Error('Expected 60 melee + 60 ranged one-housing defenders');
    const shelters=R.buildings.filter(b=>b.k==='bunker').sort((a,b)=>a.id-b.id);
    if(shelters.length!==6)throw Error('Missing bunkers');
-   R.nestGuards={nest:R.buildings.find(b=>b.k==='alliance'),list:r.guardRoster,out:false,groups:shelters.map((nest,i)=>({nest,list:r.guardRoster.slice(i*20,i*20+20),out:false,housing:20}))};
-   R.ally=[];R.allyUsed=false;
+   R.nestGuards={nest:R.buildings.find(b=>b.k==='alliance'),list:r.guardRoster,out:false,groups:shelters.map((nest,i)=>{const from=Math.floor(i*r.guardRoster.length/6),to=Math.floor((i+1)*r.guardRoster.length/6);return {nest,list:r.guardRoster.slice(from,to),out:false,housing:to-from};})};
+   R.ally=r.allyRoster.slice();R.allyUsed=false;
   }else{
   r.guardRoster=[];r.allyRoster=[];const composition=[['prop',5],['kite',2],['giant',4],['plane',5]];
   for(const [k,count] of composition)for(let i=0;i<count;i++){
@@ -262,8 +262,8 @@
   if(R.ally.length!==16)throw Error('Real ally roster rejected');
   prepareNestGuards({nestGuards:r.guardRoster});if(!R.nestGuards||R.nestGuards.list.length!==r.guardRoster.length)throw Error('Real clan nest not prepared');
   }
-  r.initial={bunkers:R.buildings.filter(b=>b.k==='bunker').length,tacticalPack:R.tacPack.map(x=>({p:x.p,s:x.s,rank:x.rank,free:!!x.free})),housing,bodyStress:r.bodyStress,performanceCandidate:!!R.bodyPerfCandidate,guardComposition:r.bodyStress?{fork:60,sling:60}:null,attackBodies:designs.reduce((n,d)=>n+d.count,0)+r.allyRoster.length,mortarCount:R.buildings.filter(b=>b.k==='mortar').length,attackHousing:r.bodyStress?Object.values(housing).reduce((a,b)=>a+b,0):360+120,allyHousing:r.bodyStress?0:120,guardHousing:120,allyBodies:r.allyRoster.length,guardBodies:r.guardRoster.length,guardRank:0,ordinary:R.buildings.filter(b=>defense(b)&&!b.kit).length,custom:R.buildings.filter(b=>defense(b)&&b.kit).length,mountSlots:R.buildings.reduce((a,b)=>a+FusionLab.mounted(b).length,0),customSlots:R.buildings.reduce((a,b)=>a+(b.kit?kitGuns(b.kit).length:0),0),map:FIELD_INDEX,pressure,recipes,defenses:R.buildings.filter(defense).map(b=>({id:b.id,k:b.k,lv:b.lv,x:b.x,y:b.y,guns:b.kit?kitGuns(b.kit):FusionLab.mounted(b),custom:!!b.kit}))};
-  if(r.initial.bunkers!==6||R.nestGuards.groups?.length!==6||R.nestGuards.groups.reduce((a,g)=>a+g.housing,0)!==120)throw Error('Bunker distribution incomplete');
+  r.initial={bunkers:R.buildings.filter(b=>b.k==='bunker').length,tacticalPack:R.tacPack.map(x=>({p:x.p,s:x.s,rank:x.rank,free:!!x.free})),housing,bodyStress:r.bodyStress,performanceCandidate:!!R.bodyPerfCandidate,guardComposition:r.bodyStress?{fork:r.guardRoster.length/2,sling:r.guardRoster.length/2}:null,attackBodies:designs.reduce((n,d)=>n+d.count,0)+r.allyRoster.length,mortarCount:R.buildings.filter(b=>b.k==='mortar').length,attackHousing:r.bodyStress?Object.values(housing).reduce((a,b)=>a+b,0)+r.allyRoster.length:360+120,allyHousing:r.bodyStress?r.allyRoster.length:120,guardHousing:r.bodyStress?r.guardRoster.length:120,allyBodies:r.allyRoster.length,guardBodies:r.guardRoster.length,guardRank:0,ordinary:R.buildings.filter(b=>defense(b)&&!b.kit).length,custom:R.buildings.filter(b=>defense(b)&&b.kit).length,mountSlots:R.buildings.reduce((a,b)=>a+FusionLab.mounted(b).length,0),customSlots:R.buildings.reduce((a,b)=>a+(b.kit?kitGuns(b.kit).length:0),0),map:FIELD_INDEX,pressure,recipes,defenses:R.buildings.filter(defense).map(b=>({id:b.id,k:b.k,lv:b.lv,x:b.x,y:b.y,guns:b.kit?kitGuns(b.kit):FusionLab.mounted(b),custom:!!b.kit}))};
+  if(r.initial.bunkers!==6||R.nestGuards.groups?.length!==6||R.nestGuards.groups.reduce((a,g)=>a+g.housing,0)!==(r.bodyStress?r.guardRoster.length:120))throw Error('Bunker distribution incomplete');
   if(r.initial.ordinary!==33||r.initial.custom!==3||r.initial.mountSlots!==62||r.initial.customSlots!==12)throw Error('36 tower fixture incomplete');
   if(r.march){if(FIELD_INDEX!==r.march.map)throw Error('Wrong march field');const m=CUR;const u=LANDING_U+4;centerCamera(34,{x:(MAP+u)/2,y:(MAP-u)/2});r.initial.mapSize=m.size;r.initial.nodeLayout=r.nodeLayout;}else overview();return r.initial;
  }
@@ -293,13 +293,14 @@
   const total=r.designs.reduce((a,b)=>a+b.count,0);if(R.deployed!==total)throw Error('Incorrect real deployment '+R.deployed);
   let allies=[];
   if(r.bodyStress){
+   if(r.march?.support80){const pts=[];for(let y=.5;y<MAP;y++)for(let x=.5;x<MAP;x++)if(!onWater(x,y)&&landingTile(CUR,x,y)&&canDeploy(x,y))pts.push({x,y});pts.sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y));if(!pts.length||!deployAlly(pts[0].x,pts[0].y))throw Error('80 clan troops did not deploy');allies=R.troops.filter(t=>t.ally);if(allies.length!==80||!R.allyUsed)throw Error('80 clan bodies missing');}
    // Force all six shelters to respond at t=0 using temporary proximity probes.
    // The probes are never added to R.troops or counted as attackers; actual original nestGuardTick creates every real defender.
    const oldDucks=R.ducks;
    try{R.ducks=R.nestGuards.groups.map(g=>center(g.nest));nestGuardTick();}finally{R.ducks=oldDucks;}
-   if(R.troops.filter(t=>t.guardUnit&&!t.dead).length!==120||!R.nestGuards.groups.every(g=>g.out))throw Error('Actual 120 defenders did not spawn');
-   if(R.troops.filter(t=>t.side==='duck'&&!t.dead).length!==480||R.deployed!==480)throw Error('Actual 480 attackers did not deploy');
-   r.peak.guardLiving=120;
+   if(R.troops.filter(t=>t.guardUnit&&!t.dead).length!==r.guardRoster.length||!R.nestGuards.groups.every(g=>g.out))throw Error('Actual defenders did not spawn');
+   if(R.troops.filter(t=>t.side==='duck'&&!t.dead).length!==total+allies.length||R.deployed!==total+allies.length)throw Error('Actual attackers did not deploy');
+   r.peak.guardLiving=r.guardRoster.length;
   }else{
   // Deploy the real reinforcement group on one normal dry landing point.
   const c=r.pressure?center(R.nestGuards.nest):h,pts=[];
@@ -313,7 +314,7 @@
   r.movement={};for(const d of r.designs)r.movement[d.key]={deployed:r.ownUnits.filter(t=>t.kind===d.key).length,attackers:0,flying:0,water:0,waterDistance:0,distance:0};
   for(const t of r.ownUnits)t.qa480Origin={x:t.x,y:t.y};
   r.peak.living=total+allies.length;
-  if(r.bodyStress&&R.troops.filter(t=>!t.dead).length!==600)throw Error('Expected 600 live troop bodies at start');
+  if(r.bodyStress&&R.troops.filter(t=>!t.dead).length!==total+allies.length+r.guardRoster.length)throw Error('Expected all live troop bodies at start');
   // QA policy only: keep the original map, roster, recipes, damage, cooldown
   // and legal landing rules. Compare with the prior speed-first run 52341991315.
   // Select visible threats and the actual wounded troop cluster; no hidden

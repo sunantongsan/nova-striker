@@ -1,4 +1,4 @@
-name: 600-body baked WebGL, normal and completely revealed maps
+name: 520-body 80 clan support and 80 guards QA
 on:
   push:
     branches: ['wip/duck-defense-loadout-lab']
@@ -13,17 +13,17 @@ jobs:
       matrix:
         include:
           - api: 35
-            mode: --stressbodies-webgl-land
+            mode: --stressbodies-cache-cap80-land
           - api: 35
-            mode: --stressbodies-webgl-clear-land
+            mode: --stressbodies-webgl-cap80-land
           - api: 35
-            mode: --stressbodies-webgl-air
+            mode: --stressbodies-cache-cap80-air
           - api: 35
-            mode: --stressbodies-webgl-clear-air
+            mode: --stressbodies-webgl-cap80-air
           - api: 35
-            mode: --stressbodies-webgl-mixed
+            mode: --stressbodies-cache-cap80-mixed
           - api: 35
-            mode: --stressbodies-webgl-clear-mixed
+            mode: --stressbodies-webgl-cap80-mixed
     if: github.ref == 'refs/heads/wip/duck-defense-loadout-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sunantongsan/wew-app
-          ref: 138887bb69b0c70a83f72fc7a3abce485eb7ce03
+          ref: 7b1ae3c8d17fb31f4e383e49bb71d00c1c9993b1
           path: island-staging-server
           persist-credentials: false
       - run: node --test labs/builder-hire-only/rules.test.cjs labs/tactics/rules.test.cjs qa/duck-android/guard-path-opt.test.cjs qa/duck-android/target-scan-opt.test.cjs qa/duck-android/raid-fog-opt.test.cjs
@@ -90,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [--stressbodies-webgl-air, --stressbodies-webgl-clear-air]
+        mode: [--stressbodies-cache-cap80-mixed, --stressbodies-webgl-cap80-mixed]
     if: github.ref == 'refs/heads/wip/duck-defense-loadout-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -107,7 +107,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sunantongsan/wew-app
-          ref: 138887bb69b0c70a83f72fc7a3abce485eb7ce03
+          ref: 7b1ae3c8d17fb31f4e383e49bb71d00c1c9993b1
           path: island-staging-server
           persist-credentials: false
       - uses: actions/setup-node@v4
