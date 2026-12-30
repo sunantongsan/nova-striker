@@ -9,7 +9,7 @@ const targets=[{id:'s1',category:'structures'},{id:'s2',category:'structures'},{
 const match=(a=mk(),b=mk('b'))=>E.match(a,b,now,a.members.map(m=>m.id),b.members.map(m=>m.id),targets,targets);
 test('all fifteen levels match the approved limits',()=>{
   const expected=[1,1,1,2,2,2,3,3,3,4,4,4,5,5,6];
-  expected.forEach((v,i)=>{const x=R.limits(i+1);assert.equal(x.withdrawals,v);assert.equal(x.housing,v*20);assert.equal(x.attacks,Math.ceil((i+1)/5)+1)});
+  expected.forEach((v,i)=>{const x=R.limits(i+1);assert.equal(x.withdrawals,v);assert.equal(x.housing,Math.min(80,v*20));assert.equal(x.bodyCap,80);assert.equal(x.attacks,Math.ceil((i+1)/5)+1)});
   assert.throws(()=>R.limits(16));
 });
 test('stock donation requires trained stock; weighted cap, no replay debit',()=>{

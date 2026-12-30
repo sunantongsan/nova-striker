@@ -88,6 +88,8 @@
     const rawCall=w.raidCall,rawSpend=w.allianceSpendNest;
     if(typeof rawCall==='function')w.raidCall=function(name,data){return rawCall.call(this,name,name==='startAttack'?{...data,islandVersion:1}:data);};
     if(typeof rawSpend==='function')w.allianceSpendNest=function(){if(w.R?.online?.islandLoan)return;return rawSpend.apply(this,arguments);};
+    // Keep decoding old in-flight tickets at their original size; the new server
+    // caps new loans at 80 and returns unused overflow without deleting it.
     w.allyRoster=function(list){return bigRoster?(Array.isArray(list)?list:[]).filter(x=>x&&Object.hasOwn(w.U,x.k)&&!w.U[x.k].hero&&!w.U[x.k].hidden).slice(0,120):rawRoster.apply(this,arguments);};
     w.enterRaid=function(n,online){bigRoster=!!(online?.islandWar||online?.islandSupport);try{return rawEnter.apply(this,arguments);}finally{bigRoster=false;}};
     // Never use normal playerAttack, normal finishAttack, raid loot, medals,
@@ -166,8 +168,9 @@
       for(const [k,n] of Object.entries(s.stock||{})){
         if(n<=0||!Object.hasOwn(w.U,k))continue;
         const row=element('div');line(row,w.U[k].name+' × '+n);
-        const count=number(row,1,Math.min(n,120),1);
-        for(const purpose of ['attack','defense'])button(row,purpose==='attack'?t('ขอไปบุก','Borrow for attack'):t('ขอไปป้องกัน','Borrow for defense'),()=>action(()=>ctl.mutate('islandWithdraw',{k,qty:qty(count,1,Math.min(n,120)),purpose})),off||!limits.remaining);
+        const cap=Math.max(0,Math.min(n,80,Math.floor(Math.min(80,limits.housing,limits.available??limits.housing)/(w.U[k].space||1))));
+        const count=number(row,1,Math.max(1,cap),1);
+        for(const purpose of ['attack','defense'])button(row,purpose==='attack'?t('ขอไปบุก','Borrow for attack'):t('ขอไปป้องกัน','Borrow for defense'),()=>action(()=>ctl.mutate('islandWithdraw',{k,qty:qty(count,1,cap),purpose})),off||!limits.remaining||cap<1);
         body.appendChild(row);
       }
       for(const loan of s.loans||[]){

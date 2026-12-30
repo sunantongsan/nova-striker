@@ -10,7 +10,7 @@
   function limits(level){
     int(level,1,15);
     const tier=level===15?6:Math.floor((level-1)/3)+1;
-    return {withdrawals:tier,housing:20*tier,attacks:Math.ceil(level/5)+1,
+    return {withdrawals:tier,housing:Math.min(80,20*tier),bodyCap:80,attacks:Math.ceil(level/5)+1,
       capacity:Math.max(100,100*level),reserve:RESERVE};
   }
   // Global UTC day and fixed 3-day war windows (Mon–Thu and Thu–Sun UTC).
