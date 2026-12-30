@@ -894,7 +894,7 @@ function kitLevel(a,tower){
   if(!DUCK_GUNS.includes(a[3]))return 99;
   return Math.max.apply(null,a.slice(0,4).map(function(i){return KIT_NEED[i];}));
 }
-function kitCap(lv){return lv>0?Math.min(9,lv+1):0;}
+function kitCap(lv){return lv>0?Math.min(3,lv+1):0;}
 function kitRank(b,key){return b&&Number.isInteger(b[key])&&b[key]>=1&&b[key]<=(key==='powerLv'?9:6)?b[key]:1;}
 function kitStats(a,tower,lv,b){
   var bonus=1+.025*(Math.min(11,Math.max(1,lv))-1);
@@ -1257,7 +1257,7 @@ function towerAvailability(t) {
   var d = towerKits()[t], lv = stationLevel('forge', D.buildings), need = kitLevel(d.p, true);
   if(lv < need)return {status:'locked',reason:kitText('โรงงาน','Forge')+' Lv.'+need};
   if(towerMade(d.p) >= TOWER_EACH)return {status:'complete',reason:kitText('ครบ 3 ป้อม','3 of 3 built')};
-  if(kitFull())return lv < 8 ? {status:'locked',reason:kitText('อัปโรงงาน','Forge')+' Lv.'+(lv+1)} : {status:'complete',reason:duckText('ครบแล้ว')};
+  if(kitFull())return lv < 2 && kitCount()<3 ? {status:'locked',reason:kitText('อัปโรงงาน','Forge')+' Lv.'+(lv+1)} : {status:'complete',reason:kitText('ครบ 3 ป้อมประดิษฐ์ต่อฐาน','3 custom towers per base')};
   if(busyBuilders() >= D.builders)return {status:'waiting',reason:duckText('เป็ดช่างไม่ว่าง')};
   if(!canPay('honey',towerBuildQuote(d.p).amount))return {status:'waiting',reason:duckText('น้ำผึ้งไม่พอ')};
   return {status:'ready',reason:''};
@@ -1398,7 +1398,7 @@ function towerBuildQuote(a){
 function placeBuilding(k, x, y, kit, towerName) {
   var d = B[k];
   if (k==='workshop') return hireBuilder(D.builders+1,{x:x,y:y});
-  if(kit&&kitFull()){toast(kitText('ป้อมครบแล้ว อัปโรงงานป้อมเพื่อเพิ่ม','Tower limit reached. Upgrade the forge.'));return false;}
+  if(kit&&kitFull()){toast(kitText('ถึงจำนวนป้อมประดิษฐ์ที่กำหนดแล้ว (สูงสุด 3)','Custom tower limit reached (maximum 3).'));return false;}
   if (!kit && count(k) >= maxCount(k, hqLv())) { toast(duckText('สร้างครบแล้ว อัปเกรดบ้านเป็ดเพื่อสร้างเพิ่ม')); return false; }
   if (!footprintFree(k, x, y)) { toast(duckText('วางตรงนี้ไม่ได้')); return false; }
   if (d.time > 0 && busyBuilders() >= D.builders) { toast(duckText('เป็ดช่างไม่ว่าง')); return false; }
@@ -5461,7 +5461,7 @@ function selectBuilding(b, keepGroup) {
     info.push(icon('honey') + ' ' + fmt(Math.floor(room * full)) + '/' + fmt(room) + (!b.up && b.lv < bMaxLv(b.k, hqLv()) ? ' → ' + fmt(JAR_CAP[b.lv + 1]) : ''));
     if (b.lv) info.push(duckText('แตกแล้วเสีย ') + icon('honey') + ' ' + fmt(jarPrize(b, full)));
   }
-  if(b.k==='forge'&&b.lv)info.push(kitText('ป้อม ','Towers ')+kitCount()+'/'+kitCap(b.lv)+(b.lv<8?' → '+kitCap(b.lv+1):'')+' · '+kitText('แบบ ','Designs ')+Object.keys(towerKits()).length+'/'+Object.keys(TOWER_SLOTS).filter(function(t){return TOWER_SLOTS[t]<=b.lv;}).length);
+  if(b.k==='forge'&&b.lv)info.push(kitText('ป้อม ','Towers ')+kitCount()+'/'+kitCap(b.lv)+(b.lv<2?' → '+kitCap(b.lv+1):'')+' · '+kitText('แบบ ','Designs ')+Object.keys(towerKits()).length+'/'+Object.keys(TOWER_SLOTS).filter(function(t){return TOWER_SLOTS[t]<=b.lv;}).length);
   if(b.kit){
     var spec=kitStats(b.kit,true,stationLevel('forge',D.buildings),b);
     if(b.up&&b.up.spec)info.push(specLabel(b.up.spec)+' → Lv.'+b.up.next);
