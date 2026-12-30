@@ -19,6 +19,8 @@ function buildDuckPatch(source, output, {nativeVersion, contentVersion}, images 
     let bytes = fs.readFileSync(path.join(source, name));
     // Native71 only: append the isolated renderer to the signed game.js payload.
     if (name === 'game.js' && nativeVersion === 71) {
+      const bread = path.join(source, 'bread-artillery.cjs');
+      if (fs.existsSync(bread)) bytes = Buffer.from(require(path.resolve(bread))(bytes.toString('utf8')));
       const renderer = path.join(source, 'webgl-render.js');
       if (fs.existsSync(renderer)) bytes = Buffer.concat([bytes, Buffer.from('\n;\n'), fs.readFileSync(renderer)]);
     }
