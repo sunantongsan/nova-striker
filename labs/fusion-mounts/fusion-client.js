@@ -57,21 +57,27 @@
     });
     return {x:Math.floor(x),y:Math.floor(y),w:Math.ceil(r)-Math.floor(x),h:Math.ceil(b)-Math.floor(y)};
   }
+  // Crowd LOD: the same source art and exact direction/animation pose, with
+  // half-size raster only at battle overview. Higher zoom retains full detail.
+  function poseRasterScale(){return typeof R!=='undefined'&&R&&R.bodyPerfCandidate&&!R.online&&screen==='raid'&&cam.s<=40?.5:1;}
   battleMaker=function(a,index,k){
     if(!shellFor(a))return oldBattle(a,index,k);
-    if(!modelReady(a,false))return oldBattle(a,index,k);
-    var key=a.join(':')+'|'+index,cell=cache.get(key);
+    var raster=poseRasterScale(),key=a.join(':')+'|'+index+'|'+raster,cell=cache.get(key);
     if(cell){cache.delete(key);cache.set(key,cell);counts.hits++;}
     else {
-      var p=silhouette(a,index),b=bounds(a,index,p),c=document.createElement('canvas');c.width=b.w;c.height=b.h;
-      fusedPaint(c.getContext('2d'),a,index,-b.x,-b.y,1);
-      cell={img:c,x:b.x,y:b.y,cost:b.w*b.h*4};counts.poses++;
+      if(!modelReady(a,false))return oldBattle(a,index,k);
+      var p=silhouette(a,index),b=bounds(a,index,p),c=document.createElement('canvas');
+      c.width=Math.ceil(b.w*raster);c.height=Math.ceil(b.h*raster);
+      var g=c.getContext('2d');g.setTransform(c.width/b.w,0,0,c.height/b.h,0,0);
+      fusedPaint(g,a,index,-b.x,-b.y,1);
+      cell={img:c,x:b.x,y:b.y,w:b.w,h:b.h,cost:c.width*c.height*4};counts.poses++;
       while(cache.size&&(bytes+cell.cost>MAX_BYTES||cache.size>=240)){
         var first=cache.keys().next().value;bytes-=cache.get(first).cost;cache.delete(first);counts.evictions++;
       }
       cache.set(key,cell);bytes+=cell.cost;
+      if(raster<1)counts.compactPoses=(counts.compactPoses||0)+1;
     }
-    ctx.drawImage(cell.img,cell.x*k,cell.y*k,cell.img.width*k,cell.img.height*k);
+    ctx.drawImage(cell.img,cell.x*k,cell.y*k,cell.w*k,cell.h*k);
   };
   // Different hull proportions for multi-gun designs; preserve all mounts,
   // direction frames, death artwork and original advanced extra/foot parts.

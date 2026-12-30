@@ -105,6 +105,10 @@
    if(!starts.length)throw Error('No dry starting strip for point-map fixture');
    const distToStart=(x,y)=>Math.sqrt(starts.reduce((d,p)=>Math.min(d,(x-p.x)**2+(y-p.y)**2),Infinity));
    const approach=selected.map(n=>({...n,approach:distToStart(n.x,n.y)})).sort((a,b)=>a.approach-b.approach||a.z-b.z);
+   // In the body-count fixture, position the two legal artillery towers on
+   // approach outposts instead of distant rear plots. Keep four per plot and
+   // the same 36-defense roster, so real troops can encounter live artillery.
+   if(state.bodyStress){const mortars=defs.filter(b=>b.k==='mortar');mortars.forEach((m,i)=>{const target=assigned.get(approach[i].z),source=[...assigned.values()].find(a=>a.includes(m));if(source!==target){const j=target.findIndex(b=>defense(b)&&b.k!=='mortar'&&!b.kit);if(j<0)throw Error('No approach swap for mortar');const k=source.indexOf(m);source[k]=target[j];target[j]=m;}});}
    const shelters=list.filter(b=>b.k==='bunker');
    const eligible=approach.filter(n=>assigned.get(n.z).length<plotCap(m,n.z,15));
    if(eligible.length<shelters.length)throw Error('Insufficient distinct approach plots for bunkers');
@@ -141,7 +145,7 @@
    if(!state.bodyStress&&maxCount(k,15)!==c)throw Error('Max defense count mismatch '+k+' '+maxCount(k,15));
    for(let i=0;i<c;i++){
     let guns=k==='mortar'?[]:[at%2?29:3,pool[at%pool.length]];at++;
-    const o={id:id++,k,x:0,y:0,lv:bMaxLv(k,15),...(k==='mortar'?{mortarAmmo:i%2?'watermelon':'durian'}:{fusionMounts:{v:1,guns}})};
+    const o={id:id++,k,x:0,y:0,lv:bMaxLv(k,15),...(k==='mortar'?{mortarAmmo:state.bodyStress?(i===0?'toast':state.scenario==='air'?'watermelon':'durian'):(i%2?'watermelon':'durian')}:{fusionMounts:{v:1,guns}})};
     if(k==='mortar'?FusionLab.mounted(o).length!==0:!FusionLab.valid(o,guns,15,11)||guns.length!==2)throw Error('Illegal mount '+JSON.stringify(o));
     list.push(o);
    }
@@ -185,18 +189,19 @@
    return ready(img(a.file))&&(!a.pedestal||ready(img(a.pedestal)))&&FusionLab.mounted(b).every(g=>ready(partImage(true,g)))&&FusionLab.stats().atlas;
  }
  function cachedTower(r,b,c){
-   if(!hasTowerImages(b))return false;
    // Original sprites, sixteen directions, discrete recoil/charge poses.
    // No damage, cooldown, range or simulation state is changed.
-   const dir=((Math.round((b.aim||0)*8/Math.PI)%16)+16)%16;
+   const art=b.kit?null:levelArt(b.lv,ART.turrets[B[b.k].turret].stages),defaultAim=b.kit?.785:art?.restAim!==undefined?art.restAim:art?.lookout?0:2.36;
+   const dir=((Math.round((b.aim??defaultAim)*8/Math.PI)%16)+16)%16;
    const age=(R.now||now())-(b.fire||0),recoil=age<130?1:age<300?2:0,press=b.press>.20?2:b.press>0?1:0;
-   const key=[b.k,b.lv,b.kit?.join(',')||FusionLab.mounted(b).join(','),dir,recoil,press,b.frozenUntil>R.now?1:0,b.tacMortar?.phase||''].join('|');
+   const scaleLevel=r.bodyStress&&cam.s<=40?32:48;
+   const key=[b.k,b.lv,b.kit?.join(',')||FusionLab.mounted(b).join(','),dir,recoil,press,b.frozenUntil>R.aidClock?1:0,scaleLevel].join('|');
    const cache=r.towerImages,p=toScreen(c.x,c.y);
    let q=cache.get(key);
    if(!q){
-     if(r.towerBakeFrame===last)return false;
+     if(!hasTowerImages(b)||r.towerBakeFrame===last)return false;
      r.towerBakeFrame=last;
-     const cv=document.createElement('canvas'),s=48,W=7*s,H=7*s,ax=W/2,ay=H*.72;cv.width=W;cv.height=H;
+     const cv=document.createElement('canvas'),s=scaleLevel,W=7*s,H=7*s,ax=W/2,ay=H*.72;cv.width=W;cv.height=H;
      const g=cv.getContext('2d'),prev=ctx,save={x:cam.x,y:cam.y,s:cam.s},d=view.dpr;
      // Paint onto transparent sprite atlas frame without any pixel readback.
      const obj={...b,aim:dir*Math.PI/8,fire:recoil===1?(R.now||now())-70:recoil===2?(R.now||now())-210:0,press:press===2?.3:press===1?.1:0,pop:0,hitAt:0};
@@ -209,7 +214,7 @@
  }
  drawTurret=function(b,c,dead,atHome){
    const r=state,active=r&&R===r.raid&&screen==='raid'&&!dead&&defense(b);
-   const used=active&&r.mapMode==='focus-sprites'&&!atHome&&cachedTower(r,b,c);
+   const used=active&&(r.mapMode==='focus-sprites'||r.bodyStress&&r.mapMode==='webgl')&&!atHome&&!b.veiled&&!b.tacMortar&&cachedTower(r,b,c);
    if(!used)rawDraw.apply(this,arguments);
    if(active){r.drawn[b.id]=true;r.drawCount++;}
  };

@@ -177,10 +177,10 @@
    // A nearby close-range enemy or air unit still makes the hatch open so it
    // cannot become an unkillable last defense. Its core toast stays ground-only.
    const last=!R.buildings.some(x=>!x.dead&&x.k!=='wall'&&!x.tacMortar);
-   let enemy=false,close=false;
+   let enemy=false,close=false,contacts=0;
    if(prev.phase==='hidden'&&clock>=(prev.scan||0)&&clock>=(prev.next||0)){
      for(const t of foe){if(t.dead||t.under)continue;const dd=(t.x-c.x)**2+(t.y-c.y)**2;if(dd<36)close=true;
-       if(dd<=range*range&&dd>=p.min**2&&!flies(t)&&!(t.invis>R.now)&&!t.tacSmoke)enemy=true;
+       if(dd<=range*range&&dd>=p.min**2&&!flies(t)&&!(t.invis>R.now)&&!t.tacSmoke){enemy=true;contacts++;}
      }
      if(!enemy)enemy=close;
      if(!enemy)enemy=R.aidZones.some(z=>z.decoy&&!z.dead&&(z.x-c.x)**2+(z.y-c.y)**2<=range*range);
@@ -188,11 +188,14 @@
    const frozen=b.frozenUntil>clock||b.ice>0;
    let next=T.mortarStep(prev,clock,dt,enemy,last,frozen);
    const log=R.tacMortarLog[b.id]||(R.tacMortarLog[b.id]={rises:0,hides:0,shots:0,mountWindowTicks:0});
+   log.contacts=(log.contacts||0)+contacts;
    if(next.phase==='rise'&&prev.phase!=='rise'){log.rises++;next.riseAt=clock;b.press=0;}
    else if(prev.riseAt!==undefined)next.riseAt=prev.riseAt;
    if(next.phase==='hidden'&&prev.phase!=='hidden')log.hides++;
    b.tacMortar=next;b.veiled=!next.visible;
-   if(!next.visible||next.phase==='rise'||frozen)return;
+   // Hidden/rising/frozen artillery skips the normal turret loop; still
+   // advance the original status timer exactly once, including burning damage.
+   if(!next.visible||next.phase==='rise'||frozen){if(b.ice>0||b.burning)kitStatus(b,dt);return;}
    // One selected ammunition profile, no added mounts.
    // Respect the normal weapon implementation and range rules.
    const saved=[d.range,d.minRange,d.rate,d.splash,d.dmg],fire=b.fire;
