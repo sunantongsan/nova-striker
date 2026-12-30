@@ -8,6 +8,18 @@
  const buried=b=>!!(b&&b.tacMortar&&b.tacMortar.phase==='hidden'&&!b.dead);
  const save=()=>{try{return writeSave()!==false;}catch(e){return false;}};
  const shop=T.EFFECTS;
+ const MORTAR_AMMO={toast:['ขนมปัง','Bread'],durian:['ทุเรียน','Durian'],watermelon:['แตงโม','Watermelon']};
+ function mortarAmmo(b){return b&&Object.hasOwn(MORTAR_AMMO,b.mortarAmmo)?b.mortarAmmo:'toast';}
+ function setMortarAmmo(b,kind){
+   if(screen!=='home'||!b||b.k!=='mortar'||b.kit||b.lv<1||!D.buildings.includes(b)||!Object.hasOwn(MORTAR_AMMO,kind)||D.playerAttack)return false;
+   const old=b.mortarAmmo;b.mortarAmmo=kind;
+   if(!save()){if(old===undefined)delete b.mortarAmmo;else b.mortarAmmo=old;return false;}
+   dirty=true;return true;
+ }
+ function ammoSheet(b){openSheet(tr('กระสุนป้อมปืนใหญ่','Artillery ammunition'),body=>{
+   const text=h('p','',tr('เลือกกระสุนหนึ่งชนิด · พลังโจมตีเท่าเดิม','Choose one shell · unchanged damage'));body.append(text);
+   Object.keys(MORTAR_AMMO).forEach(k=>{const n=MORTAR_AMMO[k],btn=h('button','btn '+(mortarAmmo(b)===k?'green':''),tr(n[0],n[1]));btn.onclick=()=>{if(setMortarAmmo(b,k)){closeSheet();selectBuilding(b);}};body.append(btn);});
+ });}
  // An independent, additive field; never touch old aidBag/aidRanks or base coordinates.
  function book(){
    const a=D.tacticalLab;
@@ -101,6 +113,7 @@
      // Description also available from the normal building inspector.
      toast(tr('บังเกอร์: ที่พักทหารพันธมิตร 20 ความจุ · ไม่ยิงเอง','Bunker: 20 allied housing · no turret'));
    }
+   if(b&&b.k==='mortar'&&b.lv&&screen==='home'&&!b.kit){const row=$('panel').querySelector('.p-row');if(row){const n=MORTAR_AMMO[mortarAmmo(b)],btn=h('button','btn gold',tr('กระสุน: ','Ammo: ')+tr(n[0],n[1]));btn.onclick=()=>ammoSheet(b);row.append(btn);}}
    return ret;
  };
  // No local/remote base migration: a bunker is an ordinary new, optional building.
@@ -169,7 +182,7 @@
      for(const t of foe){if(t.dead||t.under)continue;const dd=(t.x-c.x)**2+(t.y-c.y)**2;if(dd<36)close=true;
        if(dd<=range*range&&dd>=T.MORTAR.min**2&&!flies(t)&&!(t.invis>R.now)&&!t.tacSmoke)enemy=true;
      }
-     if(!enemy)enemy=close||(FusionLab.mounted(b).length>0&&foe.some(t=>!t.dead&&flies(t)&&(t.x-c.x)**2+(t.y-c.y)**2<=81));
+     if(!enemy)enemy=close;
      if(!enemy)enemy=R.aidZones.some(z=>z.decoy&&!z.dead&&(z.x-c.x)**2+(z.y-c.y)**2<=range*range);
    }
    const frozen=b.frozenUntil>clock||b.ice>0;
@@ -283,7 +296,7 @@
    if(local()&&from&&from.tacMortar&&kind==='toast'){
      for(let i=before;i<R.shots.length;i++){
        const s=R.shots[i];if(s.kind!=='toast'||s.from!==from||!s.splash||s.kit)continue;
-       toastLocks.set(s,{x:s.tx,y:s.ty,target:s.target});
+       s.mortarAmmo=mortarAmmo(from);toastLocks.set(s,{x:s.tx,y:s.ty,target:s.target});
        s.target=null;R.tacToastTrace.launched++;
      }
    }
@@ -328,6 +341,14 @@
  };
  drawShot=function(s){
    if(s.kind!=='toast'||!local())return oldToastShot(s);
+   if(s.mortarAmmo==='durian'||s.mortarAmmo==='watermelon'){
+     const p=toScreen(s.x,s.y,s.z),g=toScreen(s.x,s.y),r=SHOT.toast[1]*1.7*cam.s/40;
+     if(p.x<-3*r||p.y<-3*r||p.x>view.w+3*r||p.y>view.h+3*r)return;
+     ctx.save();ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(g.x,g.y,r,r*.5,0,0,Math.PI*2);ctx.fill();ctx.translate(p.x,p.y);ctx.rotate(s.t*3);ctx.beginPath();
+     if(s.mortarAmmo==='durian'){ctx.fillStyle='#d1a64a';ctx.strokeStyle='#6b7627';for(let i=0;i<24;i++){const a=i*Math.PI/12,value=i%2?r*.76:r;i?ctx.lineTo(Math.cos(a)*value,Math.sin(a)*value):ctx.moveTo(Math.cos(a)*value,Math.sin(a)*value);}ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#82913f';ctx.fillRect(-r*.12,-r*1.1,r*.24,r*.35);}
+     else{ctx.fillStyle='#61a745';ctx.strokeStyle='#225f32';ctx.ellipse(0,0,r,r*.78,0,0,Math.PI*2);ctx.fill();ctx.lineWidth=Math.max(1,r*.13);ctx.stroke();for(const x of [-.43,0,.43]){ctx.beginPath();ctx.ellipse(x*r,0,r*.14,r*.69,0,0,Math.PI*2);ctx.stroke();}}
+     ctx.restore();return;
+   }
    const prev=SHOT.toast[1];SHOT.toast[1]=prev*1.7;
    try{return oldToastShot(s);}finally{SHOT.toast[1]=prev;}
  };
@@ -379,5 +400,5 @@
    else{const theme=groundTheme(),o=landSmall(theme),q=cam.s/o.s,ox=view.w/2+cam.x,oy=view.h/2+cam.y;ctx.fillStyle=CUR.sky||GROUNDS[theme].outer[1];ctx.fillRect(0,0,view.w,view.h);ctx.drawImage(o.cv,ox+o.x*q,oy+o.y*q,o.cv.width*q,o.cv.height*q);}
    drawLandOverlays();
  };
- window.DuckTacticsLab={version:1,brew,research,capacity,available,cast:castTactical,inventory:()=>JSON.parse(JSON.stringify(book())),status:()=>local()?{toastTrace:{...R.tacToastTrace},mortar:R.tacMortarLog,bunkers:R.buildings.filter(b=>b.k==='bunker').length,guardGroups:R.nestGuards?.groups?.map(g=>({id:g.nest.id,housing:g.housing,out:g.out,ids:g.list.map(a=>a.id)})),casts:R.tacCasts,pack:R.tacPack.map(s=>({...s})),cooldown:Math.max(0,R.tacNext-R.aidClock)}:null};
+ window.DuckTacticsLab={version:1,mortarAmmo,setMortarAmmo,brew,research,capacity,available,cast:castTactical,inventory:()=>JSON.parse(JSON.stringify(book())),status:()=>local()?{toastTrace:{...R.tacToastTrace},mortar:R.tacMortarLog,bunkers:R.buildings.filter(b=>b.k==='bunker').length,guardGroups:R.nestGuards?.groups?.map(g=>({id:g.nest.id,housing:g.housing,out:g.out,ids:g.list.map(a=>a.id)})),casts:R.tacCasts,pack:R.tacPack.map(s=>({...s})),cooldown:Math.max(0,R.tacNext-R.aidClock)}:null};
 })();
