@@ -1,7 +1,7 @@
 name: Duck Clans native71 manual-camera WebGL validation
 on:
   push:
-    branches: ['fix/native71-webgl-manual', 'fix/native71-bread-artillery', 'fix/native71-artillery-ammo', 'fix/native71-artillery-limit', 'fix/native71-artillery-refund', 'fix/native71-artillery-compensation-level']
+    branches: ['fix/native71-webgl-manual', 'fix/native71-bread-artillery', 'fix/native71-artillery-ammo', 'fix/native71-artillery-limit', 'fix/native71-artillery-refund', 'fix/native71-artillery-compensation-level', 'fix/native71-troop-access']
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,12 +34,13 @@ jobs:
           node - <<'NODE'
           const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto');
           const m=JSON.parse(fs.readFileSync('patch-dist/patches/duck/native-71/manifest.json'));
-          assert.equal(m.contentVersion,213);
+          assert.equal(m.contentVersion,214);
           for(const f of m.files){const b=fs.readFileSync('patch-dist/objects/'+f.sha256);assert.equal(crypto.createHash('sha256').update(b).digest('hex'),f.sha256);const dest=path.join('/tmp/duck-live',f.path);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,b);}
           const s=fs.readFileSync('/tmp/duck-live/game.js','utf8');assert(s.includes('Native71 production integration: render only'));assert(!s.includes('window.QA480='));assert(s.includes('function breadExposure'));assert(s.includes('function artilleryStart'));
           NODE
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
       - run: npx playwright install --with-deps chromium
+      - run: node tests/duck-native71-troop-browser.cjs /tmp/duck-live
       - run: node tests/duck-native71-webgl-browser.cjs /tmp/duck-live
       - uses: actions/upload-artifact@v4
         if: always()

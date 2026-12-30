@@ -1,0 +1,21 @@
+const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const root=path.resolve(process.argv[2]);const mime={'.html':'text/html','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff2':'font/woff2'};
+const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL(req.url,'http://127.0.0.1').pathname);if(!p.startsWith(root+'/')){res.writeHead(403).end();return;}fs.readFile(p,(e,b)=>{if(e)res.writeHead(404).end();else res.writeHead(200,{'Content-Type':mime[path.extname(p)]||'application/octet-stream'}).end(b)})});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let b;try{
+ b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const p=await b.newPage({viewport:{width:844,height:390},deviceScaleFactor:1.5,hasTouch:true,isMobile:true});const errs=[];p.on('pageerror',e=>errs.push(String(e)));await p.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+ await p.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.duckReady===true,{},{timeout:60000});
+ const info=await p.evaluate(()=>{D.tut='done';D.name='QA';D.starterDuck={skip:1,taught:1};starterClose();D.res.honey=100000000;D.buildings.push({id:100001,k:'studio',lv:11,x:MAIN.x+3,y:MAIN.y+3},{id:100002,k:'hangar',lv:11,x:MAIN.x+4,y:MAIN.y+4});D.buildings.filter(b=>b.k==='barracks').forEach(b=>b.lv=15);setDesign('maker2',[0,0,0,4,0,65,0,TROOP_BODIES.indexOf('prop')+1],'QA Air');setDesign('maker3',[0,0,0,4,0,62,0,1],'QA Water');D.army.maker2=10;D.army.maker3=5;armyMenu(false);return {keys:armyLibrary().keys,air:U.maker2.air,land:U.maker3.air,open:recruitOpen('maker2'),screen};});
+ console.log(info);assert(info.keys.includes('maker3'));assert(info.air&&info.open);assert.equal(await p.locator('.aid-tabs button[data-branch]').count(),3);
+ await p.locator('.aid-tabs [data-branch=air]').click();await p.waitForTimeout(2200);assert.equal(await p.locator('.army-head').getAttribute('data-air'),'air');assert(await p.locator('.troop[data-k=maker2]').isVisible());
+ await p.locator('.troop[data-k=maker2]').click();await p.locator('.unit-arm').click();assert(await p.locator('#sheet [data-part="1"]').isVisible());
+ await p.screenshot({path:'native71-webgl-troop-weapon.png'});
+ const before=await p.evaluate(()=>({honey:D.res.honey,parts:designOf('maker2').slice(),quote:troopWeaponQuote(1,11),count:D.army.maker2}));
+ await p.locator('#sheet [data-part="1"]').click();
+ const pending=await p.evaluate(()=>({honey:D.res.honey,parts:designOf('maker2').slice(),job:designJob('maker2').craft,count:D.army.maker2}));
+ assert.equal(pending.honey,before.honey-before.quote.price);assert.deepEqual(pending.parts,before.parts);assert.equal(pending.job.i,'maker2');assert.equal(pending.job.p[3],1);assert.equal(pending.count,before.count);
+ const done=await p.evaluate(()=>{designJob('maker2').craft.until=now();finishCrafts(now());writeSave();return {parts:designOf('maker2'),saved:loadSave().makers.maker2,count:D.army.maker2,air:U.maker2.air,job:!!designJob('maker2')};});
+ const target=before.parts.slice();target[3]=1;assert.deepEqual(done.parts,target);assert.deepEqual(done.saved,target);assert.equal(done.count,10);assert(done.air&&!done.job);
+ await p.evaluate(()=>armyMenu(true));await p.locator('.troop[data-k=prop]').click();await p.locator('.unit-arm').click();await p.locator('#ndlab').waitFor({state:'visible'});console.log('lab',await p.locator('#ndlab').innerText().then(x=>x.slice(0,800)));await p.screenshot({path:'native71-webgl-troop-air.png'});
+ assert.equal(errs.length,0,errs.join('\n'));console.log('PASS air tab persists, aquatic design preserved, refit keeps same ID, body, troops, and stored parts; regular air enters assembly');
+ }finally{if(b)await b.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1});

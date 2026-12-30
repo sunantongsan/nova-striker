@@ -27,6 +27,8 @@ function buildDuckPatch(source, output, {nativeVersion, contentVersion}, images 
       if (fs.existsSync(limit)) bytes = Buffer.from(require(path.resolve(limit))(bytes.toString('utf8')));
       const refund = path.join(source, 'artillery-refund.cjs');
       if (fs.existsSync(refund)) bytes = Buffer.from(require(path.resolve(refund))(bytes.toString('utf8')));
+      const troop = path.join(source, 'troop-access.cjs');
+      if (fs.existsSync(troop)) bytes = Buffer.from(require(path.resolve(troop))(bytes.toString('utf8')));
       const renderer = path.join(source, 'webgl-render.js');
       if (fs.existsSync(renderer)) bytes = Buffer.concat([bytes, Buffer.from('\n;\n'), fs.readFileSync(renderer)]);
     }
