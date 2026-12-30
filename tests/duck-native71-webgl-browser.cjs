@@ -4,6 +4,16 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let b;try{
  b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:844,height:390},deviceScaleFactor:1.5,hasTouch:true,isMobile:true});const errs=[];p.on('pageerror',e=>errs.push(String(e)));await p.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
  await p.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.duckReady===true,{},{timeout:60000});await p.waitForTimeout(2000);
+ // Simulate an existing save containing four guns; reload the actual game twice.
+ const q=await b.newPage({viewport:{width:844,height:390},deviceScaleFactor:1.5,hasTouch:true,isMobile:true});
+ q.on('pageerror',e=>errs.push(String(e)));await q.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());await q.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});await q.waitForFunction(()=>window.duckReady===true,{},{timeout:60000});
+ await q.evaluate(()=>{D.name='';D.res.coin=500;const mk=(id,lv,ammo)=>({id,k:'mortar',lv,x:MAIN.x+3,y:MAIN.y+3,mortarAmmo:ammo});D.buildings.push(mk(100002,4,'toast'),mk(100003,8,'durian'),mk(100004,8,'watermelon'),mk(100005,2,'toast'));D.next=100006;writeSave();});
+ await q.reload({waitUntil:'domcontentloaded'});await q.waitForFunction(()=>window.duckReady===true&&artilleryCompensationChecked,{},{timeout:60000});
+ const refund=await q.evaluate(()=>{const d=loadSave();return {coin:d.res.coin,guns:d.buildings.filter(b=>b.k==='mortar').map(b=>[b.id,b.lv,b.mortarAmmo]),receipt:d.artilleryRefund,notices:d.diamondNotices}});
+ assert.equal(refund.coin,600);assert.deepEqual(refund.guns,[[100003,8,'durian'],[100004,8,'watermelon']]);assert.equal(refund.receipt.total,100);assert.equal(refund.notices.find(n=>n.key==='artillery-cap-compensation').amount,100);
+ await q.reload({waitUntil:'domcontentloaded'});await q.waitForFunction(()=>window.duckReady===true&&artilleryCompensationChecked,{},{timeout:60000});
+ assert.equal(await q.evaluate(()=>loadSave().res.coin),600);console.log('PASS actual persisted refund 100 diamonds, two highest guns and no duplicate on restart');
+ await q.close();
  const limit=await p.evaluate(()=>{const list=[{k:'mortar',id:4,lv:1},{k:'mortar',id:5,lv:6},{k:'hq',id:3,lv:15},{k:'mortar',id:1,lv:6},{k:'mortar',id:2,lv:6}],before=JSON.stringify(list);
  return{cap:Array.from({length:25},(_,i)=>maxCount('mortar',i+1)),ids:artilleryActiveLayout(list).map(b=>b.id),unchanged:before===JSON.stringify(list),reach:artillerySpec({lv:20,mortarAmmo:'toast'},2).range,old:artillerySpec({lv:20,mortarAmmo:'toast'},1).range,map:MAP}});
  assert(Math.max(...limit.cap)===2);assert.equal(limit.cap[24],2);assert.deepEqual(limit.ids,[3,1,2]);assert(limit.unchanged);assert.equal(limit.reach,limit.map*.6);assert.equal(limit.old,20);console.log('PASS actual client cap and map-scaled range',limit);
