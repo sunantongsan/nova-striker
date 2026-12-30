@@ -17,6 +17,11 @@ function buildDuckPatch(source, output, {nativeVersion, contentVersion}, images 
   if (objects) fs.mkdirSync(objects, {recursive:true});
   const files = paths.map(name => {
     let bytes = fs.readFileSync(path.join(source, name));
+    // Native71 only: append the isolated renderer to the signed game.js payload.
+    if (name === 'game.js' && nativeVersion === 71) {
+      const renderer = path.join(source, 'webgl-render.js');
+      if (fs.existsSync(renderer)) bytes = Buffer.concat([bytes, Buffer.from('\n;\n'), fs.readFileSync(renderer)]);
+    }
     if (name === 'index.html') {
       bytes = Buffer.from(bytes.toString('utf8').replace('data-content-version="__DUCK_BASE_VERSION__"',
         'data-content-version="' + contentVersion + '"'));

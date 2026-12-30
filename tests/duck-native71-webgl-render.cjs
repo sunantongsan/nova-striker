@@ -1,0 +1,12 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const src=fs.readFileSync(process.argv[2]||'features/duck-base/native71/webgl-render.js','utf8');
+const state={created:0,fail:false,software:false,native:0,gpuDraw:0,moving:0,hidden:0,destroyed:0,fit:0};
+const world={setTransform(){},drawImage(){}},proxy={setTransform(){}},overlay={setTransform(){}};
+const R={army:{fork:360},troops:[{hp:100}],deployed:1};
+let c={R,screen:'raid',cam:{x:20,y:30,s:34},cameraFrame:null,ctx:world,canvas:{width:1200,height:600,clientWidth:800,clientHeight:400,getContext:()=>world},view:{w:800,h:400,dpr:1.5},window:{devicePixelRatio:1.5},CUR:{art:null},DuckSpriteBatch:{create(){state.created++;return{proxy,overlay,stats:{software:state.software},begin:()=>true,end(){},hide(){state.hidden++},destroy(){state.destroyed++},get failed(){return state.fail},invalidateTransform(){}}}},drawScene(){if(c.ctx===proxy)state.gpuDraw++;else state.native++},drawMovingCamera(){state.moving++},fit(){state.fit++;c.view.dpr=1.5},drawGround(){},drawFieldMarks(){},drawPuddles(){},drawAidZones(){},drawShot(){},drawFx(){},drawSmoke(){},drawKingStream(){},drawParts(){}};
+vm.runInNewContext(src.slice(src.indexOf('/* Native71 production integration:')),c);
+let before=JSON.stringify([R,c.cam]);c.drawScene(0);assert.equal(state.gpuDraw,1);assert.equal(c.ctx,world);assert.equal(c.view.dpr,.75);assert.equal(JSON.stringify([R,c.cam]),before);
+c.drawMovingCamera(1,0,R);assert.equal(state.moving,1);assert.equal(c.view.dpr,1.5);assert.equal(state.destroyed,0);c.cameraFrame={};c.drawScene(0);assert.equal(state.native,1);c.cameraFrame=null;c.drawScene(0);assert.equal(state.created,1);assert.equal(state.gpuDraw,2);
+state.fail=true;c.drawScene(0);assert.equal(state.native,2);assert.equal(state.destroyed,1);assert.equal(c.ctx,world);assert.equal(JSON.stringify([R,c.cam]),before);c.drawScene(0);assert.equal(state.native,3);
+state.fail=false;state.software=true;c.R={army:{fork:360},troops:[]};c.drawScene(0);assert.equal(state.native,4);assert.equal(state.destroyed,2);assert.equal(c.view.dpr,1.5);c.screen='home';c.drawScene(0);assert.equal(state.native,5);
+console.log('PASS rendering only: camera/roster unchanged, overview DPR, manual pan continuity, failed GPU and software fallback, home Canvas2D');
