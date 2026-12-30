@@ -24,8 +24,43 @@ module.exports=function troopAccess(source){
         assemble.onclick=function(){var shop=assemblyWorkshop('studio');if(!shop){toast(kitText('สร้างโรงงานทหารก่อน','Build the troop workshop first'));return buildMenu();}closeSheet();kitLab(shop,null,armyBranch,k);};wrap.append(assemble);
       }
 `,"");
+  // Keep the legacy wire IDs valid for old saved games and defense tower feet.
+  // Troop-only movement: swap retired water parts for land parts without deleting a design.
+  swap("function kitMoves(a){return a&&(a.length===7||a.length===8)?a.slice(5,7).filter(Boolean):[];}",`function retireDuckWays(x,y){
+  var ids=[x,y].filter(Boolean),keep=ids.filter(function(i){return !kitSwims(i);});
+  ids.filter(kitSwims).forEach(function(i){var preferred=i===62||i===64?60:61,other=preferred===60?61:60;if(!keep.includes(preferred))keep.push(preferred);else if(!keep.includes(other))keep.push(other);});
+  return keep.sort(function(a,b){return a-b;});
+}
+function retireDuckWater(p){
+  if(!Array.isArray(p)||(p.length!==7&&p.length!==8)||!kitSwims(p[5])&&!kitSwims(p[6]))return p;
+  var ways=retireDuckWays(p[5],p[6]),out=p.slice();out[5]=ways[0]||0;out[6]=ways[1]||0;return out;
+}
+function duckHasWater(d){
+  return !!d&&(retireDuckWater(d.maker)!==d.maker||Object.values(d.makers||{}).some(function(p){return retireDuckWater(p)!==p;})||(d.buildings||[]).some(function(b){return b.craft&&b.craft.k==='design'&&retireDuckWater(b.craft.p)!==b.craft.p;})||((d.plans||{}).studio||[]).some(function(p){return retireDuckWater(p)!==p;}));
+}
+function retireDuckSave(d){
+  if(!duckHasWater(d))return d;
+  try{if(!localStorage.getItem(SAVE_KEY+'.before-water-retirement'))localStorage.setItem(SAVE_KEY+'.before-water-retirement',JSON.stringify(d));}catch(e){}
+  if(d.maker)d.maker=retireDuckWater(d.maker);
+  Object.keys(d.makers||{}).forEach(function(k){d.makers[k]=retireDuckWater(d.makers[k]);});
+  (d.buildings||[]).forEach(function(b){if(b.craft&&b.craft.k==='design')b.craft.p=retireDuckWater(b.craft.p);});
+  if(d.plans&&Array.isArray(d.plans.studio))d.plans.studio=d.plans.studio.map(retireDuckWater);
+  return d;
+}
+// Keep historical server-issued raid tickets/replays deterministic. New plans are converted
+// before saving or uploading, so no new battle has an aquatic troop.
+function kitMoves(a){return a&&(a.length===7||a.length===8)?a.slice(5,7).filter(Boolean):[];}`);
+  swap("registerMakerList(d); d = raw(d); tuneHome(d); return d;","retireDuckSave(d); registerMakerList(d); d = raw(d); tuneHome(d); return d;");
+  swap("D = migrateSave(savedBase);","if(duckHasWater(savedBase))saveMigrated=true;D = migrateSave(savedBase);");
+  swap("function startDesign(b, a, name) {","function startDesign(b, a, name) { a=retireDuckWater(a);");
+  swap("var plan=row.parts,lv=kitLevel(plan,tower,refitting?target.kit:null);","var plan=tower?row.parts:retireDuckWater(row.parts),lv=kitLevel(plan,tower,refitting?target.kit:null);");
+
+  swap("raw(k, parts, name); tuneHome(D);","raw(k, retireDuckWater(parts), name); tuneHome(D);");
+  swap("return group?group.moves.concat(HOUSE_MOVES.filter(function(i){return !group.moves.includes(i);})):HOUSE_MOVES.slice();","var available=HOUSE_MOVES.filter(function(i){return !kitSwims(i);});return group?group.moves.filter(function(i){return !kitSwims(i);}).concat(available.filter(function(i){return !group.moves.includes(i);})):available;");
+  swap("ways=[any(HOUSE_MOVES)];if(Math.random()<.4){var more=any(HOUSE_MOVES);","ways=[any(assemblyMoveOrder(null))];if(Math.random()<.4){var more=any(assemblyMoveOrder(null));");
+  swap("return branch==='land'&&(!moves.length||moves.includes(63));","return branch==='land'&&!moves.length;");
+  swap("  water:{name:['ทหารเรือ','Naval troops'],moves:[62,63,64,68,69],icon:'🛟',detail:['เรือ · ดำน้ำ · ขนส่ง','Boats · diving · transport']},\n","");
   swap("Object.keys(ASSEMBLY_TROOPS).forEach(function(branch){","['land','air'].forEach(function(branch){");
-  swap("detail:['ล้อ · สปริง · อาวุธ','Wheels · springs · weapons']","detail:['บก · ลงน้ำ · อาวุธ','Land · water movement · weapons']");
   swap("aux(tools,tr('ติดอาวุธทหารเดิม','Arm existing troops'),function(){if(studio&&valid(studio))armsMenu(studio);else explain('studio',1);});",`aux(tools,tr('เลือกทหาร / เปลี่ยนอาวุธ','Choose troops / change weapons'),function(){armyMenu(false);});
       aux(tools,tr('เครื่องปรุงและอาวุธเดิม','Seasonings and legacy weapons'),function(){if(studio&&valid(studio))armsMenu(studio);else explain('studio',1);});`);
   swap("var parts = designOf(k); if (!parts || D.playerAttack","var parts = designOf(k); if (!parts || designJob(k) || D.playerAttack");
@@ -35,7 +70,7 @@ module.exports=function troopAccess(source){
 }
 function troopWeaponPlan(k,id){
   var old=designOf(k);if(!old||!DUCK_GUNS.includes(id)||old[3]===id)return null;
-  var plan=old.slice();plan[3]=id;return plan;
+  var plan=retireDuckWater(old).slice();plan[3]=id;return plan;
 }
 function troopWeaponDuplicate(k,plan){
   return makerList(D).some(function(other){if(other===k)return false;var job=designJob(other);return String(designOf(other)||'')===String(plan)||!!job&&String(job.craft.p)===String(plan);});
