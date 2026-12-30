@@ -1,4 +1,4 @@
-name: 600-body 3 custom towers / 2 mounts / artillery ammo QA
+name: 600-body A-star guard routing and offscreen rubble QA
 on:
   push:
     branches: ['wip/duck-defense-loadout-lab']
@@ -40,7 +40,7 @@ jobs:
           ref: 138887bb69b0c70a83f72fc7a3abce485eb7ce03
           path: island-staging-server
           persist-credentials: false
-      - run: node --test labs/builder-hire-only/rules.test.cjs labs/tactics/rules.test.cjs
+      - run: node --test labs/builder-hire-only/rules.test.cjs labs/tactics/rules.test.cjs qa/duck-android/guard-path-opt.test.cjs
       - run: node island-staging-server/scripts/prepare-raid-engine.cjs
       - uses: actions/setup-java@v4
         with:
