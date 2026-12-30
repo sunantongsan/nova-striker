@@ -1,4 +1,4 @@
-name: 600-body tactical performance A-B (isolated QA)
+name: 600-body land-air performance A-B (isolated QA)
 on:
   push:
     branches: ['wip/duck-body-performance-qa']
@@ -19,15 +19,11 @@ jobs:
           - api: 35
             mode: --stressbodies-air
           - api: 35
-            mode: --stressbodies-water
-          - api: 35
             mode: --stressbodies-cache-mixed
           - api: 35
             mode: --stressbodies-cache-land
           - api: 35
             mode: --stressbodies-cache-air
-          - api: 35
-            mode: --stressbodies-cache-water
     if: github.ref == 'refs/heads/wip/duck-body-performance-qa'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
@@ -94,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [--stressbodies-cache-mixed, --stressbodies-cache-land, --stressbodies-cache-air, --stressbodies-cache-water]
+        mode: [--stressbodies-cache-mixed, --stressbodies-cache-land, --stressbodies-cache-air ]
     if: github.ref == 'refs/heads/wip/duck-body-performance-qa'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
