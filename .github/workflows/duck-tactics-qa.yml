@@ -1,7 +1,7 @@
-name: 480 actual attackers vs 36 towers + 120 actual defenders (isolated QA)
+name: 600-body tactical performance A-B (isolated QA)
 on:
   push:
-    branches: ['wip/duck-actual-480-bodies-qa']
+    branches: ['wip/duck-body-performance-qa']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,15 @@ jobs:
             mode: --stressbodies-air
           - api: 35
             mode: --stressbodies-water
-    if: github.ref == 'refs/heads/wip/duck-actual-480-bodies-qa'
+          - api: 35
+            mode: --stressbodies-cache-mixed
+          - api: 35
+            mode: --stressbodies-cache-land
+          - api: 35
+            mode: --stressbodies-cache-air
+          - api: 35
+            mode: --stressbodies-cache-water
+    if: github.ref == 'refs/heads/wip/duck-body-performance-qa'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -86,8 +94,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [--stressbodies-mixed, --stressbodies-land, --stressbodies-air, --stressbodies-water]
-    if: github.ref == 'refs/heads/wip/duck-actual-480-bodies-qa'
+        mode: [--stressbodies-cache-mixed, --stressbodies-cache-land, --stressbodies-cache-air, --stressbodies-cache-water]
+    if: github.ref == 'refs/heads/wip/duck-body-performance-qa'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
