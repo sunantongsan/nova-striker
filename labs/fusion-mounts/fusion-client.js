@@ -219,7 +219,7 @@
     var guns=mounted(b);if(!guns.length)return;
     b.fusionDelay=(b.fusionDelay||0)-dt;if(b.fusionDelay>0)return;
     var i=b.fusionCursor||0,id=guns[i],c=center(b),best=Infinity,target=null;
-    (R.ducks||R.troops).forEach(function(t){if(mountEligible(id,t,b,c)){var d=(t.x-c.x)**2+(t.y-c.y)**2;if(d<best){best=d;target=t;}}});
+    var pool=R.ducks||R.troops;if(typeof nearbyRaidDucks==='function')pool=nearbyRaidDucks(pool,c.x,c.y,id===46?12.5:9);pool.forEach(function(t){if(mountEligible(id,t,b,c)){var d=(t.x-c.x)**2+(t.y-c.y)**2;if(d<best){best=d;target=t;}}});
     b.fusionCursor=(i+1)%guns.length;b.fusionDelay=target?1.8:.25;
     if(!target)return;
     // Nominal DPS budget with conservative splash divisor. Not a balanced
