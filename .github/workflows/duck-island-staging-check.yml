@@ -15,12 +15,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: sunantongsan/wew-app
-          ref: 2f89c5055bb86f2d85d4ee8ff150c8336954d9ea
+          ref: 1cb34e4f921de1001bfb19b359cabe1d5993a754
           path: island-staging-server
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Verify tested staging server revision
+        run: test "$(git -C island-staging-server rev-parse HEAD)" = '1cb34e4f921de1001bfb19b359cabe1d5993a754'
       - run: node island-staging-server/scripts/prepare-raid-engine.cjs
       - run: node --test tests/duck-clan-island*.test.cjs tests/clan-island-connected.test.cjs tests/duck-workshop-icons.test.cjs
       - name: Isolated SQL and real-browser integration
