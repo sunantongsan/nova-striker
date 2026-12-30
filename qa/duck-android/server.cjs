@@ -1,0 +1,22 @@
+'use strict';
+// Synthetic war and inventory, isolated database and no wallet/reward delivery.
+const path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const root=path.resolve('island-staging-server');
+const {serve}=require(path.join(root,'vps/server.cjs'));
+const {bot}=require(path.join(root,'functions/bots'));
+const app=serve({file:':memory:',origins:['http://127.0.0.1:8765'],port:8766,islands:true});
+const s=app.store,t=Date.now(),day=86400000;
+const ids=Array.from({length:6},(_,i)=>crypto.createHash('sha256').update('duck-war-v1:'+('0'+i).repeat(32)).digest('hex'));
+for(let i=0;i<6;i++)s.put(ids[i],{...bot(406,t),isBot:false,name:'QA '+i,visitKey:('0000000000000000000000000000000'+i).slice(-32),lockedUntil:0,onlineUntil:t-1000});
+const a=s.allianceCreate(ids[0],{name:'QA Island A'},t).alliance,b=s.allianceCreate(ids[3],{name:'QA Island B'},t).alliance;
+for(const i of [1,2])s.allianceJoin(ids[i],{id:a.id},t);for(const i of [4,5])s.allianceJoin(ids[i],{id:b.id},t);
+s.islandInventorySave(ids[0],{honey:100000,troops:{fork:80}});
+s.islandDonate(ids[0],{nonce:'donateqa',k:'fork',qty:80},t);
+s.islandInventorySave(ids[1],{honey:0,troops:{fork:42}});
+s.islandWithdraw(ids[1],{nonce:'borrowqa',k:'fork',qty:20,purpose:'attack'},t);
+const d=Math.floor(t/day),w=((d+3)%7+7)%7,queueTime=(d-w+(w>=3?3:0))*day+1000;
+assert.equal(s.islandWarQueue(ids[0],{size:3},queueTime).status,'queued');
+assert.equal(s.islandWarQueue(ids[3],{size:3},queueTime).status,'active');
+assert.equal(s.islandState(ids[1],{},t).war.status,'active');
+console.log('Synthetic war ready; no live data or wallet');
+process.on('SIGTERM',async()=>{await app.close();process.exit(0);});

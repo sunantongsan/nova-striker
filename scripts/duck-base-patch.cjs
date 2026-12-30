@@ -8,15 +8,28 @@ const scripts = ['index.html', 'game.js', 'bridge.js', 'services.js', 'transitio
 
 function buildDuckPatch(source, output, {nativeVersion, contentVersion}, images = []) {
   if (![nativeVersion, contentVersion].every(n => Number.isSafeInteger(n) && n > 0)) throw Error('Invalid Duck patch version');
+  // Never include the offline lab in normal production content. Enable explicitly for a local test build.
+  const lab = process.env.DUCK_ISLAND_LAB === '1';
+  const labRoot = fs.existsSync(path.join(source,'clan-island')) ? source : path.dirname(source);
+  const labDir = path.join(labRoot,'clan-island');
   const paths = scripts.concat(images.slice().sort().map(name => {
     if (!/^[a-zA-Z0-9_-]+\.webp$/.test(name)) throw Error('Unsupported Duck artwork: ' + name);
     return 'assets/' + name;
   }));
+  if (lab) paths.push('assets/clan_island.webp');
   if (paths.length > 512) throw Error('Too many Duck patch files');
   const objects = output && path.join(output, 'objects');
   if (objects) fs.mkdirSync(objects, {recursive:true});
   const files = paths.map(name => {
-    let bytes = fs.readFileSync(path.join(source, name));
+    let bytes = fs.readFileSync(lab && name==='assets/clan_island.webp' ? path.join(labDir,'island.webp') : path.join(source, name));
+    if (lab && name==='game.js') {
+      const rules=fs.readFileSync(path.join(labDir,'rules.js'),'utf8');
+      const engine=fs.readFileSync(path.resolve(labRoot,'../../backend/duck-clan-island.cjs'),'utf8');
+      const ui=fs.readFileSync(path.join(labDir,'lab.js'),'utf8');
+      bytes=Buffer.concat([bytes,Buffer.from('\n;window.DUCK_ISLAND_LAB=true;\n'+rules+
+        '\n;(function(){const module={exports:{}};const require=()=>window.DuckIslandRules;\n'+engine+
+        '\nwindow.DuckIslandDomain=module.exports;})();\n'+ui)]);
+    }
     if (name === 'index.html') {
       bytes = Buffer.from(bytes.toString('utf8').replace('data-content-version="__DUCK_BASE_VERSION__"',
         'data-content-version="' + contentVersion + '"'));
@@ -43,3 +56,4 @@ function buildDuckPatch(source, output, {nativeVersion, contentVersion}, images 
   return manifest;
 }
 module.exports = {buildDuckPatch};
+
