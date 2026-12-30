@@ -17,8 +17,8 @@
    dirty=true;return true;
  }
  function ammoSheet(b){openSheet(tr('กระสุนป้อมปืนใหญ่','Artillery ammunition'),body=>{
-   const text=h('p','',tr('เลือกกระสุนหนึ่งชนิด · พลังโจมตีเท่าเดิม','Choose one shell · unchanged damage'));body.append(text);
-   Object.keys(MORTAR_AMMO).forEach(k=>{const n=MORTAR_AMMO[k],btn=h('button','btn '+(mortarAmmo(b)===k?'green':''),tr(n[0],n[1]));btn.onclick=()=>{if(setMortarAmmo(b,k)){closeSheet();selectBuilding(b);}};body.append(btn);});
+   const text=h('p','',tr('เลือกกระสุน 1 ชนิดตามระยะและความแรง','Choose one shell by range and damage'));body.append(text);
+   Object.keys(MORTAR_AMMO).forEach(k=>{const n=MORTAR_AMMO[k],p=T.mortarProfile(k,b.lv,TOASTER_LEVELS),damage=grow(B.mortar.dmg*p.multiplier,b.lv,1.17),btn=h('button','btn '+(mortarAmmo(b)===k?'green':''),tr(n[0],n[1])+' · ⚔ '+damage+' · '+tr('ระยะ ','Range ')+p.min+'–'+Number(p.range.toFixed(1))+' · '+tr('วงระเบิด ','Splash ')+p.splash+' · '+p.rate+tr(' วิ','s'));btn.onclick=()=>{if(setMortarAmmo(b,k)){closeSheet();selectBuilding(b);}};body.append(btn);});
  });}
  // An independent, additive field; never touch old aidBag/aidRanks or base coordinates.
  function book(){
@@ -105,7 +105,7 @@
  const oldMaxLv=bMaxLv;
  bMaxLv=function(k,l){return k==='bunker'?Math.min(5,Math.max(1,l-2)):oldMaxLv(k,l);};
  const oldRing=rangeRing;
- rangeRing=function(b){if(b.k!=='mortar')return oldRing(b);const d=B.mortar,r=d.range,m=d.minRange;d.range=T.mortarRange(b.lv||1,TOASTER_LEVELS);d.minRange=T.MORTAR.min;try{return oldRing(b);}finally{d.range=r;d.minRange=m;}};
+ rangeRing=function(b){if(b.k!=='mortar')return oldRing(b);const d=B.mortar,r=d.range,m=d.minRange;const p=T.mortarProfile(mortarAmmo(b),b.lv||1,TOASTER_LEVELS);d.range=p.range;d.minRange=p.min;try{return oldRing(b);}finally{d.range=r;d.minRange=m;}};
  const oldSelect=selectBuilding;
  selectBuilding=function(b){
    const ret=oldSelect.apply(this,arguments);
@@ -137,7 +137,7 @@
  startRaid=function(n,online){
    oldStart.apply(this,arguments);
    if(online||n<2&&!R.drill)return;
-   R.tacticsVersion=1;R.tacPack=newPack();R.tacZones=[];R.tacCasts=[];R.tacNext=0;R.tacMortarLog={};R.tacToastTrace={launched:0,landed:0,lockErrors:0,movingTargets:0,warningDraws:0};
+   R.tacticsVersion=1;R.tacPack=newPack();R.tacZones=[];R.tacCasts=[];R.tacNext=0;R.tacMortarLog={};R.tacToastTrace={launched:0,landed:0,lockErrors:0,movingTargets:0,warningDraws:0,ammo:{}};
    for(const b of R.buildings)if(b.k==='mortar'&&!b.kit){b.tacMortar={phase:'hidden',next:0};b.veiled=true;}
    R.occupancy=null;
  };
@@ -173,14 +173,14 @@
  const oldTurret=turretTick;
  turretTick=function(b,dt){
    if(!local()||!b.tacMortar||b.dead)return oldTurret(b,dt);
-   const clock=R.aidClock,c=center(b),d=B.mortar,range=T.mortarRange(b.lv,TOASTER_LEVELS),prev=b.tacMortar,foe=R.ducks||[];
+   const clock=R.aidClock,c=center(b),d=B.mortar,p=T.mortarProfile(mortarAmmo(b),b.lv,TOASTER_LEVELS),range=p.range,prev=b.tacMortar,foe=R.ducks||[];
    // A nearby close-range enemy or air unit still makes the hatch open so it
    // cannot become an unkillable last defense. Its core toast stays ground-only.
    const last=!R.buildings.some(x=>!x.dead&&x.k!=='wall'&&!x.tacMortar);
    let enemy=false,close=false;
    if(prev.phase==='hidden'&&clock>=(prev.scan||0)&&clock>=(prev.next||0)){
      for(const t of foe){if(t.dead||t.under)continue;const dd=(t.x-c.x)**2+(t.y-c.y)**2;if(dd<36)close=true;
-       if(dd<=range*range&&dd>=T.MORTAR.min**2&&!flies(t)&&!(t.invis>R.now)&&!t.tacSmoke)enemy=true;
+       if(dd<=range*range&&dd>=p.min**2&&!flies(t)&&!(t.invis>R.now)&&!t.tacSmoke)enemy=true;
      }
      if(!enemy)enemy=close;
      if(!enemy)enemy=R.aidZones.some(z=>z.decoy&&!z.dead&&(z.x-c.x)**2+(z.y-c.y)**2<=range*range);
@@ -193,15 +193,15 @@
    if(next.phase==='hidden'&&prev.phase!=='hidden')log.hides++;
    b.tacMortar=next;b.veiled=!next.visible;
    if(!next.visible||next.phase==='rise'||frozen)return;
-   // The standard toast plus actual mounted weapons share an exposed fire window.
+   // One selected ammunition profile, no added mounts.
    // Respect the normal weapon implementation and range rules.
-   const saved=[d.range,d.minRange,d.rate,d.splash],fire=b.fire;
-   d.range=range;d.minRange=T.MORTAR.min;d.rate=T.MORTAR.rate;d.splash=T.MORTAR.splash;
+   const saved=[d.range,d.minRange,d.rate,d.splash,d.dmg],fire=b.fire;
+   d.range=range;d.minRange=p.min;d.rate=p.rate;d.splash=p.splash;d.dmg=saved[4]*p.multiplier;
    try{
      b.cool=next.canFire?Math.min(b.cool||0,0):999;
      oldTurret(b,dt);log.mountWindowTicks++;
-     if(b.fire!==fire){b.tacMortar=T.mortarFired(next,clock);log.shots++;}
-   }finally{[d.range,d.minRange,d.rate,d.splash]=saved;b.cool=0;}
+     if(b.fire!==fire){b.tacMortar=T.mortarFired(next,clock,p.id);log.shots++;}
+   }finally{[d.range,d.minRange,d.rate,d.splash,d.dmg]=saved;b.cool=0;}
  };
  // Tac effects are one shared circle, not 480 particle emitters or additive buffs.
  const oldAid=troopAid, oldStep=step, oldDamage=damage;
@@ -297,7 +297,7 @@
      for(let i=before;i<R.shots.length;i++){
        const s=R.shots[i];if(s.kind!=='toast'||s.from!==from||!s.splash||s.kit)continue;
        s.mortarAmmo=mortarAmmo(from);toastLocks.set(s,{x:s.tx,y:s.ty,target:s.target});
-       s.target=null;R.tacToastTrace.launched++;
+       s.target=null;R.tacToastTrace.launched++;const trace=R.tacToastTrace.ammo||(R.tacToastTrace.ammo={});const stat=trace[s.mortarAmmo]||(trace[s.mortarAmmo]={shots:0,minDamage:s.dmg,maxDamage:s.dmg,splash:s.splash});stat.shots++;stat.minDamage=Math.min(stat.minDamage,s.dmg);stat.maxDamage=Math.max(stat.maxDamage,s.dmg);
      }
    }
    return result;

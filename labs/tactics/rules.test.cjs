@@ -35,3 +35,14 @@ test('six bunkers share exactly 120 housing, existing roster retained, no duplic
  assert.equal(a.bins[0].units.length+a.left.length,ids.length);
  assert.equal(r.bunkerLimit(15),6);assert.equal(r.wallLimit(175),87);
 });
+
+test('artillery ammunition has distinct tactical roles, no changes to legacy bread default',()=>{
+ const bread=r.mortarProfile('toast',20,20),durian=r.mortarProfile('durian',20,20),melon=r.mortarProfile('watermelon',20,20);
+ assert.deepEqual([bread.range,melon.range,durian.range],[20,15,10]);
+ assert.deepEqual([bread.multiplier,melon.multiplier,durian.multiplier],[1,1.4,2.5]);
+ assert.equal(r.mortarProfile('bad',1,20).id,'toast');assert.equal(r.mortarProfile(undefined,1,20).range,12);
+ assert.equal(r.mortarProfile('durian',1,20).range,6);assert.equal(r.mortarProfile('watermelon',1,20).range,9);
+ assert(melon.splash>bread.splash&&bread.splash>durian.splash);assert(durian.min<bread.min);
+ for(const k of ['toast','durian','watermelon']){const p=r.mortarProfile(k,20,20),f=r.mortarFired({},10,k);assert.equal(f.next,10+p.rate);const hidden=r.mortarStep(f,13,.05,true,false,false);assert(!hidden.visible);assert(!r.mortarStep(hidden,10+p.rate-.01,.05,true,false,false).visible);}
+ assert.equal(r.mortarFired({},10).next,17);
+});
