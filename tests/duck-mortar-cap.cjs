@@ -5,6 +5,11 @@ const assert = require('node:assert/strict');
 for (const path of ['features/duck-base/game.js','features/duck-base/native71/game.js']) {
   const source = fs.readFileSync(path,'utf8');
   new vm.Script(source,{filename:path});
+  assert.ok(source.includes("mortar:        { name: duckText('ปืนใหญ่ขนมปัง')"),'Bread Cannon label missing: '+path);
+  const strings=fs.readFileSync(path.replace(/game\.js$/,'bridge.js'),'utf8');
+  const label=strings.match(/"ปืนใหญ่ขนมปัง":\s*(\[[^\n]+\])/);
+  assert.ok(label,'Translated Bread Cannon label missing: '+path);
+  const translations=JSON.parse(label[1]);assert.equal(translations.length,9);assert.equal(translations[0],'Bread Cannon');
   const cap = source.match(/mortar:\s*\{[^\n]*max:\s*(\[[^\]]+\])/);
   assert.ok(cap, path);
   assert.deepEqual(JSON.parse(cap[1]),[0,0,1,1,2,2,2,2]);
