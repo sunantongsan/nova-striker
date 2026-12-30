@@ -874,6 +874,26 @@ var HOUSE_GUNS=[43,40,47,41,44,45,42,46,48], HOUSE_WEAR=[50,51,52,53,54,55,56,57
 var KIT_REACH={40:1.9,41:5.2,44:3.2,46:7.2,47:5}, JAR_NEAR=3.6;
 function kitMoves(a){return a&&(a.length===7||a.length===8)?a.slice(5,7).filter(Boolean):[];}
 function kitSwims(i){return i>=62&&i<=64||i===68||i===69;}
+// Naval retirement QA: keep legacy wire IDs for replay and tower feet.
+function activeTroopMoves(){return HOUSE_MOVES.filter(function(i){return !kitSwims(i);});}
+function hasRetiredNavalMove(a){return Array.isArray(a)&&kitMoves(a).some(kitSwims);}
+function retireNavalDesign(a){
+  if(!hasRetiredNavalMove(a))return a;
+  var moves=kitMoves(a).filter(function(i){return !kitSwims(i);}),copy=a.slice();
+  copy[5]=moves[0]||60;copy[6]=moves[1]||0;
+  return copy;
+}
+// Return a migration plan, not a live mutation. Caller must persist an account-scoped
+// original backup and commit atomically after pending battle settlement.
+function planNavalRetirement(d){
+  if(!d||d.playerAttack)return {deferred:!!d,changes:[]};
+  var changes=[];
+  function inspect(obj,key){if(!obj)return;var before=obj[key],after=retireNavalDesign(before);if(after!==before)changes.push({obj:obj,key:key,before:before,after:after});}
+  inspect(d,'maker');
+  Object.keys(d.makers||{}).forEach(function(k){inspect(d.makers,k);});
+  (d.buildings||[]).forEach(function(b){if(b.craft&&b.craft.k==='design')inspect(b.craft,'p');});
+  return {deferred:false,changes:changes};
+}
 function kitWears(a,i){return kitMoves(a).includes(i)||a.slice(0,4).includes(i);}
 function kitExtra(a){return a.length===8?[a[6],a[7]]:[0,0];}
 function kitForce(id,tower){return KIT_POWER[id]*(tower&&KIT_TOWER[id]||1);}
@@ -1295,6 +1315,7 @@ function designJob(k) { return D.buildings.find(function (b) { return b.craft &&
 function designUsed(a) { return makerList(D).find(function (k) { var j = designJob(k); return String(designOf(k) || j && j.craft.p || '') === String(a); }); }
 function freeDesignSlot() { for(var i=1;i<=DESIGN_LIMIT;i++){var k=i===1?'maker':'maker'+i;if(!designOf(k)&&!designJob(k)&&!D.army[k]&&!(D.queue||[]).some(function(q){return q.k===k;}))return k;} }
 function startDesign(b, a, name) {
+  if(hasRetiredNavalMove(a))return false;
   var k = freeDesignSlot(); b = freeStudio(b,kitLevel(a,false));
   if (!k || !b || D.playerAttack || designUsed(a) || kitLevel(a, false) > b.lv || kitBody(a)&&!recruitOpen(kitBody(a))) return false;
   var q = designQuote(a, b.lv); if (!pay('honey', q.price)) return false;
@@ -7258,7 +7279,7 @@ function kitLab(factory,selectedTower,entry,entryBody){
     var body=kitBody(a)?a[7]:1;a=withBody([any([10,11,12,30,31,32,50,51,52]),any([13,14,15,33,34,35,53,54,55]),any([16,17,18,36,37,38,56,57,58]),any(DUCK_GUNS)],body);
     var dye=Math.floor(Math.random()*DUCK_COLORS),ways=[];
     if(branch){ways=[any(ASSEMBLY_TROOPS[branch].moves)];}
-    if(!branch&&Math.random()<.7){ways=[any(HOUSE_MOVES)];if(Math.random()<.4){var more=any(HOUSE_MOVES);if(more!==ways[0])ways.push(more);}}
+    if(!branch&&Math.random()<.7){ways=[any(activeTroopMoves())];if(Math.random()<.4){var more=any(activeTroopMoves());if(more!==ways[0])ways.push(more);}}
     tail(dye,ways.filter(Boolean));focus=a[3];slot=tab=3;sfx('build');edit();
   }
   function commit(quote){
@@ -12459,7 +12480,6 @@ goHome = (function (raw) { return function () {
 // The dock shortcut is a workshop hub, not a reward-gated inventory button.
 var ASSEMBLY_TROOPS={
   land:{name:['ทหารบก','Land troops'],moves:[60,61],icon:'🛞',detail:['ล้อ · สปริง · อาวุธ','Wheels · springs · weapons']},
-  water:{name:['ทหารเรือ','Naval troops'],moves:[62,63,64,68,69],icon:'🛟',detail:['เรือ · ดำน้ำ · ขนส่ง','Boats · diving · transport']},
   air:{name:['ทหารอากาศ','Air troops'],moves:[65,66,67],icon:'🪂',detail:['ร่ม · ใบพัด · ลูกโป่ง','Gliders · propellers · balloons']}
 };
 function assemblyMovement(branch,lv){
@@ -12472,13 +12492,13 @@ function assemblyPreset(branch,lv){
 }
 function assemblyMoveOrder(branch){
   var group=ASSEMBLY_TROOPS[branch];
-  return group?group.moves.concat(HOUSE_MOVES.filter(function(i){return !group.moves.includes(i);})):HOUSE_MOVES.slice();
+  return group?group.moves.concat(activeTroopMoves().filter(function(i){return !group.moves.includes(i);})):activeTroopMoves();
 }
 function assemblySupports(p,branch){
   if(!p||!ASSEMBLY_TROOPS[branch])return false;
   var moves=kitMoves(p),group=ASSEMBLY_TROOPS[branch];
   if(moves.some(function(i){return group.moves.includes(i);}))return true;
-  return branch==='land'&&(!moves.length||moves.includes(63));
+  return branch==='land'&&!moves.length;
 }
 function assemblyExisting(branch){
   return makerKeys().find(function(k){return assemblySupports(designOf(k),branch);});
