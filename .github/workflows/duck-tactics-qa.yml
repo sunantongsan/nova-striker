@@ -1,7 +1,7 @@
-name: 600-body Canvas versus WebGL renderer QA
+name: 600-body WebGL land combat follow-up
 on:
   push:
-    branches: ['wip/duck-defense-loadout-lab']
+    branches: ['wip/duck-webgl-land-qa']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,16 +13,8 @@ jobs:
       matrix:
         include:
           - api: 35
-            mode: --stressbodies-cache-mixed
-          - api: 35
-            mode: --stressbodies-cache-land
-          - api: 35
-            mode: --stressbodies-cache-air
-          - api: 35
-            mode: --stressbodies-webgl-air
-          - api: 35
-            mode: --stressbodies-webgl-mixed
-    if: github.ref == 'refs/heads/wip/duck-defense-loadout-lab'
+            mode: --stressbodies-webgl-land
+    if: github.ref == 'refs/heads/wip/duck-webgl-land-qa'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -88,8 +80,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [--stressbodies-cache-mixed, --stressbodies-cache-land, --stressbodies-cache-air, --stressbodies-webgl-air, --stressbodies-webgl-mixed ]
-    if: github.ref == 'refs/heads/wip/duck-defense-loadout-lab'
+        mode: [--stressbodies-webgl-land]
+    if: github.ref == 'refs/heads/wip/duck-webgl-land-qa'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
