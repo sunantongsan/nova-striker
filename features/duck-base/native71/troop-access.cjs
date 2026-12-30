@@ -114,6 +114,12 @@ function troopWeaponRefitMenu(studio,k){
   });
 }
 function trainingDesk(body, grid, heading) {`);
+  // A newly reserved design ID (maker6+) is not registered until it has a profile.
+  // Register after the save succeeds, before the editor re-renders its pending shelf.
+  swap("  baseChanged(); sfx('build'); return true;\n}\n// Never delete a plan still referenced by trained or queued troops.", "  registerMaker(k); baseChanged(); sfx('build'); return true;\n}\n// Never delete a plan still referenced by trained or queued troops.");
+  // A pending design may have no U entry yet (e.g. a live imported save).
+  // Use its own research name, without reading a missing profile.
+  swap("b.setAttribute('aria-label',U[k].name);\n      if(job)", "b.setAttribute('aria-label',designName(k)||job&&job.craft.n||U[k]&&U[k].name||tr('แบบทหาร','Troop design'));\n      if(job)");
   return source;
 };
 
