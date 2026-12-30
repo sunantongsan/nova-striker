@@ -894,6 +894,28 @@ function planNavalRetirement(d){
   (d.buildings||[]).forEach(function(b){if(b.craft&&b.craft.k==='design')inspect(b.craft,'p');});
   return {deferred:false,changes:changes};
 }
+// Testable storage transaction. No DB/network access; account key is supplied
+// by the caller. The original raw bytes must survive before any new save is written.
+// A conflicting previous backup or malformed/changed save fails closed.
+function commitNavalRetirement(storage,key){
+  try{
+    var raw=storage.getItem(key);
+    if(raw===null)return {status:'absent',count:0};
+    var d=JSON.parse(raw);
+    if(!d||d.v!==1||!Array.isArray(d.buildings))return {status:'invalid',count:0};
+    var plan=planNavalRetirement(d);
+    if(plan.deferred)return {status:'deferred',count:0};
+    if(!plan.changes.length)return {status:'unchanged',count:0};
+    var backup=key+'.before-naval-retirement';
+    var old=storage.getItem(backup);
+    if(old!==null&&old!==raw)return {status:'backup-conflict',count:0};
+    if(old===null)storage.setItem(backup,raw);
+    if(storage.getItem(backup)!==raw||storage.getItem(key)!==raw)return {status:'conflict',count:0};
+    plan.changes.forEach(function(c){c.obj[c.key]=c.after;});
+    storage.setItem(key,JSON.stringify(d));
+    return {status:'migrated',count:plan.changes.length};
+  }catch(e){return {status:'storage-error',count:0};}
+}
 function kitWears(a,i){return kitMoves(a).includes(i)||a.slice(0,4).includes(i);}
 function kitExtra(a){return a.length===8?[a[6],a[7]]:[0,0];}
 function kitForce(id,tower){return KIT_POWER[id]*(tower&&KIT_TOWER[id]||1);}
