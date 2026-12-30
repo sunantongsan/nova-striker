@@ -97,10 +97,10 @@
   // disconnected lab. The legacy b.kit array and its combat behavior are untouched.
   var tiers=[{hq:5,forge:1,tower:5,share:.12,cost:.18,h:2},{hq:8,forge:4,tower:8,share:.10,cost:.24,h:6},{hq:11,forge:7,tower:11,share:.08,cost:.32,h:12},{hq:14,forge:10,tower:14,share:.05,cost:.40,h:24}];
   var tr=kitText,oldTurret=drawTurret,oldSelection=selectBuilding,oldTick=turretTick,oldHomeTick=homeTick;
-  function isPlain(b){return b&&B[b.k]&&B[b.k].kind==='defense'&&!b.kit&&b.lv>0;}
-  function mounted(b){return isPlain(b)&&b.fusionMounts&&b.fusionMounts.v===1&&Array.isArray(b.fusionMounts.guns)?b.fusionMounts.guns:[];}
+  function isPlain(b){return b&&B[b.k]&&B[b.k].kind==='defense'&&b.k!=='mortar'&&!b.kit&&b.lv>0;}
+  function mounted(b){return isPlain(b)&&b.fusionMounts&&b.fusionMounts.v===1&&Array.isArray(b.fusionMounts.guns)?b.fusionMounts.guns.slice(0,2):[];}
   function weight(guns){return guns.length+Number(guns.indexOf(46)>=0);}
-  function available(b,hq,forge){return tiers.filter(function(t){return hq>=t.hq&&forge>=t.forge&&b.lv>=t.tower;}).length;}
+  function available(b,hq,forge){return isPlain(b)?Math.min(2,tiers.filter(function(t){return hq>=t.hq&&forge>=t.forge&&b.lv>=t.tower;}).length):0;}
   function valid(b,guns,hq,forge){return isPlain(b)&&Array.isArray(guns)&&guns.length===new Set(guns).size&&guns.every(function(i){return TOWER_GUNS.indexOf(i)>=0&&KIT_NEED[i]<=forge;})&&weight(guns)<=available(b,hq,forge);}
   function jarUsed(b){return D.buildings.some(function(o){return o!==b&&(mounted(o).indexOf(46)>=0||o.kit&&kitGuns(o.kit).indexOf(46)>=0||o.fusionMounts&&o.fusionMounts.pending&&o.fusionMounts.pending.id===46);});}
   function quote(b,id){
@@ -233,12 +233,12 @@
     attachTrial:function(){
       if(!R||R.online||screen!=='raid')throw Error('Only offline QA raid');
       var guns=TOWER_GUNS.slice(),towers=R.buildings.filter(isPlain);
-      if(towers.length<7)throw Error('Insufficient trial defenses');
+      if(towers.length<14)throw Error('Insufficient trial defenses');
       // Mount all 26 weapons on eligible fixtures, never alter original weapon.
       var order=guns.filter(function(id){return id!==46;});order.splice(22,0,46);
       var at=0;
       for(var i=0;i<towers.length&&at<order.length;i++){
-        var b=towers[i],a=[];while(at<order.length&&weight(a.concat(order[at]))<=4)a.push(order[at++]);
+        var b=towers[i],a=[];while(at<order.length&&weight(a.concat(order[at]))<=2)a.push(order[at++]);
         b.fusionMounts={v:1,guns:a};
       }
       if(at!==order.length)throw Error('Weapon coverage incomplete');
