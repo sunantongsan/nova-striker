@@ -8,6 +8,15 @@ for (const path of ['features/duck-base/game.js','features/duck-base/native71/ga
   const cap = source.match(/mortar:\s*\{[^\n]*max:\s*(\[[^\]]+\])/);
   assert.ok(cap, path);
   assert.deepEqual(JSON.parse(cap[1]),[0,0,1,1,2,2,2,2]);
+  // Execute the real expanded-map runtime quota modification and maxCount, not only the initial data.
+  const bonus = source.split('\n').find(line => line.includes("Object.keys(B).forEach") && line.includes("kind === 'defense'") && line.includes("n + 2") && line.includes(".max.map"));
+  const maxCount = source.match(/function maxCount\(k, hqLv\) \{[^\n]+\}/);
+  assert.ok(bonus && maxCount, path);
+  const B = {mortar:{kind:'defense',max:JSON.parse(cap[1])},other:{kind:'defense',max:[0,1,2]}};
+  vm.runInNewContext(bonus,{B});
+  const count = new Function('B',maxCount[0]+'; return maxCount;')(B);
+  assert.deepEqual(Array.from({length:25},(_,i)=>count('mortar',i+1)),[0,0,1,1,...Array(21).fill(2)]);
+  assert.deepEqual(Array.from(B.other.max),[0,3,4]);
   const match = source.match(/function trimMortarTowers\(d\) \{[\s\S]*?\n\}/);
   assert.ok(match,path);
   const trim = new Function(match[0]+'; return trimMortarTowers;')();
