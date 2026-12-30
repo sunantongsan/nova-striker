@@ -237,7 +237,7 @@
   const housing=Object.fromEntries(designs.map(d=>[d.key,(r.bodyStress?d.count:D.army[d.key])*U[d.key].space]));
   if(armySpace()!==360||armyUsed(true)!==360)throw Error('Army housing mismatch');
   try{enterRaid(15);}finally{r.starting=false;}
-  r.raid=R;R.fusionTrial=true;R.bodyPerfCandidate=!!(r.bodyStress&&r.mapMode==='focus-sprites'&&!R.online);if(R.bodyPerfCandidate){R.bodyPerfFastPath=true;R.bodyPerfFastTarget=true;R.guardRouteMetrics={searched:0,deferred:0,astarCalls:0,expanded:0,rubbleCulled:0};}if(R.tacticsVersion!==1||R.tacPack.length!==6)throw Error('Tactical pack missing '+JSON.stringify(R.tacPack));
+  r.raid=R;R.fusionTrial=true;R.bodyPerfCandidate=!!(r.bodyStress&&(r.mapMode==='focus-sprites'||r.mapMode==='webgl')&&!R.online);if(R.bodyPerfCandidate){R.bodyPerfFastPath=true;R.bodyPerfFastTarget=true;R.guardRouteMetrics={searched:0,deferred:0,astarCalls:0,expanded:0,rubbleCulled:0};}if(R.tacticsVersion!==1||R.tacPack.length!==6)throw Error('Tactical pack missing '+JSON.stringify(R.tacPack));
   if(r.bodyStress){if(R.online||!window.DUCK_ISLAND_CONNECTED_STAGE)throw Error('Offline QA only');R.army=Object.fromEntries(designs.map(d=>[d.key,d.count]));if(Object.values(R.army).reduce((a,b)=>a+b,0)!==480)throw Error('Expected 480 attacker bodies');}
   // Only a synthetic donated roster is injected, via the real existing clan nest defense path.
   // 120 housing, 16 real units. Actual predefined units are used because clan
@@ -406,6 +406,8 @@
    try{ctx.setTransform(view.dpr,0,0,view.dpr,0,0);return fn.apply(this,arguments);}finally{ctx=old;}
  };}
  drawGround=normalLayer(baseGround,'ground');
+ // The fog belongs behind sprites, not on the effect overlay in the GPU trial.
+ if(typeof paintRaidFog==='function')paintRaidFog=normalLayer(paintRaidFog,'ground');
  drawFieldMarks=normalLayer(drawFieldMarks,'ground');drawAidZones=normalLayer(drawAidZones,'ground');
  drawShot=normalLayer(drawShot,'overlay');drawFx=normalLayer(drawFx,'overlay');
  drawSmoke=normalLayer(drawSmoke,'overlay');drawKingStream=normalLayer(drawKingStream,'overlay');drawParts=normalLayer(drawParts,'overlay');

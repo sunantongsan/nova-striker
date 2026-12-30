@@ -1,4 +1,4 @@
-name: 600-body fog-of-war and regional scans QA
+name: 600-body Canvas versus WebGL renderer QA
 on:
   push:
     branches: ['wip/duck-defense-loadout-lab']
@@ -18,6 +18,10 @@ jobs:
             mode: --stressbodies-cache-land
           - api: 35
             mode: --stressbodies-cache-air
+          - api: 35
+            mode: --stressbodies-webgl-air
+          - api: 35
+            mode: --stressbodies-webgl-mixed
     if: github.ref == 'refs/heads/wip/duck-defense-loadout-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
@@ -84,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [--stressbodies-cache-mixed, --stressbodies-cache-land, --stressbodies-cache-air ]
+        mode: [--stressbodies-cache-mixed, --stressbodies-cache-land, --stressbodies-cache-air, --stressbodies-webgl-air, --stressbodies-webgl-mixed ]
     if: github.ref == 'refs/heads/wip/duck-defense-loadout-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
