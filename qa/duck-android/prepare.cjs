@@ -23,6 +23,7 @@ once("  if (t.routeTile === -1 || t.routeRevision !== R.groundRevision || (tile 
 src=require('./guard-path-opt.cjs').patch(src);
 src=require('./target-scan-opt.cjs').patch(src);
 src=require('./raid-fog-opt.cjs').patch(src);
+src=require('./ai-route-opt.cjs').patch(src);
 fs.writeFileSync(game,src+'\n;'+fs.readFileSync(path.join(tactics,'rules.js'),'utf8')+'\n;'+fs.readFileSync(path.join(tactics,'client.js'),'utf8'));
 for(const dir of ['vendor/duck-war/web/assets','features/duck-base/assets']){
  const p=path.join(release,dir);
