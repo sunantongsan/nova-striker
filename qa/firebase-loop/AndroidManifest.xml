@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.sunantongsan.duckclans.physicalqa">
+<uses-sdk android:minSdkVersion="23" android:targetSdkVersion="30" />
+<application android:label="Duck Clans Physical QA (offline)" android:allowBackup="false" android:hardwareAccelerated="true" android:theme="@android:style/Theme.Material.Light.NoActionBar.Fullscreen">
+<activity android:name=".LoopActivity" android:screenOrientation="landscape" android:exported="true">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+<intent-filter><action android:name="com.google.intent.action.TEST_LOOP"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="application/javascript"/></intent-filter>
+</activity>
+<meta-data android:name="com.google.test.loops" android:value="6"/></application></manifest>
