@@ -1,7 +1,7 @@
 name: Duck Clans native71 manual-camera WebGL validation
 on:
   push:
-    branches: ['fix/native71-webgl-manual']
+    branches: ['fix/native71-webgl-manual', 'fix/native71-bread-artillery']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node --check features/duck-base/native71/webgl-render.js && node tests/duck-native71-webgl-render.cjs
+      - run: node --check features/duck-base/native71/webgl-render.js && node tests/duck-native71-webgl-render.cjs && node tests/duck-native71-bread.cjs
       - run: TZ=UTC npm test
       - run: node scripts/patch.cjs
       - name: Stage actual signed native71 patch with baseline assets
@@ -34,9 +34,9 @@ jobs:
           node - <<'NODE'
           const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto');
           const m=JSON.parse(fs.readFileSync('patch-dist/patches/duck/native-71/manifest.json'));
-          assert.equal(m.contentVersion,208);
+          assert.equal(m.contentVersion,209);
           for(const f of m.files){const b=fs.readFileSync('patch-dist/objects/'+f.sha256);assert.equal(crypto.createHash('sha256').update(b).digest('hex'),f.sha256);const dest=path.join('/tmp/duck-live',f.path);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,b);}
-          const s=fs.readFileSync('/tmp/duck-live/game.js','utf8');assert(s.includes('Native71 production integration: render only'));assert(!s.includes('window.QA480='));
+          const s=fs.readFileSync('/tmp/duck-live/game.js','utf8');assert(s.includes('Native71 production integration: render only'));assert(!s.includes('window.QA480='));assert(s.includes('function breadExposure'));
           NODE
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
       - run: npx playwright install --with-deps chromium
