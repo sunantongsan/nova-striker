@@ -237,7 +237,7 @@
   const housing=Object.fromEntries(designs.map(d=>[d.key,(r.bodyStress?d.count:D.army[d.key])*U[d.key].space]));
   if(armySpace()!==360||armyUsed(true)!==360)throw Error('Army housing mismatch');
   try{enterRaid(15);}finally{r.starting=false;}
-  r.raid=R;R.fusionTrial=true;R.bodyPerfCandidate=!!(r.bodyStress&&(r.mapMode==='focus-sprites'||r.mapMode==='webgl')&&!R.online);if(R.bodyPerfCandidate){R.bodyPerfFastPath=true;R.bodyPerfFastTarget=true;R.guardRouteMetrics={searched:0,deferred:0,astarCalls:0,expanded:0,rubbleCulled:0};}if(R.tacticsVersion!==1||R.tacPack.length!==6)throw Error('Tactical pack missing '+JSON.stringify(R.tacPack));
+  r.raid=R;R.fusionTrial=true;R.qaRevealAllFog=!!march?.revealAll;R.bodyPerfCandidate=!!(r.bodyStress&&(r.mapMode==='focus-sprites'||r.mapMode==='webgl')&&!R.online);if(R.bodyPerfCandidate){R.bodyPerfFastPath=true;R.bodyPerfFastTarget=true;R.guardRouteMetrics={searched:0,deferred:0,astarCalls:0,expanded:0,rubbleCulled:0};}if(R.tacticsVersion!==1||R.tacPack.length!==6)throw Error('Tactical pack missing '+JSON.stringify(R.tacPack));
   if(r.bodyStress){if(R.online||!window.DUCK_ISLAND_CONNECTED_STAGE)throw Error('Offline QA only');R.army=Object.fromEntries(designs.map(d=>[d.key,d.count]));if(Object.values(R.army).reduce((a,b)=>a+b,0)!==480)throw Error('Expected 480 attacker bodies');}
   // Only a synthetic donated roster is injected, via the real existing clan nest defense path.
   // 120 housing, 16 real units. Actual predefined units are used because clan
@@ -414,8 +414,9 @@
  const bakedMaker=battleMaker;
  battleMaker=function(a,index,k){
    const r=state;if(!r||!r.gpu||ctx!==r.gpu.proxy||r.gpu.failed)return bakedMaker.apply(this,arguments);
+   // Use the original fused, immutable per-pose canvas cache, rather than issuing a sprite per equipment part.
    if(!modelReady(a,false))return bakedMaker.apply(this,arguments);
-   r.gpu.stats.directPoses++;paintMaker(ctx,a,index,0,0,k);
+   r.gpu.stats.bakedPoses=(r.gpu.stats.bakedPoses||0)+1;return bakedMaker.apply(this,arguments);
  };
  drawScene=function(){
    const r=state;if(!r||r.mapMode!=='webgl'||R!==r.raid||screen!=='raid'||R.over){

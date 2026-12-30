@@ -26,6 +26,14 @@ adb shell wm density 240
 adb install "$work/qa.apk"
 adb shell getprop ro.build.version.release
 adb shell dumpsys webviewupdate | sed -n '1,20p'
-node qa/duck-android/test.cjs android ${QA_MODE:-}
+echo "ANDROID TEST MODE: ${QA_MODE:-}"
+if ! node qa/duck-android/test.cjs android ${QA_MODE:-}; then
+  mkdir -p "${SHOTS:-/tmp/duck-shots}"
+  adb logcat -d -t 800 >"${SHOTS:-/tmp/duck-shots}/android-failure-logcat.txt" 2>&1 || true
+  adb exec-out screencap -p >"${SHOTS:-/tmp/duck-shots}/android-failure.png" 2>/dev/null || true
+  adb shell pidof com.sunantongsan.duckclans.qa || true
+  echo "ANDROID QA FAILED (diagnostics saved)"
+  exit 1
+fi
 test -n "$(find "${SHOTS:-/tmp/duck-shots}" -name 'stress480-*-result.json' -print -quit)"
 echo "ANDROID COMBAT RESULT VERIFIED"

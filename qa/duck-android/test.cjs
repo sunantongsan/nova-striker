@@ -181,7 +181,7 @@ async function stress36(mode){
 
 
 async function stress480(mode){
- const bodyStress=mode.startsWith('--stressbodies-'),bodyCandidate=mode.startsWith('--stressbodies-cache-')||mode.startsWith('--stressbodies-webgl-'),match=mode.match(/^--(?:stresstactics|stressbodies(?:-cache|-webgl)?)-(mixed|land|air|water)$/),marchMatch=mode.match(/^--stressmarch-(64|90)-(mixed|land|air|water)$/),marchMode=!!(marchMatch||match),march=match?{map:match[1]==='water'||match[1]==='mixed'&&!bodyStress?9:4,bodyStress,noNaval:bodyStress&&match[1]!=='water'}:marchMode?{map:marchMatch[1]==='90'?4:3}:null;const gpuMode=mode.startsWith('--stressgl-')||mode.startsWith('--stressbodies-webgl-');const mapMode=gpuMode?'webgl':bodyCandidate?'focus-sprites':marchMode?'focus':mode==='--stressmap-cache'?'cached':mode==='--stressmap-focus'?'focus':mode==='--stressmap-focus-sprites'?'focus-sprites':'baseline',scenario=match?match[1]:marchMode?marchMatch[2]:gpuMode?mode.slice('--stressgl-'.length):mode.startsWith('--stressmap-')?'mixed':mode.slice('--stress480-'.length),mixed=scenario.startsWith('mixed');
+ const bodyStress=mode.startsWith('--stressbodies-'),bodyCandidate=mode.startsWith('--stressbodies-cache-')||mode.startsWith('--stressbodies-webgl-'),match=mode.match(/^--(?:stresstactics|stressbodies(?:-cache|-webgl(?:-clear)?)?)-(mixed|land|air|water)$/),marchMatch=mode.match(/^--stressmarch-(64|90)-(mixed|land|air|water)$/),marchMode=!!(marchMatch||match),march=match?{map:match[1]==='water'||match[1]==='mixed'&&!bodyStress?9:4,bodyStress,noNaval:bodyStress&&match[1]!=='water',revealAll:mode.startsWith('--stressbodies-webgl-clear-')}:marchMode?{map:marchMatch[1]==='90'?4:3}:null;const gpuMode=mode.startsWith('--stressgl-')||mode.startsWith('--stressbodies-webgl-');const mapMode=gpuMode?'webgl':bodyCandidate?'focus-sprites':marchMode?'focus':mode==='--stressmap-cache'?'cached':mode==='--stressmap-focus'?'focus':mode==='--stressmap-focus-sprites'?'focus-sprites':'baseline',scenario=match?match[1]:marchMode?marchMatch[2]:gpuMode?mode.slice('--stressgl-'.length):mode.startsWith('--stressmap-')?'mixed':mode.slice('--stress480-'.length),mixed=scenario.startsWith('mixed');
  await prepareCustom();
  const specs=[{key:'maker',type:'land',wet:false,air:false,parts:[10,13,16,4,0,60,0],name:'Land wheels'},{key:'maker2',type:'air',wet:false,air:true,parts:[31,35,36,2,4,66,0],name:'Air propeller'},{key:'maker3',type:'water',wet:true,air:false,parts:[50,53,57,47,3,64,0],name:'Water oars'}];
  const designs=specs.filter(d=>(mixed||d.type===scenario)&&(!march?.noNaval||!d.wet)).map(d=>({...d,count:bodyStress?(mixed?(march.noNaval?240:160):480):(mixed?15:45)}));
@@ -226,10 +226,10 @@ async function stress480(mode){
  assert(s.stats.over,'Battle did not finish');if(mode.startsWith('--stressmap-')){assert.equal(s.mapMode,mapMode);if(mapMode==='cached'){assert(s.mapCache.terrainHit>0&&s.mapCache.overlayHit>0,'Map cache was not reused');assert(s.mapCache.bytes<=32*1024*1024,'Map cache memory budget exceeded');}if(mapMode==='focus-sprites'){assert(s.towerCache.hits>0&&s.towerCache.bakes>0,'Tower sprite cache not used');assert(s.towerCache.bytes<=24*1024*1024,'Tower sprite cache exceeds budget');}}if(marchMode){assert(s.march&&s.march.layout.points.length===9&&s.march.layout.points.every(p=>p.defenses.length===4),'Point layout invalid');assert(s.march.measure.visibleFrames>0&&s.rendered>0,'No viewport draw evidence');assert(s.march.contactFrames.samples>0,'No measured battle contact');}else assert.equal(s.rendered,36,'Not all 36 defenses entered actual renderer');
  assert.equal(s.guards.housing,120,'Guard roster capacity changed');if(bodyStress){assert.equal(s.guards.roster,120);assert.equal(s.peak.guardLiving,120);assert(s.guards.activated);assert.equal(s.allies.roster,0);}else{assert.equal(s.allies.housing,120);assert(s.allies.used);}if(!marchMode&&scenario!=='mixed-raid'){assert(s.guards.activated&&s.guards.observed>0,'Clan nest defenders never activated');}
  assert(s.fire.allTowers>0&&s.fire.mountTowers>0&&s.fire.custom>0,'Insufficient genuine defensive attacks');
- assert(s.frames.samples>0&&s.peak.shots>0,'No real combat frame data');if(bodyCandidate){if(!gpuMode){assert(s.towerCache.hits>0&&s.towerCache.bakes>0,'Tower cache had no reuse');assert(s.towerCache.bytes<=24*1024*1024,'Tower cache memory budget exceeded');}assert(s.guardRouteMetrics&&s.guardRouteMetrics.searched>0,'Guard routing candidate not exercised');assert(s.guardRouteMetrics.astarCalls>0&&s.guardRouteMetrics.expanded>0,'A* optimized path was not exercised');assert(s.guardRouteMetrics.targetQueries>0&&s.guardRouteMetrics.targetCandidates<s.guardRouteMetrics.targetFull,'Regional targeting did not reduce candidate checks');assert(s.raster?.frames>0&&s.raster.minDpr<=.75,'Crowd raster candidate not exercised');assert(s.guardRouteMetrics.fogFrames>0&&s.guardRouteMetrics.fogBuildingsSkipped>0&&s.guardRouteMetrics.fogRevealed>0&&s.guardRouteMetrics.fogRevealed<=s.guardRouteMetrics.fogTotal,'Fog visibility optimization not exercised');}
+ assert(s.frames.samples>0&&s.peak.shots>0,'No real combat frame data');if(bodyCandidate){if(!gpuMode){assert(s.towerCache.hits>0&&s.towerCache.bakes>0,'Tower cache had no reuse');assert(s.towerCache.bytes<=24*1024*1024,'Tower cache memory budget exceeded');}assert(s.guardRouteMetrics&&s.guardRouteMetrics.searched>0,'Guard routing candidate not exercised');assert(s.guardRouteMetrics.astarCalls>0&&s.guardRouteMetrics.expanded>0,'A* optimized path was not exercised');assert(s.guardRouteMetrics.targetQueries>0&&s.guardRouteMetrics.targetCandidates<s.guardRouteMetrics.targetFull,'Regional targeting did not reduce candidate checks');assert(s.raster?.frames>0&&s.raster.minDpr<=.75,'Crowd raster candidate not exercised');assert(s.guardRouteMetrics.fogFrames>0&&s.guardRouteMetrics.fogRevealed>0&&s.guardRouteMetrics.fogRevealed<=s.guardRouteMetrics.fogTotal,'Fog visibility not measured');if(march.revealAll){assert.equal(s.guardRouteMetrics.fogRevealed,s.guardRouteMetrics.fogTotal,'Not all sectors revealed');assert.equal(s.guardRouteMetrics.fogBuildingsSkipped||0,0,'Fog culled buildings in full reveal');assert.equal(s.guardRouteMetrics.fogEnemiesSkipped||0,0,'Fog culled troops in full reveal');}else assert(s.guardRouteMetrics.fogBuildingsSkipped>0,'Fog visibility optimization not exercised');}
  if(gpuMode){
   assert(s.gpu&&!s.gpuInitError,'No WebGL: '+s.gpuInitError);
-  assert(s.gpu.frames>0&&s.gpu.directPoses>0&&s.gpu.sprites>0&&s.gpu.drawCalls>0,'No real WebGL troop/tower work');
+  assert(s.gpu.frames>0&&s.gpu.bakedPoses>0&&s.gpu.sprites>0&&s.gpu.drawCalls>0&&s.art.poses>0&&s.art.hits>0,'No real fused WebGL troop/tower work');
   assert(s.gpu.peakBatch>=10,'Sprite batching not used');
   assert(s.gpu.bytes<=64*1024*1024,'GPU budget exceeded');
   assert(!s.gpu.failed&&s.gpu.fallbacks===0&&s.gpu.contextLosses===0&&s.gpu.errors.length===0,'WebGL fallback / failure '+JSON.stringify(s.gpu));
@@ -283,18 +283,37 @@ async function builderOnly(){
 async function run(){
  if(process.argv[2]==='android'){
   const pkg='com.sunantongsan.duckclans.qa';
-  const adb=(...a)=>cp.execFileSync('adb',a,{encoding:'utf8'}).trim();
+  const adb=(...a)=>cp.execFileSync('adb',a,{encoding:'utf8',timeout:30000}).trim();
+  console.log('ANDROID QA START',process.argv.slice(3).join(' '));
   adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');
-  adb('shell','am','start','-n',pkg+'/.MainActivity');
-  const pid=await poll(()=>adb('shell','pidof',pkg));
-  adb('forward','tcp:9222','localabstract:webview_devtools_remote_'+pid);
-  const target=await poll(async()=>{const list=await (await fetch('http://127.0.0.1:9222/json')).json();return list.find(a=>a.url.includes('127.0.0.1:8765'));});
-  const socket=new WebSocket(target.webSocketDebuggerUrl);await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});
+  adb('shell','am','force-stop',pkg);
+  console.log('ANDROID ACTIVITY',adb('shell','am','start','-W','-n',pkg+'/.MainActivity'));
+  let socket;
+  await poll(async()=>{
+   const pid=adb('shell','pidof',pkg).split(/\s+/)[0];if(!pid)return false;
+   adb('forward','tcp:9222','localabstract:webview_devtools_remote_'+pid);
+   const res=await fetch('http://127.0.0.1:9222/json',{signal:AbortSignal.timeout(4000)});
+   if(!res.ok)return false;
+   const target=(await res.json()).find(a=>a.url?.includes('127.0.0.1:8765')&&a.webSocketDebuggerUrl);
+   if(!target)return false;
+   const ws=new WebSocket(target.webSocketDebuggerUrl);
+   try{await new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>reject(Error('CDP socket open timeout')),6000);
+     ws.onopen=()=>{clearTimeout(timer);resolve();};
+     ws.onerror=()=>{clearTimeout(timer);reject(Error('CDP socket open failed'));};
+     ws.onclose=()=>{clearTimeout(timer);reject(Error('CDP socket closed during connection'));};
+   });socket=ws;return true;}catch(e){try{ws.close();}catch{}throw e;}
+  },120000);
+  console.log('ANDROID CDP CONNECTED');
   let id=0;const pending=new Map();
-  socket.onmessage=e=>{const m=JSON.parse(e.data);const cb=pending.get(m.id);if(cb){pending.delete(m.id);cb(m);}else if(m.method==='Runtime.exceptionThrown')console.log('ANDROID JS ERROR',JSON.stringify(m.params.exceptionDetails));};
-  socket.send(JSON.stringify({id:0,method:'Runtime.enable'}));
-  evaluate=async expression=>{const n=++id;const p=new Promise(r=>pending.set(n,r));socket.send(JSON.stringify({id:n,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true}}));const m=await p;if(m.error||m.result?.exceptionDetails)throw Error(JSON.stringify(m.error||m.result.exceptionDetails));return m.result.result.value;};
-  screenshot=async n=>fs.writeFileSync(dir+'/'+n+'.png',cp.execFileSync('adb',['exec-out','screencap','-p'],{maxBuffer:20e6}));
+  function failPending(why){for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error(why));}pending.clear();}
+  socket.onclose=e=>failPending('CDP closed '+e.code);
+  socket.onerror=()=>failPending('CDP socket error');
+  socket.onmessage=e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.timer);p.resolve(m);}else if(m.method==='Runtime.exceptionThrown')console.log('ANDROID JS ERROR',JSON.stringify(m.params.exceptionDetails));};
+  function request(method,params={}){if(socket.readyState!==WebSocket.OPEN)return Promise.reject(Error('CDP not open: '+method));const n=++id;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(n);reject(Error('CDP timeout: '+method));},60000);pending.set(n,{resolve,reject,timer});try{socket.send(JSON.stringify({id:n,method,params}));}catch(e){pending.delete(n);clearTimeout(timer);reject(e);}});}
+  await request('Runtime.enable');
+  evaluate=async expression=>{const m=await request('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(m.error||m.result?.exceptionDetails)throw Error(JSON.stringify(m.error||m.result.exceptionDetails));return m.result.result.value;};
+  screenshot=async n=>fs.writeFileSync(dir+'/'+n+'.png',cp.execFileSync('adb',['exec-out','screencap','-p'],{maxBuffer:20e6,timeout:30000}));
   cleanup=()=>socket.close();
  }else{
   const {chromium}=require('playwright');
@@ -310,7 +329,7 @@ async function run(){
   await evaluate(scene);
   console.log('SETUP',await evaluate('QA.setup()'));
   if(process.argv.includes('--builder-only')){await builderOnly();return;}
-  const stress480arg=process.argv.find(a=>/^--(?:stresstactics|stressbodies(?:-cache|-webgl)?)-(mixed|land|air|water)$/.test(a)||/^--stressmarch-(64|90)-(mixed|land|air|water)$/.test(a)||/^--stressgl-(mixed|land|air|water)$/.test(a)||/^--stressmap-(base|cache|focus|focus-sprites)$/.test(a)||/^--stress480-(mixed-raid|mixed|land|air|water)$/.test(a));if(stress480arg){await stress480(stress480arg);return;}
+  const stress480arg=process.argv.find(a=>/^--(?:stresstactics|stressbodies(?:-cache|-webgl(?:-clear)?)?)-(mixed|land|air|water)$/.test(a)||/^--stressmarch-(64|90)-(mixed|land|air|water)$/.test(a)||/^--stressgl-(mixed|land|air|water)$/.test(a)||/^--stressmap-(base|cache|focus|focus-sprites)$/.test(a)||/^--stress480-(mixed-raid|mixed|land|air|water)$/.test(a));if(stress480arg){await stress480(stress480arg);return;}
   const stress=process.argv.find(a=>/^--stress36-(mixed-raid|mixed|fork|prop)$/.test(a));if(stress){await stress36(stress);return;}
   for(const k of ['studio','forge']){
    assert.equal(await evaluate('QA.open('+JSON.stringify(k)+')'),true);

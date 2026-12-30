@@ -13,8 +13,9 @@ function revealRaidFog(fog,units){
   }
  }
 }
+function revealAllRaidFog(fog){fog.seen.fill(1);fog.count=fog.seen.length;fog.path=null;}
 function raidFogSeen(fog,x,y,size){
- if(!fog||!Number.isFinite(x)||!Number.isFinite(y))return true;
+ if(!fog||fog.count===fog.seen.length||!Number.isFinite(x)||!Number.isFinite(y))return true;
  var n=fog.n,s=fog.step,extent=Math.max(0,(size||0)-.00001),x0=Math.max(0,Math.floor(x/s)),y0=Math.max(0,Math.floor(y/s)),x1=Math.min(n-1,Math.floor((x+extent)/s)),y1=Math.min(n-1,Math.floor((y+extent)/s));
  if(x0>x1||y0>y1)return true;
  for(var j=y0;j<=y1;j++)for(var i=x0;i<=x1;i++)if(fog.seen[j*n+i])return true;return false;
@@ -22,7 +23,7 @@ function raidFogSeen(fog,x,y,size){
 function raidFogForDraw(){
  if(screen!=='raid'||!R||R.online||!R.started||R.over||!R.bodyPerfCandidate)return null;
  var fog=raidFogByBattle.get(R);if(!fog||fog.size!==MAP){fog=makeRaidFog(MAP);raidFogByBattle.set(R,fog);}
- revealRaidFog(fog,R.ducks||R.troops.filter(function(t){return t.side==='duck';}));
+ if(R.qaRevealAllFog){if(fog.count!==fog.seen.length)revealAllRaidFog(fog);}else revealRaidFog(fog,R.ducks||R.troops.filter(function(t){return t.side==='duck';}));
  var m=R.guardRouteMetrics;m.fogFrames=(m.fogFrames||0)+1;m.fogRevealed=fog.count;m.fogTotal=fog.n*fog.n;
  return fog;
 }
