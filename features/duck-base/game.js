@@ -10336,7 +10336,7 @@ function plotFor(m, k, x, y) { // the one plot that holds this whole footprint, 
   for (var j = y; j < y + s; j++) for (var i = x; i < x + s; i++) if (a[j * N + i] !== z) return 0; return z;
 }
 // Two more of every defence, each 40% dearer, so there are towers to spare for the outer plots.
-Object.keys(B).forEach(function (k) { if (B[k].kind === 'defense') B[k].max = B[k].max.map(function (n) { return n ? n + 2 : 0; }); });
+Object.keys(B).forEach(function (k) { if (B[k].kind === 'defense' && k !== 'mortar') B[k].max = B[k].max.map(function (n) { return n ? n + 2 : 0; }); }); // Artillery remains capped at two on expanded maps.
 // The late towers arrive one at a time, so there is something new to build at almost every house level from 9 to 13.
 B.popcorn.max = [0, 0, 0, 0, 0, 0, 0, 0, 1, 2];
 B.microwave.max = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2];
