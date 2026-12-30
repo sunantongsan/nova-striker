@@ -5,7 +5,7 @@
  if(!window.DUCK_ISLAND_CONNECTED_STAGE||!window.FusionLab)throw Error('QA stage only');
  const baseCounts={slingshot:7,boxtower:6,carrottower:4,mortar:5,popcorn:2,microwave:2,dryer:1};
  // Synthetic body-count overload: replace 3 mortar towers with 3 existing tower types; never change live quotas.
- const bodyCounts={...baseCounts,slingshot:8,boxtower:7,carrottower:5,mortar:2};
+ const bodyCounts={...baseCounts,slingshot:10,boxtower:9,carrottower:7,mortar:2};
  const recipes=[[1,0,3,19,43,47],[1,2,29,20,24,48],[1,4,3,25,26,27]];
  const rawBase=catBase,rawTick=turretTick,rawVolley=kitVolley,rawDraw=drawTurret,rawScene=drawScene,rawLanding=landingOk;
  const rawGuardTick=nestGuardUnitTick,rawStage=stageField,rawLocalGuards=localGuards;let state=null;
@@ -140,16 +140,16 @@
   for(const [k,c] of Object.entries(counts)){
    if(!state.bodyStress&&maxCount(k,15)!==c)throw Error('Max defense count mismatch '+k+' '+maxCount(k,15));
    for(let i=0;i<c;i++){
-    let guns=[at%2?29:3];for(let j=0;j<3;j++)guns.push(pool[(at*3+j)%pool.length]);at++;
-    const o={id:id++,k,x:0,y:0,lv:bMaxLv(k,15),fusionMounts:{v:1,guns}};
-    if(!FusionLab.valid(o,guns,15,11)||guns.length!==4)throw Error('Illegal mount '+JSON.stringify(o));
+    let guns=k==='mortar'?[]:[at%2?29:3,pool[at%pool.length]];at++;
+    const o={id:id++,k,x:0,y:0,lv:bMaxLv(k,15),...(k==='mortar'?{mortarAmmo:i%2?'watermelon':'durian'}:{fusionMounts:{v:1,guns}})};
+    if(k==='mortar'?FusionLab.mounted(o).length!==0:!FusionLab.valid(o,guns,15,11)||guns.length!==2)throw Error('Illegal mount '+JSON.stringify(o));
     list.push(o);
    }
   }
   for(const kit of recipes){if(kitLevel(kit,true)>11||kitGuns(kit).length!==4||!jarFits(kitGuns(kit)))throw Error('Illegal custom blueprint '+kit);
-   for(let i=0;i<3;i++)list.push({id:id++,k:'slingshot',lv:bMaxLv('slingshot',15),x:0,y:0,kit:kit.slice(),powerLv:9,rangeLv:6});
+   for(let i=0;i<1;i++)list.push({id:id++,k:'slingshot',lv:bMaxLv('slingshot',15),x:0,y:0,kit:kit.slice(),powerLv:9,rangeLv:6});
   }
-  if(kitCap(11)!==9||!kitRules(list.filter(b=>b.kit).map(b=>b.kit)))throw Error('Illegal custom tower capacity');
+  if(kitCap(11)!==3||!kitRules(list.filter(b=>b.kit).map(b=>b.kit)))throw Error('Illegal custom tower capacity');
   // Preserve representative economic buildings, while ensuring the exact defense limit.
   for(const k of ['bunker','bunker','bunker','bunker','bunker','bunker','honeyjar','honeyjar','honeypump','camp','barracks'])list.push({id:id++,k,lv:15,x:0,y:0});
   let placed;
@@ -264,7 +264,7 @@
   }
   r.initial={bunkers:R.buildings.filter(b=>b.k==='bunker').length,tacticalPack:R.tacPack.map(x=>({p:x.p,s:x.s,rank:x.rank,free:!!x.free})),housing,bodyStress:r.bodyStress,performanceCandidate:!!R.bodyPerfCandidate,guardComposition:r.bodyStress?{fork:60,sling:60}:null,attackBodies:designs.reduce((n,d)=>n+d.count,0)+r.allyRoster.length,mortarCount:R.buildings.filter(b=>b.k==='mortar').length,attackHousing:r.bodyStress?Object.values(housing).reduce((a,b)=>a+b,0):360+120,allyHousing:r.bodyStress?0:120,guardHousing:120,allyBodies:r.allyRoster.length,guardBodies:r.guardRoster.length,guardRank:0,ordinary:R.buildings.filter(b=>defense(b)&&!b.kit).length,custom:R.buildings.filter(b=>defense(b)&&b.kit).length,mountSlots:R.buildings.reduce((a,b)=>a+FusionLab.mounted(b).length,0),customSlots:R.buildings.reduce((a,b)=>a+(b.kit?kitGuns(b.kit).length:0),0),map:FIELD_INDEX,pressure,recipes,defenses:R.buildings.filter(defense).map(b=>({id:b.id,k:b.k,lv:b.lv,x:b.x,y:b.y,guns:b.kit?kitGuns(b.kit):FusionLab.mounted(b),custom:!!b.kit}))};
   if(r.initial.bunkers!==6||R.nestGuards.groups?.length!==6||R.nestGuards.groups.reduce((a,g)=>a+g.housing,0)!==120)throw Error('Bunker distribution incomplete');
-  if(r.initial.ordinary!==27||r.initial.custom!==9||r.initial.mountSlots!==108||r.initial.customSlots!==36)throw Error('36 tower fixture incomplete');
+  if(r.initial.ordinary!==33||r.initial.custom!==3||r.initial.mountSlots!==62||r.initial.customSlots!==12)throw Error('36 tower fixture incomplete');
   if(r.march){if(FIELD_INDEX!==r.march.map)throw Error('Wrong march field');const m=CUR;const u=LANDING_U+4;centerCamera(34,{x:(MAP+u)/2,y:(MAP-u)/2});r.initial.mapSize=m.size;r.initial.nodeLayout=r.nodeLayout;}else overview();return r.initial;
  }
  function deployAll(){

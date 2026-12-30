@@ -1,7 +1,7 @@
-name: 600-body land-air performance A-B (isolated QA)
+name: 600-body 3 custom towers / 2 mounts / artillery ammo QA
 on:
   push:
-    branches: ['wip/duck-body-performance-qa']
+    branches: ['wip/duck-defense-loadout-lab']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,18 +13,12 @@ jobs:
       matrix:
         include:
           - api: 35
-            mode: --stressbodies-mixed
-          - api: 35
-            mode: --stressbodies-land
-          - api: 35
-            mode: --stressbodies-air
-          - api: 35
             mode: --stressbodies-cache-mixed
           - api: 35
             mode: --stressbodies-cache-land
           - api: 35
             mode: --stressbodies-cache-air
-    if: github.ref == 'refs/heads/wip/duck-body-performance-qa'
+    if: github.ref == 'refs/heads/wip/duck-defense-loadout-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -91,7 +85,7 @@ jobs:
       fail-fast: false
       matrix:
         mode: [--stressbodies-cache-mixed, --stressbodies-cache-land, --stressbodies-cache-air ]
-    if: github.ref == 'refs/heads/wip/duck-body-performance-qa'
+    if: github.ref == 'refs/heads/wip/duck-defense-loadout-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

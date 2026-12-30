@@ -203,7 +203,7 @@ async function stress480(mode){
  await poll(()=>evaluate('DuckTacticsLab.available().length===4'),100000);
  await evaluate(fs.readFileSync('qa/duck-android/stress-480.js','utf8'));
  const start=await evaluate('QA480.open('+JSON.stringify(scenario)+','+JSON.stringify(designs)+','+(!marchMode&&scenario!=='mixed-raid')+','+JSON.stringify(mapMode)+','+JSON.stringify(march)+')');
- assert.equal(start.bunkers,6);assert.equal(start.tacticalPack.length,6);assert.equal(start.ordinary,27);assert.equal(start.custom,9);assert.equal(start.mountSlots,108);assert.equal(start.customSlots,36);
+ assert.equal(start.bunkers,6);assert.equal(start.tacticalPack.length,6);assert.equal(start.ordinary,33);assert.equal(start.custom,3);assert.equal(start.mountSlots,62);assert.equal(start.customSlots,12);assert(start.defenses.filter(b=>b.k==='mortar').every(b=>b.guns.length===0));
  if(bodyStress){assert.equal(start.attackBodies,480);assert.equal(start.guardBodies,120);assert.equal(start.mortarCount,2);assert.equal(start.allyHousing,0);assert(start.bodyStress);assert.equal(start.performanceCandidate,bodyCandidate);assert.deepEqual(start.guardComposition,{fork:60,sling:60});assert(start.attackHousing>=480,'Must report actual housing separately');if(march.noNaval){assert(designs.every(d=>!d.wet));assert.equal(designs.reduce((n,d)=>n+d.count,0),480);}}else{assert.equal(Object.values(start.housing).reduce((a,b)=>a+b,0),360);assert.equal(start.attackHousing,480);assert.equal(start.allyHousing,120);}assert.equal(start.guardHousing,120);
  console.log('STRESS480 FIXTURE',JSON.stringify(start));
  await poll(()=>evaluate('QA480.loadArmor()'),90000);

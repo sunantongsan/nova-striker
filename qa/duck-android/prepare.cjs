@@ -10,6 +10,8 @@ fs.appendFileSync(path.join(out,'game.js'),'\n;'+fs.readFileSync(path.resolve('l
 const game=path.join(out,'game.js'),tactics=path.resolve('labs/tactics');
 let src=fs.readFileSync(game,'utf8');
 function once(a,b){if(src.split(a).length!==2)throw Error('Tactical patch anchor mismatch: '+a);src=src.replace(a,b);}
+// New tower policy in isolated QA only.
+once('function kitCap(lv){return lv>0?Math.min(9,lv+1):0;}', 'function kitCap(lv){return lv>0?Math.min(3,lv+1):0;}');
 // Define the optional building before boot reads an existing isolated save.
 once("window.addEventListener('error', function (e) { window.duckError = String(e.message || e); });\nboot();",
  "B.bunker={key:'bunker',name:kitText('บังเกอร์เป็ด','Duck bunker'),size:2,art:'alliance',hp:1100,res:'honey',cost:8000,time:120,kind:'bunker',unlock:3,max:[0,0,1,1,2,2,3,3,4,4,4,5,5,5,6]};\nwindow.addEventListener('error', function (e) { window.duckError = String(e.message || e); });\nboot();");
