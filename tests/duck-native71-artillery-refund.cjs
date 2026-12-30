@@ -1,0 +1,14 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const p='../features/duck-base/native71/';
+const source=require(p+'artillery-refund.cjs')(require(p+'artillery-limit.cjs')(require(p+'artillery-ammo.cjs')(require(p+'bread-artillery.cjs')(fs.readFileSync(require.resolve(p+'game.js'),'utf8')))));
+const a=source.indexOf('function settleArtilleryCap(d,commit,t){'),b=source.indexOf('var artilleryCompensationChecked=',a);assert(a>=0&&b>a);
+const box=vm.createContext({});vm.runInContext(source.slice(a,b),box);
+const apply=box.settleArtilleryCap,now=1000;
+const d={buildings:[{k:'hq',id:1,lv:15},{k:'mortar',id:2,lv:4},{k:'mortar',id:3,lv:8,mortarAmmo:'durian'},{k:'mortar',id:4,lv:8,mortarAmmo:'watermelon'},{k:'mortar',id:5,lv:2,up:{to:3,until:2000}}],res:{coin:500,honey:321},diamondNotices:[{amount:2,key:'prior'}]};
+const original=JSON.stringify(d);assert.equal(apply(d,()=>false,now),null);assert.equal(JSON.stringify(d),original);
+let saved;let result=apply(d,()=>{saved=JSON.stringify(d);return true;},now);
+assert.equal(result.amount,100);assert.deepEqual(Array.from(result.removed),[2,5]);assert.equal(d.res.coin,600);assert.equal(d.res.honey,321);assert.deepEqual(d.buildings.map(b=>b.id),[1,3,4]);assert.equal(d.buildings[1].mortarAmmo,'durian');assert.equal(d.buildings[2].mortarAmmo,'watermelon');assert.equal(d.diamondNotices[1].amount,100);assert.equal(saved,JSON.stringify(d));
+const restart=JSON.parse(saved);assert.equal(apply(restart,()=>{throw Error('must not rewrite')},now).amount,0);assert.equal(restart.res.coin,600);
+restart.buildings.push({k:'mortar',id:2,lv:1});assert.equal(apply(restart,()=>true,now).amount,0);assert.equal(restart.res.coin,600);assert.equal(restart.buildings.filter(b=>b.k==='mortar').length,2);
+console.log('PASS surplus removal, 50 diamonds per removed gun, atomic failure rollback, restart and repeated ID idempotence, preserved other assets');
