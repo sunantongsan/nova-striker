@@ -22,5 +22,33 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  const done=await p.evaluate(()=>{designJob('maker2').craft.until=now();finishCrafts(now());writeSave();return {parts:designOf('maker2'),saved:loadSave().makers.maker2,count:D.army.maker2,air:U.maker2.air,job:!!designJob('maker2')};});
  const target=before.parts.slice();target[3]=1;assert.deepEqual(done.parts,target);assert.deepEqual(done.saved,target);assert.equal(done.count,10);assert(done.air&&!done.job);
  await p.evaluate(()=>armyMenu(true));await p.locator('.troop[data-k=prop]').click();await p.locator('.unit-arm').click();await p.locator('#ndlab').waitFor({state:'visible'});console.log('lab',await p.locator('#ndlab').innerText().then(x=>x.slice(0,800)));await p.screenshot({path:'native71-webgl-troop-air.png'});
+ // Regression: the first non-legacy design must appear immediately, without reloading.
+ await p.locator('#ndlab .exit').click();
+ const sixth=await p.evaluate(()=>{
+   const id=k=>TROOP_BODIES.indexOf(k)+1;
+   setDesign('maker',[0,0,0,4,0,60,0,id('giant')],'QA One');
+   setDesign('maker4',[0,0,0,4,0,60,0,id('thief')],'QA Four');
+   setDesign('maker5',[0,0,0,4,0,60,0,id('bomber')],'QA Five');
+   const studio=assemblyWorkshop('studio'),honey=D.res.honey;
+   if(freeDesignSlot()!=='maker6'||U.maker6)throw Error('Expected unregistered sixth design');
+   kitLab(studio,null,'land','sling');
+   return {honey,prior:D.army.maker2,price:designQuote(withBody(assemblyPreset('land',studio.lv),id('sling')).map((v,i)=>i<3?0:v),studio.lv).price};
+ });
+ await p.locator('#ndlab .body-choice').waitFor({state:'visible'});
+ assert(await p.locator('#ndlab .parts [data-part]').count()>0);
+ await p.locator('#ndlab [data-action=commit]').click();
+ await p.locator('.pop-spend .pop-btns .green').click();
+ await p.waitForFunction(()=>!!designJob('maker6'));
+ await p.locator('#ndlab .body-choice').waitFor({state:'visible'});
+ assert(await p.locator('#ndlab .parts [data-part]').count()>0);
+ assert(await p.locator('#ndlab .stat').isVisible());
+ assert(await p.locator('#ndlab [data-action=commit]').isVisible());
+ const sixthPending=await p.evaluate(()=>({registered:!!U.maker6,job:designJob('maker6').craft,saved:loadSave().buildings.find(b=>b.craft&&b.craft.i==='maker6').craft,honey:D.res.honey,prior:D.army.maker2}));
+ assert(sixthPending.registered);assert.deepEqual(sixthPending.job,sixthPending.saved);assert.equal(sixthPending.honey,sixth.honey-sixth.price);assert.equal(sixthPending.prior,sixth.prior);
+ await p.screenshot({path:'native71-webgl-troop-sixth.png'});
+ await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.duckReady===true,{},{timeout:60000});
+ const sixthDone=await p.evaluate(()=>{const j=designJob('maker6');if(!j)throw Error('Research lost on reload');j.craft.until=now();finishCrafts(now());writeSave();return {parts:designOf('maker6'),prior:D.army.maker2,job:!!designJob('maker6')};});
+ assert.deepEqual(sixthDone.parts,sixthPending.job.p);assert.equal(sixthDone.prior,sixth.prior);assert.equal(sixthDone.job,false);
+ console.log('PASS sixth troop design starts, editor remains populated, research survives reload, previous army preserved');
  assert.equal(errs.length,0,errs.join('\n'));console.log('PASS air tab persists, aquatic movement converted with design preserved, refit keeps same ID, body, troops, and stored parts; regular air enters assembly');
  }finally{if(b)await b.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1});
