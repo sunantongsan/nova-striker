@@ -7,13 +7,13 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  // Use actual game menus and persistent save, with only a synthetic test building and honey.
  const initial=await p.evaluate(()=>{D.tut=999;D.starterDuck={skip:1,taught:1};if(typeof starterClose==='function')starterClose();D.name=D.name||'QA';D.res.honey=1000000;const home={id:999999,k:'mortar',lv:3,x:MAIN.x+3,y:MAIN.y+3};D.buildings.push(home);selectBuilding(home);return {price:artilleryQuote(home,'durian').price,honey:D.res.honey,lv:home.lv,name:buildingName(home)}});
  assert.match(initial.name,/Bread Artillery|ปืนใหญ่ขนมปัง/);
- await p.locator('#panel .artillery-status').click();await p.screenshot({path:'native71-webgl-ammo-menu.png'});
+ await p.locator('#panel .artillery-status').click();await p.waitForTimeout(350);await p.screenshot({path:'native71-webgl-ammo-menu.png'});
  await p.locator('#sheet .sheet-body button').nth(1).click();
  const queued=await p.evaluate(()=>{const home=D.buildings.find(b=>b.id===999999),saved=loadSave().buildings.find(b=>b.id===home.id);return{honey:D.res.honey,job:home.mortarJob,active:artilleryKind(home),saved:saved.mortarJob,lv:home.lv,repeated:artilleryStart(home,'watermelon')}});
  assert.equal(queued.honey,initial.honey-initial.price);assert.equal(queued.active,'toast');assert.equal(queued.lv,3);assert.equal(queued.job.kind,'durian');assert.deepEqual(queued.job,queued.saved);assert(!queued.repeated);
- await p.screenshot({path:'native71-webgl-ammo-production.png'});
+ await p.waitForTimeout(300);await p.screenshot({path:'native71-webgl-ammo-production.png'});
  const complete=await p.evaluate(()=>{const home=D.buildings.find(b=>b.id===999999),until=home.mortarJob.until;const early=artilleryFinish(home,until-1),done=artilleryFinish(home,until),saved=loadSave().buildings.find(b=>b.id===home.id);const profile=artillerySpec(home);const snap=snapshotBase().layout.find(b=>b.id===home.id);return{early,done,active:artilleryKind(home),saved:saved.mortarAmmo,lv:home.lv,damage:profile.dmg,snapshot:snap.mortarAmmo}});
- assert.deepEqual(complete,{early:false,done:true,active:'durian',saved:'durian',lv:3,damage:75,snapshot:'durian'});await p.screenshot({path:'native71-webgl-ammo-ready.png'});
+ assert.deepEqual(complete,{early:false,done:true,active:'durian',saved:'durian',lv:3,damage:75,snapshot:'durian'});await p.waitForTimeout(1100);await p.screenshot({path:'native71-webgl-ammo-ready.png'});
  await p.evaluate(()=>{closeSheet();selectBuilding(null);D.buildings=D.buildings.filter(b=>b.id!==999999);});
  const start=await p.evaluate(()=>{const original=DuckSpriteBatch.create;DuckSpriteBatch.create=function(c){const x=original(c);window.probeGPU=x;window.softwareGPU=x.stats.software;x.stats.software=false;return x};D.tut=999;D.starterDuck={skip:1,taught:1};if(typeof starterClose==='function')starterClose();D.army.fork=480;enterRaid(15);const mortars=R.buildings.filter(b=>b.k==='mortar');mortars.forEach((b,i)=>b.mortarAmmo=['toast','durian','watermelon'][i%3]);centerCamera(25);return {count:R.army.fork,cam:[cam.x,cam.y,cam.s]}});assert.equal(start.count,480);
  await p.waitForFunction(()=>window.probeGPU&&(window.probeGPU.stats.frames>3||window.probeGPU.failed),{},{timeout:20000});
