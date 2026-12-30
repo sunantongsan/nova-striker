@@ -667,7 +667,7 @@ var B = {
   slingshot:     { name: duckText('หนังสติ๊กยักษ์'),      size: 2, turret: 'slingshot',  hp: 520, res: 'honey', cost: 250, time: 8, kind: 'defense', range: 6.5, dmg: 18, rate: 0.9, shot: 'rock', ground: true, max: [2, 2, 3, 3, 4, 4, 5, 5] },
   boxtower:      { name: duckText('หอกล่องเป็ดยิงไกล'),   size: 2, turret: 'boxtower',   hp: 480, res: 'honey', cost: 1000, time: 15, kind: 'defense', range: 8, dmg: 11, rate: 0.75, shot: 'pebble', ground: true, air: true, unlock: 2, max: [0, 1, 2, 2, 3, 3, 4, 4] },
   carrottower:   { name: duckText('ป้อมแครอตเด้ง'), size: 2, turret: 'carrottower', hp: 490, res: 'honey', cost: 3500, time: 30, kind: 'defense', range: 6, dmg: 20, rate: 1.6, shot: 'carrot', ground: true, unlock: 3, max: [0, 0, 1, 1, 1, 2] },
-  mortar:        { name: duckText('ป้อมเป็ดปิ้งขนมปัง'),  size: 2, turret: 'mortar',     hp: 500, res: 'honey', cost: 6000, time: 40, kind: 'defense', range: 10, minRange: 3, dmg: 30, rate: 4.5, shot: 'toast', splash: 1.5, ground: true, unlock: 3, max: [0, 0, 1, 1, 2, 2, 3, 3] },
+  mortar:        { name: duckText('ป้อมเป็ดปิ้งขนมปัง'),  size: 2, turret: 'mortar',     hp: 500, res: 'honey', cost: 6000, time: 40, kind: 'defense', range: 10, minRange: 3, dmg: 30, rate: 4.5, shot: 'toast', splash: 1.5, ground: true, unlock: 3, max: [0, 0, 1, 1, 2, 2, 2, 2] },
   watergun:      { name: duckText('ป้อมวาฬพ่นฟ้า'), size: 2, turret: 'watergun',  hp: 600, res: 'honey', cost: 22000, time: 60, kind: 'defense', range: 9, dmg: 60, rate: 1, shot: 'water', air: true, unlock: 4, max: [0, 0, 0, 1, 1, 2, 2, 3] },
   chili:         { name: duckText('ป้อมมังกรพริก'),       size: 2, turret: 'chili',      hp: 650, res: 'honey', cost: 40000, time: 90, kind: 'defense', range: 5, dmg: 40, rate: 0.55, shot: 'chili', ground: true, air: true, unlock: 6, max: [0, 0, 0, 0, 0, 1, 1, 2] },
   flamecrew:     { name: duckText('ป้อมเป็ดพ่นไฟ'), size: 2, turret: 'flamecrew', hp: 720, res: 'honey', cost: 32000, time: 90, kind: 'defense', range: 4.2, dmg: 55, rate: 1.15, shot: 'flamefan', ground: true, unlock: 7, max: [0, 0, 0, 0, 0, 0, 1, 1, 2] },
@@ -1105,7 +1105,25 @@ function adoptHoney(d,at){
   d.honeyVersion=1;d.honeyReceipt={refund:refund,stock:Math.floor(stock),at:at};
   return d;
 }
+// Artillery cap: retain the two strongest completed towers; remove only excess mortar IDs.
+function trimMortarTowers(d) {
+  var towers = d.buildings.filter(function(b) { return b.k === 'mortar'; });
+  if (towers.length <= 2) return false;
+  towers.sort(function(a,b) {
+    return (b.lv||0)-(a.lv||0)||((b.up||{}).to||0)-((a.up||{}).to||0)||a.id-b.id;
+  });
+  var removed = new Set(towers.slice(2));
+  var ids = new Set(towers.slice(2).map(function(b) { return b.id; }));
+  d.buildings = d.buildings.filter(function(b) { return !removed.has(b); });
+  var layouts = d.field && d.field.layouts;
+  Object.keys(layouts || {}).forEach(function(k) {
+    var layout = layouts[k];
+    if (layout && Array.isArray(layout.b)) layout.b = layout.b.filter(function(p) { return !ids.has(p[0]); });
+  });
+  return true;
+}
 function migrateSave(d) { // saves from the 24x24 map: move the base to the middle of the bigger one
+  trimMortarTowers(d);
   d.builders = Number.isSafeInteger(d.builders) ? Math.max(2, Math.min(7, d.builders)) : 2;
   d.buildings.forEach(function (b) { if (b.k==='workshop') creditExistingBarn(d,b); });
   // Patch 66 already booked these ETAs. Keep them without passing its global grant to new work.
@@ -10582,6 +10600,11 @@ function boot() {
   if(!savedBase.honeyVersion && loadSave()) {
     try { localStorage.setItem(SAVE_KEY+'.beforeHoney',JSON.stringify(savedBase)); }
     catch(e) {document.body.textContent=duckText('พื้นที่บันทึกไม่พอ');return;}
+    saveMigrated=true;
+  }
+  if (savedBase.buildings.filter(function(b) { return b.k === 'mortar'; }).length > 2) {
+    try { localStorage.setItem(SAVE_KEY+'.beforeMortarCap',JSON.stringify(savedBase)); }
+    catch(e) { document.body.textContent=duckText('พื้นที่บันทึกไม่พอ');return; }
     saveMigrated=true;
   }
   D = migrateSave(savedBase);
