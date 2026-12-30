@@ -1,0 +1,49 @@
+name: Duck Clans native71 manual-camera WebGL validation
+on:
+  push:
+    branches: ['fix/native71-webgl-manual']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: release/duck-clans-71
+          path: native-release
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --check features/duck-base/native71/webgl-render.js && node tests/duck-native71-webgl-render.cjs
+      - run: TZ=UTC npm test
+      - run: node scripts/patch.cjs
+      - name: Stage actual signed native71 patch with baseline assets
+        run: |
+          mkdir -p /tmp/duck-live/assets
+          cp -an native-release/vendor/duck-war/web/assets/. /tmp/duck-live/assets/
+          cp -a native-release/features/duck-base/assets/. /tmp/duck-live/assets/
+          node - <<'NODE'
+          const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto');
+          const m=JSON.parse(fs.readFileSync('patch-dist/patches/duck/native-71/manifest.json'));
+          assert.equal(m.contentVersion,208);
+          for(const f of m.files){const b=fs.readFileSync('patch-dist/objects/'+f.sha256);assert.equal(crypto.createHash('sha256').update(b).digest('hex'),f.sha256);const dest=path.join('/tmp/duck-live',f.path);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,b);}
+          const s=fs.readFileSync('/tmp/duck-live/game.js','utf8');assert(s.includes('Native71 production integration: render only'));assert(!s.includes('window.QA480='));
+          NODE
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/duck-native71-webgl-browser.cjs /tmp/duck-live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native71-webgl-manual-proofs
+          path: native71-webgl-*.png
+          if-no-files-found: ignore
