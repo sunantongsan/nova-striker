@@ -240,7 +240,7 @@ async function stress480(mode){
  console.log('STRESS480 COVERAGE',JSON.stringify({tactics:s.tactics,gaps,movement:s.movement,guards:s.guards,allyPeak:s.peak.allyAttacking||0,stars:s.stats.stars,destroyed:s.stats.destroyed,pct:s.stats.pct,profile:s.profile,performanceGate:s.frames.p95<=33.4&&s.frames.over100ms===0}));
  if(!marchMode&&scenario!=='mixed-raid'){assert.equal(gaps.length,0,'Missing real movement/attack coverage');assert(s.guards.attacking>0,'No real guard attacks');}
  if(match){assert(s.tactics&&s.tactics.bunkers===6,'Bunker system missing');
-  assert.equal(s.tactics.guardGroups.reduce((a,g)=>a+g.housing,0),120);
+  assert.equal(s.tactics.guardGroups.reduce((a,g)=>a+g.housing,0),march?.support80?80:120,'Bunker housing mismatch');
   assert(s.tactics.casts.length>=2,'Too few aids actually cast');
   assert(Object.values(s.tactics.mortar).some(m=>m.rises>0),'Hidden mortar never surfaced');
   if(scenario!=='air')assert(Object.values(s.tactics.mortar).some(m=>m.shots>0),'No real toast shots');
