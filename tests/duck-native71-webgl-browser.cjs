@@ -43,7 +43,41 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  await p.evaluate(()=>{closeSheet();selectBuilding(null);D.buildings=D.buildings.filter(b=>b.id!==999999);});
  const start=await p.evaluate(()=>{const original=DuckSpriteBatch.create;DuckSpriteBatch.create=function(c){const x=original(c);window.probeGPU=x;window.softwareGPU=x.stats.software;x.stats.software=false;return x};D.tut=999;D.starterDuck={skip:1,taught:1};if(typeof starterClose==='function')starterClose();D.army.fork=480;enterRaid(15);const mortars=R.buildings.filter(b=>b.k==='mortar');if(mortars.length>2)throw Error('local raid artillery cap');mortars.forEach((b,i)=>b.mortarAmmo=['toast','durian','watermelon'][i%3]);centerCamera(25);return {count:R.army.fork,cam:[cam.x,cam.y,cam.s]}});assert.equal(start.count,480);
  await p.waitForFunction(()=>window.probeGPU&&(window.probeGPU.stats.frames>3||window.probeGPU.failed),{},{timeout:20000});
- const phases=await p.evaluate(()=>{const towers=R.buildings.filter(b=>breadArtillery(b));if(!towers.length)throw Error('no mortar in actual cat base');const b=towers[0];const before=JSON.stringify(b);const t=R.now||battleClock();const phases=[breadExposure(b,R,t),breadExposure({...b,press:.15},R,t),breadExposure({...b,press:.3},R,t),breadExposure({...b,fire:t},R,t+100),breadExposure({...b,fire:t},R,t+590),breadExposure({...b,fire:t},R,t+820),breadExposure(b,null,t)];if(JSON.stringify(b)!==before)throw Error('tower mutated');return phases});assert.deepEqual(phases,[0,.5,1,1,.5,0,1]);await p.screenshot({path:'native71-webgl-bread-hidden.png'});
+ const phases=await p.evaluate(()=>{const towers=R.buildings.filter(b=>breadArtillery(b));if(!towers.length)throw Error('no mortar in actual cat base');const b=towers[0],before=JSON.stringify(b),t=R.now||battleClock();const phases=[breadExposure(b,R,t),breadExposure({...b,press:.24},R,t),breadExposure({...b,press:.38},R,t),breadExposure({...b,fire:t},R,t+100),breadExposure({...b,fire:t},R,t+510),breadExposure({...b,fire:t},R,t+760),breadExposure(b,null,t),breadLid({...b,press:.05},R,t),breadLid({...b,fire:t},R,t+880)];if(JSON.stringify(b)!==before)throw Error('tower mutated');return phases.map(x=>Math.round(x*100)/100)});assert.deepEqual(phases,[0,.5,1,1,.5,0,0,.5,.5]);await p.screenshot({path:'native71-webgl-bread-hidden.png'});
+ // Exercise the actual Canvas2D tower painter with genuine game art in each owner/attacker state.
+ await p.waitForFunction(()=>{const b=R.buildings.find(b=>breadArtillery(b));return b&&ready(img(levelArt(b.lv,ART.turrets.mortar.stages).file));},{},{timeout:20000});
+ const hatchProof=await p.evaluate(()=>{
+   const old=[ctx,cam,view,R,screen],base=R.buildings.find(b=>breadArtillery(b)),t=10000;
+   const contact=document.createElement('canvas');contact.width=960;contact.height=360;const cg=contact.getContext('2d');
+   const cases=[
+     ['Owner home',null,{},0,true,0],
+     ['Enemy idle',{}, {},0,false,0],
+     ['Open lid',{drill:true},{press:.05},0,true,.5],
+     ['Rise',{drill:true},{press:.24},0,true,1],
+     ['Fire',{replay:true},{fire:t},100,true,1],
+     ['Retract',{replay:true},{fire:t},510,true,1],
+     ['Close lid',{drill:true},{fire:t},880,true,.5],
+     ['Owner concealed',{replay:true},{fire:t},1100,true,0]
+   ],records=[];
+   try{for(let i=0;i<cases.length;i++){
+     const [name,mode,state,age,expectedHatch,expectedLid]=cases[i];
+     const cv=document.createElement('canvas');cv.width=240;cv.height=180;const g=cv.getContext('2d'),calls=[];
+     g.fillStyle='#698e55';g.fillRect(0,0,240,180);
+     ctx=new Proxy(g,{get(o,k){if(k==='drawImage')return (...args)=>{calls.push(args);return o.drawImage(...args);};const v=Reflect.get(o,k,o);return typeof v==='function'?v.bind(o):v;},set(o,k,v){return Reflect.set(o,k,v,o);}});
+     cam=Object.assign({},old[1],{s:46,x:0,y:0});view=Object.assign({},old[2],{w:240,h:180,dpr:1});
+     const b=Object.assign({},base,{fire:0,press:0,cool:0,hp:base.max,dead:false},state);
+     screen=mode?'raid':'home';R=mode?Object.assign({},old[3],mode,{now:t+age,over:false}):null;
+     const c=center(b),p=toScreen(c.x,c.y);cam.x+=120-p.x;cam.y+=122-p.y;
+     drawBuilding(b,mode?R:D);
+     const hatch=calls.some(a=>a[0]===breadHatchFrame(expectedLid)),gun=calls.find(a=>a[0]===img(levelArt(b.lv,ART.turrets.mortar.stages).file)&&a.length===9);
+     records.push({name,hatch,expectedHatch,height:gun?gun[4]:0});
+     const x=i%4*240,y=Math.floor(i/4)*180;cg.drawImage(cv,x,y);cg.font='bold 14px sans-serif';cg.fillStyle='white';cg.fillText(name,x+10,y+20);
+   }}finally{[ctx,cam,view,R,screen]=old;}
+   return {records,png:contact.toDataURL('image/png').split(',')[1]};
+ });
+ for(const r of hatchProof.records)assert.equal(r.hatch,r.expectedHatch,r.name);
+ assert.deepEqual(hatchProof.records.map(r=>r.height),[0,0,0,96,192,96,0,0]);fs.writeFileSync('native71-webgl-bread-hatch-cycle.png',Buffer.from(hatchProof.png,'base64'));
+ console.log('PASS actual mortar painter, owner home and replay/drill cycles, enemy concealment, real sprite crop and cached hatch');
  const pre=await p.evaluate(()=>({stats:window.probeGPU.stats,failed:window.probeGPU.failed,connected:window.probeGPU.layer.isConnected}));console.log('pre',pre);assert(!pre.failed&&pre.connected);
  const deployCount=await p.evaluate(()=>{const cells=[];R.pick='fork';for(let y=.5;y<MAP;y++)for(let x=.5;x<MAP;x++)if(canDeploy(x,y)&&!onWater(x,y))cells.push([x,y]);if(!cells.length)throw Error('no landing');let n=0;for(let i=0;i<480;i++)if(deploy(...cells[i%cells.length]))n++;return n});assert.equal(deployCount,480);
  await p.waitForFunction(()=>R.buildings.some(b=>breadArtillery(b)&&b.fire>0),{},{timeout:45000});await p.screenshot({path:'native71-webgl-bread-firing.png'});await p.waitForTimeout(1200);const after=await p.evaluate(()=>({cam:[cam.x,cam.y,cam.s],deployed:R.deployed,gpu:window.probeGPU.stats,failed:window.probeGPU.failed,err:window.duckError||null}));console.log('after',after);assert.equal(after.deployed,480);assert.deepEqual(after.cam,start.cam);assert(!after.failed);assert(after.gpu.sprites>0);assert(!after.err);assert.equal(await p.locator('#starter-duck').count(),0);await p.screenshot({path:'native71-webgl-raid.png'});
