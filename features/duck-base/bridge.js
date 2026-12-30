@@ -206,6 +206,7 @@ window.addEventListener('focus', syncRaidWakeLock);
     "โรงนาช่างเป็ด": ["Builder’s Barn", "Lumbung Tukang", "Granero del Constructor", "Celeiro do Construtor", "कारीगर का खलिहान", "工匠谷仓", "工匠穀倉", "大工の納屋", "حظيرة البنّاء"],
     "หนังสติ๊กยักษ์": ["Giant Slingshot", "Ketapel Raksasa", "Resortera Gigante", "Estilingue Gigante", "विशाल गुलेल", "巨型弹弓", "巨型彈弓", "巨大パチンコ", "المقلاع العملاق"],
     "หอกล่องเป็ดยิงไกล": ["Lookout Tower", "Menara Pengawas", "Torre Vigía", "Torre de Vigia", "चौकी मीनार", "瞭望塔", "瞭望塔", "見張り塔", "برج المراقبة"],
+    "ปืนใหญ่ขนมปัง": ["Bread Cannon", "Meriam Roti", "Cañón de Pan", "Canhão de Pão", "ब्रेड तोप", "面包大炮", "麵包大砲", "パン大砲", "مدفع الخبز"],
     "ป้อมเป็ดปิ้งขนมปัง": ["Toast Tower", "Menara Roti Bakar", "Torre Tostadora", "Torre Torradeira", "टोस्ट मीनार", "吐司炮塔", "吐司炮塔", "トースト砲台", "برج الخبز المحمص"],
     "ป้อมวาฬพ่นฟ้า": ["Sky Whale", "Paus Langit", "Ballena Celeste", "Baleia Celeste", "आकाशी व्हेल", "喷水飞鲸", "噴水飛鯨", "空吹きクジラ", "حوت السماء"],
     "ป้อมมังกรพริก": ["Chili Dragon", "Naga Cabai", "Dragón de Chile", "Dragão de Pimenta", "मिर्च ड्रैगन", "辣椒火龙", "辣椒火龍", "トウガラシドラゴン", "تنين الفلفل"],
