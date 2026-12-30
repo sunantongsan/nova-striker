@@ -19,7 +19,7 @@ function breadHidden(b) {
   return screen === 'raid' && R && breadExposure(b,R,R.now || battleClock()) === 0;
 }
 function drawBuilding(b, scene) {
-  if (breadArtillery(b) && !b.dead && (scene !== D && screen !== 'raid' || scene === R && breadHidden(b))) return;`);
+  if (breadArtillery(b) && !b.dead && scene === R && breadHidden(b)) return;`);
   replace("if (st.toaster) {\n    var elapsed", "if (st.toaster) {\n    k *= 1.4;\n    var elapsed");
   replace("ctx.drawImage(im, (pose % 3) * cs, Math.floor(pose / 3) * cs, cs, cs, -st.ax * k, -st.ay * k, cs * k, cs * k);", `// Crop the rising sheet at the ground line; no clip(), extra canvas or per-frame readback.
     var exposed = screen === 'raid' && R ? breadExposure(b,R,R.now || battleClock()) : 1;
