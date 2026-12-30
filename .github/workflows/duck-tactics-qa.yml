@@ -1,4 +1,4 @@
-name: 520-body render & artillery QA
+name: WebGL player-wave & full-load Android QA
 on:
   push:
     branches: ['wip/duck-defense-loadout-lab']
@@ -13,15 +13,9 @@ jobs:
       matrix:
         include:
           - api: 35
-            mode: --stressbodies-cache-cap80-land
-          - api: 35
             mode: --stressbodies-webgl-cap80-land
           - api: 35
-            mode: --stressbodies-cache-cap80-air
-          - api: 35
             mode: --stressbodies-webgl-cap80-air
-          - api: 35
-            mode: --stressbodies-cache-cap80-mixed
           - api: 35
             mode: --stressbodies-webgl-cap80-mixed
           - api: 35
@@ -30,6 +24,14 @@ jobs:
             mode: --stressbodies-webgl-clear-cap80-air
           - api: 35
             mode: --stressbodies-webgl-clear-cap80-mixed
+          - api: 35
+            mode: --stressbodies-webgl-cap80-normal-mixed
+          - api: 35
+            mode: --stressbodies-webgl-clear-cap80-normal-mixed
+          - api: 35
+            mode: --stressbodies-webgl-cap80-heavy-mixed
+          - api: 35
+            mode: --stressbodies-webgl-clear-cap80-heavy-mixed
     if: github.ref == 'refs/heads/wip/duck-defense-loadout-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
@@ -52,7 +54,7 @@ jobs:
           ref: 7b1ae3c8d17fb31f4e383e49bb71d00c1c9993b1
           path: island-staging-server
           persist-credentials: false
-      - run: node --test labs/builder-hire-only/rules.test.cjs labs/tactics/rules.test.cjs qa/duck-android/guard-path-opt.test.cjs qa/duck-android/target-scan-opt.test.cjs qa/duck-android/raid-fog-opt.test.cjs qa/duck-android/ai-route-opt.test.cjs qa/duck-android/render-artillery.test.cjs
+      - run: node --test labs/builder-hire-only/rules.test.cjs labs/tactics/rules.test.cjs qa/duck-android/guard-path-opt.test.cjs qa/duck-android/target-scan-opt.test.cjs qa/duck-android/raid-fog-opt.test.cjs qa/duck-android/ai-route-opt.test.cjs qa/duck-android/render-artillery.test.cjs qa/duck-android/wave-policy.test.cjs
       - run: node island-staging-server/scripts/prepare-raid-engine.cjs
       - uses: actions/setup-java@v4
         with:
@@ -96,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [--stressbodies-cache-cap80-mixed, --stressbodies-webgl-cap80-mixed]
+        mode: [--stressbodies-webgl-cap80-mixed, --stressbodies-webgl-cap80-normal-mixed, --stressbodies-webgl-cap80-heavy-mixed]
     if: github.ref == 'refs/heads/wip/duck-defense-loadout-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 30

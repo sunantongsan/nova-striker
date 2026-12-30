@@ -81,7 +81,7 @@
  shotTick=function(){return timed('shotTick',priorShot,this,arguments);};
  function defense(b){return B[b.k].kind==='defense';}
  function stats(){let r=state; if(!r||!R)return null;
-  return {aidPolicy:'contact-first-v1',aidPolicyTrace:r.aidPolicyTrace||[],tactics:DuckTacticsLab.status(),scenario:r.scenario,mapMode:r.mapMode,march:r.march?{...r.march,layout:r.nodeLayout,measure:r.marchMeasure,contactFrames:summary(r.contactFrames)}:null,gpu:r.gpu?{...r.gpu.stats,failed:r.gpu.failed}:null,gpuInitError:r.gpuInitError||null,towerCache:{bakes:r.towerBakes,hits:r.towerHits,bytes:r.towerBytes},mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,raster:r.raster,guardRouteMetrics:R.guardRouteMetrics||null,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
+  return {wave:r.wave?{kind:r.wave.kind,policy:r.wave.policy,events:r.wave.events,deployed:R.deployed,reserve:r.initial.attackBodies-R.deployed,frames:Object.fromEntries(Object.entries(r.wave.frames).map(([k,v])=>[k,summary(v)])),contactFrames:Object.fromEntries(Object.entries(r.wave.contactFrames).map(([k,v])=>[k,summary(v)]))}:null,aidPolicy:'contact-first-v1',aidPolicyTrace:r.aidPolicyTrace||[],tactics:DuckTacticsLab.status(),scenario:r.scenario,mapMode:r.mapMode,march:r.march?{...r.march,layout:r.nodeLayout,measure:r.marchMeasure,contactFrames:summary(r.contactFrames)}:null,gpu:r.gpu?{...r.gpu.stats,failed:r.gpu.failed}:null,gpuInitError:r.gpuInitError||null,towerCache:{bakes:r.towerBakes,hits:r.towerHits,bytes:r.towerBytes},mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,raster:r.raster,guardRouteMetrics:R.guardRouteMetrics||null,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
  function summary(frames){let a=frames.slice().sort((a,b)=>a-b);return{samples:a.length,p50:a[Math.floor(a.length*.5)]||0,p95:a[Math.floor(a.length*.95)]||0,p99:a[Math.floor(a.length*.99)]||0,max:a[a.length-1]||0,over50ms:a.filter(x=>x>50).length,over100ms:a.filter(x=>x>100).length,over250ms:a.filter(x=>x>250).length};}
  function nodeLayout(list,m){
    // Eight connected existing outposts, selected across the full left-to-right
@@ -272,8 +272,29 @@
   if(r.initial.ordinary!==33||r.initial.custom!==3||r.initial.mountSlots!==62||r.initial.customSlots!==12)throw Error('36 tower fixture incomplete');
   if(r.march){if(FIELD_INDEX!==r.march.map)throw Error('Wrong march field');const m=CUR;const u=LANDING_U+4;centerCamera(34,{x:(MAP+u)/2,y:(MAP-u)/2});r.initial.mapSize=m.size;r.initial.nodeLayout=r.nodeLayout;}else overview();return r.initial;
  }
+// QA-only player-like wave policy; never changes army capacity or gameplay.
+ function wavePolicy(kind){
+  if(kind==='normal')return {initial:120,limit:150,chunk:30,interval:7};
+  if(kind==='heavy')return {initial:180,limit:280,chunk:80,interval:5};
+  throw Error('Unknown wave tier '+kind);
+ }
+ function nextWave(policy,alive,queues,allyUsed,turn){
+  const room=Math.max(0,policy.limit-alive);
+  if(!allyUsed&&turn>=2)return room>=80?{ally:true,count:80}:null;
+  // After ground vanguard, prefer air first then alternate the remaining reserve.
+  const preferred=turn%2===0?1:0;
+  for(const i of [preferred,1-preferred]){
+    const count=Math.min(room,policy.chunk,queues[i]||0);
+    if(count>0)return {index:i,count};
+  }
+  if(!allyUsed&&room>=80)return {ally:true,count:80};
+  return null;
+ }
  function deployAll(){
   let r=state,targets=R.buildings.filter(defense),h=center(R.headquarters),start=performance.now();
+  const waveKind=r.march?.wave||null,plans=[];
+  const wave=waveKind?{kind:waveKind,policy:wavePolicy(waveKind),turn:0,next:0,contact:false,events:[],frames:{normal:[],heavy:[],other:[]},contactFrames:{normal:[],heavy:[],other:[]},alive:0}:null;
+  r.wave=wave;
   for(const d of r.designs){
    R.pick=d.key;
    const pts=[];
@@ -289,22 +310,31 @@
    if(!pts.length)throw Error('No legal '+(d.wet?'water':'dry')+' landing for '+d.key);if(r.march)r.marchMeasure.initialLanding.push({key:d.key,wet:pts.some(p=>onWater(p.x,p.y)),cells:pts.length,startingStripOnly:true});
    const preferred=r.pressure?[center(R.nestGuards.nest),...targets.map(center)]:[h],used=new Set();
    const ordered=preferred.map(c=>pts.slice().sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y)));
-   for(let i=0;i<d.count;i++){
-    const list=ordered[i%ordered.length],p=list.find(p=>!used.has(p.x+','+p.y))||list[i%Math.min(12,list.length)];used.add(p.x+','+p.y);
-    R.pick=d.key;if(!deploy(p.x,p.y))throw Error('Real deployment failed '+d.key+' '+i);
-   }
+   plans.push({d,ordered,used,done:0});
   }
+  function drop(plan,count){
+    const d=plan.d;R.pick=d.key;
+    for(let j=0;j<count;j++){
+      const i=plan.done,list=plan.ordered[i%plan.ordered.length];
+      const p=wave?(list.find(p=>!plan.used.has(p.x+','+p.y)&&canDeploy(p.x,p.y))||list.find(p=>canDeploy(p.x,p.y))):(list.find(p=>!plan.used.has(p.x+','+p.y))||list[i%Math.min(12,list.length)]);
+      if(!p)throw Error('No legal reinforcement cell '+d.key);
+      plan.used.add(p.x+','+p.y);if(!deploy(p.x,p.y))throw Error('Real deployment failed '+d.key+' '+i);
+      plan.done++;
+    }
+  }
+  if(wave){if(plans.length!==2||plans[0].d.air||!plans[1].d.air)throw Error('Waves require land and air roster');drop(plans[0],wave.policy.initial);wave.events.push({time:R.aidClock,kind:'ground-vanguard',count:wave.policy.initial,unitMaxHp:R.troops.find(t=>t.side==='duck'&&!t.dead)?.max});wave.alive=wave.policy.initial;wave.next=R.aidClock+wave.policy.interval;}
+  else for(const p of plans)drop(p,p.d.count);
   r.deployMs=performance.now()-start;
-  const total=r.designs.reduce((a,b)=>a+b.count,0);if(R.deployed!==total)throw Error('Incorrect real deployment '+R.deployed);
+  const total=r.designs.reduce((a,b)=>a+b.count,0);if(R.deployed!==(wave?wave.policy.initial:total))throw Error('Incorrect real deployment '+R.deployed);
   let allies=[];
   if(r.bodyStress){
-   if(r.march?.support80){const pts=[];for(let y=.5;y<MAP;y++)for(let x=.5;x<MAP;x++)if(!onWater(x,y)&&landingTile(CUR,x,y)&&canDeploy(x,y))pts.push({x,y});pts.sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y));if(!pts.length||!deployAlly(pts[0].x,pts[0].y))throw Error('80 clan troops did not deploy');allies=R.troops.filter(t=>t.ally);if(allies.length!==80||!R.allyUsed)throw Error('80 clan bodies missing');}
+   if(r.march?.support80&&!wave){const pts=[];for(let y=.5;y<MAP;y++)for(let x=.5;x<MAP;x++)if(!onWater(x,y)&&landingTile(CUR,x,y)&&canDeploy(x,y))pts.push({x,y});pts.sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y));if(!pts.length||!deployAlly(pts[0].x,pts[0].y))throw Error('80 clan troops did not deploy');allies=R.troops.filter(t=>t.ally);if(allies.length!==80||!R.allyUsed)throw Error('80 clan bodies missing');}
    // Force all six shelters to respond at t=0 using temporary proximity probes.
    // The probes are never added to R.troops or counted as attackers; actual original nestGuardTick creates every real defender.
    const oldDucks=R.ducks;
    try{R.ducks=R.nestGuards.groups.map(g=>center(g.nest));nestGuardTick();}finally{R.ducks=oldDucks;}
    if(R.troops.filter(t=>t.guardUnit&&!t.dead).length!==r.guardRoster.length||!R.nestGuards.groups.every(g=>g.out))throw Error('Actual defenders did not spawn');
-   if(R.troops.filter(t=>t.side==='duck'&&!t.dead).length!==total+allies.length||R.deployed!==total+allies.length)throw Error('Actual attackers did not deploy');
+   if(R.troops.filter(t=>t.side==='duck'&&!t.dead).length!==(wave?wave.policy.initial:total)+allies.length||R.deployed!==(wave?wave.policy.initial:total)+allies.length)throw Error('Actual attackers did not deploy');
    r.peak.guardLiving=r.guardRoster.length;
   }else{
   // Deploy the real reinforcement group on one normal dry landing point.
@@ -318,8 +348,27 @@
   r.allyUnits=allies;r.ownUnits=R.troops.filter(t=>t.side==='duck'&&!t.ally);
   r.movement={};for(const d of r.designs)r.movement[d.key]={deployed:r.ownUnits.filter(t=>t.kind===d.key).length,attackers:0,flying:0,water:0,waterDistance:0,distance:0};
   for(const t of r.ownUnits)t.qa480Origin={x:t.x,y:t.y};
-  r.peak.living=total+allies.length;
-  if(r.bodyStress&&R.troops.filter(t=>!t.dead).length!==total+allies.length+r.guardRoster.length)throw Error('Expected all live troop bodies at start');
+  r.peak.living=(wave?wave.policy.initial:total)+allies.length;
+  if(r.bodyStress&&R.troops.filter(t=>!t.dead).length!==(wave?wave.policy.initial:total)+allies.length+r.guardRoster.length)throw Error('Expected all live troop bodies at start');
+  function sendReserve(living){
+    if(!wave||R.over)return;
+    if(R.tacToastTrace?.launched>0||r.active>0||living.some(t=>t.hp<t.max&&t.max>0))wave.contact=true;
+    if(R.aidClock<wave.next||(!wave.contact&&R.aidClock<wave.policy.interval*2&&living.length>0))return;
+    const action=nextWave(wave.policy,living.length,plans.map(p=>p.d.count-p.done),R.allyUsed,wave.turn);
+    if(!action)return;
+    if(action.ally){
+      const pts=[];for(let y=.5;y<MAP;y++)for(let x=.5;x<MAP;x++)if(!onWater(x,y)&&landingTile(CUR,x,y)&&canDeploy(x,y))pts.push({x,y});
+      pts.sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y));
+      if(!pts.length||!deployAlly(pts[0].x,pts[0].y))throw Error('Wave clan deployment failed');
+      r.allyUnits=R.troops.filter(t=>t.ally);if(r.allyUnits.length!==80)throw Error('Wave clan body count');
+    }else{
+      const p=plans[action.index];drop(p,action.count);
+      for(const t of R.troops){if(t.side==='duck'&&!t.ally&&!t.qa480Origin){t.qa480Origin={x:t.x,y:t.y};r.ownUnits.push(t);}}
+      r.movement[p.d.key].deployed=p.done;
+    }
+    wave.events.push({time:R.aidClock,kind:action.ally?'clan':plans[action.index].d.type,count:action.count,aliveBefore:living.length,aliveAfter:living.length+action.count,afterContact:wave.contact});
+    wave.turn++;wave.next=R.aidClock+wave.policy.interval;
+  }
   // QA policy only: keep the original map, roster, recipes, damage, cooldown
   // and legal landing rules. Compare with the prior speed-first run 52341991315.
   // Select visible threats and the actual wounded troop cluster; no hidden
@@ -376,8 +425,8 @@
   let prev=performance.now(),prevCheck=0,previousFollow=0,previousTimeline=0,anchor=null;
   if(r.march){const m=r.ownUnits.reduce((a,t)=>({x:a.x+t.x/r.ownUnits.length,y:a.y+t.y/r.ownUnits.length}),{x:0,y:0});centerCamera(34,m);anchor=m;dirty=true;}
   function observe(now){
-   const f=now-prev;prev=now;if(f>0)r.frames.push(f);
-   if(now-prevCheck>100){prevCheck=now;let living=R.troops.filter(t=>t.side==='duck'&&!t.dead);useAid(living);
+   const f=now-prev;prev=now;if(f>0){r.frames.push(f);if(wave){const n=wave.alive,band=n>=100&&n<=150?'normal':n>=200&&n<=300?'heavy':'other';wave.frames[band].push(f);if(r.active>0)wave.contactFrames[band].push(f);}}
+   if(now-prevCheck>100){prevCheck=now;let living=R.troops.filter(t=>t.side==='duck'&&!t.dead);sendReserve(living);living=R.troops.filter(t=>t.side==='duck'&&!t.dead);if(wave){wave.alive=living.length;r.peak.living=Math.max(r.peak.living,living.length);}useAid(living);
     r.active=Object.values(r.lastFire).filter(x=>now-x<1000).length;
     r.peak.activeTowers=Math.max(r.peak.activeTowers,r.active);r.peak.guardLiving=Math.max(r.peak.guardLiving,R.troops.filter(t=>t.guardUnit&&!t.dead).length);
     r.peak.shots=Math.max(r.peak.shots,R.shots.length);r.peak.fx=Math.max(r.peak.fx,R.fx.length);
