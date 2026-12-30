@@ -1,7 +1,7 @@
-name: Tactical march - underground toast, bunkers, lab (isolated QA)
+name: 480 actual attackers vs 36 towers + 120 actual defenders (isolated QA)
 on:
   push:
-    branches: ['wip/duck-tactics-underground-qa']
+    branches: ['wip/duck-actual-480-bodies-qa']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,14 +13,14 @@ jobs:
       matrix:
         include:
           - api: 35
-            mode: --stresstactics-mixed
+            mode: --stressbodies-mixed
           - api: 35
-            mode: --stresstactics-land
+            mode: --stressbodies-land
           - api: 35
-            mode: --stresstactics-air
+            mode: --stressbodies-air
           - api: 35
-            mode: --stresstactics-water
-    if: github.ref == 'refs/heads/wip/duck-tactics-underground-qa'
+            mode: --stressbodies-water
+    if: github.ref == 'refs/heads/wip/duck-actual-480-bodies-qa'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -86,8 +86,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [--stresstactics-mixed, --stresstactics-land, --stresstactics-air, --stresstactics-water]
-    if: github.ref == 'refs/heads/wip/duck-tactics-underground-qa'
+        mode: [--stressbodies-mixed, --stressbodies-land, --stressbodies-air, --stressbodies-water]
+    if: github.ref == 'refs/heads/wip/duck-actual-480-bodies-qa'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
