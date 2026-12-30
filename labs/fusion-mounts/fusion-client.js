@@ -71,7 +71,7 @@
       var g=c.getContext('2d');g.setTransform(c.width/b.w,0,0,c.height/b.h,0,0);
       fusedPaint(g,a,index,-b.x,-b.y,1);
       cell={img:c,x:b.x,y:b.y,w:b.w,h:b.h,cost:c.width*c.height*4};counts.poses++;
-      while(cache.size&&(bytes+cell.cost>MAX_BYTES||cache.size>=240)){
+      while(cache.size&&(bytes+cell.cost>MAX_BYTES||cache.size>=(raster<1?640:240))){
         var first=cache.keys().next().value;bytes-=cache.get(first).cost;cache.delete(first);counts.evictions++;
       }
       cache.set(key,cell);bytes+=cell.cost;

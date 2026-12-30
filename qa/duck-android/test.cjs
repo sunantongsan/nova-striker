@@ -208,15 +208,19 @@ async function stress480(mode){
  console.log('STRESS480 FIXTURE',JSON.stringify(start));
  await poll(()=>evaluate('QA480.loadArmor()'),90000);
  await pause(750);await screenshot('stress480-'+scenario+'-base');
+ if(gpuMode){const idle=await evaluate('QA480.idleProbe()');console.log('WEBGL IDLE PROBE',JSON.stringify(idle));assert.equal(idle.living,0,'Idle diagnostic must precede deployment');assert(idle.frames.samples===120&&idle.gpu,'Idle GPU diagnostic missing');}
  const deployed=await evaluate('QA480.deployAll()');if(bodyStress){assert.equal(deployed.stats.deployed,march.wave?(march.wave==='normal'?120:180):march.support80?440:480);assert.equal(deployed.peak.guardLiving,march.support80?80:120);assert.equal(deployed.allies.deployed,march.wave?0:march.support80?80:0);assert.equal(deployed.peak.living,deployed.stats.deployed);}else{assert.equal(deployed.stats.deployed,designs.reduce((a,d)=>a+d.count,0)+16);assert.equal(deployed.allies.deployed,16);assert.equal(deployed.allies.housing,120);}
- console.log('STRESS480 DEPLOY',JSON.stringify(deployed));await screenshot('stress480-'+scenario+'-deploy');
+ console.log('STRESS480 DEPLOY',JSON.stringify(deployed));if(!gpuMode)await screenshot('stress480-'+scenario+'-deploy');
  const deadline=Date.now()+Math.ceil(deployed.stats.time*1400)+90000;
  let s=deployed,last=Date.now(),time=deployed.stats.time,shot=false,zoomed=false;
  while(!s.stats.over&&Date.now()<deadline){
-  await pause(2000);s=await evaluate('QA480.stats()');
-  console.log('STRESS480 PROGRESS',JSON.stringify({stats:s.stats,peak:s.peak,rendered:s.rendered,fire:{towers:s.fire.allTowers,original:s.fire.original,custom:s.fire.custom,mountTowers:s.fire.mountTowers,mountSockets:s.fire.mountSockets,customSockets:s.fire.customSockets},frames:s.frames,heavyFrames:s.heavyFrames,art:s.art}));
-  if(!shot&&(s.peak.shots>0||s.fire.allTowers>0)){shot=true;await screenshot('stress480-'+scenario+'-combat');}
-  if(!marchMode&&!zoomed&&s.frames.samples>=100&&s.peak.activeTowers>0&&!s.stats.over){zoomed=true;await evaluate('QA480.focus()');await pause(500);await screenshot('stress480-'+scenario+'-zoom');}
+  await pause(2000);
+  // Avoid sorting every accumulated frame array and reading the GPU framebuffer
+  // during a timed fight. Final full report + base/result screenshots remain.
+  s=await evaluate(gpuMode?'QA480.progress()':'QA480.stats()');
+  console.log('STRESS480 PROGRESS',JSON.stringify(gpuMode?s:{stats:s.stats,peak:s.peak,rendered:s.rendered,fire:{towers:s.fire.allTowers,original:s.fire.original,custom:s.fire.custom,mountTowers:s.fire.mountTowers,mountSockets:s.fire.mountSockets,customSockets:s.fire.customSockets},frames:s.frames,heavyFrames:s.heavyFrames,art:s.art}));
+  if(!gpuMode&&!shot&&(s.peak.shots>0||s.fire.allTowers>0)){shot=true;await screenshot('stress480-'+scenario+'-combat');}
+  if(!marchMode&&!zoomed&&(gpuMode?s.samples:s.frames.samples)>=100&&s.peak.activeTowers>0&&!s.stats.over){zoomed=true;await evaluate('QA480.focus()');await pause(500);await screenshot('stress480-'+scenario+'-zoom');}
   if(s.stats.time<time-.1){time=s.stats.time;last=Date.now();}
   assert(s.stats.over||Date.now()-last<35000,'Battle timer stalled');
  }
@@ -229,7 +233,7 @@ async function stress480(mode){
  assert(s.frames.samples>0&&s.peak.shots>0,'No real combat frame data');if(bodyCandidate){assert(s.art.compactPoses>0,'Compact overview pose raster not exercised');{assert(s.towerCache.hits>0&&s.towerCache.bakes>0,'Tower cache had no reuse');assert(s.towerCache.bytes<=24*1024*1024,'Tower cache memory budget exceeded');}assert(s.guardRouteMetrics&&s.guardRouteMetrics.searched>0,'Guard routing candidate not exercised');assert(s.guardRouteMetrics.guardRouteRequests>0&&s.guardRouteMetrics.guardCandidates>0&&s.guardRouteMetrics.buildingTargetQueries>0,'AI route candidate not exercised');assert(s.guardRouteMetrics.astarCalls>0&&s.guardRouteMetrics.expanded>0,'A* optimized path was not exercised');assert(s.guardRouteMetrics.targetQueries>0&&s.guardRouteMetrics.targetCandidates<s.guardRouteMetrics.targetFull,'Regional targeting did not reduce candidate checks');if(!march.wave||s.peak.living+s.peak.guardLiving>=200)assert(s.raster?.frames>0&&s.raster.minDpr<=.75,'Crowd raster candidate not exercised');assert(s.guardRouteMetrics.fogFrames>0&&s.guardRouteMetrics.fogRevealed>0&&s.guardRouteMetrics.fogRevealed<=s.guardRouteMetrics.fogTotal,'Fog visibility not measured');if(march.revealAll){assert.equal(s.guardRouteMetrics.fogRevealed,s.guardRouteMetrics.fogTotal,'Not all sectors revealed');assert.equal(s.guardRouteMetrics.fogBuildingsSkipped||0,0,'Fog culled buildings in full reveal');assert.equal(s.guardRouteMetrics.fogEnemiesSkipped||0,0,'Fog culled troops in full reveal');}else assert(s.guardRouteMetrics.fogBuildingsSkipped>0,'Fog visibility optimization not exercised');}
  if(gpuMode){
   assert(s.gpu&&!s.gpuInitError,'No WebGL: '+s.gpuInitError);
-  assert(s.gpu.frames>0&&s.gpu.bakedPoses>0&&s.gpu.sprites>0&&s.gpu.drawCalls>0&&s.art.poses>0&&s.art.hits>0,'No real fused WebGL troop/tower work');
+  assert(s.idleProbe?.frames.samples===120&&s.gpu.transform?.hits>0&&s.gpu.surfaceResizes>0,'GPU diagnostics absent');if(bodyCandidate)assert(s.mapCache.terrainHit>0&&s.mapCache.terrainBuild>0,'Static viewport terrain cache was not reused');assert(s.gpu.frames>0&&s.gpu.bakedPoses>0&&s.gpu.sprites>0&&s.gpu.drawCalls>0&&s.art.poses>0&&s.art.hits>0,'No real fused WebGL troop/tower work');
   assert(s.gpu.peakBatch>=10,'Sprite batching not used');
   assert(s.gpu.bytes<=64*1024*1024,'GPU budget exceeded');
   assert(!s.gpu.failed&&s.gpu.fallbacks===0&&s.gpu.contextLosses===0&&s.gpu.errors.length===0,'WebGL fallback / failure '+JSON.stringify(s.gpu));
@@ -237,7 +241,7 @@ async function stress480(mode){
  // Report any movement/attack gaps instead of confusing full placement with
  // actual coverage. These are explicitly checked for pressure scenarios.
  const gaps=[];for(const d of designs){const m=s.movement[d.key];if(!m||(!march?.wave&&m.deployed!==d.count)||m.deployed===0||m.attackers===0||(!d.air&&!d.wet&&m.distance<.5)||(d.air&&!m.flying)||(d.wet&&m.waterDistance<.5))gaps.push(d.type);}
- console.log('STRESS480 COVERAGE',JSON.stringify({tactics:s.tactics,gaps,movement:s.movement,guards:s.guards,allyPeak:s.peak.allyAttacking||0,stars:s.stats.stars,destroyed:s.stats.destroyed,pct:s.stats.pct,profile:s.profile,performanceGate:s.frames.p95<=(march?.wave==='normal'?16.8:33.4)&&s.frames.over100ms===0,wave:s.wave}));
+ console.log('STRESS480 COVERAGE',JSON.stringify({tactics:s.tactics,gaps,movement:s.movement,guards:s.guards,allyPeak:s.peak.allyAttacking||0,stars:s.stats.stars,destroyed:s.stats.destroyed,pct:s.stats.pct,profile:s.profile,performanceGate:s.frames.p95<=(march?.wave==='normal'?16.8:33.4)+1e-6&&s.frames.over100ms===0,wave:s.wave}));
  if(!marchMode&&scenario!=='mixed-raid'){assert.equal(gaps.length,0,'Missing real movement/attack coverage');assert(s.guards.attacking>0,'No real guard attacks');}
  if(match){assert(s.tactics&&s.tactics.bunkers===6,'Bunker system missing');
   assert.equal(s.tactics.guardGroups.reduce((a,g)=>a+g.housing,0),march?.support80?80:120,'Bunker housing mismatch');
@@ -253,7 +257,7 @@ async function stress480(mode){
  assert(s.art.cacheBytes<=24*1024*1024,'Art pose cache exceeded 24 MiB');
  // Losing the fight is valid. Keep the actual frame-time gate separate from functional checks.
  await returnHome();
- if(bodyCandidate&&march.noNaval){const limit=march.wave==='normal'?16.8:33.4;assert(s.frames.p95<=limit&&s.frames.over100ms===0,'Full-battle performance gate failed: '+JSON.stringify(s.frames));if(march.wave){const b=s.wave.frames[march.wave];assert(b.p95<=limit&&b.over100ms===0,'Concurrent wave performance gate failed: '+JSON.stringify(b));const c=s.wave.contactFrames[march.wave];assert(c.p95<=limit&&c.over100ms===0,'Concurrent contact gate failed: '+JSON.stringify(c));}}
+ if(bodyCandidate&&march.noNaval){const limit=march.wave==='normal'?16.8:33.4;assert(s.frames.p95<=limit+1e-6&&s.frames.over100ms===0,'Full-battle performance gate failed: '+JSON.stringify(s.frames));if(march.wave){const b=s.wave.frames[march.wave];assert(b.p95<=limit+1e-6&&b.over100ms===0,'Concurrent wave performance gate failed: '+JSON.stringify(b));const c=s.wave.contactFrames[march.wave];assert(c.p95<=limit+1e-6&&c.over100ms===0,'Concurrent contact gate failed: '+JSON.stringify(c));}}
 }
 
 

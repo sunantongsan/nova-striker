@@ -27,7 +27,13 @@ adb install "$work/qa.apk"
 adb shell getprop ro.build.version.release
 adb shell dumpsys webviewupdate | sed -n '1,20p'
 echo "ANDROID TEST MODE: ${QA_MODE:-}"
-if ! node qa/duck-android/test.cjs android ${QA_MODE:-}; then
+mkdir -p "${SHOTS:-/tmp/duck-shots}"
+{ lscpu; free -m; adb shell getprop ro.hardware.egl; adb shell getprop ro.hardware.vulkan; adb shell dumpsys SurfaceFlinger | grep -E 'GLES:|Vulkan|RenderEngine' | head -30; } >"${SHOTS:-/tmp/duck-shots}/device-renderer.txt" 2>&1 || true
+rc=0
+node qa/duck-android/test.cjs android ${QA_MODE:-} || rc=$?
+adb shell dumpsys gfxinfo com.sunantongsan.duckclans.qa framestats >"${SHOTS:-/tmp/duck-shots}/android-gfxinfo.txt" 2>&1 || true
+adb shell dumpsys meminfo com.sunantongsan.duckclans.qa >"${SHOTS:-/tmp/duck-shots}/android-meminfo.txt" 2>&1 || true
+if [ "$rc" -ne 0 ]; then
   mkdir -p "${SHOTS:-/tmp/duck-shots}"
   adb logcat -d -t 800 >"${SHOTS:-/tmp/duck-shots}/android-failure-logcat.txt" 2>&1 || true
   adb exec-out screencap -p >"${SHOTS:-/tmp/duck-shots}/android-failure.png" 2>/dev/null || true

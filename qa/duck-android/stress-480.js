@@ -16,13 +16,40 @@
  // Stage-only inclusive CPU profiling, sampled by calls. Nested timings must
  // not be summed as independent time. GPU/raster stalls are not measured.
  function timed(label,fn,self,args){const r=state; if(!r||R!==r.raid)return fn.apply(self,args);
-   const start=performance.now();try{return fn.apply(self,args);}finally{const delta=performance.now()-start;const p=r.profile[label]||(r.profile[label]={calls:0,ms:0,max:0});p.calls++;p.ms+=delta;p.max=Math.max(p.max,delta);}}
+   // Keep exact whole-frame/AI timings; sample hot per-object calls to avoid
+   // benchmark instrumentation itself becoming a CPU/GC workload.
+   const p=r.profile[label]||(r.profile[label]={calls:0,samples:0,ms:0,max:0,sampleEvery:/^(raidTick|drawScene|drawGround|drawOverlay|makeField|gpuBegin|gpuEnd|qaObserve)$/.test(label)?1:16});
+   p.calls++;if((p.calls-1)%p.sampleEvery!==0)return fn.apply(self,args);
+   const start=performance.now();try{return fn.apply(self,args);}finally{const delta=performance.now()-start;p.samples++;p.ms+=delta;p.max=Math.max(p.max,delta);}}
  const priorRaid=raidTick,priorPath=searchPath,priorDrawTroop=drawTroop,priorTroop=troopTick,priorShot=shotTick;
  // Offline candidate: lower only the world raster at heavy contact. CSS view, camera,
  // HUD, sprites, troops and combat simulation remain unchanged. Hysteresis avoids thrash.
  const priorFit=fit;let rasterReduced=false;
- fit=function(){priorFit.apply(this,arguments);if(!rasterReduced||screen!=='raid'||!R||R.over||R.online)return;const d=Math.min(view.dpr,.75);view.dpr=d;const w=Math.round(view.w*d),h=Math.round(view.h*d);if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;dirty=true;};
- function crowdRaster(r){if(!r||R!==r.raid||screen!=='raid'||!R||R.over||R.online)return;const live=R.ducks?R.ducks.length+R.cats.length:R.troops.length;const reduced=!!R.bodyPerfCandidate&&live>=(rasterReduced?140:200);if(reduced!==rasterReduced){rasterReduced=reduced;fit();}if(reduced){r.raster.frames++;r.raster.minDpr=Math.min(r.raster.minDpr,view.dpr);}}
+ function fixedOverview(r){return !!(r&&R===r.raid&&R.bodyPerfCandidate&&!R.online&&screen==='raid'&&!R.over&&r.mapMode==='webgl'&&cam.s<=(rasterReduced?48:40));}
+ function fitOverview(r){
+   const d=Math.min(.75,window.devicePixelRatio||1),w=canvas.clientWidth,h=canvas.clientHeight,bw=Math.round(w*d),bh=Math.round(h*d);
+   view.w=w;view.h=h;view.dpr=d;
+   if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;r.raster.resizes=(r.raster.resizes||0)+1;dirty=true;}
+   if(cameraFrame){cameraFrame=null;canvas.style.transform='';}
+ }
+ fit=function(){const r=state;if(fixedOverview(r)){rasterReduced=true;fitOverview(r);return;}
+   priorFit.apply(this,arguments);if(r&&r.mapMode==='webgl'){rasterReduced=false;return;}
+   if(!rasterReduced||screen!=='raid'||!R||R.over||R.online)return;const d=Math.min(view.dpr,.75);view.dpr=d;const w=Math.round(view.w*d),h=Math.round(view.h*d);if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;dirty=true;
+ };
+ function crowdRaster(r){
+   if(!r||R!==r.raid||screen!=='raid'||!R||R.over||R.online)return;
+   const live=R.ducks?R.ducks.length+R.cats.length:R.troops.length;
+   const reduced=r.mapMode==='webgl'?fixedOverview(r):!!R.bodyPerfCandidate&&live>=(rasterReduced?140:200);
+   if(reduced!==rasterReduced){rasterReduced=reduced;if(reduced&&r.mapMode==='webgl')fitOverview(r);else fit();}
+   if(reduced&&r.mapMode==='webgl'&&(view.dpr!==Math.min(.75,window.devicePixelRatio||1)||canvas.width!==Math.round(view.w*Math.min(.75,window.devicePixelRatio||1))||canvas.height!==Math.round(view.h*Math.min(.75,window.devicePixelRatio||1))))fitOverview(r);
+   if(reduced){r.raster.frames++;r.raster.minDpr=Math.min(r.raster.minDpr,view.dpr);}
+ }
+ // Profile non-troop systems too, including HUD, audio and ground effects.
+ function profileFunction(label,fn){return function(){return timed(label,fn,this,arguments);};}
+ separate=profileFunction('separate',separate);tickAid=profileFunction('tickAid',tickAid);
+ raidHud=profileFunction('raidHud',raidHud);sfx=profileFunction('sfx',sfx);
+ drawFieldMarks=profileFunction('drawFieldMarks',drawFieldMarks);drawPuddles=profileFunction('drawPuddles',drawPuddles);
+ drawAidZones=profileFunction('drawAidZones',drawAidZones);drawSmoke=profileFunction('drawSmoke',drawSmoke);
  const priorField=makeField,priorFindPath=findPath;makeField=function(){return timed('makeField',priorField,this,arguments);};findPath=function(){return timed('findPath',priorFindPath,this,arguments);};
  const priorGround=drawGround,priorOverlay=drawLandOverlays,priorDrawBuilding=drawBuilding,priorDrawShot=drawShot,priorDrawFx=drawFx;
  drawBuilding=function(){return timed('drawBuilding',priorDrawBuilding,this,arguments);};
@@ -49,15 +76,18 @@
        // Render the original map overview only, never request zoom-detail tiles
        // during the fight. Keep actual terrain/water geometry and landing overlay.
        const art=CUR.art?landArt(CUR.art):null;
-       if(art){
-         const mid=toScreen(MAP/2,MAP/2),s=cam.s,w=LAND_WIDE*s,h=LAND_TALL*s;
-         ctx.fillStyle=CUR.sky;ctx.fillRect(0,0,view.w,view.h);
-         if(art.whole.ok)ctx.drawImage(art.whole,mid.x-w/2,mid.y-h/2,w,h);
-       }else{
-         const theme=groundTheme(),o=landSmall(theme),q=cam.s/o.s,ox=view.w/2+cam.x,oy=view.h/2+cam.y;
-         ctx.fillStyle=CUR.sky||GROUNDS[theme].outer[1];ctx.fillRect(0,0,view.w,view.h);
-         ctx.drawImage(o.cv,ox+o.x*q,oy+o.y*q,o.cv.width*q,o.cv.height*q);
+       function terrain(){
+         if(art){
+           const mid=toScreen(MAP/2,MAP/2),s=cam.s,w=LAND_WIDE*s,h=LAND_TALL*s;
+           ctx.fillStyle=CUR.sky;ctx.fillRect(0,0,view.w,view.h);
+           if(art.whole.ok)ctx.drawImage(art.whole,mid.x-w/2,mid.y-h/2,w,h);
+         }else{
+           const theme=groundTheme(),o=landSmall(theme),q=cam.s/o.s,ox=view.w/2+cam.x,oy=view.h/2+cam.y;
+           ctx.fillStyle=CUR.sky||GROUNDS[theme].outer[1];ctx.fillRect(0,0,view.w,view.h);
+           ctx.drawImage(o.cv,ox+o.x*q,oy+o.y*q,o.cv.width*q,o.cv.height*q);
+         }
        }
+       if(r.mapMode==='webgl'&&r.bodyStress){const key=[FIELD_INDEX,groundTheme(),view.dpr,view.w,view.h,cam.x,cam.y,cam.s,art?.whole?.ok,art?.whole?.dec].join('|');surface(r,'terrain',key,terrain);}else terrain();
        timed('drawOverlay',priorOverlay,null,[]);
      },this,[]);
    }
@@ -80,8 +110,12 @@
  troopTick=function(){return timed('troopTick',priorTroop,this,arguments);};
  shotTick=function(){return timed('shotTick',priorShot,this,arguments);};
  function defense(b){return B[b.k].kind==='defense';}
+ function idleProbe(){const r=state;if(!r||R!==r.raid||R.deployed)throw Error('Idle probe requires undeployed battle');const frames=[];let prev=null;
+   return new Promise(resolve=>{function sample(t){if(prev!==null)frames.push(t-prev);prev=t;if(frames.length<120)requestAnimationFrame(sample);else{r.idleProbe={frames:summary(frames),living:R.troops.filter(x=>!x.dead).length,canvas:[canvas.width,canvas.height],dpr:view.dpr,gpu:r.gpu?.stats.renderer||null};resolve(r.idleProbe);}}requestAnimationFrame(sample);});
+ }
+ function progress(){const r=state;if(!r||!R)return null;return {stats:{over:R.over,time:R.time,deployed:R.deployed},peak:r.peak,rendered:Object.keys(r.drawn).length,samples:r.frames.length,active:r.active||0};}
  function stats(){let r=state; if(!r||!R)return null;
-  return {wave:r.wave?{kind:r.wave.kind,policy:r.wave.policy,events:r.wave.events,deployed:R.deployed,reserve:r.initial.attackBodies-R.deployed,frames:Object.fromEntries(Object.entries(r.wave.frames).map(([k,v])=>[k,summary(v)])),contactFrames:Object.fromEntries(Object.entries(r.wave.contactFrames).map(([k,v])=>[k,summary(v)]))}:null,aidPolicy:'contact-first-v1',aidPolicyTrace:r.aidPolicyTrace||[],tactics:DuckTacticsLab.status(),scenario:r.scenario,mapMode:r.mapMode,march:r.march?{...r.march,layout:r.nodeLayout,measure:r.marchMeasure,contactFrames:summary(r.contactFrames)}:null,gpu:r.gpu?{...r.gpu.stats,failed:r.gpu.failed}:null,gpuInitError:r.gpuInitError||null,towerCache:{bakes:r.towerBakes,hits:r.towerHits,bytes:r.towerBytes},mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,raster:r.raster,guardRouteMetrics:R.guardRouteMetrics||null,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
+  return {idleProbe:r.idleProbe||null,cpuProfileSampling:'exact frame and AI; per-entity samples are not summed or extrapolated',wave:r.wave?{kind:r.wave.kind,policy:r.wave.policy,events:r.wave.events,deployed:R.deployed,reserve:r.initial.attackBodies-R.deployed,frames:Object.fromEntries(Object.entries(r.wave.frames).map(([k,v])=>[k,summary(v)])),contactFrames:Object.fromEntries(Object.entries(r.wave.contactFrames).map(([k,v])=>[k,summary(v)]))}:null,aidPolicy:'contact-first-v1',aidPolicyTrace:r.aidPolicyTrace||[],tactics:DuckTacticsLab.status(),scenario:r.scenario,mapMode:r.mapMode,march:r.march?{...r.march,layout:r.nodeLayout,measure:r.marchMeasure,contactFrames:summary(r.contactFrames)}:null,gpu:r.gpu?{...r.gpu.stats,failed:r.gpu.failed}:null,gpuInitError:r.gpuInitError||null,towerCache:{bakes:r.towerBakes,hits:r.towerHits,bytes:r.towerBytes},mapCache:{terrainBuild:r.mapCache.terrainBuild||0,terrainHit:r.mapCache.terrainHit||0,overlayBuild:r.mapCache.overlayBuild||0,overlayHit:r.mapCache.overlayHit||0,bytes:['terrain','overlay'].reduce((n,k)=>n+(r.mapCache[k]?.cv.width||0)*(r.mapCache[k]?.cv.height||0)*4,0)},profile:r.profile,raster:r.raster,guardRouteMetrics:R.guardRouteMetrics||null,stats:QA.status(),initial:r.initial,peak:r.peak,movement:r.movement||{},allies:{housing:r.allyRoster.reduce((a,g)=>a+U[g.k].space,0),roster:r.allyRoster.length,used:!!R.allyUsed,deployed:r.allyUnits?.length||0,alive:r.allyUnits?.filter(t=>!t.dead).length||0},guards:{roster:r.guardRoster.length,housing:r.guardRoster.reduce((a,g)=>a+U[g.k].space,0),activated:!!R.nestGuards?.out,observed:Object.keys(r.guardSeen).length,attacking:Object.keys(r.guardAttacks).length,attackEvents:Object.values(r.guardAttacks).reduce((a,b)=>a+b,0),perUnit:r.guardAttacks},fire:{original:Object.keys(r.original).length,custom:Object.keys(r.custom).length,mountTowers:Object.keys(r.mount).length,mountSockets:Object.values(r.mount).reduce((a,x)=>a+Object.keys(x).length,0),customSockets:Object.values(r.custom).reduce((a,x)=>a+Object.keys(x).length,0),allTowers:new Set([...Object.keys(r.original),...Object.keys(r.custom),...Object.keys(r.mount)]).size,mountWeaponIds:[...new Set(Object.values(r.mount).flatMap(Object.keys))].sort((a,b)=>+a-+b),originalPerTower:r.original,customPerTower:r.custom,mountPerTower:r.mount},rendered:Object.keys(r.drawn).length,art:FusionLab.stats(),frames:summary(r.frames),heavyFrames:summary(r.heavyFrames),deployMs:r.deployMs,errors:r.errors};}
  function summary(frames){let a=frames.slice().sort((a,b)=>a-b);return{samples:a.length,p50:a[Math.floor(a.length*.5)]||0,p95:a[Math.floor(a.length*.95)]||0,p99:a[Math.floor(a.length*.99)]||0,max:a[a.length-1]||0,over50ms:a.filter(x=>x>50).length,over100ms:a.filter(x=>x>100).length,over250ms:a.filter(x=>x>250).length};}
  function nodeLayout(list,m){
    // Eight connected existing outposts, selected across the full left-to-right
@@ -218,7 +252,7 @@
    if(!used)rawDraw.apply(this,arguments);
    if(active){r.drawn[b.id]=true;r.drawCount++;}
  };
- drawScene=function(){if(state&&R===state.raid&&screen==='raid'){state.drawCount=0;crowdRaster(state);timed('drawScene',rawScene,this,arguments);state.peak.visible=Math.max(state.peak.visible,state.drawCount);if(state.march&&R.started&&!R.over){const m=state.marchMeasure;m.visibleSum+=state.drawCount;m.visibleFrames++;m.visiblePeak=Math.max(m.visiblePeak,state.drawCount);}return;}return rawScene.apply(this,arguments);};
+ drawScene=function(){if(state&&R===state.raid&&screen==='raid'){state.drawCount=0;if(state.mapMode!=='webgl')crowdRaster(state);timed('drawScene',rawScene,this,arguments);state.peak.visible=Math.max(state.peak.visible,state.drawCount);if(state.march&&R.started&&!R.over){const m=state.marchMeasure;m.visibleSum+=state.drawCount;m.visibleFrames++;m.visiblePeak=Math.max(m.visiblePeak,state.drawCount);}return;}return rawScene.apply(this,arguments);};
  function overview(){const b=layoutBounds(R.buildings),z=Math.min(view.w/(b.right-b.left+8),view.h/(b.bottom-b.top+8));cam.s=z;cam.x=-(b.left+b.right)/2*z;cam.y=-(b.top+b.bottom-3)/2*z;dirty=true;}
  function focus(){let a=R.troops.filter(t=>t.side==='duck'&&!t.dead);if(!a.length)return;let m=a.reduce((p,t)=>({x:p.x+t.x/a.length,y:p.y+t.y/a.length}),{x:0,y:0});centerCamera(34,m);dirty=true;}
  function loadArmor(){ // Load real assets before deployment. This is read-only.
@@ -426,7 +460,7 @@
   if(r.march){const m=r.ownUnits.reduce((a,t)=>({x:a.x+t.x/r.ownUnits.length,y:a.y+t.y/r.ownUnits.length}),{x:0,y:0});centerCamera(34,m);anchor=m;dirty=true;}
   function observe(now){
    const f=now-prev;prev=now;if(f>0){r.frames.push(f);if(wave){const n=wave.alive,band=n>=100&&n<=150?'normal':n>=200&&n<=300?'heavy':'other';wave.frames[band].push(f);if(r.active>0)wave.contactFrames[band].push(f);}}
-   if(now-prevCheck>100){prevCheck=now;let living=R.troops.filter(t=>t.side==='duck'&&!t.dead);sendReserve(living);living=R.troops.filter(t=>t.side==='duck'&&!t.dead);if(wave){wave.alive=living.length;r.peak.living=Math.max(r.peak.living,living.length);}useAid(living);
+   if(now-prevCheck>100){const qaStart=performance.now();prevCheck=now;let living=R.troops.filter(t=>t.side==='duck'&&!t.dead);sendReserve(living);living=R.troops.filter(t=>t.side==='duck'&&!t.dead);if(wave){wave.alive=living.length;r.peak.living=Math.max(r.peak.living,living.length);}useAid(living);
     r.active=Object.values(r.lastFire).filter(x=>now-x<1000).length;
     r.peak.activeTowers=Math.max(r.peak.activeTowers,r.active);r.peak.guardLiving=Math.max(r.peak.guardLiving,R.troops.filter(t=>t.guardUnit&&!t.dead).length);
     r.peak.shots=Math.max(r.peak.shots,R.shots.length);r.peak.fx=Math.max(r.peak.fx,R.fx.length);
@@ -448,6 +482,7 @@
       q.water=Math.max(q.water,units.filter(t=>!t.dead&&t.swim&&onWater(t.x,t.y)).length);
       for(const t of units){const dist=Math.hypot(t.x-t.qa480Origin.x,t.y-t.qa480Origin.y);q.distance=Math.max(q.distance,dist);if(t.swim&&onWater(t.x,t.y))q.waterDistance=Math.max(q.waterDistance,dist);}
     }
+    const elapsed=performance.now()-qaStart,pr=r.profile.qaObserve||(r.profile.qaObserve={calls:0,samples:0,ms:0,max:0,sampleEvery:1});pr.calls++;pr.samples++;pr.ms+=elapsed;pr.max=Math.max(pr.max,elapsed);
    }
    if(r.active>=10&&f>0)r.heavyFrames.push(f);if(r.march&&r.active>0&&f>0)r.contactFrames.push(f);
    if(!R.over&&R===r.raid)requestAnimationFrame(observe);
@@ -458,19 +493,19 @@
  const baseScene=drawScene,baseGround=drawGround;
  function normalLayer(fn,target){return function(){const r=state;if(!r||!r.gpu||ctx!==r.gpu.proxy)return fn.apply(this,arguments);
    const old=ctx;ctx=target==='ground'?r.nativeCtx:r.gpu.overlay;
-   try{ctx.setTransform(view.dpr,0,0,view.dpr,0,0);return fn.apply(this,arguments);}finally{ctx=old;}
+   try{ctx.setTransform(view.dpr,0,0,view.dpr,0,0);return fn.apply(this,arguments);}finally{ctx=old;r.gpu.invalidateTransform();}
  };}
  drawGround=normalLayer(baseGround,'ground');
  // The fog belongs behind sprites, not on the effect overlay in the GPU trial.
  if(typeof paintRaidFog==='function')paintRaidFog=normalLayer(paintRaidFog,'ground');
- drawFieldMarks=normalLayer(drawFieldMarks,'ground');drawAidZones=normalLayer(drawAidZones,'ground');
+ drawFieldMarks=normalLayer(drawFieldMarks,'ground');drawPuddles=normalLayer(drawPuddles,'ground');drawAidZones=normalLayer(drawAidZones,'ground');
  drawShot=normalLayer(drawShot,'overlay');drawFx=normalLayer(drawFx,'overlay');
  drawSmoke=normalLayer(drawSmoke,'overlay');drawKingStream=normalLayer(drawKingStream,'overlay');drawParts=normalLayer(drawParts,'overlay');
  const bakedMaker=battleMaker;
  battleMaker=function(a,index,k){
    const r=state;if(!r||!r.gpu||ctx!==r.gpu.proxy||r.gpu.failed)return bakedMaker.apply(this,arguments);
    // Use the original fused, immutable per-pose canvas cache, rather than issuing a sprite per equipment part.
-   if(!modelReady(a,false))return bakedMaker.apply(this,arguments);
+   // The immutable fused pose cache checks asset readiness only on misses.
    r.gpu.stats.bakedPoses=(r.gpu.stats.bakedPoses||0)+1;return bakedMaker.apply(this,arguments);
  };
  drawScene=function(){
@@ -481,11 +516,11 @@
    if(!r.gpu&&!r.gpuInitError){
      try{r.gpu=DuckSpriteBatch.create(canvas);}catch(e){r.gpuInitError=String(e);}
    }
-   if(!r.gpu||!r.gpu.begin())return baseScene.apply(this,arguments);
+   crowdRaster(r);if(!r.gpu||!timed('gpuBegin',r.gpu.begin,r.gpu,[]))return baseScene.apply(this,arguments);
    const native=ctx;r.nativeCtx=native;ctx=r.gpu.proxy;
-   try{return baseScene.apply(this,arguments);}finally{ctx=native;r.gpu.end();}
+   try{return baseScene.apply(this,arguments);}finally{ctx=native;timed('gpuEnd',r.gpu.end,r.gpu,[]);}
  };
- window.QA480={open,loadArmor,deployAll,overview,focus,stats};
+ window.QA480={open,loadArmor,deployAll,overview,focus,stats,progress,idleProbe};
 
 })();
 

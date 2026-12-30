@@ -1,4 +1,4 @@
-name: WebGL player-wave & full-load Android QA
+name: WebGL Android renderer diagnosis & three-tier QA
 on:
   push:
     branches: ['wip/duck-defense-loadout-lab']
@@ -54,7 +54,7 @@ jobs:
           ref: 7b1ae3c8d17fb31f4e383e49bb71d00c1c9993b1
           path: island-staging-server
           persist-credentials: false
-      - run: node --test labs/builder-hire-only/rules.test.cjs labs/tactics/rules.test.cjs qa/duck-android/guard-path-opt.test.cjs qa/duck-android/target-scan-opt.test.cjs qa/duck-android/raid-fog-opt.test.cjs qa/duck-android/ai-route-opt.test.cjs qa/duck-android/render-artillery.test.cjs qa/duck-android/wave-policy.test.cjs
+      - run: node --test labs/builder-hire-only/rules.test.cjs labs/tactics/rules.test.cjs qa/duck-android/guard-path-opt.test.cjs qa/duck-android/target-scan-opt.test.cjs qa/duck-android/raid-fog-opt.test.cjs qa/duck-android/ai-route-opt.test.cjs qa/duck-android/render-artillery.test.cjs qa/duck-android/wave-policy.test.cjs qa/duck-android/gpu-render-opt.test.cjs
       - run: node island-staging-server/scripts/prepare-raid-engine.cjs
       - uses: actions/setup-java@v4
         with:

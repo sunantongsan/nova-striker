@@ -3,12 +3,18 @@
 (function(global){
 'use strict';
 const MAX_PAGES=4,MAX_QUADS=4096,STRIDE=6;
+// Numeric Canvas transforms are already known; avoid a DOMMatrix allocation
+// for every sprite. Unknown transforms/restores invalidate and read native once.
+function trackedTransform(g){
+ let m=null,reads=0,hits=0;
+ return {invalidate(){m=null;},set(args){m=args.length===6&&args.every(Number.isFinite)?{a:args[0],b:args[1],c:args[2],d:args[3],e:args[4],f:args[5]}:null;},get(){if(m){hits++;return m;}reads++;return m=g.getTransform();},stats(){return {reads,hits};}};
+}
 function create(world,options){
   const layer=document.createElement('canvas'),overlay=document.createElement('canvas');
   for(const c of [layer,overlay])c.style.cssText='position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none;';
   const gl=layer.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});
   if(!gl)throw Error('WebGL unavailable');
-  const g=overlay.getContext('2d'),scratch=document.createElement('canvas'),sg=scratch.getContext('2d');
+  const g=overlay.getContext('2d'),scratch=document.createElement('canvas'),sg=scratch.getContext('2d'),matrix=trackedTransform(g);
   const size=Math.min(options?.pageSize||2048,2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
   if(size<128||gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<MAX_PAGES)throw Error('Insufficient texture capacity');
   const info=gl.getExtension('WEBGL_debug_renderer_info');
@@ -28,7 +34,7 @@ function create(world,options){
   const res=gl.getUniformLocation(p,'uSize');
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-  const pages=[],cache=new WeakMap();let count=0,failed=false,active=false;
+  const pages=[],cache=new WeakMap();let count=0,failed=false,active=false,shown=false;
   // Each page allocated lazily at 16 MiB max. All samplers are complete at all
   // times (unallocated texture slots use a transparent 1x1 placeholder).
   const blank=gl.createTexture();
@@ -60,7 +66,8 @@ function create(world,options){
     const key=[sx,sy,sw,sh,w,h].join(','),old=map.get(key);
     if(old&&old.generation===pages[old.id].generation){stats.hits++;pages[old.id].used=stats.frames;return old;}
     const a=allocate(w+2,h+2);if(!a)return null;
-    scratch.width=w;scratch.height=h;sg.drawImage(im,sx,sy,sw,sh,0,0,w,h);
+    // Do not reallocate/reset the scratch backing store on every same-size upload.
+    if(scratch.width!==w)scratch.width=w;if(scratch.height!==h)scratch.height=h;sg.clearRect(0,0,w,h);sg.drawImage(im,sx,sy,sw,sh,0,0,w,h);
     gl.activeTexture(gl.TEXTURE0+a.q.id);gl.bindTexture(gl.TEXTURE_2D,a.q.t);
     gl.texSubImage2D(gl.TEXTURE_2D,0,a.x+1,a.y+1,gl.RGBA,gl.UNSIGNED_BYTE,scratch);
     const r={id:a.q.id,generation:a.q.generation,u0:(a.x+1.5)/size,v0:(a.y+1.5)/size,u1:(a.x+w+.5)/size,v1:(a.y+h+.5)/size};
@@ -81,7 +88,7 @@ function create(world,options){
     // Clip source rect and adjust destination like Canvas2D.
     const cx=Math.max(0,sx),cy=Math.max(0,sy),ex=Math.min(iw,sx+sw),ey=Math.min(ih,sy+sh);if(ex<=cx||ey<=cy)return;
     dx+=(cx-sx)*dw/sw;dy+=(cy-sy)*dh/sh;dw*= (ex-cx)/sw;dh*= (ey-cy)/sh;sx=cx;sy=cy;sw=ex-cx;sh=ey-cy;
-    const m=g.getTransform(),x0=m.a*dx+m.c*dy+m.e,y0=m.b*dx+m.d*dy+m.f,x1=x0+m.a*dw,y1=y0+m.b*dw,x2=x0+m.c*dh,y2=y0+m.d*dh,x3=x1+m.c*dh,y3=y1+m.d*dh;
+    const m=matrix.get(),x0=m.a*dx+m.c*dy+m.e,y0=m.b*dx+m.d*dy+m.f,x1=x0+m.a*dw,y1=y0+m.b*dw,x2=x0+m.c*dh,y2=y0+m.d*dh,x3=x1+m.c*dh,y3=y1+m.d*dh;
     if(Math.max(x0,x1,x2,x3)<0||Math.min(x0,x1,x2,x3)>layer.width||Math.max(y0,y1,y2,y3)<0||Math.min(y0,y1,y2,y3)>layer.height)return;
     let r;try{r=source(im,sx,sy,sw,sh,Math.max(Math.hypot(x1-x0,y1-y0),Math.hypot(x2-x0,y2-y0)));}catch(e){return nativeImage(all,e.message);}
     if(!r)return nativeImage(all,'GPU texture atlas budget exceeded');
@@ -91,23 +98,26 @@ function create(world,options){
     v(x0,y0,r.u0,r.v0);v(x1,y1,r.u1,r.v0);v(x2,y2,r.u0,r.v1);
     v(x2,y2,r.u0,r.v1);v(x1,y1,r.u1,r.v0);v(x3,y3,r.u1,r.v1);count++;stats.sprites++;
   }
-  const methods=new Map();
-  const proxy=new Proxy(g,{get(target,k){if(k==='drawImage')return drawImage;const v=Reflect.get(target,k,target);if(typeof v!=='function')return v;let fn=methods.get(k);if(!fn){fn=v.bind(target);methods.set(k,fn);}return fn;},set(target,k,v){return Reflect.set(target,k,v,target);}});
+  const methods=new Map(),invalidating=new Set(['restore','resetTransform','transform','translate','rotate','scale']);
+  const proxy=new Proxy(g,{get(target,k){if(k==='drawImage')return drawImage;const v=Reflect.get(target,k,target);if(typeof v!=='function')return v;let fn=methods.get(k);if(!fn){
+    if(k==='setTransform')fn=(...a)=>{const out=v.apply(target,a);matrix.set(a);return out;};
+    else if(invalidating.has(k))fn=(...a)=>{const out=v.apply(target,a);matrix.invalidate();return out;};else fn=v.bind(target);
+    methods.set(k,fn);}return fn;},set(target,k,v){return Reflect.set(target,k,v,target);}});
   layer.addEventListener('webglcontextlost',e=>{e.preventDefault();stats.contextLosses++;failed=true;hide();});
-  function hide(){active=false;layer.style.display=overlay.style.display='none';}
+  function hide(){active=false;if(shown){layer.style.display=overlay.style.display='none';shown=false;}}
   function begin(){
     if(failed||gl.isContextLost()){hide();return false;}
     const w=world.width,h=world.height;if(!w||!h)return false;
-    if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h;overlay.width=w;overlay.height=h;}
-    layer.style.display=overlay.style.display='block';active=true;count=0;
-    gl.viewport(0,0,w,h);gl.uniform2f(res,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-    g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,w,h);
+    if(!stats.surfaceResizes||layer.width!==w||layer.height!==h){layer.width=w;layer.height=h;overlay.width=w;overlay.height=h;gl.viewport(0,0,w,h);gl.uniform2f(res,w,h);stats.surfaceResizes=(stats.surfaceResizes||0)+1;}
+    if(!shown){layer.style.display=overlay.style.display='block';shown=true;}active=true;count=0;
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    g.setTransform(1,0,0,1,0,0);matrix.set([1,0,0,1,0,0]);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,w,h);
     return true;
   }
-  function end(){flush();stats.frames++;active=false;if(stats.frames===1||stats.frames%120===0){const e=gl.getError();if(e!==gl.NO_ERROR)fail('WebGL error '+e);}}
+  function end(){flush();stats.frames++;stats.transform=matrix.stats();active=false;if(stats.frames===1||stats.frames%120===0){const e=gl.getError();if(e!==gl.NO_ERROR)fail('WebGL error '+e);}}
   function destroy(){hide();for(const q of pages)gl.deleteTexture(q.t);gl.deleteTexture(blank);gl.deleteBuffer(buf);gl.deleteProgram(p);layer.remove();overlay.remove();}
   world.after(layer,overlay);
-  return {proxy,overlay:g,layer,gl,stats,begin,end,hide,destroy,fail,get failed(){return failed;}};
+  return {proxy,overlay:g,layer,gl,stats,begin,end,hide,destroy,fail,invalidateTransform:()=>matrix.invalidate(),get failed(){return failed;}};
 }
 global.DuckSpriteBatch={create};
 })(window);
