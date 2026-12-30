@@ -3,7 +3,9 @@
 (function(){
  'use strict';
  if(!window.DUCK_ISLAND_CONNECTED_STAGE||!window.FusionLab)throw Error('QA stage only');
- const counts={slingshot:7,boxtower:6,carrottower:4,mortar:5,popcorn:2,microwave:2,dryer:1};
+ const baseCounts={slingshot:7,boxtower:6,carrottower:4,mortar:5,popcorn:2,microwave:2,dryer:1};
+ // Synthetic body-count overload: replace 3 mortar towers with 3 existing tower types; never change live quotas.
+ const bodyCounts={...baseCounts,slingshot:8,boxtower:7,carrottower:5,mortar:2};
  const recipes=[[1,0,3,19,43,47],[1,2,29,20,24,48],[1,4,3,25,26,27]];
  const rawBase=catBase,rawTick=turretTick,rawVolley=kitVolley,rawDraw=drawTurret,rawScene=drawScene,rawLanding=landingOk;
  const rawGuardTick=nestGuardUnitTick,rawStage=stageField,rawLocalGuards=localGuards;let state=null;
@@ -129,8 +131,9 @@
  function fixture(n){
   const b=rawBase(n),list=[{id:1,k:'hq',lv:15,x:0,y:0},{id:2,k:'forge',lv:11,x:0,y:0},{id:3,k:'alliance',lv:5,x:0,y:0}];let id=4,at=0;
   const pool=TOWER_GUNS.filter(k=>k!==46&&k!==3&&k!==29);
+  const counts=state.bodyStress?bodyCounts:baseCounts;
   for(const [k,c] of Object.entries(counts)){
-   if(maxCount(k,15)!==c)throw Error('Max defense count mismatch '+k+' '+maxCount(k,15));
+   if(!state.bodyStress&&maxCount(k,15)!==c)throw Error('Max defense count mismatch '+k+' '+maxCount(k,15));
    for(let i=0;i<c;i++){
     let guns=[at%2?29:3];for(let j=0;j<3;j++)guns.push(pool[(at*3+j)%pool.length]);at++;
     const o={id:id++,k,x:0,y:0,lv:bMaxLv(k,15),fusionMounts:{v:1,guns}};
@@ -153,6 +156,7 @@
    for(let y=b.y;y<b.y+sz;y++)for(let x=b.x;x<b.x+sz;x++){const key=y*m.size+x;if(cells.has(key)||m.terrain[key])throw Error('Overlap or blocked tiles '+b.id);cells.add(key);}
   }
   if(placed.filter(defense).length!==36)throw Error('Reduced defense count changed during layout');
+  if(state.bodyStress&&placed.filter(b=>b.k==='mortar').length!==2)throw Error('Expected exactly two mortar towers');
   return Object.assign({},b,{cats:[],buildings:placed,loot:{honey:0,veggie:0,syrup:0}});
  }
  catBase=function(n){return state&&state.starting?fixture(n):rawBase(n);};
@@ -219,19 +223,30 @@
  function open(scenario,designs,pressure,mapMode,march){
   if(screen!=='home'||state&&state.raid&&!state.raid.over)throw Error('Fresh isolated home required');
   if(!['mixed','mixed-raid','land','air','water'].includes(scenario))throw Error('Unknown stress');if(march&&(pressure||![3,4,9].includes(march.map)||FIELDS[march.map].size!==(march.map===3?64:90)))throw Error('Invalid march map or non-legal landing');
-  const r=state={scenario,designs,pressure,march:march||null,marchMeasure:{visibleSum:0,visibleFrames:0,visiblePeak:0,activeSum:0,activeSamples:0,contactSamples:0,contactActiveSum:0,cameraMoves:0,initialLanding:[],timeline:[]},contactFrames:[],mapMode:mapMode||'baseline',mapCache:{},towerImages:new Map(),towerBytes:0,towerBakes:0,towerHits:0,starting:true,startingOrRaid:true,profile:{},frames:[],heavyFrames:[],lastFire:{},original:{},custom:{},mount:{},drawn:{},guardSeen:{},guardAttacks:{},errors:[],peak:{guardLiving:0,visible:0,activeTowers:0,shots:0,fx:0,living:0,attacking:0},drawCount:0};
+  const r=state={scenario,designs,pressure,bodyStress:!!march?.bodyStress,march:march||null,marchMeasure:{visibleSum:0,visibleFrames:0,visiblePeak:0,activeSum:0,activeSamples:0,contactSamples:0,contactActiveSum:0,cameraMoves:0,initialLanding:[],timeline:[]},contactFrames:[],mapMode:mapMode||'baseline',mapCache:{},towerImages:new Map(),towerBytes:0,towerBakes:0,towerHits:0,starting:true,startingOrRaid:true,profile:{},frames:[],heavyFrames:[],lastFire:{},original:{},custom:{},mount:{},drawn:{},guardSeen:{},guardAttacks:{},errors:[],peak:{guardLiving:0,visible:0,activeTowers:0,shots:0,fx:0,living:0,attacking:0},drawCount:0};
   D.army={};D.queue=[];D.res.honey=100000000;
   let hangar=D.buildings.find(b=>b.k==='hangar');if(!hangar){hangar={id:D.next++,k:'hangar',lv:12,x:2,y:2};D.buildings.push(hangar);}hangar.lv=12;
   for(const b of D.buildings.filter(b=>b.k==='barracks'))b.lv=15;
-  for(const d of designs)if(!train(d.key,d.count))throw Error('Real training failed '+d.key);
-  const housing=Object.fromEntries(designs.map(d=>[d.key,D.army[d.key]*U[d.key].space]));
+  // The real training fixture remains legal. Only the fresh, offline combat roster is expanded below.
+  for(const d of designs)if(!train(d.key,r.bodyStress?(scenario==='mixed'?15:45):d.count))throw Error('Real training failed '+d.key);
+  const housing=Object.fromEntries(designs.map(d=>[d.key,(r.bodyStress?d.count:D.army[d.key])*U[d.key].space]));
   if(armySpace()!==360||armyUsed(true)!==360)throw Error('Army housing mismatch');
   try{enterRaid(15);}finally{r.starting=false;}
   r.raid=R;R.fusionTrial=true;if(R.tacticsVersion!==1||R.tacPack.length!==6)throw Error('Tactical pack missing '+JSON.stringify(R.tacPack));
+  if(r.bodyStress){if(R.online||!window.DUCK_ISLAND_CONNECTED_STAGE)throw Error('Offline QA only');R.army=Object.fromEntries(designs.map(d=>[d.key,d.count]));if(Object.values(R.army).reduce((a,b)=>a+b,0)!==480)throw Error('Expected 480 attacker bodies');}
   // Only a synthetic donated roster is injected, via the real existing clan nest defense path.
   // 120 housing, 16 real units. Actual predefined units are used because clan
   // donation/replay does not yet carry independently-owned custom water blueprints.
   // Rank zero corresponds to the current staging donation implementation.
+  if(r.bodyStress){
+   // QA-only overload bypass of the normal <=60 roster limit, not a production capacity change.
+   r.guardRoster=Array.from({length:120},(_,i)=>({id:'qa-guard-'+i,k:'fork',rank:0}));r.allyRoster=[];
+   if(U.fork.space!==1)throw Error('Expected 120 one-housing defenders');
+   const shelters=R.buildings.filter(b=>b.k==='bunker').sort((a,b)=>a.id-b.id);
+   if(shelters.length!==6)throw Error('Missing bunkers');
+   R.nestGuards={nest:R.buildings.find(b=>b.k==='alliance'),list:r.guardRoster,out:false,groups:shelters.map((nest,i)=>({nest,list:r.guardRoster.slice(i*20,i*20+20),out:false,housing:20}))};
+   R.ally=[];R.allyUsed=false;
+  }else{
   r.guardRoster=[];r.allyRoster=[];const composition=[['prop',5],['kite',2],['giant',4],['plane',5]];
   for(const [k,count] of composition)for(let i=0;i<count;i++){
    r.guardRoster.push({id:'qa-guard-'+r.guardRoster.length,k,rank:0});
@@ -241,7 +256,8 @@
   R.ally=allyRoster(r.allyRoster);R.allyUsed=false;
   if(R.ally.length!==16)throw Error('Real ally roster rejected');
   prepareNestGuards({nestGuards:r.guardRoster});if(!R.nestGuards||R.nestGuards.list.length!==r.guardRoster.length)throw Error('Real clan nest not prepared');
-  r.initial={bunkers:R.buildings.filter(b=>b.k==='bunker').length,tacticalPack:R.tacPack.map(x=>({p:x.p,s:x.s,rank:x.rank,free:!!x.free})),housing,attackHousing:360+120,allyHousing:120,guardHousing:120,allyBodies:r.allyRoster.length,guardBodies:r.guardRoster.length,guardRank:0,ordinary:R.buildings.filter(b=>defense(b)&&!b.kit).length,custom:R.buildings.filter(b=>defense(b)&&b.kit).length,mountSlots:R.buildings.reduce((a,b)=>a+FusionLab.mounted(b).length,0),customSlots:R.buildings.reduce((a,b)=>a+(b.kit?kitGuns(b.kit).length:0),0),map:FIELD_INDEX,pressure,recipes,defenses:R.buildings.filter(defense).map(b=>({id:b.id,k:b.k,lv:b.lv,x:b.x,y:b.y,guns:b.kit?kitGuns(b.kit):FusionLab.mounted(b),custom:!!b.kit}))};
+  }
+  r.initial={bunkers:R.buildings.filter(b=>b.k==='bunker').length,tacticalPack:R.tacPack.map(x=>({p:x.p,s:x.s,rank:x.rank,free:!!x.free})),housing,bodyStress:r.bodyStress,attackBodies:designs.reduce((n,d)=>n+d.count,0)+r.allyRoster.length,mortarCount:R.buildings.filter(b=>b.k==='mortar').length,attackHousing:r.bodyStress?Object.values(housing).reduce((a,b)=>a+b,0):360+120,allyHousing:r.bodyStress?0:120,guardHousing:120,allyBodies:r.allyRoster.length,guardBodies:r.guardRoster.length,guardRank:0,ordinary:R.buildings.filter(b=>defense(b)&&!b.kit).length,custom:R.buildings.filter(b=>defense(b)&&b.kit).length,mountSlots:R.buildings.reduce((a,b)=>a+FusionLab.mounted(b).length,0),customSlots:R.buildings.reduce((a,b)=>a+(b.kit?kitGuns(b.kit).length:0),0),map:FIELD_INDEX,pressure,recipes,defenses:R.buildings.filter(defense).map(b=>({id:b.id,k:b.k,lv:b.lv,x:b.x,y:b.y,guns:b.kit?kitGuns(b.kit):FusionLab.mounted(b),custom:!!b.kit}))};
   if(r.initial.bunkers!==6||R.nestGuards.groups?.length!==6||R.nestGuards.groups.reduce((a,g)=>a+g.housing,0)!==120)throw Error('Bunker distribution incomplete');
   if(r.initial.ordinary!==27||r.initial.custom!==9||r.initial.mountSlots!==108||r.initial.customSlots!==36)throw Error('36 tower fixture incomplete');
   if(r.march){if(FIELD_INDEX!==r.march.map)throw Error('Wrong march field');const m=CUR;const u=LANDING_U+4;centerCamera(34,{x:(MAP+u)/2,y:(MAP-u)/2});r.initial.mapSize=m.size;r.initial.nodeLayout=r.nodeLayout;}else overview();return r.initial;
@@ -270,16 +286,29 @@
   }
   r.deployMs=performance.now()-start;
   const total=r.designs.reduce((a,b)=>a+b.count,0);if(R.deployed!==total)throw Error('Incorrect real deployment '+R.deployed);
+  let allies=[];
+  if(r.bodyStress){
+   // Force all six shelters to respond at t=0 using temporary proximity probes.
+   // The probes are never added to R.troops or counted as attackers; actual original nestGuardTick creates every real defender.
+   const oldDucks=R.ducks;
+   try{R.ducks=R.nestGuards.groups.map(g=>center(g.nest));nestGuardTick();}finally{R.ducks=oldDucks;}
+   if(R.troops.filter(t=>t.guardUnit&&!t.dead).length!==120||!R.nestGuards.groups.every(g=>g.out))throw Error('Actual 120 defenders did not spawn');
+   if(R.troops.filter(t=>t.side==='duck'&&!t.dead).length!==480||R.deployed!==480)throw Error('Actual 480 attackers did not deploy');
+   r.peak.guardLiving=120;
+  }else{
   // Deploy the real reinforcement group on one normal dry landing point.
   const c=r.pressure?center(R.nestGuards.nest):h,pts=[];
   for(let y=.5;y<MAP;y++)for(let x=.5;x<MAP;x++)if(!onWater(x,y)&&(!r.march||landingTile(CUR,x,y))&&canDeploy(x,y))pts.push({x,y});
   pts.sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y));
   if(!pts.length||!deployAlly(pts[0].x,pts[0].y)||!R.allyUsed||R.deployed!==total+r.allyRoster.length)throw Error('Real allied deployment failed');
-  const allies=R.troops.filter(t=>t.ally);if(allies.length!==r.allyRoster.length||allies.reduce((a,t)=>a+U[t.kind].space,0)!==120)throw Error('Allied deployment housing mismatch');
+  allies=R.troops.filter(t=>t.ally);if(allies.length!==r.allyRoster.length||allies.reduce((a,t)=>a+U[t.kind].space,0)!==120)throw Error('Allied deployment housing mismatch');
+
+  }
   r.allyUnits=allies;r.ownUnits=R.troops.filter(t=>t.side==='duck'&&!t.ally);
   r.movement={};for(const d of r.designs)r.movement[d.key]={deployed:r.ownUnits.filter(t=>t.kind===d.key).length,attackers:0,flying:0,water:0,waterDistance:0,distance:0};
   for(const t of r.ownUnits)t.qa480Origin={x:t.x,y:t.y};
   r.peak.living=total+allies.length;
+  if(r.bodyStress&&R.troops.filter(t=>!t.dead).length!==600)throw Error('Expected 600 live troop bodies at start');
   // QA policy only: keep the original map, roster, recipes, damage, cooldown
   // and legal landing rules. Compare with the prior speed-first run 52341991315.
   // Select visible threats and the actual wounded troop cluster; no hidden
