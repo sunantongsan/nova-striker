@@ -21,6 +21,8 @@ function buildDuckPatch(source, output, {nativeVersion, contentVersion}, images 
     if (name === 'game.js' && nativeVersion === 71) {
       const bread = path.join(source, 'bread-artillery.cjs');
       if (fs.existsSync(bread)) bytes = Buffer.from(require(path.resolve(bread))(bytes.toString('utf8')));
+      const artillery = path.join(source, 'artillery-ammo.cjs');
+      if (fs.existsSync(artillery)) bytes = Buffer.from(require(path.resolve(artillery))(bytes.toString('utf8')));
       const renderer = path.join(source, 'webgl-render.js');
       if (fs.existsSync(renderer)) bytes = Buffer.concat([bytes, Buffer.from('\n;\n'), fs.readFileSync(renderer)]);
     }
