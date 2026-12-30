@@ -64,17 +64,29 @@ async function runCustomArmy(designs,tag){
   }
   window.qaBattle=R;window.qaCustom={units,summaries};
   const r=R;let last=0;window.qaFullFrames=[];let frameTime=performance.now();
+  // Read-only shoreline diagnostic. Keep the original zero-water assertion.
+  // The base raid tick runs separate() after troopTick's terrain guard.
+  const rawSeparate=separate, shoreline=[], dryUnits=Object.values(units).flat().filter(t=>!t.swim&&!flies(t));
+  function point(t){return {x:t.x,y:t.y,wet:onWater(t.x,t.y),blocked:terrainBlocks(t.x,t.y),safeX:t.safeX,safeY:t.safeY,swim:!!t.swim,ride:!!t.ride,jump:!!t.jump};}
+  window.qaCustom.shoreline=shoreline;
+  separate=function(){
+   if(R!==r||shoreline.length>=8)return rawSeparate.apply(this,arguments);
+   const before=dryUnits.filter(t=>!t.dead).map(t=>[t,point(t)]);
+   const result=rawSeparate.apply(this,arguments);
+   for(const [t,pre] of before){if(shoreline.length>=8)break;if(!t.dead&&onWater(t.x,t.y)&&!t.swim&&!flies(t))shoreline.push({tick:r.tick,time:r.time,kind:t.kind,commandId:t.commandId,before:pre,after:point(t),cause:pre.wet?'wet-before-separation':'entered-during-separation'});}
+   return result;
+  };
   function observe(now){
    window.qaFullFrames.push(now-frameTime);frameTime=now;
    if(now-last>=100||r.over){last=now;for(const [k,arr] of Object.entries(units)){const q=summaries[k];q.deployed=arr.length;q.flying=Math.max(q.flying,arr.filter(t=>!t.dead&&flies(t)&&airAlt(t)>0).length);q.water=Math.max(q.water,arr.filter(t=>!t.dead&&onWater(t.x,t.y)).length);q.land=Math.max(q.land,arr.filter(t=>!t.dead&&!onWater(t.x,t.y)&&!flies(t)).length);q.attackers=Math.max(q.attackers,arr.filter(t=>t.atk>0).length);q.jump=Math.max(q.jump,arr.filter(t=>t.jump).length);q.dive=Math.max(q.dive,arr.filter(t=>t.dive&&t.under).length);q.ferry=Math.max(q.ferry,...arr.map(t=>t.ferry?t.ferry.length:0));for(const t of arr){if(t.start){const d=Math.hypot(t.x-t.start.x,t.y-t.start.y);q.distance=Math.max(q.distance,d);if(t.swim&&onWater(t.x,t.y))q.waterDistance=Math.max(q.waterDistance,d);}}}}
-   if(!r.over)requestAnimationFrame(observe);
+   if(!r.over)requestAnimationFrame(observe);else separate=rawSeparate;
   }
   requestAnimationFrame(observe);
   return {housing,stats:QA.status(),map:FIELD_INDEX,designs:Object.fromEntries(Object.entries(R.makers).map(([k,m])=>[k,m.p]))};
  })()`);
  assert.equal(first.stats.deployed,45);assert.equal(Object.values(first.housing).reduce((a,b)=>a+b,0),360);console.log('CUSTOM DEPLOY',tag,JSON.stringify(first));
  await screenshot(tag+'-deploy');
- const check=()=>evaluate("({stats:QA.status(),movement:qaCustom.summaries})");
+ const check=()=>evaluate("({stats:QA.status(),movement:qaCustom.summaries,shoreline:qaCustom.shoreline})");
  let s=await poll(async()=>{const x=await check();return x.stats.damage>0||x.stats.over?x:null;},90000);
  await screenshot(tag+'-combat');
  const deadline=Date.now()+Math.ceil(first.stats.time*1400)+90000;
