@@ -840,6 +840,80 @@
     showReferral(data.referral);
   }};
 
+  // Campaign calendar: UI only, no per-frame work and no client-side reward grants.
+  // Keep unverified campaigns closed until their authoritative raid endpoints are implemented and tested.
+  const campaignButton=document.getElementById('duck-campaign-shortcut');
+  // Keep the complete localizations together; the server remains the eligibility authority.
+  const campaignLanguage=document.documentElement.lang;
+  const campaignKeys=["label","welcomeName","welcomePrize","welcomeDetail","inventionName","eggName","baseName","until","planned","ended","eligible","offline","wallet"];
+  const campaignLocales={
+    "th":["กิจกรรม","ต้อนรับผู้บัญชาการ","2,027 เพชรพิเศษ","บัญชี Google ใหม่ที่มีสิทธิ์ รับอัตโนมัติเมื่อเชื่อมบัญชีครั้งแรก ภายใน 31 ม.ค. (เวลาไทย) ระบบตรวจสิทธิ์จากเซิร์ฟเวอร์","นักประดิษฐ์เป็ด","ชิงไข่ทองคำ","ฐานในฝัน","ถึง 31 ม.ค.","เตรียมเปิด • ยังเข้าร่วมไม่ได้","สิ้นสุดแล้ว","ตามสิทธิ์บัญชี","เชื่อมอินเทอร์เน็ตก่อน","เปิดกระเป๋าเพชร"],
+    "en":["Events","Welcome, Commander","2,027 bonus diamonds","Eligible new Google accounts receive the bonus automatically on first link, by Jan 31 (Bangkok time). Eligibility is checked by the server.","Duck Inventor Cup","Golden Egg Mission","Dream Base Cup","Until Jan 31","Planned • not yet open","Ended","Account eligibility","Connect to the internet first","Open diamond wallet"],
+    "ja":["イベント","ようこそ、司令官","ボーナスダイヤ 2,027個","対象となる新規Googleアカウントは、1月31日（バンコク時間）までの初回連携時にボーナスを自動で受け取れます。対象資格はサーバーが確認します。","アヒル発明コンテスト","黄金の卵ミッション","夢の基地コンテスト","1月31日まで","準備中 • まだ参加できません","終了","アカウントの対象資格","インターネットに接続してください","ダイヤのウォレットを開く"],
+    "id":["Acara","Selamat datang, Komandan","2.027 berlian bonus","Akun Google baru yang memenuhi syarat menerima bonus otomatis saat penautan pertama hingga 31 Jan (waktu Bangkok). Kelayakan diperiksa oleh server.","Lomba Penemu Bebek","Misi Telur Emas","Lomba Markas Impian","Hingga 31 Jan","Direncanakan • belum dibuka","Selesai","Kelayakan akun","Sambungkan ke internet terlebih dahulu","Buka dompet berlian"],
+    "pt-BR":["Eventos","Boas-vindas, comandante","2.027 diamantes de bônus","Novas contas Google elegíveis recebem o bônus automaticamente na primeira vinculação, até 31 de janeiro (horário de Bangkok). O servidor verifica a elegibilidade.","Copa de Inventores Patos","Missão do Ovo Dourado","Copa da Base dos Sonhos","Até 31 de jan.","Planejado • ainda não aberto","Encerrado","Elegibilidade da conta","Conecte-se à internet primeiro","Abrir carteira de diamantes"],
+    "es-419":["Eventos","¡Bienvenido, comandante!","2.027 diamantes de bonificación","Las cuentas nuevas de Google que cumplan los requisitos reciben el bono automáticamente al vincularse por primera vez, hasta el 31 de enero (hora de Bangkok). El servidor comprueba los requisitos.","Copa de Inventores Patos","Misión del Huevo Dorado","Copa de la Base Soñada","Hasta el 31 de ene.","Planeado • aún no disponible","Finalizado","Requisitos de la cuenta","Conéctate a internet primero","Abrir cartera de diamantes"],
+    "hi":["इवेंट","स्वागत है, कमांडर","2,027 बोनस हीरे","पात्र नए Google खातों को 31 जनवरी (बैंकॉक समय) तक पहली बार लिंक करने पर बोनस अपने आप मिलेगा। पात्रता सर्वर जाँचता है।","डक आविष्कार प्रतियोगिता","सुनहरे अंडे का मिशन","सपनों का बेस प्रतियोगिता","31 जनवरी तक","तैयारी जारी • अभी खुला नहीं","समाप्त","खाते की पात्रता","पहले इंटरनेट से कनेक्ट करें","हीरों का वॉलेट खोलें"],
+    "zh-Hans":["活动","欢迎，指挥官","2,027 额外钻石","符合资格的新 Google 账号在 1 月 31 日（曼谷时间）前首次绑定时自动获得奖励。资格由服务器核验。","鸭子发明大赛","金蛋争夺任务","梦想基地大赛","截至 1 月 31 日","筹备中 • 尚未开放","已结束","账号资格","请先连接网络","打开钻石钱包"],
+    "zh-Hant":["活動","歡迎，指揮官","2,027 額外鑽石","符合資格的新 Google 帳號在 1 月 31 日（曼谷時間）前首次連結時自動獲得獎勵。資格由伺服器查驗。","鴨子發明大賽","金蛋爭奪任務","夢想基地大賽","截至 1 月 31 日","籌備中 • 尚未開放","已結束","帳號資格","請先連上網路","開啟鑽石錢包"],
+    "ar":["الفعاليات","أهلاً بك أيها القائد","2,027 ماسة إضافية","تحصل حسابات Google الجديدة المؤهلة على الهدية تلقائياً عند الربط لأول مرة حتى 31 يناير (بتوقيت بانكوك). يتحقق الخادم من الأهلية.","كأس مخترعي البط","مهمة البيضة الذهبية","كأس القاعدة المثالية","حتى 31 يناير","قيد الإعداد • لم تبدأ بعد","انتهت","أهلية الحساب","اتصل بالإنترنت أولاً","افتح محفظة الماس"]
+  };
+  const campaignLocale=Object.prototype.hasOwnProperty.call(campaignLocales,campaignLanguage)?campaignLanguage:'en';
+  const campaignCopy=Object.fromEntries(campaignKeys.map((key,index)=>[key,campaignLocales[campaignLocale][index]]));
+  const campaignLabel=campaignCopy.label;
+  const welcomeEnd=Date.parse('2027-02-01T00:00:00+07:00');
+  // The three proposed launch dates are on hold; do not render dates or prizes.
+  const campaignList=[
+    {key:'welcome',icon:'🎁',verified:true},
+    {key:'invention',icon:'🛠️',verified:false},
+    {key:'egg',icon:'🥚',verified:false},
+    {key:'base',icon:'🏰',verified:false}
+  ].map(item=>({...item,name:campaignCopy[item.key+'Name']}));
+  function campaignState(entry,at) {
+    if(!entry.verified)return 'planned';
+    if(at>=welcomeEnd)return 'closed';
+    // Existing New Year bonus already runs server-side before the promotional calendar.
+    return 'eligible';
+  }
+  function campaignNode(tag,cls,label) {
+    const e=document.createElement(tag);if(cls)e.className=cls;if(label!==undefined)e.textContent=label;return e;
+  }
+  function openCampaigns() {
+    if(screen!=='home'||window.duckViewingPanel||paymentOpen)return;
+    if(dailyRequest){dailyAction=openCampaigns;return;}
+    openSheet(campaignLabel,body=>{
+      const grid=campaignNode('div','duck-campaign-list');
+      const at=Date.now();
+      campaignList.forEach(item=>{
+        const state=campaignState(item,at);
+        const card=campaignNode('article','duck-campaign-card');
+        const head=campaignNode('div','duck-campaign-head');
+        head.append(campaignNode('span','duck-campaign-icon',item.icon),campaignNode('h3','',item.name));
+        const status=campaignNode('small','duck-campaign-status',state==='planned'?campaignCopy.planned:state==='closed'?campaignCopy.ended:campaignCopy.eligible);
+        card.dataset.campaign=item.key;
+        card.dataset.state=state;
+        card.append(head,status);
+        if(item.key==='welcome')card.append(campaignNode('small','duck-campaign-date',campaignCopy.until),campaignNode('strong','duck-campaign-prize',campaignCopy.welcomePrize),campaignNode('p','',campaignCopy.welcomeDetail));
+        if(state==='eligible'){
+          if(baseOwner==='guest') {
+            if(navigator.onLine===false)card.append(campaignNode('small','',campaignCopy.offline));
+            else addLinkButton(card);
+          } else {
+            const button=campaignNode('button','btn',campaignCopy.wallet);
+            button.type='button';button.onclick=()=>{openWallet();scheduleLink(0);};card.append(button);
+          }
+        }
+        grid.append(card);
+      });
+      body.append(grid);
+    });
+  }
+  if(campaignButton){
+    campaignButton.querySelector('small').textContent=campaignLabel;
+    campaignButton.setAttribute('aria-label',campaignLabel);
+    campaignButton.onclick=openCampaigns;
+  }
+
   // Build Together: an authenticated, moderated event using the existing native RPC bridge.
   const communityButton=document.getElementById('duck-community-shortcut');
   const communityPanel=document.getElementById('duck-community');
